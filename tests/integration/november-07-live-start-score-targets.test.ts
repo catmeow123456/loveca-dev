@@ -1,12 +1,18 @@
+import { gameService } from '../../src/application/game-service';
+import { rehydrateAuthorityGameState, serializeReplayPayload } from '../../src/server/services/replay-payload-serialization';
+import { GAME_STATE_SCHEMA_VERSION } from '../../src/server/services/replay-constants';
 import { projectPlayerViewState } from '../../src/online/projector';
 import { createGameSession } from '../../src/application/game-session';
 import {
   createConfirmEffectStepCommand,
+  createConfirmStepCommand,
+  GameCommandType,
   createAutoAdvancePublicCardSelectionCommand,
 } from '../../src/application/game-commands';
 import { describe, expect, it } from 'vitest';
 import {
   createCardInstance,
+  createHeartRequirement,
   type CardInstance,
   type MemberCardData,
 } from '../../src/domain/entities/card';
@@ -35,6 +41,9 @@ import {
 } from '../../src/domain/rules/live-modifiers';
 import {
   CardType,
+  GamePhase,
+  GameMode,
+  SubPhase,
   FaceState,
   HeartColor,
   OrientationState,
@@ -113,8 +122,8 @@ function setup(code: string, own: CardInstance[] = [], opponents: CardInstance[]
   }
   return game;
 }
-function pending(game: GameState, abilityId: string, sourceCardId = 'live') {
-  const event = createLiveStartEvent(P1, [sourceCardId]);
+function pending(game: GameState, abilityId: string, sourceCardId = 'live', controllerId = P1) {
+  const event = createLiveStartEvent(controllerId, [sourceCardId]);
   const state = emitGameEvent(game, event);
   return {
     ...state,
@@ -124,7 +133,7 @@ function pending(game: GameState, abilityId: string, sourceCardId = 'live') {
         id: `${abilityId}:pending`,
         abilityId,
         sourceCardId,
-        controllerId: P1,
+        controllerId,
         mandatory: true,
         timingId: TriggerCondition.ON_LIVE_START,
         eventIds: [event.eventId],
@@ -921,5 +930,283 @@ describe('Tomodachi success recovery', () => {
     game = confirm(game, undefined, undefined, true);
     expect(game.activeEffect?.stepId).toBe('HS_BP8_022_OPTIONAL_OPPONENT_DRAW');
     expect(confirm(game, null).activeEffect).toBeNull();
+  });
+});
+
+describe('对墙模拟加成', () => {
+  function soloFixture(phase = GamePhase.MAIN_PHASE) {
+    const target = member('target', P1, { name: '高坂穗乃果', groupNames: ['μ’s'] });
+    const game = deck(setup('PL!-bp8-024-L', [target]), 16);
+    return {
+      ...game,
+      currentPhase: phase,
+      currentSubPhase:
+        phase === GamePhase.PERFORMANCE_PHASE
+          ? SubPhase.PERFORMANCE_LIVE_START_EFFECTS
+          : SubPhase.NONE,
+      isStarted: true,
+      manualOperationMode: 'RULES' as const,
+    };
+  }
+  function restore(
+    game: GameState,
+    gameMode = GameMode.SOLITAIRE,
+    allowLocalDebugMemberBonuses = false
+  ) {
+    const session = createGameSession({ gameMode, allowLocalDebugMemberBonuses });
+    session.restoreRuntimeState({ authorityState: game, currentPublicSeq: 0 });
+    return session;
+  }
+  function edit(session: ReturnType<typeof restore>, blade: number, red = 0, playerId = P1) {
+    const view = session.getPlayerViewState(playerId)!.match.solitaireBonus!;
+    return {
+      type: GameCommandType.SET_SOLITAIRE_MEMBER_BONUS as const,
+      playerId,
+      timestamp: 1,
+      windowId: view.windowId,
+      cardId: view.members[0]!.cardId,
+      lifecycleId: view.members[0]!.lifecycleId,
+      blade,
+      hearts: red ? [{ color: HeartColor.RED, count: red }] : [],
+    };
+  }
+  function checkpoint(game: GameState) {
+    return rehydrateAuthorityGameState(
+      serializeReplayPayload(game, 'AUTHORITY_GAME_STATE', GAME_STATE_SCHEMA_VERSION)
+    );
+  }
+  it('replaces per-member settings in the main phase, supports undo and rejects other seats, stale targets and other modes', () => {
+    const game = soloFixture();
+    const solo = restore(game);
+    const command = edit(solo, 2, 1);
+    expect(solo.executeCommand(command).success).toBe(true);
+    expect(solo.executeCommand(command).success).toBe(true);
+    expect(getMemberEffectiveBladeCount(solo.state!, P1, 'target')).toBe(3);
+    expect(getMemberEffectiveHeartIcons(checkpoint(solo.state!), P1, 'target')).toEqual([
+      { color: HeartColor.RED, count: 1 },
+    ]);
+    expect(solo.executeCommand(edit(solo, 1)).success).toBe(true);
+    expect(getMemberEffectiveBladeCount(solo.state!, P1, 'target')).toBe(2);
+    expect(solo.undoLastStep().success).toBe(true);
+    expect(getMemberEffectiveBladeCount(solo.state!, P1, 'target')).toBe(3);
+    for (const change of [
+      { playerId: P2 },
+      { cardId: 'live' },
+      { lifecycleId: 'old' },
+      { windowId: 'old' },
+      { blade: -1 },
+      { blade: Infinity },
+    ])
+      expect(solo.executeCommand({ ...command, ...change }).success).toBe(false);
+    const debug = restore(game, GameMode.DEBUG);
+    expect(debug.executeCommand(command).success).toBe(false);
+    expect(debug.getPlayerViewState(P1)!.match.solitaireBonus).toBeUndefined();
+    expect(solo.getPlayerViewState(P2)!.match.solitaireBonus).toBeUndefined();
+  });
+  it('scopes local debug edits and clears to the active seat and its own members', () => {
+    const stage = setup('PL!-bp8-024-L', [member('left', P1)], [member('right', P2)]);
+    const first = restore(
+      { ...soloFixture(), players: stage.players, cardRegistry: stage.cardRegistry },
+      GameMode.DEBUG,
+      true
+    );
+    expect(first.executeCommand(edit(first, 3, 1)).success).toBe(true);
+    const firstCommand = edit(first, 0);
+    expect(first.executeCommand(edit(first, 2, 1, P2)).success).toBe(false);
+    const second = restore({ ...first.state!, activePlayerIndex: 1 }, GameMode.DEBUG, true);
+    const command = edit(second, 2, 1, P2);
+    expect(command.cardId).toBe('right');
+    expect(
+      second.executeCommand({
+        ...command,
+        cardId: firstCommand.cardId,
+        lifecycleId: firstCommand.lifecycleId,
+      }).success
+    ).toBe(false);
+    const hearts = [
+      { color: HeartColor.RED, count: 1 },
+      { color: HeartColor.BLUE, count: 2 },
+    ];
+    expect(second.executeCommand({ ...command, hearts }).success).toBe(true);
+    expect(getMemberEffectiveHeartIcons(second.state!, P2, 'right')).toEqual(hearts);
+    expect(getMemberEffectiveBladeCount(second.state!, P2, 'right')).toBe(3);
+    expect(second.executeCommand(edit(second, 0, 0, P2)).success).toBe(true);
+    expect(getMemberEffectiveHeartIcons(second.state!, P2, 'right')).toEqual([]);
+    expect(getMemberEffectiveBladeCount(second.state!, P2, 'right')).toBe(1);
+    expect(getMemberEffectiveBladeCount(second.state!, P1, 'left')).toBe(4);
+    second.gameMode = GameMode.SOLITAIRE;
+    expect(second.getPlayerViewState(P2)!.match.solitaireBonus).toBeUndefined();
+    expect(second.executeCommand(command).success).toBe(false);
+  });
+
+  it('applies a queued second-seat edit after its effect and locks its blade during judgment', () => {
+    const song = createNovember07DraftCard('PL!-bp8-024-L', P2, 'second-live');
+    const stage = registerCards(
+      setup('PL!-bp8-024-L', [], [member('right', P2, { groupNames: ['μ’s'] })]),
+      [song]
+    );
+    const game = updatePlayer(
+      {
+        ...soloFixture(GamePhase.PERFORMANCE_PHASE),
+        players: stage.players,
+        cardRegistry: stage.cardRegistry,
+        activePlayerIndex: 1,
+      },
+      P2,
+      (p) => ({
+        ...p,
+        liveZone: addCardToStatefulZone(p.liveZone, song.instanceId, face),
+      })
+    );
+    const session = restore(run(pending(game, SUNNY, song.instanceId, P2)), GameMode.DEBUG, true);
+    expect(session.executeCommand(edit(session, 3, 2, P2)).success).toBe(true);
+    expect(getMemberEffectiveBladeCount(session.state!, P2, 'right')).toBe(1);
+    const resumed = restore(checkpoint(session.state!), GameMode.DEBUG, true);
+    const completed = resumed.executeCommand(
+      createConfirmEffectStepCommand(P2, resumed.state!.activeEffect!.id, 'right')
+    );
+    expect(completed.success, completed.error).toBe(true);
+    expect(getMemberEffectiveBladeCount(completed.gameState, P2, 'right')).toBe(4);
+    expect(getMemberEffectiveHeartIcons(completed.gameState, P2, 'right')).toEqual([
+      { color: HeartColor.RED, count: 2 },
+    ]);
+    const judgment = restore(
+      { ...completed.gameState, currentSubPhase: SubPhase.PERFORMANCE_JUDGMENT },
+      GameMode.DEBUG,
+      true
+    );
+    expect(judgment.executeCommand(edit(judgment, 0, 0, P2)).success).toBe(false);
+    expect(judgment.executeCommand(edit(judgment, 3, 0, P2)).success).toBe(true);
+    expect(getMemberEffectiveBladeCount(judgment.state!, P2, 'right')).toBe(4);
+    expect(getMemberEffectiveHeartIcons(judgment.state!, P2, 'right')).toEqual([]);
+  });
+
+  it('cancels a pending bonus and defers the removal of an already applied bonus', () => {
+    const phase = soloFixture(GamePhase.PERFORMANCE_PHASE);
+    const solo = restore(phase);
+    const mixed = { ...edit(solo, 2), hearts: [
+      { color: HeartColor.RED, count: 1 },
+      { color: HeartColor.BLUE, count: 2 },
+    ] };
+    const deferred = restore(run(pending(phase, SUNNY)));
+    expect(deferred.executeCommand({ ...mixed, windowId: edit(deferred, 2).windowId }).success).toBe(true);
+    expect(deferred.executeCommand(edit(deferred, 0)).success).toBe(true);
+    expect(deferred.state!.liveResolution.pendingSolitaireBonuses).toBeUndefined();
+
+    expect(solo.executeCommand(mixed).success).toBe(true);
+    const resolving = restore(run(pending(solo.state!, SUNNY)));
+    expect(resolving.executeCommand(edit(resolving, 0)).success).toBe(true);
+    expect(getMemberEffectiveHeartIcons(resolving.state!, P1, 'target')).toEqual(mixed.hearts);
+    const completed = confirm(resolving.state!, 'target');
+    expect(getMemberEffectiveHeartIcons(completed, P1, 'target')).toEqual([]);
+    expect(getMemberEffectiveBladeCount(completed, P1, 'target')).toBe(1);
+  });
+  it('restores a queued edit, runs it after SUNNY DAY SONG and before the next ability, then locks the actual cheer batch', () => {
+    const stage = soloFixture(GamePhase.PERFORMANCE_PHASE);
+    const started = run(pending(stage, SUNNY));
+    const solo = restore(started);
+    expect(solo.executeCommand(edit(solo, 2, 4)).success).toBe(true);
+    expect(solo.executeCommand(edit(solo, 3, 4)).success).toBe(true);
+    expect(getMemberEffectiveBladeCount(solo.state!, P1, 'target')).toBe(1);
+    expect(getMemberEffectiveHeartIcons(solo.state!, P1, 'target')).toEqual([]);
+    const chase = createCardInstance(
+      {
+        cardCode: 'PL!N-bp5-028-L',
+        name: 'CHASE!',
+        cardType: CardType.LIVE,
+        score: 1,
+        requirements: createHeartRequirement({ [HeartColor.PINK]: 2, [HeartColor.YELLOW]: 1 }),
+      },
+      P1,
+      'chase'
+    );
+    let next = registerCards(checkpoint(solo.state!), [chase]);
+    next = updatePlayer(next, P1, (p) => ({
+      ...p,
+      liveZone: addCardToStatefulZone(p.liveZone, 'chase', face),
+    }));
+    const afterRestore = restore(
+      pending(
+        next,
+        IDs.N_BP5_028_LIVE_START_RED_HEART_MEMBER_THIS_LIVE_SCORE_REQUIREMENT_ABILITY_ID,
+        'chase'
+      )
+    );
+    const selected = afterRestore.executeCommand(
+      createConfirmEffectStepCommand(P1, afterRestore.state!.activeEffect!.id, 'target')
+    );
+    expect(selected.success, selected.error).toBe(true);
+    expect(getMemberEffectiveBladeCount(selected.gameState, P1, 'target')).toBe(4);
+    // The next queued ability needs four effective red hearts. Its confirmed result proves ordering.
+    if (afterRestore.state!.activeEffect) {
+      const resolve = afterRestore.executeCommand(
+        createConfirmEffectStepCommand(P1, afterRestore.state!.activeEffect.id)
+      );
+      expect(resolve.success, resolve.error).toBe(true);
+    }
+    expect(getLiveCardScoreModifier(afterRestore.state!.liveResolution, 'chase')).toBe(2);
+    const cheer = afterRestore.executeCommand(
+      createConfirmStepCommand(P1, SubPhase.PERFORMANCE_LIVE_START_EFFECTS)
+    );
+    expect(cheer.success, cheer.error).toBe(true);
+    expect(cheer.gameState.liveResolution.firstPlayerCheerCardIds).toHaveLength(4);
+    expect(afterRestore.executeCommand(edit(afterRestore, 4)).success).toBe(false);
+    expect(afterRestore.executeCommand(edit(afterRestore, 3, 2)).success).toBe(true);
+    expect(afterRestore.state!.liveResolution.firstPlayerCheerCardIds).toHaveLength(4);
+  });
+  it('clears the bonus at settlement and keeps the printed member for the following turn', () => {
+    const solo = restore(soloFixture());
+    expect(solo.executeCommand(edit(solo, 2, 1)).success).toBe(true);
+    const end = gameService.finalizeLiveResult({
+      ...solo.state!,
+      currentPhase: GamePhase.LIVE_RESULT_PHASE,
+      currentSubPhase: SubPhase.RESULT_SETTLEMENT,
+    });
+    expect(end.success).toBe(true);
+    expect(getMemberEffectiveBladeCount(end.gameState, P1, 'target')).toBe(1);
+    expect(getMemberEffectiveHeartIcons(end.gameState, P1, 'target')).toEqual([]);
+  });
+
+  it('holds a bonus through intermediate target and name steps of the same effect', () => {
+    const duo = member('target', P1, {
+      cardCode: 'PL!-pb2-000-R',
+      name: '星空凛&小泉花阳',
+      groupNames: ['μ’s'],
+    });
+    const game = setup('PL!-bp8-024-L', [duo], [member('rin', P2, { name: '星空凛' })]);
+    const started = run(
+      pending(
+        {
+          ...soloFixture(GamePhase.PERFORMANCE_PHASE),
+          cardRegistry: game.cardRegistry,
+          players: game.players,
+        },
+        SUNNY
+      )
+    );
+    const solo = restore(started);
+    expect(solo.executeCommand(edit(solo, 2)).success).toBe(true);
+    const intermediate = solo.executeCommand(
+      createConfirmEffectStepCommand(P1, solo.state!.activeEffect!.id, 'target')
+    );
+    expect(intermediate.gameState.activeEffect?.selectableOptions?.length).toBe(2);
+    expect(getMemberEffectiveBladeCount(intermediate.gameState, P1, 'target')).toBe(1);
+    expect(intermediate.gameState.liveResolution.pendingSolitaireBonuses).toHaveLength(1);
+    const completed = confirm(intermediate.gameState, null, '星空凛');
+    expect(getMemberEffectiveBladeCount(completed, P1, 'target')).toBe(3);
+    expect(completed.liveResolution.pendingSolitaireBonuses).toBeUndefined();
+  });
+
+  it('discards queued bonuses if the member leaves and re-enters before the effect ends', () => {
+    const game = run(pending(soloFixture(GamePhase.PERFORMANCE_PHASE), SUNNY));
+    const solo = restore(game);
+    expect(solo.executeCommand(edit(solo, 2)).success).toBe(true);
+    const reentry = emitGameEvent(
+      solo.state!,
+      createEnterStageEvent('target', ZoneType.HAND, SlotPosition.LEFT, P1, P1)
+    );
+    const ended = confirm(reentry, 'target');
+    expect(ended.liveResolution.pendingSolitaireBonuses).toBeUndefined();
+    expect(getMemberEffectiveBladeCount(ended, P1, 'target')).toBe(1);
   });
 });

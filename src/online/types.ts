@@ -1,3 +1,4 @@
+import type { SolitaireBonusView } from '../shared/types/solitaire-member-bonus.js';
 import type { BattleRulesetId } from '../domain/rules/battle-ruleset.js';
 import type { HextechRulesVersion, HextechId, HextechRarity } from '../domain/hextech/catalog.js';
 import {
@@ -179,6 +180,7 @@ export interface HextechViewState {
 }
 
 export interface MatchViewState {
+  readonly solitaireBonus?: SolitaireBonusView;
   readonly rulesetId: BattleRulesetId;
   readonly hextech?: HextechViewState;
   readonly matchId: string;

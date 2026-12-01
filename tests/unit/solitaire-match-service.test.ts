@@ -1,5 +1,8 @@
+import { registerCard, updatePlayer } from '../../src/domain/entities/game';
+import { placeCardInSlot } from '../../src/domain/entities/zone';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  GameCommandType,
   createMulliganCommand,
   createOpenInspectionCommand,
 } from '../../src/application/game-commands';
@@ -10,8 +13,8 @@ import type {
   LiveCardData,
   MemberCardData,
 } from '../../src/domain/entities/card';
-import { createHeartIcon, createHeartRequirement } from '../../src/domain/entities/card';
-import { GameMode, CardType, HeartColor, GamePhase, ZoneType } from '../../src/shared/types/enums';
+import { createCardInstance, createHeartIcon, createHeartRequirement } from '../../src/domain/entities/card';
+import { GameMode, CardType, HeartColor, GamePhase, ZoneType, SlotPosition, FaceState, OrientationState } from '../../src/shared/types/enums';
 import {
   OnlineMatchService,
   type OnlineMatchState,
@@ -195,6 +198,60 @@ describe('SolitaireMatchService', () => {
     expect(match?.deckSnapshots.SECOND.source).toBe('SOLITAIRE_DEFAULT_DECK');
     expect(result.snapshot.seat).toBe('FIRST');
     expect(result.snapshot.playerViewState.uiHints.gameMode).toBe(GameMode.SOLITAIRE);
+  });
+
+  it('可记录对墙通过普通命令保存成员加成并按 revision 撤销', async () => {
+    const { matchService, service } = createHarness();
+    const user = 'user-1';
+    const { matchId } = await service.createMatch({
+      userId: user,
+      deckId: '11111111-1111-4111-8111-111111111111',
+    });
+    await service.executeCommand(matchId, user, createMulliganCommand('viewer', []));
+    const session = matchService.getMatch(matchId)!.session;
+    const playerId = session.state!.players[0].id;
+    const member = createCardInstance(
+      createTestMemberCard('TEST-SOLO', '成员'),
+      playerId,
+      'stage-member'
+    );
+    const stage = updatePlayer(registerCard(session.state!, member), playerId, (p) => ({
+      ...p,
+      memberSlots: placeCardInSlot(p.memberSlots, SlotPosition.CENTER, member.instanceId, {
+        face: FaceState.FACE_UP,
+        orientation: OrientationState.ACTIVE,
+      }),
+    }));
+    session.restoreRuntimeState({
+      authorityState: stage,
+      currentPublicSeq: session.getCurrentPublicEventSeq(),
+    });
+    const opening = session.getPlayerViewState(playerId)!.match.solitaireBonus!;
+    const target = opening.members[0]!;
+    const result = await service.executeCommand(matchId, user, {
+      type: GameCommandType.SET_SOLITAIRE_MEMBER_BONUS,
+      playerId: 'ignored-player',
+      timestamp: 1,
+      cardId: target.cardId,
+      lifecycleId: target.lifecycleId,
+      windowId: opening.windowId,
+      blade: 2,
+      hearts: [{ color: HeartColor.BLUE, count: 1 }],
+    });
+    expect(result?.success, result?.error).toBe(true);
+    const after = result!.snapshot!;
+    expect(after.playerViewState.match.solitaireBonus?.members[0].applied.blade).toBe(2);
+    expect(after.playerViewState.objects['obj_stage-member']?.frontInfo?.blade).toBe(3);
+    const undone = await service.undoLatest(matchId, user, {
+      expectedRevision: after.seq,
+      undoEntryId: after.playerViewState.match.undo!.entry!.undoEntryId,
+      idempotencyKey: 'undo-solo-bonus',
+    });
+    expect(undone?.success).toBe(true);
+    expect(undone?.snapshot?.playerViewState.match.solitaireBonus?.members[0].applied).toEqual({
+      blade: 0,
+      hearts: [],
+    });
   });
 
   it('运行中接口拒绝系统对手与非参与用户，避免系统 participant 被当作真实用户授权', async () => {

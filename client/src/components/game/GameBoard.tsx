@@ -1,3 +1,4 @@
+import { SolitaireBonusAssistant } from './SolitaireBonusAssistant';
 import { HextechAbilityPanel } from './HextechAbilityPanel';
 import { KotoriRelayHeart } from './kotori-ayumu-effects/KotoriRelayHeart';
 import { IzumiProtection } from './izumi-protection/IzumiProtection';
@@ -5344,6 +5345,16 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
           onDragEnd={handleDragEnd}
           onDragCancel={clearDragInteractionState}
         >
+          {(capabilities.surface === 'SOLITAIRE' || capabilities.surface === 'LOCAL_DEBUG') &&
+            !isReadOnly &&
+            playerViewState.match.solitaireBonus && (
+              <SolitaireBonusAssistant
+                key={playerViewState.match.matchId}
+                state={playerViewState}
+                localDebug={capabilities.surface === 'LOCAL_DEBUG'}
+                view={playerViewState.match.solitaireBonus}
+              />
+            )}
           {createPortal(interactionPanels, interactionContainer)}
           {canShowCardEntrance &&
             createPortal(
