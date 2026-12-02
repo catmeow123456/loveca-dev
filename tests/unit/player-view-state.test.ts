@@ -867,38 +867,36 @@ describe('PlayerViewState projector', () => {
     ]);
   });
 
-  it.each([
-    ['PL!S-bp5-010-N' as const, HeartColor.RED, '费用4「高海千歌」'],
-    ['PL!S-bp5-011-N' as const, HeartColor.BLUE, '费用4「樱内梨子」'],
-  ])(
-    'hides %s opponent-LIVE requirement selection from the source controller until reveal',
-    (sourceCardCode, heartColor) => {
-      let { state, targetLiveId } = createOpponentLiveRequirementVisibilityState({
-        sourceCardCode,
-        heartColor,
-        heartCount: 5,
-      });
-      const targetObjectId = createPublicObjectId(targetLiveId);
+  it('shows the BP5 Chika continuous requirement only to the target owner until reveal', () => {
+    let { state, targetLiveId } = createOpponentLiveRequirementVisibilityState({
+      sourceCardCode: 'PL!S-bp5-010-N',
+      heartColor: HeartColor.RED,
+      heartCount: 5,
+    });
+    const targetId = createPublicObjectId(targetLiveId);
+    const requirementFor = (playerId: string) =>
+      projectPlayerViewState(state, playerId).match.liveResult?.requirementModifiers[targetId];
+    expect(requirementFor(PLAYER1)).toBeUndefined();
+    expect(requirementFor(PLAYER2)).toEqual([{ color: HeartColor.RAINBOW, countDelta: 1 }]);
+    state = revealPlayerLiveZone(state, PLAYER2);
+    expect(requirementFor(PLAYER1)).toEqual([{ color: HeartColor.RAINBOW, countDelta: 1 }]);
+  });
 
-      expect(
-        projectPlayerViewState(state, PLAYER1).match.liveResult?.requirementModifiers[
-          targetObjectId
-        ]
-      ).toBeUndefined();
-      expect(
-        projectPlayerViewState(state, PLAYER2).match.liveResult?.requirementModifiers[
-          targetObjectId
-        ]
-      ).toEqual([{ color: HeartColor.RAINBOW, countDelta: 1 }]);
-
-      state = revealPlayerLiveZone(state, PLAYER2);
-      expect(
-        projectPlayerViewState(state, PLAYER1).match.liveResult?.requirementModifiers[
-          targetObjectId
-        ]
-      ).toEqual([{ color: HeartColor.RAINBOW, countDelta: 1 }]);
+  it('shows neither player an automatic requirement merely from Riko standing on a five-blue-Heart stage', () => {
+    const { state, targetLiveId } = createOpponentLiveRequirementVisibilityState({
+      sourceCardCode: 'PL!S-bp5-011-N',
+      heartColor: HeartColor.BLUE,
+      heartCount: 5,
+    });
+    const targetId = createPublicObjectId(targetLiveId);
+    for (const game of [state, revealPlayerLiveZone(state, PLAYER2)]) {
+      for (const playerId of [PLAYER1, PLAYER2]) {
+        expect(
+          projectPlayerViewState(game, playerId).match.liveResult?.requirementModifiers[targetId]
+        ).toBeUndefined();
+      }
     }
-  );
+  });
 
   it('keeps explicit player Heart bonuses in liveResult without mixing member Hearts', () => {
     let { state } = createProjectedState();

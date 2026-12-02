@@ -127,7 +127,11 @@ export interface AvailableResources {
   readonly successLiveCards?: readonly SuccessLiveCardInfo[];
   /** 自己能量卡组中的当前卡片数。 */
   readonly energyDeckCardCount?: number;
+  /** 自己舞台的 AZALEA 成员当前持有的绿心合计。 */
+  readonly azaleaGreenHeartTotal?: number;
 }
+
+export const S_PB2_013_DIA_BASE_CARD_CODE = 'PL!S-pb2-013';
 
 // ============================================
 // 费用计算器类
@@ -204,6 +208,19 @@ export class CostCalculator {
     resources: AvailableResources
   ): PlayCostModifierApplication[] {
     const modifiers: PlayCostModifierApplication[] = [];
+
+    if (
+      cardCodeMatchesBase(memberData.cardCode, S_PB2_013_DIA_BASE_CARD_CODE) &&
+      isSourceCardInHand(resources) &&
+      (resources.azaleaGreenHeartTotal ?? 0) >= 5
+    ) {
+      modifiers.push({
+        id: 'PL!S-pb2-013:continuous-hand-cost-minus-three-if-azalea-green-five',
+        label: '自己的舞台上『AZALEA』成员合计持有至少5个[緑ハート]，费用减少3',
+        amount: Math.min(memberData.cost, 3),
+        sourceCardId: resources.sourceCardId,
+      });
+    }
 
     if (cardCodeMatchesBase(memberData.cardCode, 'PL!N-bp8-005') && isSourceCardInHand(resources)) {
       const count = resources.energyDeckCardCount ?? 0;

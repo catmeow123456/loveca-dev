@@ -919,7 +919,7 @@ import {
   PL_S_BP5_007_LIVE_SUCCESS_LOOK_TOP_GREEN_HEART_MEMBER_ABILITY_ID,
   PL_S_BP5_008_CONTINUOUS_OPPONENT_REMAINING_HEART_SCORE_ABILITY_ID,
   PL_S_BP5_010_CONTINUOUS_RED_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID,
-  PL_S_BP5_011_CONTINUOUS_BLUE_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID,
+  PL_S_BP5_011_ON_ENTER_BLUE_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID,
   PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
   S_BP2_001_CONTINUOUS_OWN_NO_SUCCESS_OPPONENT_HAS_SUCCESS_GAIN_THREE_BLADE_ABILITY_ID,
   S_BP2_002_ON_LEAVE_STAGE_DISCARD_RECOVER_AQOURS_LIVE_ABILITY_ID,
@@ -7813,22 +7813,20 @@ describe('card effect classification registry', () => {
     expect(sBp5010Continuous?.effectText).toContain('[赤ハート]');
     expect(sBp5010Continuous?.effectText).toContain('[無ハート]');
 
-    const sBp5011Continuous = getCardAbilityDefinitions('PL!S-bp5-011-N').find(
-      (ability) =>
-        ability.abilityId ===
-        PL_S_BP5_011_CONTINUOUS_BLUE_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID
-    );
-    expect(sBp5011Continuous).toMatchObject({
-      abilityId:
-        PL_S_BP5_011_CONTINUOUS_BLUE_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID,
-      baseCardCodes: ['PL!S-bp5-011'],
-      category: CardAbilityCategory.CONTINUOUS,
-      sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
-      queued: false,
-      implemented: true,
-    });
-    expect(sBp5011Continuous?.effectText).toContain('[青ハート]');
-    expect(sBp5011Continuous?.effectText).toContain('[無ハート]');
+    expect(getCardAbilityDefinitions('PL!S-bp5-011-N')).toEqual([
+      expect.objectContaining({
+        abilityId:
+          PL_S_BP5_011_ON_ENTER_BLUE_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID,
+        baseCardCodes: ['PL!S-bp5-011'],
+        category: CardAbilityCategory.ON_ENTER,
+        sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+        triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+        queued: true,
+        implemented: true,
+        effectText:
+          '【登场】存在于自己的舞台的成员持有的HEART中[青ハート]合计大于等于5个的场合，对方的LIVE开始时，使1张存在于对方LIVE卡区的LIVE卡成功所需的必要HEART增加[無ハート]。',
+      }),
+    ]);
 
     const sBp5013LiveStart = getCardAbilityDefinitions('PL!S-bp5-013-N').find(
       (ability) =>

@@ -4,6 +4,7 @@ import { collectHextechLiveModifiers } from '../hextech/modifiers.js';
 import { getHextechBladeHearts } from '../hextech/bonuses.js';
 import {
   BladeHeartEffect,
+  FaceState,
   GamePhase,
   HeartColor,
   OrientationState,
@@ -111,6 +112,9 @@ export type ContinuousLiveModifierVisibility =
 
 const PUBLIC_CONTINUOUS_LIVE_MODIFIER_VISIBILITY = { kind: 'PUBLIC' } as const;
 const HS_PR_044_KOSUZU_BASE_CARD_CODE = 'PL!HS-PR-044';
+const S_PB2_011_RIKO_BASE_CARD_CODE = 'PL!S-pb2-011';
+const S_PB2_011_CONTINUOUS_CENTER_GUILTY_KISS_WAITING_AQOURS_BLADE_ABILITY_ID =
+  'PL!S-pb2-011:continuous-center-guilty-kiss-waiting-aqours-blade';
 const S_PB2_021_KANAN_BASE_CARD_CODE = 'PL!S-pb2-021';
 const S_PB2_021_CONTINUOUS_AZALEA_GREEN_TEN_GAIN_BLADE_ABILITY_ID =
   'PL!S-pb2-021:continuous-azalea-green-ten-gain-blade';
@@ -292,8 +296,6 @@ const SP_BP7_021_CONTINUOUS_MORE_ENERGY_GAIN_PURPLE_HEART_ABILITY_ID =
   'PL!SP-bp7-021:continuous-more-energy-gain-purple-heart';
 const PL_S_BP5_010_CONTINUOUS_RED_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID =
   'PL!S-bp5-010:continuous-red-heart-five-opponent-live-requirement-plus-one';
-const PL_S_BP5_011_CONTINUOUS_BLUE_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID =
-  'PL!S-bp5-011:continuous-blue-heart-five-opponent-live-requirement-plus-one';
 const SP_BP2_010_CONTINUOUS_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID =
   'PL!SP-bp2-010:continuous-opponent-live-requirement-plus-one';
 const SP_BP1_004_CONTINUOUS_CENTER_GAIN_FIVE_BLADE_ABILITY_ID =
@@ -1901,12 +1903,6 @@ const CONTINUOUS_LIVE_MODIFIER_DEFINITIONS: readonly ContinuousLiveModifierDefin
       abilityId:
         PL_S_BP5_010_CONTINUOUS_RED_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID,
     },
-    {
-      baseCardCode: 'PL!S-bp5-011',
-      heartColor: HeartColor.BLUE,
-      abilityId:
-        PL_S_BP5_011_CONTINUOUS_BLUE_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID,
-    },
   ]),
   {
     visibility: PUBLIC_CONTINUOUS_LIVE_MODIFIER_VISIBILITY,
@@ -2190,7 +2186,11 @@ function getRequirementModifiers(
 
 export function collectLiveModifiers(game: GameState): readonly LiveModifierState[] {
   const modifiers = [...game.liveResolution.liveModifiers, ...collectContinuousLiveModifiers(game)];
-  return [...modifiers, ...collectAzaleaGreenHeartBladeModifiers(game, modifiers)];
+  modifiers.push(...collectAzaleaGreenHeartBladeModifiers(game, modifiers));
+  // Riko depends on other members' final BLADE, including Kanan's green-Heart bonus.
+  // Only the center can receive this bonus, so neither side contributor can depend on it.
+  modifiers.push(...collectRikoWaitingAqoursBladeModifiers(game, modifiers));
+  return modifiers;
 }
 
 /** Read-only registry projection used by governance tests and architecture audits. */
@@ -2202,7 +2202,11 @@ export function getContinuousLiveModifierVisibilityDeclarations(): readonly {
     ...CONTINUOUS_LIVE_MODIFIER_DEFINITIONS,
     ...LIVE_CARD_ZONE_CONTINUOUS_LIVE_MODIFIER_DEFINITIONS,
     {
-      baseCardCodes: [HS_PR_044_KOSUZU_BASE_CARD_CODE, S_PB2_021_KANAN_BASE_CARD_CODE],
+      baseCardCodes: [
+        HS_PR_044_KOSUZU_BASE_CARD_CODE,
+        S_PB2_021_KANAN_BASE_CARD_CODE,
+        S_PB2_011_RIKO_BASE_CARD_CODE,
+      ],
       visibility: PUBLIC_CONTINUOUS_LIVE_MODIFIER_VISIBILITY,
     },
   ].map(({ baseCardCodes, visibility }) => ({
@@ -2741,7 +2745,12 @@ function createStageHeartOpponentLiveRequirementContinuousDefinitions(
     baseCardCodes: [definition.baseCardCode],
     collect: ({ game, playerId, sourceCardId }) =>
       isSourceMainStageMember(game, playerId, sourceCardId) &&
-      countEffectiveStageHeartColor(game, playerId, definition.heartColor) >= 5
+      countEffectiveStageHeartColor(
+        game,
+        playerId,
+        definition.heartColor,
+        game.liveResolution.liveModifiers
+      ) >= 5
         ? collectSingleOpponentLiveRequirementPlusOneModifier(
             game,
             playerId,
@@ -2867,17 +2876,17 @@ function countEffectiveMemberHearts(
   );
 }
 
-function countEffectiveStageHeartColor(
+export function countEffectiveStageHeartColor(
   game: GameState,
   playerId: string,
-  heartColor: HeartColor
+  heartColor: HeartColor,
+  liveModifiers: readonly LiveModifierState[]
 ): number {
   const player = game.players.find((candidate) => candidate.id === playerId);
   if (!player) {
     return 0;
   }
 
-  const liveModifiers = game.liveResolution.liveModifiers;
   return getAllMemberCardIds(player.memberSlots).reduce(
     (total, memberCardId) =>
       total +
@@ -4493,6 +4502,56 @@ function collectAzaleaGreenHeartBladeModifiers(
       });
       return modifier ? [modifier] : [];
     });
+  });
+}
+
+function collectRikoWaitingAqoursBladeModifiers(
+  game: GameState,
+  liveModifiers: readonly LiveModifierState[]
+): readonly BladeModifierState[] {
+  return game.players.flatMap((player) => {
+    const sourceCardId = player.memberSlots.slots[SlotPosition.CENTER];
+    const source = sourceCardId ? getCardById(game, sourceCardId) : null;
+    if (
+      !sourceCardId ||
+      !source ||
+      !isMemberCardData(source.data) ||
+      !cardCodeMatchesBase(source.data.cardCode, S_PB2_011_RIKO_BASE_CARD_CODE) ||
+      isCardAbilitySuppressedByDarkHextech(game, sourceCardId)
+    ) {
+      return [];
+    }
+    const allGuiltyKiss = player.liveZone.cardIds.every((cardId) => {
+      // Only face-up cards have a public unit to check.
+      if (player.liveZone.cardStates.get(cardId)?.face !== FaceState.FACE_UP) return false;
+      const card = getCardById(game, cardId);
+      return card !== null && cardBelongsToUnit(card.data, 'Guilty Kiss');
+    });
+    if (!allGuiltyKiss) {
+      return [];
+    }
+
+    let countDelta = 0;
+    for (const slot of [SlotPosition.LEFT, SlotPosition.RIGHT]) {
+      const cardId = player.memberSlots.slots[slot];
+      if (
+        !cardId ||
+        player.memberSlots.cardStates.get(cardId)?.orientation !== OrientationState.WAITING
+      ) {
+        continue;
+      }
+      const card = getCardById(game, cardId);
+      if (card && isMemberCardData(card.data) && cardBelongsToGroup(card.data, 'Aqours')) {
+        countDelta += getMemberEffectiveBladeCount(game, player.id, cardId, liveModifiers);
+      }
+    }
+    const modifier = createBladeLiveModifierForSourceMember(game, {
+      playerId: player.id,
+      sourceCardId,
+      abilityId: S_PB2_011_CONTINUOUS_CENTER_GUILTY_KISS_WAITING_AQOURS_BLADE_ABILITY_ID,
+      countDelta,
+    });
+    return modifier ? [modifier] : [];
   });
 }
 

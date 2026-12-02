@@ -963,8 +963,8 @@ export const PL_S_BP5_008_CONTINUOUS_OPPONENT_REMAINING_HEART_SCORE_ABILITY_ID =
   'PL!S-bp5-008:continuous-opponent-remaining-heart-score';
 export const PL_S_BP5_010_CONTINUOUS_RED_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID =
   'PL!S-bp5-010:continuous-red-heart-five-opponent-live-requirement-plus-one';
-export const PL_S_BP5_011_CONTINUOUS_BLUE_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID =
-  'PL!S-bp5-011:continuous-blue-heart-five-opponent-live-requirement-plus-one';
+export const PL_S_BP5_011_ON_ENTER_BLUE_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID =
+  'PL!S-bp5-011:on-enter-blue-heart-five-opponent-live-requirement-plus-one';
 export const PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID =
   'PL!S-bp5-013:live-start-green-requirement-four-gain-green-heart';
 export const PL_S_BP5_001_ON_ENTER_RELAY_FROM_NO_ABILITY_DRAW_ABILITY_ID =
@@ -2309,6 +2309,14 @@ export const S_PB2_007_LIVE_SUCCESS_PLAY_CHEER_MEMBER_ABILITY_ID =
   'PL!S-pb2-007:live-success-play-cheer-member';
 export const S_PB2_016_ON_ENTER_AZALEA_GREEN_PLACE_ENERGY_ABILITY_ID =
   'PL!S-pb2-016:on-enter-azalea-green-place-energy';
+export const S_PB2_011_CONTINUOUS_CENTER_GUILTY_KISS_WAITING_AQOURS_BLADE_ABILITY_ID =
+  'PL!S-pb2-011:continuous-center-guilty-kiss-waiting-aqours-blade';
+export const S_PB2_011_ON_ENTER_WAIT_LOWER_BLADE_OPPONENT_ABILITY_ID =
+  'PL!S-pb2-011:on-enter-wait-lower-blade-opponent';
+export const S_PB2_013_CONTINUOUS_HAND_COST_MINUS_THREE_IF_AZALEA_GREEN_FIVE_ABILITY_ID =
+  'PL!S-pb2-013:continuous-hand-cost-minus-three-if-azalea-green-five';
+export const S_PB2_013_ON_ENTER_AZALEA_GREEN_TEN_RECOVER_LIVE_ABILITY_ID =
+  'PL!S-pb2-013:on-enter-azalea-green-ten-recover-live';
 export const HS_PR_044_CONTINUOUS_HIGH_COST_STAGE_ORIGINAL_BLADE_THREE_ABILITY_ID =
   'PL!HS-PR-044:continuous-high-cost-stage-original-blade-three';
 export const S_PB2_021_CONTINUOUS_AZALEA_GREEN_TEN_GAIN_BLADE_ABILITY_ID =
@@ -2319,6 +2327,16 @@ export const S_PB2_014_ON_ENTER_OTHER_CYARON_BOTH_PLACE_WAITING_ENERGY_ABILITY_I
   'PL!S-pb2-014:on-enter-other-cyaron-both-place-waiting-energy';
 export const S_PB2_019_ON_ENTER_OPPONENT_DRAW_TWO_GAIN_RED_HEARTS_ABILITY_ID =
   'PL!S-pb2-019:on-enter-opponent-draw-two-gain-red-hearts';
+export const S_PB2_008_ON_ENTER_BEHIND_GAIN_RED_HEARTS_ABILITY_ID =
+  'PL!S-pb2-008:on-enter-behind-gain-red-hearts';
+export const S_PB2_010_ON_ENTER_OPPONENT_DRAW_ONE_ABILITY_ID =
+  'PL!S-pb2-010:on-enter-opponent-draw-one';
+export const S_PB2_010_LIVE_SUCCESS_OTHER_CYARON_DRAW_DISCARD_ABILITY_ID =
+  'PL!S-pb2-010:live-success-other-cyaron-draw-discard';
+export const S_PB2_018_ON_ENTER_BOTH_RECOVER_LIVES_ABILITY_ID =
+  'PL!S-pb2-018:on-enter-both-recover-lives';
+export const S_PB2_030_ACTIVATED_PAY_ENERGY_GAIN_GREEN_HEARTS_ABILITY_ID =
+  'PL!S-pb2-030:activated-pay-energy-gain-green-hearts';
 export const S_PB2_032_ON_ENTER_DISCARD_LOOK_TOP_AQOURS_MEMBER_ABILITY_ID =
   'PL!S-pb2-032:on-enter-discard-look-top-aqours-member';
 export const S_PB2_036_LIVE_SUCCESS_DRAW_ONE_PLACE_HAND_BOTTOM_ABILITY_ID =
@@ -2331,5 +2349,9 @@ export const S_PB2_038_LIVE_SUCCESS_AQOURS_CHEER_DRAW_AND_SCORE_ABILITY_ID =
   'PL!S-pb2-038:live-success-aqours-cheer-draw-and-score';
 export const S_PB2_039_LIVE_SUCCESS_SAME_AQOURS_UNIT_DRAW_AND_RECOVER_ABILITY_ID =
   'PL!S-pb2-039:live-success-same-aqours-unit-draw-and-recover';
+export const S_PB2_041_LIVE_START_BOTTOM_AZALEA_MEMBER_REDUCE_GREEN_REQUIREMENT_ABILITY_ID =
+  'PL!S-pb2-041:live-start-bottom-azalea-member-reduce-green-requirement';
+export const S_PB2_042_LIVE_START_WAIT_TWO_GUILTY_KISS_GAIN_SCORE_DELEGATE_ON_ENTER_ABILITY_ID =
+  'PL!S-pb2-042:live-start-wait-two-guilty-kiss-gain-score-delegate-on-enter';
 export const PL_PR_027_ON_ENTER_RECOVER_CARD_IF_SUCCESS_SCORE_ELEVEN_ABILITY_ID =
   'PL!-PR-027:on-enter-recover-card-if-success-score-eleven';

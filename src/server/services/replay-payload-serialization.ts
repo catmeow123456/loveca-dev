@@ -177,6 +177,8 @@ function normalizePersistedAuthorityGameState(
     );
   }
 
+  validateScheduledOpponentLiveStartEffects(state);
+
   const liveResolution = state.liveResolution as unknown;
   if (state.hextech !== undefined) {
     try {
@@ -213,6 +215,42 @@ function normalizePersistedAuthorityGameState(
       liveModifiers,
     },
   };
+}
+
+function validateScheduledOpponentLiveStartEffects(state: LegacyAuthorityGameStatePayload): void {
+  const scheduled: unknown = state.scheduledOpponentLiveStartEffects;
+  if (scheduled === undefined) return;
+  const ids = new Set<unknown>();
+  const isValid =
+    Array.isArray(scheduled) &&
+    scheduled.every((effect: unknown) => {
+      if (
+        !isRecord(effect) ||
+        typeof effect.id !== 'string' ||
+        effect.id.length === 0 ||
+        ids.has(effect.id) ||
+        typeof effect.abilityId !== 'string' ||
+        effect.abilityId.length === 0 ||
+        typeof effect.sourceCardId !== 'string' ||
+        effect.sourceCardId.length === 0 ||
+        typeof effect.sourceLifecycleId !== 'string' ||
+        effect.sourceLifecycleId.length === 0 ||
+        !state.players.some((player) => player.id === effect.controllerId) ||
+        typeof effect.afterEventSequence !== 'number' ||
+        !Number.isSafeInteger(effect.afterEventSequence) ||
+        effect.afterEventSequence < 0 ||
+        effect.afterEventSequence > state.eventSequence
+      )
+        return false;
+      ids.add(effect.id);
+      return true;
+    });
+  if (!isValid) {
+    throw new ReplayPayloadSerializationError(
+      'AUTHORITY_GAME_STATE 延迟LIVE开始能力无效',
+      'CORRUPTED'
+    );
+  }
 }
 
 function normalizePersistedLiveModifier(
