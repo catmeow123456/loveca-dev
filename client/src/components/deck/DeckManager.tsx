@@ -9,6 +9,8 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Plus,
+  Layers,
+  ChevronRight,
   Upload,
   Download,
   Save,
@@ -36,8 +38,9 @@ import { useGameStore } from '@/store/gameStore';
 import { CardType } from '@game/shared/types/enums';
 import { apiClient, isApiConfigured, type DeckRecord } from '@/lib/apiClient';
 import { CardEditor } from '@/components/deck-editor';
-import { DeckStatsRow, getDeckPointTextClass, PageHeader } from '@/components/common';
-import { PRESET_DECKS, type PresetDeck } from './preset-decks';
+import { DeckStatsRow, DialogShell, PageHeader } from '@/components/common';
+import { GROUP_STARTERS, MIXED_STARTERS, PRESET_DECKS, type PresetDeck } from './preset-decks';
+import { StarterDeckCatalog } from './StarterDeckCatalog';
 import { DeckStatusHint } from './DeckStatusHint';
 import {
   CardDataRegistry,
@@ -46,7 +49,6 @@ import {
   type CardEntry,
   type DeckConfig,
 } from '@game/domain/card-data/deck-loader';
-import { calculateDeckConfigStats } from '@game/domain/rules/deck-construction';
 import * as yaml from 'yaml';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import {
@@ -62,7 +64,7 @@ import { createNewDeckConfig } from '@game/domain/card-data/deck-defaults';
 import { useDeckPointTableRules } from '@/hooks/useDeckPointTable';
 import { buildDeckDisplayItems, type DeckDisplayItem } from '@/lib/deckDisplay';
 
-type ViewMode = 'list' | 'edit';
+type ViewMode = 'list' | 'edit' | 'starters';
 type DecklogSource = 'jp' | 'en';
 
 const DECKLOG_SOURCE_LABELS: Record<DecklogSource, string> = {
@@ -96,6 +98,8 @@ function inferDecklogSource(input: string): DecklogSource | null {
 interface DeckManagerProps {
   onBack: () => void;
   backLabel?: string;
+  initialPresetId?: string | null;
+  onReturnToList?: () => void;
   initialOpenDeckId?: string | null;
 }
 
@@ -106,15 +110,32 @@ function formatYamlStructureError(issues: { path: PropertyKey[]; message: string
     .join('；');
 }
 
+function createPresetDraft(preset: PresetDeck): DeckConfig {
+  return structuredClone({
+    player_name: preset.name,
+    main_deck: preset.deck.main_deck,
+    energy_deck: preset.deck.energy_deck,
+  });
+}
+
 export function DeckManager({
   onBack,
   backLabel = '返回大厅',
+  initialPresetId,
+  onReturnToList,
   initialOpenDeckId = null,
 }: DeckManagerProps) {
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
-  const [editingDeck, setEditingDeck] = useState<DeckConfig | null>(null);
+  const [initialPreset] = useState(() =>
+    initialPresetId
+      ? [...GROUP_STARTERS, ...MIXED_STARTERS].find((preset) => preset.id === initialPresetId)
+      : undefined
+  );
+  const [viewMode, setViewMode] = useState<ViewMode>(initialPreset ? 'edit' : 'list');
+  const [editingDeck, setEditingDeck] = useState<DeckConfig | null>(() =>
+    initialPreset ? createPresetDraft(initialPreset) : null
+  );
   const [editingDeckId, setEditingDeckId] = useState<string | null>(null);
-  const [deckName, setDeckName] = useState('');
+  const [deckName, setDeckName] = useState(initialPreset?.name ?? '');
   const [deckDescription, setDeckDescription] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -130,7 +151,9 @@ export function DeckManager({
   const [deckSearchQuery, setDeckSearchQuery] = useState('');
 
   // 初始快照用于 dirty 检测
-  const [initialSnapshot, setInitialSnapshot] = useState('');
+  const [initialSnapshot, setInitialSnapshot] = useState(() =>
+    editingDeck ? JSON.stringify(editingDeck) : ''
+  );
   const initialOpenHandled = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
   const isDirty = editingDeck
@@ -206,13 +229,12 @@ export function DeckManager({
   }, [ensureCloudDecks, offlineMode]);
 
   useEffect(() => {
-    if (!showDecklogDialog && !showImportSheet && !showYamlDialog) return;
+    if (!showDecklogDialog && !showYamlDialog) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (showDecklogDialog && !decklogLoading) setShowDecklogDialog(false);
-      if (showImportSheet) setShowImportSheet(false);
       if (showYamlDialog) setShowYamlDialog(false);
     };
     window.addEventListener('keydown', closeOnEscape);
@@ -220,7 +242,7 @@ export function DeckManager({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', closeOnEscape);
     };
-  }, [decklogLoading, showDecklogDialog, showImportSheet, showYamlDialog]);
+  }, [decklogLoading, showDecklogDialog, showYamlDialog]);
 
   useEffect(() => {
     return () => {
@@ -490,9 +512,7 @@ export function DeckManager({
       // saveToCloud already confirms a newly created deck with a refresh. Existing
       // deck edits use the direct API client and need an explicit confirmation read.
       if (!offlineMode && editingDeckId) await refreshCloudDecks();
-      setViewMode('list');
-      setEditingDeck(null);
-      setEditingDeckId(null);
+      returnToDeckList();
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : '保存失败');
     } finally {
@@ -500,7 +520,8 @@ export function DeckManager({
     }
   };
 
-  const handleCancelEdit = () => {
+  const returnToDeckList = () => {
+    onReturnToList?.();
     setViewMode('list');
     setEditingDeck(null);
     setEditingDeckId(null);
@@ -508,11 +529,11 @@ export function DeckManager({
   };
 
   const handleUsePreset = (preset: PresetDeck) => {
-    const deck = structuredClone(preset.deck);
+    const deck = createPresetDraft(preset);
     setEditingDeck(deck);
     setEditingDeckId(null);
-    setDeckName(preset.name);
-    setDeckDescription(preset.description);
+    setDeckName(deck.player_name);
+    setDeckDescription('');
     setSaveError(null);
     setInitialSnapshot(JSON.stringify(deck));
     setViewMode('edit');
@@ -692,11 +713,21 @@ export function DeckManager({
     URL.revokeObjectURL(url);
   };
 
+  if (viewMode === 'starters') {
+    return (
+      <StarterDeckCatalog
+        backLabel="返回卡组管理"
+        onBack={() => setViewMode('list')}
+        chooseForEditing
+        onUseDeck={handleUsePreset}
+      />
+    );
+  }
   return (
     <div className="app-shell app-viewport-shell flex flex-col">
       <PageHeader
         title={viewMode === 'list' ? '卡组管理' : editingDeckId ? '编辑卡组' : '创建卡组'}
-        onBack={viewMode === 'edit' ? handleCancelEdit : onBack}
+        onBack={viewMode === 'edit' ? returnToDeckList : onBack}
         backLabel={viewMode === 'edit' ? '取消编辑' : backLabel}
         right={
           <>
@@ -720,97 +751,54 @@ export function DeckManager({
         {viewMode === 'list' ? (
           <main key="list" className="relative z-10 flex-1 overflow-y-auto p-3 sm:p-6">
             <div className="product-workbench product-workbench--popover mx-auto max-w-6xl">
-              <div className="product-workbench-toolbar">
-                <label className="relative order-2 w-full sm:order-1 sm:max-w-sm">
-                  <Search
-                    size={15}
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
-                    aria-hidden="true"
-                  />
-                  <span className="sr-only">搜索卡组</span>
-                  <input
-                    type="search"
-                    value={deckSearchQuery}
-                    onChange={(event) => setDeckSearchQuery(event.target.value)}
-                    placeholder="搜索卡组名称或备注"
-                    className="input-field h-10 w-full pl-9 pr-3 text-sm"
-                  />
-                </label>
-                {isMobile ? (
-                  <div className="order-1 grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2 sm:order-2 sm:w-auto">
-                    <button
-                      onClick={handleCreateNew}
-                      className="button-primary inline-flex min-h-11 items-center justify-center gap-1.5 px-5 py-2 text-sm font-bold"
-                    >
-                      <Plus size={15} />
-                      创建卡组
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowImportSheet(true)}
-                      className="button-secondary inline-flex min-h-11 items-center justify-center gap-1.5 px-4 py-2 text-sm font-semibold"
-                      aria-haspopup="dialog"
-                    >
-                      <Upload size={15} />
-                      导入
-                    </button>
-                  </div>
-                ) : (
-                  <div className="order-2 flex flex-wrap items-center justify-end gap-2">
-                    <button
-                      onClick={() => {
-                        if (cloudFeaturesUnavailable) {
-                          setSaveError('离线模式下无法使用 DeckLog 导入');
-                          return;
-                        }
-                        setShowDecklogDialog(true);
-                        setDecklogSource('jp');
-                        setDecklogError(null);
-                        setDecklogWarnings([]);
-                      }}
-                      className={`button-secondary inline-flex min-h-11 items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium ${
-                        cloudFeaturesUnavailable ? 'opacity-60' : ''
-                      }`}
-                      title={
-                        cloudFeaturesUnavailable ? '离线模式下无法使用 DeckLog 导入' : undefined
-                      }
-                    >
-                      <Globe size={14} />从 DeckLog 导入
-                    </button>
-                    <button
-                      type="button"
-                      onClick={openYamlDialog}
-                      className="button-secondary inline-flex min-h-11 items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium"
-                    >
-                      <Copy size={14} />
-                      从小能苗导入
-                    </button>
-                    <button
-                      onClick={handleCreateNew}
-                      className="button-primary inline-flex min-h-11 items-center justify-center gap-1.5 px-5 py-2 text-sm font-bold"
-                    >
-                      <Plus size={14} />
-                      创建新卡组
-                    </button>
-                  </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--border-subtle)] px-3 py-2 sm:px-5 sm:py-3">
+                <div className="flex w-full items-center gap-1 sm:w-auto sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('starters')}
+                    className={`${showEmptyDeckState ? 'button-primary' : 'button-ghost'} inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-2.5 text-sm font-semibold sm:px-3`}
+                  >
+                    <Layers size={15} aria-hidden="true" />
+                    添加推荐卡组
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCreateNew}
+                    className={`${showEmptyDeckState ? 'button-ghost' : 'button-primary'} inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-2.5 text-sm font-semibold sm:px-3`}
+                  >
+                    <Plus size={15} aria-hidden="true" />
+                    新建卡组
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowImportSheet(true)}
+                    aria-haspopup="dialog"
+                    className="button-ghost ml-auto inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap px-2 text-sm sm:ml-0 sm:px-3"
+                  >
+                    <Upload size={15} aria-hidden="true" />
+                    导入
+                  </button>
+                </div>
+                {!showEmptyDeckState && (
+                  <label className="relative w-full sm:ml-auto sm:max-w-sm sm:flex-[1_1_13rem]">
+                    <Search
+                      size={15}
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+                      aria-hidden="true"
+                    />
+                    <span className="sr-only">搜索卡组</span>
+                    <input
+                      type="search"
+                      value={deckSearchQuery}
+                      onChange={(event) => setDeckSearchQuery(event.target.value)}
+                      placeholder="搜索卡组名称或备注"
+                      className="input-field h-10 w-full pl-9 pr-3 text-sm"
+                    />
+                  </label>
                 )}
               </div>
 
               <div className="p-3 sm:p-5">
-                {offlineMode && (
-                  <div className="mb-5 flex items-start gap-3 rounded-xl border border-[color:color-mix(in_srgb,var(--semantic-warning)_28%,transparent)] bg-[color:color-mix(in_srgb,var(--semantic-warning)_8%,transparent)] p-3.5">
-                    <WifiOff size={17} className="mt-0.5 shrink-0 text-[var(--semantic-warning)]" />
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[var(--text-primary)]">
-                        本地卡组
-                      </div>
-                      <p className="mt-0.5 text-xs leading-5 text-[var(--text-secondary)]">
-                        创建和修改会自动保存在当前浏览器。清除浏览器数据前，可导出 YAML 作为备份。
-                      </p>
-                    </div>
-                  </div>
-                )}
-
                 {isRefreshingDecks && (
                   <div
                     role="status"
@@ -857,77 +845,33 @@ export function DeckManager({
                   </div>
                 )}
 
-                {/* Empty State with Presets */}
                 {showEmptyDeckState && (
-                  <div className="py-8">
-                    <div className="text-center mb-6">
-                      <div className="mb-1 text-base text-[var(--text-secondary)]">还没有卡组</div>
-                      <div className="text-sm text-[var(--text-muted)]">
-                        选择一副示例卡组创建副本，或从空白开始
-                      </div>
-                    </div>
-
-                    <div className="mb-3 text-xs font-semibold text-[var(--text-muted)]">
+                  <section>
+                    <p className="py-4 text-center text-sm text-[var(--text-secondary)]">
+                      还没有卡组
+                    </p>
+                    <h2 className="mb-2 text-sm font-semibold text-[var(--text-secondary)]">
                       示例卡组
-                    </div>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 mb-8">
-                      {PRESET_DECKS.map((preset) => {
-                        const { memberCount, liveCount, energyCount, pointTotal } =
-                          calculateDeckConfigStats(preset.deck, pointTable);
-                        return (
+                    </h2>
+                    <ul className="grid gap-x-6 sm:grid-cols-2">
+                      {PRESET_DECKS.map((preset) => (
+                        <li key={preset.id} className="border-t border-[var(--border-subtle)]">
                           <button
                             type="button"
-                            key={preset.id}
                             onClick={() => handleUsePreset(preset)}
-                            className="group w-full rounded-xl border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--bg-surface)_84%,transparent)] p-4 text-left transition-colors duration-150 hover:border-[var(--border-default)] hover:bg-[var(--bg-overlay)]"
+                            className="flex min-h-11 w-full items-center justify-between gap-3 rounded px-1.5 text-left text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
                           >
-                            <div className="flex items-start justify-between mb-3">
-                              <div>
-                                <h3 className="mb-0.5 text-base font-semibold text-[var(--text-primary)]">
-                                  {preset.name}
-                                </h3>
-                                <p className="text-xs text-[var(--text-secondary)]">
-                                  {preset.description}
-                                </p>
-                              </div>
-                              <span className="chip-badge ml-3 flex-shrink-0 px-2 py-0.5 text-xs">
-                                {preset.tag}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
-                                <span>成员 {memberCount}/48</span>
-                                <span>Live {liveCount}/12</span>
-                                <span>能量 {energyCount}/12</span>
-                                <span
-                                  className={getDeckPointTextClass(
-                                    pointTotal,
-                                    pointTable.pointLimit
-                                  )}
-                                >
-                                  点数 {pointTotal}/{pointTable.pointLimit}pt
-                                </span>
-                              </div>
-                              <span className="text-xs text-[var(--accent-primary)] transition-colors">
-                                从此卡组创建 →
-                              </span>
-                            </div>
+                            {preset.name}
+                            <ChevronRight
+                              size={15}
+                              aria-hidden="true"
+                              className="shrink-0 text-[var(--text-muted)]"
+                            />
                           </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="text-center">
-                      <button
-                        type="button"
-                        onClick={handleCreateNew}
-                        className="button-primary px-6 py-2.5 text-sm font-bold"
-                      >
-                        <Plus size={14} className="inline mr-1.5 -mt-0.5" />
-                        从空白创建
-                      </button>
-                    </div>
-                  </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 )}
 
                 {managedDecks.length > 0 && visibleDecks.length === 0 ? (
@@ -1387,91 +1331,45 @@ export function DeckManager({
         )}
       </>
 
-      {showImportSheet &&
-        createPortal(
-          <div
-            className="modal-backdrop z-50 flex items-end justify-center p-0"
-            onClick={() => setShowImportSheet(false)}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="deck-import-sheet-title"
-              className="modal-surface safe-bottom w-full rounded-b-none rounded-t-[24px] border-b-0"
-              onClick={(event) => event.stopPropagation()}
+      {showImportSheet && (
+        <DialogShell
+          isOpen
+          title="导入卡组"
+          size="compact"
+          onClose={() => setShowImportSheet(false)}
+        >
+          <div className="divide-y divide-[var(--border-subtle)]">
+            <button
+              type="button"
+              onClick={openYamlDialog}
+              className="button-ghost flex min-h-12 w-full items-center gap-3 px-2 text-left text-sm"
             >
-              <div className="flex justify-center pt-3">
-                <div className="h-1.5 w-12 rounded-full bg-[var(--border-default)]" />
-              </div>
-
-              <div className="px-5 pb-3 pt-4">
-                <h2
-                  id="deck-import-sheet-title"
-                  className="text-lg font-bold text-[var(--text-primary)]"
-                >
-                  导入卡组
-                </h2>
-                <p className="mt-1 text-sm text-[var(--text-secondary)]">选择卡组来源</p>
-              </div>
-
-              <div className="space-y-2 px-4 pb-3">
-                <button
-                  type="button"
-                  onClick={openYamlDialog}
-                  className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-4 py-3 text-left transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-elevated)]"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color:color-mix(in_srgb,var(--semantic-info)_14%,transparent)] text-[var(--semantic-info)]">
-                    <Copy size={19} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-[var(--text-primary)]">
-                      从小能苗导入
-                    </span>
-                    <span className="mt-0.5 block text-xs text-[var(--text-secondary)]">
-                      粘贴复制的卡组文本
-                    </span>
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={cloudFeaturesUnavailable}
-                  onClick={() => {
-                    setShowImportSheet(false);
-                    setDecklogSource('jp');
-                    setDecklogError(null);
-                    setDecklogWarnings([]);
-                    setShowDecklogDialog(true);
-                  }}
-                  className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-4 py-3 text-left transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-elevated)] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color:color-mix(in_srgb,var(--accent-primary)_14%,transparent)] text-[var(--accent-primary)]">
-                    <Globe size={19} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-[var(--text-primary)]">
-                      从 DeckLog 导入
-                    </span>
-                    <span className="mt-0.5 block text-xs text-[var(--text-secondary)]">
-                      {cloudFeaturesUnavailable ? '离线模式下不可用' : '输入日版或国际版卡组链接'}
-                    </span>
-                  </span>
-                </button>
-              </div>
-
-              <div className="border-t border-[var(--border-subtle)] px-4 py-3">
-                <button
-                  type="button"
-                  onClick={() => setShowImportSheet(false)}
-                  className="button-ghost inline-flex min-h-11 w-full items-center justify-center px-4 py-2 text-sm font-semibold"
-                >
-                  取消
-                </button>
-              </div>
-            </div>
-          </div>,
-          getPresentationPortalRoot()
-        )}
+              <Copy size={16} aria-hidden="true" />
+              从小能苗导入
+              <ChevronRight size={15} aria-hidden="true" className="ml-auto" />
+            </button>
+            <button
+              type="button"
+              disabled={cloudFeaturesUnavailable}
+              onClick={() => {
+                setShowImportSheet(false);
+                setDecklogSource('jp');
+                setDecklogError(null);
+                setDecklogWarnings([]);
+                setShowDecklogDialog(true);
+              }}
+              className="button-ghost flex min-h-12 w-full items-center gap-3 px-2 text-left text-sm disabled:opacity-60"
+            >
+              <Globe size={16} aria-hidden="true" />从 DeckLog 导入
+              {cloudFeaturesUnavailable ? (
+                <span className="ml-auto text-xs">离线不可用</span>
+              ) : (
+                <ChevronRight size={15} aria-hidden="true" className="ml-auto" />
+              )}
+            </button>
+          </div>
+        </DialogShell>
+      )}
 
       {showYamlDialog &&
         createPortal(

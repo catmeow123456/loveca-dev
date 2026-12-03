@@ -1,0 +1,64 @@
+# https://llofficial-cardgame.com/products/sd01/
+player_name: 虹咲预组
+main_deck:
+  members:
+    - card_code: PL!N-sd1-001-SD
+      count: 2
+    - card_code: PL!N-sd1-002-SD
+      count: 2
+    - card_code: PL!N-sd1-003-SD
+      count: 2
+    - card_code: PL!N-sd1-004-SD
+      count: 2
+    - card_code: PL!N-sd1-005-SD
+      count: 2
+    - card_code: PL!N-sd1-006-SD
+      count: 2
+    - card_code: PL!N-sd1-007-SD
+      count: 2
+    - card_code: PL!N-sd1-008-SD
+      count: 2
+    - card_code: PL!N-sd1-009-SD
+      count: 2
+    - card_code: PL!N-sd1-010-SD
+      count: 2
+    - card_code: PL!N-sd1-011-SD
+      count: 2
+    - card_code: PL!N-sd1-012-SD
+      count: 2
+    - card_code: PL!N-sd1-013-SD
+      count: 2
+    - card_code: PL!N-sd1-014-SD
+      count: 2
+    - card_code: PL!N-sd1-015-SD
+      count: 2
+    - card_code: PL!N-sd1-016-SD
+      count: 2
+    - card_code: PL!N-sd1-017-SD
+      count: 2
+    - card_code: PL!N-sd1-018-SD
+      count: 2
+    - card_code: PL!N-sd1-019-SD
+      count: 2
+    - card_code: PL!N-sd1-020-SD
+      count: 2
+    - card_code: PL!N-sd1-021-SD
+      count: 2
+    - card_code: PL!N-sd1-022-SD
+      count: 2
+    - card_code: PL!N-sd1-023-SD
+      count: 2
+    - card_code: PL!N-sd1-024-SD
+      count: 2
+  lives:
+    - card_code: PL!N-sd1-025-SD
+      count: 4
+    - card_code: PL!N-sd1-026-SD
+      count: 4
+    - card_code: PL!N-sd1-027-SD
+      count: 2
+    - card_code: PL!N-sd1-028-SD
+      count: 2
+energy_deck:
+  - card_code: LL-E-003-SD
+    count: 12

@@ -1,0 +1,45 @@
+player_name: A-RISE × μ’s
+main_deck:
+  members:
+    - card_code: PL!-sd1-001-SD
+      count: 2
+    - card_code: PL!-sd1-002-SD
+      count: 4
+    - card_code: PL!-sd1-003-SD
+      count: 2
+    - card_code: PL!-sd1-004-SD
+      count: 2
+    - card_code: PL!-sd1-005-SD
+      count: 4
+    - card_code: PL!-sd1-008-SD
+      count: 2
+    - card_code: PL!-sd1-010-SD
+      count: 4
+    - card_code: PL!-sd1-011-SD
+      count: 2
+    - card_code: PL!-sd1-012-SD
+      count: 2
+    - card_code: PL!-sd1-013-SD
+      count: 4
+    - card_code: PL!-sd1-017-SD
+      count: 2
+    - card_code: PL!-sd1-018-SD
+      count: 2
+    - card_code: PL!-bp5-014-N
+      count: 4
+    - card_code: PL!-bp5-111-R
+      count: 4
+    - card_code: PL!-bp5-222-R
+      count: 4
+    - card_code: PL!-bp5-333-R
+      count: 4
+  lives:
+    - card_code: PL!-sd1-019-SD
+      count: 4
+    - card_code: PL!-sd1-020-SD
+      count: 4
+    - card_code: PL!-bp5-024-L
+      count: 4
+energy_deck:
+  - card_code: LL-E-001-SD
+    count: 12

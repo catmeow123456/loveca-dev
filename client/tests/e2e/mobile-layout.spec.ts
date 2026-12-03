@@ -878,15 +878,9 @@ async function waitForStableApp(page: Page) {
 }
 
 async function openDecklogDialog(page: Page) {
-  if ((page.viewportSize()?.width ?? 0) < 768) {
-    await page.getByRole('button', { name: '导入', exact: true }).click();
-    const importSheet = page.getByRole('dialog', { name: '导入卡组' });
-    await expect(importSheet).toBeVisible();
-    await importSheet.getByRole('button', { name: /从 DeckLog 导入/ }).click();
-  } else {
-    await page.getByRole('button', { name: /从 DeckLog 导入/ }).click();
-  }
-
+  await page.getByRole('button', { name: '导入', exact: true }).click();
+  const importSheet = page.getByRole('dialog', { name: '导入卡组' });
+  await importSheet.getByRole('button', { name: '从 DeckLog 导入' }).click();
   return page.getByRole('dialog', { name: '从 DeckLog 导入' });
 }
 
@@ -1154,7 +1148,6 @@ test.describe('focused browser regressions', () => {
     await page.getByRole('button', { name: '管理卡组', exact: true }).click();
     await page.getByRole('button', { name: '进入离线模式' }).click();
 
-    await expect(page.getByText('本地卡组', { exact: true })).toBeVisible();
     await expect(page.getByText('示例卡组', { exact: true })).toBeVisible();
     await expect(page.getByText('Liella! 加分星', { exact: true })).toBeVisible();
 
@@ -1645,11 +1638,7 @@ test.describe('focused browser regressions', () => {
     await page.getByRole('button', { name: '导入', exact: true }).click();
     const importSheet = page.getByRole('dialog', { name: '导入卡组' });
     await expect(importSheet).toBeVisible();
-    await expectElementWithinVisualViewport(
-      page,
-      '[aria-labelledby="deck-import-sheet-title"]',
-      'deck import sheet'
-    );
+    await expectElementWithinVisualViewport(page, '[role="dialog"]', 'deck import sheet');
 
     await importSheet.getByRole('button', { name: /从 DeckLog 导入/ }).click();
     await expect(page.getByRole('heading', { name: '从 DeckLog 导入' })).toBeVisible();
@@ -1662,15 +1651,11 @@ test.describe('focused browser regressions', () => {
     await page.goto('/?page=deck-manager');
     await expect(page.getByText('卡组管理')).toBeVisible();
 
-    if ((page.viewportSize()?.width ?? 0) < 768) {
-      await page.getByRole('button', { name: '导入', exact: true }).click();
-      await page
-        .getByRole('dialog', { name: '导入卡组' })
-        .getByRole('button', { name: /从小能苗导入/ })
-        .click();
-    } else {
-      await page.getByRole('button', { name: '从小能苗导入' }).click();
-    }
+    await page.getByRole('button', { name: '导入', exact: true }).click();
+    await page
+      .getByRole('dialog', { name: '导入卡组' })
+      .getByRole('button', { name: '从小能苗导入' })
+      .click();
 
     const dialog = page.getByRole('dialog', { name: '从小能苗导入卡组' });
     const input = dialog.getByLabel('卡组文本');

@@ -782,6 +782,10 @@
   object-fit: cover;
   background: var(--bg-overlay);
 }
+.home-deck-card-grid[data-card-type='live'] img {
+  aspect-ratio: 88 / 63;
+  object-fit: contain;
+}
 .home-deck-card-grid figcaption {
   display: flex;
   justify-content: space-between;

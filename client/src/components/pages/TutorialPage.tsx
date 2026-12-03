@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Clock3, RotateCcw, School, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Layers, Clock3, RotateCcw, School, TriangleAlert } from 'lucide-react';
 import { TUTORIAL_CHECKPOINT_IDS, type TutorialCheckpointId } from '@game/online';
 import { PageHeader } from '@/components/common';
 import { BattleViewportShell } from '@/components/game/BattleViewportShell';
@@ -23,6 +23,7 @@ import { useGameStore } from '@/store/gameStore';
 import { useTutorialStore } from '@/store/tutorialStore';
 
 export interface TutorialPageProps {
+  readonly onBrowseDecks: () => void;
   readonly onExit: () => void;
 }
 
@@ -54,7 +55,7 @@ function getTutorialLoadingPortrait(checkpointId: TutorialCheckpointId | null): 
   }
 }
 
-export function TutorialPage({ onExit }: TutorialPageProps) {
+export function TutorialPage({ onExit, onBrowseDecks }: TutorialPageProps) {
   const runtime = useTutorialStore((state) => state.runtime);
   const loadState = useTutorialStore((state) => state.loadState);
   const error = useTutorialStore((state) => state.error);
@@ -212,6 +213,7 @@ export function TutorialPage({ onExit }: TutorialPageProps) {
   if (!runtime && !requestedCheckpointId && loadState !== 'ERROR') {
     return (
       <TutorialChapterSelection
+        onBrowseDecks={onBrowseDecks}
         checkpoints={BASIC_LIVE_TUTORIAL_CHECKPOINTS}
         completed={hasCompletedCurrentVersion}
         onSelect={handleStartCheckpoint}
@@ -246,6 +248,11 @@ export function TutorialPage({ onExit }: TutorialPageProps) {
   if (completed) {
     return (
       <TutorialCompletionState
+        onBrowseDecks={() => {
+          void stop();
+          disconnectRemoteSession();
+          onBrowseDecks();
+        }}
         restarting={restarting}
         onRestart={handleRestart}
         onChooseChapter={handleChooseChapter}
@@ -300,11 +307,13 @@ function TutorialCompletionState({
   restarting,
   onRestart,
   onChooseChapter,
+  onBrowseDecks,
   onExit,
 }: {
   restarting: boolean;
   onRestart: () => void;
   onChooseChapter: () => void;
+  onBrowseDecks: () => void;
   onExit: () => void;
 }) {
   return (
@@ -336,9 +345,12 @@ function TutorialCompletionState({
           </div>
 
           <div className="mt-6 flex flex-wrap justify-center gap-2 sm:justify-start">
+            <button type="button" className="button-primary min-h-10 px-4" onClick={onBrowseDecks}>
+              选一副入门卡组
+            </button>
             <button
               type="button"
-              className="button-primary min-h-10 px-4"
+              className="button-secondary min-h-10 px-4"
               onClick={onChooseChapter}
             >
               选择其他章节
@@ -365,11 +377,13 @@ function TutorialChapterSelection({
   checkpoints,
   completed,
   onSelect,
+  onBrowseDecks,
   onExit,
 }: {
   checkpoints: readonly BasicLiveTutorialCheckpointOption[];
   completed: boolean;
   onSelect: (checkpointId: TutorialCheckpointId) => void;
+  onBrowseDecks: () => void;
   onExit: () => void;
 }) {
   return (
@@ -444,6 +458,15 @@ function TutorialChapterSelection({
             ))}
           </ol>
         </div>
+        <button
+          type="button"
+          onClick={onBrowseDecks}
+          className="button-secondary mt-5 flex min-h-12 w-full items-center gap-3 px-4 text-left sm:w-auto"
+        >
+          <Layers size={18} aria-hidden="true" />
+          选一副入门卡组
+          <ArrowRight size={16} aria-hidden="true" className="ml-auto" />
+        </button>
       </main>
     </div>
   );

@@ -53,7 +53,7 @@ async function prepareDecks(page: Page, theme: 'light' | 'dark' = 'light') {
   );
   await page.goto('/?page=deck-manager');
   await expect(page.getByRole('heading', { name: '标准卡组', exact: true })).toBeVisible();
-  await expect(page.getByText('12/9pt', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^点数\s*12\/9pt$/)).toBeVisible();
   return writes;
 }
 

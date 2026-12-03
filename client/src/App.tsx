@@ -100,6 +100,11 @@ const GameBoard = lazy(() => import('@/components/game/GameBoard'));
 const HextechPool = lazy(() =>
   import('@/components/hextech/HextechPool').then((module) => ({ default: module.HextechPool }))
 );
+const StarterDeckCatalog = lazy(() =>
+  import('@/components/deck/StarterDeckCatalog').then((module) => ({
+    default: module.StarterDeckCatalog,
+  }))
+);
 const TutorialPage = lazy(() =>
   import('@/components/pages/TutorialPage').then((module) => ({ default: module.TutorialPage }))
 );
@@ -237,6 +242,7 @@ type AppPage =
   | 'home'
   | 'hextech-pool'
   | 'tutorial'
+  | 'tutorial-decks'
   | 'account'
   | 'deck-manager'
   | 'game-setup'
@@ -330,7 +336,10 @@ function getInitialAuthRequest(): InitialAuthRequest {
     return { page: 'reset-password', token };
   }
 
-  if (path === '/login') {
+  if (
+    path === '/login' ||
+    (getInitialPage() === 'deck-manager' && window.history.state?.starterDeckId)
+  ) {
     return { page: 'login', token: null };
   }
 
@@ -353,6 +362,7 @@ function readCardImageDetailCode(pathname: string): string | null {
 
 function getInitialPage(): AppPage {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (path === '/tutorial/decks') return 'tutorial-decks';
   if (path === '/tutorial') return 'tutorial';
   if (path === '/online/spectate') return 'battle-lobby';
   if (path === '/admin/card-images' || path.startsWith('/admin/card-images/')) {
@@ -446,6 +456,9 @@ function AppContent() {
     if (nextPage !== 'match-records') setHomeHistoryMatchId(null);
     const previousPage = currentPageRef.current;
     if (previousPage !== nextPage) {
+      if (previousPage === 'deck-manager' && window.history.state?.fromStarterCatalog) {
+        window.history.replaceState(null, '', nextPage === 'home' ? '/' : `/?page=${nextPage}`);
+      }
       startAppNavigation(previousPage, nextPage);
       currentPageRef.current = nextPage;
     }
@@ -475,13 +488,13 @@ function AppContent() {
     new URLSearchParams(window.location.search).get('maintenanceAdmin') === '1' &&
     currentPage === 'announcement-admin';
   const [deckManagerReturnPage, setDeckManagerReturnPage] = useState<
-    'home' | 'game-setup' | 'battle-lobby'
-  >('home');
+    'home' | 'game-setup' | 'battle-lobby' | 'tutorial-decks'
+  >(() => (window.history.state?.fromStarterCatalog ? 'tutorial-decks' : 'home'));
   const [deckManagerOpenDeckId, setDeckManagerOpenDeckId] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get('openDeckId')
   );
   const openDeckManager = useCallback(
-    (returnPage: 'home' | 'game-setup' | 'battle-lobby' = 'home', deckId: string | null = null) => {
+    (returnPage: typeof deckManagerReturnPage = 'home', deckId: string | null = null) => {
       setDeckManagerReturnPage(returnPage);
       setDeckManagerOpenDeckId(deckId);
       setCurrentPage('deck-manager');
@@ -516,14 +529,21 @@ function AppContent() {
       const transition = resolveTutorialHistoryTransition(currentPageRef.current, nextPage);
       if (
         !transition &&
+        currentPageRef.current !== 'tutorial-decks' &&
+        nextPage !== 'tutorial-decks' &&
         !ADMIN_HISTORY_PAGE_SET.has(currentPageRef.current) &&
         !ADMIN_HISTORY_PAGE_SET.has(nextPage)
       )
         return;
       if (transition === 'EXIT') {
         void useTutorialStore.getState().stop();
-        useGameStore.getState().disconnectRemoteSession();
+        if (useGameStore.getState().remoteSession?.source === 'TUTORIAL')
+          useGameStore.getState().disconnectRemoteSession();
         setAuthPage('landing');
+      }
+      if (nextPage === 'deck-manager' && window.history.state?.fromStarterCatalog) {
+        setDeckManagerReturnPage('tutorial-decks');
+        if (window.history.state.starterDeckId) setAuthPage('login');
       }
       setCurrentPage(nextPage);
     };
@@ -1145,12 +1165,13 @@ function AppContent() {
   // 公开首页与认证表单不依赖完整卡池；卡牌数据在后台加载，避免用整页启动屏
   // 阻断访客入口。共享卡组、观战和已登录工作区仍等待卡池准备完成。
   const currentPageRequiresCardData = pageRequiresRuntimeCardData(effectivePage);
-  if (
-    currentPageRequiresCardData &&
-    !cardDataInitialized &&
-    !error &&
-    (isAuthenticated || shareId || spectatorToken || spectatorLobbyRequested)
-  ) {
+  const showCardLoadStatus =
+    isAuthenticated ||
+    shareId ||
+    spectatorToken ||
+    spectatorLobbyRequested ||
+    effectivePage === 'tutorial-decks';
+  if (currentPageRequiresCardData && !cardDataInitialized && !error && showCardLoadStatus) {
     return (
       <div className="app-shell h-screen flex items-center justify-center px-4">
         <div className="text-center">
@@ -1163,11 +1184,7 @@ function AppContent() {
 
   // 已进入账户/离线会话后仍保持原有启动失败边界；公开首页可以在卡牌 API
   // 暂时不可用时继续展示，并把状态降级到相关操作附近。
-  if (
-    error &&
-    (isAuthenticated || shareId || spectatorToken || spectatorLobbyRequested) &&
-    currentPageRequiresCardData
-  ) {
+  if (error && showCardLoadStatus && currentPageRequiresCardData) {
     return (
       <StartupErrorPage
         error={error}
@@ -1250,8 +1267,39 @@ function AppContent() {
     return (
       <>
         <AppSurfaceTiming surface="tutorial" dataSource="tutorial-session" />
-        <TutorialPage onExit={exitTutorial} />
+        <TutorialPage
+          onExit={exitTutorial}
+          onBrowseDecks={() => {
+            window.history.pushState({ fromTutorial: true }, '', '/tutorial/decks');
+            setCurrentPage('tutorial-decks');
+          }}
+        />
       </>
+    );
+  }
+
+  if (effectivePage === 'tutorial-decks') {
+    return (
+      <StarterDeckCatalog
+        backLabel="返回新手教程"
+        onBack={() => {
+          if (window.history.state?.fromTutorial) {
+            window.history.back();
+            return;
+          }
+          window.history.replaceState(null, '', '/tutorial');
+          setCurrentPage('tutorial');
+        }}
+        onUseDeck={(preset) => {
+          window.history.pushState(
+            { fromStarterCatalog: true, starterDeckId: preset.id },
+            '',
+            '/?page=deck-manager'
+          );
+          openDeckManager('tutorial-decks');
+          if (!isAuthenticated) setAuthPage('login');
+        }}
+      />
     );
   }
 
@@ -1269,6 +1317,7 @@ function AppContent() {
             ? '登录后继续准备对墙打或双人调试的卡组。'
             : '登录账号，进入你的 Loveca 大厅。';
     const returnToLanding = () => {
+      if (window.history.state?.fromStarterCatalog) window.history.replaceState(null, '', '/');
       setCurrentPage('home');
       setAuthPage('landing');
     };
@@ -1689,10 +1738,31 @@ function AppContent() {
     return withProductFrame(
       <DeckManager
         onBack={() => {
+          if (
+            deckManagerReturnPage === 'tutorial-decks' &&
+            window.history.state?.fromStarterCatalog
+          ) {
+            window.history.back();
+            return;
+          }
           setCurrentPage(deckManagerReturnPage);
           setDeckManagerReturnPage('home');
         }}
-        backLabel={deckManagerReturnPage === 'game-setup' ? '返回对局准备' : '返回大厅'}
+        initialPresetId={
+          deckManagerReturnPage === 'tutorial-decks' ? window.history.state?.starterDeckId : null
+        }
+        onReturnToList={() => {
+          if (window.history.state?.starterDeckId) {
+            window.history.replaceState({ fromStarterCatalog: true }, '');
+          }
+        }}
+        backLabel={
+          deckManagerReturnPage === 'tutorial-decks'
+            ? '返回入门卡组'
+            : deckManagerReturnPage === 'game-setup'
+              ? '返回对局准备'
+              : '返回大厅'
+        }
         initialOpenDeckId={deckManagerOpenDeckId}
       />,
       'decks'
