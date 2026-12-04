@@ -200,6 +200,14 @@ const MatchmakingBgmAdminPage = lazy(() =>
     default: module.MatchmakingBgmAdminPage,
   }))
 );
+const AnnualRecapPage = lazy(() =>
+  import('@/components/pages/AnnualRecapPage').then((m) => ({ default: m.AnnualRecapPage }))
+);
+const AnnualRecapAdminPage = lazy(() =>
+  import('@/components/admin/AnnualRecapAdminPage').then((m) => ({
+    default: m.AnnualRecapAdminPage,
+  }))
+);
 const AdminCenterPage = lazy(() =>
   import('@/components/admin/AdminCenterPage').then((module) => ({
     default: module.AdminCenterPage,
@@ -270,6 +278,8 @@ type AppPage =
   | 'matchmaking-bgm-admin'
   | 'theme-table-admin'
   | 'users-admin'
+  | 'annual-recap'
+  | 'annual-recap-admin'
   | 'platform-operations-admin';
 
 const CARD_DATA_INDEPENDENT_PAGES = new Set<AppPage>([
@@ -290,6 +300,8 @@ const CARD_DATA_INDEPENDENT_PAGES = new Set<AppPage>([
   'match-emotes-admin',
   'matchmaking-bgm-admin',
   'users-admin',
+  'annual-recap',
+  'annual-recap-admin',
   'platform-operations-admin',
 ]);
 
@@ -406,6 +418,8 @@ function getInitialPage(): AppPage {
     page === 'matchmaking-bgm-admin' ||
     page === 'theme-table-admin' ||
     page === 'users-admin' ||
+    page === 'annual-recap' ||
+    page === 'annual-recap-admin' ||
     page === 'platform-operations-admin' ||
     page === 'platform-config'
   ) {
@@ -1779,11 +1793,27 @@ function AppContent() {
     );
   }
 
+  if (effectivePage === 'annual-recap' && profile && !offlineMode)
+    return withProductFrame(
+      <AnnualRecapPage key={profile.id} onBack={() => setCurrentPage('home')} />,
+      null,
+      true
+    );
+  if (
+    effectivePage === 'annual-recap-admin' &&
+    profile &&
+    hasPermission(profile.role, 'platform.manage')
+  )
+    return withProductFrame(
+      <AnnualRecapAdminPage onBack={() => setCurrentPage('admin-center')} />,
+      null
+    );
   if (effectivePage === 'admin-center' && profile && hasAnyManagementPermission(profile.role)) {
     return withProductFrame(
       <AdminCenterPage
         role={profile.role}
         onBack={() => navigateAdminPage('home')}
+        onOpenAnnualRecap={() => setCurrentPage('annual-recap-admin')}
         onOpenAnnouncements={() => setCurrentPage('announcement-admin')}
         onOpenCards={() => navigateAdminPage('card-admin')}
         onOpenAssets={() =>
@@ -2075,6 +2105,7 @@ function AppContent() {
           setCurrentPage('match-records');
         }}
         onNavigateToOnlineDebug={() => setCurrentPage('online-debug')}
+        onNavigateToAnnualRecap={() => setCurrentPage('annual-recap')}
         onNavigateToAdminCenter={() => navigateAdminPage('admin-center')}
         onNavigateToAiBattle={() => setCurrentPage('ai-battle-admin')}
         onNavigateToTutorial={openTutorial}

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>2026 打牌日历 · Loveca</title>
+    <link rel="stylesheet" href="recap.css" />
+    <script src="reader.js" defer></script>
+    <script src="recap.js" defer></script>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="mast">
+        <div class="brand" aria-label="Loveca 年度回顾">
+          <img src="../../../../assets/icon.jpg" width="32" height="32" alt="" /> Loveca
+          <span>年度回顾</span>
+        </div>
+        <div class="mast-actions">
+          <button
+            type="button"
+            id="recap-sound"
+            aria-label="回顾声音"
+            aria-pressed="false"
+            title="开启声音"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 9h4l5-4v14l-5-4H3z" />
+              <path class="sound-waves" d="M15 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" />
+              <path class="sound-cross" d="m16 9 5 6m0-6-5 6" />
+            </svg>
+          </button>
+          <nav aria-label="回顾篇目">
+            <button id="personal" aria-pressed="true">个人篇</button
+            ><button id="community" aria-pressed="false">全站篇</button>
+          </nav>
+        </div>
+      </header>
+      <main id="main"></main>
+      <footer class="foot">
+        <span>示例数据 · 统计至 2026.11.30 · 北京时间</span>
+        <button
+          type="button"
+          id="switch-player"
+          aria-haspopup="dialog"
+          aria-controls="demo-players"
+        >
+          切换试玩玩家
+        </button>
+      </footer>
+      <dialog id="card-dialog" aria-labelledby="card-title">
+        <form method="dialog">
+          <button class="card-close" aria-label="关闭卡牌详情" autofocus>×</button>
+        </form>
+        <div class="detail-layout">
+          <div class="detail-art"></div>
+          <div class="detail-copy">
+            <p class="card-kind"></p>
+            <h2 id="card-title"></h2>
+            <p class="card-code"></p>
+            <dl class="detail-facts"></dl>
+            <p class="card-ability"></p>
+          </div>
+        </div>
+      </dialog>
+      <dialog id="demo-players" aria-labelledby="demo-title" aria-describedby="demo-hint">
+        <div class="demo-heading">
+          <h2 id="demo-title">切换试玩玩家</h2>
+          <form method="dialog"><button aria-label="关闭">×</button></form>
+        </div>
+        <p id="demo-hint">选一种玩家经历，从封面体验这份回顾。</p>
+        <div class="player-choices">
+          <button type="button" data-profile="regular">常打排位</button>
+          <button type="button" data-profile="practice">只练对墙打</button>
+          <button type="button" data-profile="social">常玩房间和娱乐</button>
+          <button type="button" data-profile="debug">只玩本机双人调试</button>
+          <button type="button" data-profile="rookie">初试排位</button>
+          <button type="button" data-profile="legacy">旧排位缺牌表</button>
+          <button type="button" data-profile="tied">两个团并列</button>
+          <button type="button" data-profile="library">只保存了卡组</button>
+          <button type="button" data-profile="empty">没有年度记录</button>
+        </div>
+      </dialog>
+    </div>
+  </body>
+</html>

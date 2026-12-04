@@ -1,0 +1,3550 @@
+// Shared album reader. Only the offline design preview supplies sample profiles.
+window.openAnnualAlbum = function openAnnualAlbum(input) {
+  const {
+    profiles,
+    builds,
+    deckSlots,
+    personalPrints,
+    groups,
+    rankedLineups,
+    activity,
+    annualArchetypes,
+    cardUsage,
+    cardPartners,
+    recapCards,
+    art,
+    coverBlossom,
+    cardBackArt,
+    personalCardSheet,
+    soundTracks,
+    sticker,
+    reportEnd,
+    name,
+  } = input;
+  const year = reportEnd.slice(0, 4);
+  const demo = !!input.demo;
+  const prefix = demo ? '示例数据 · ' : '';
+  const defaultFan = [art.ayumu, art.kanon, art.honoka];
+  const seasonTones = { S1: 'amber', S2: 'violet', S3: 'jade' };
+  document.documentElement.style.setProperty('--cover-blossom', `url("${coverBlossom}")`);
+  const modeFamilies = {
+    对墙打: '对墙打',
+    双人调试: '双人调试',
+    房间约战: '联机对局',
+    公共桌匹配: '联机对局',
+    娱乐模式: '联机对局',
+    排位: '联机对局',
+  };
+  const months = Array.from({ length: Number(reportEnd.slice(5, 7)) }).map((_, i) => ({
+    sample: rankedLineups.reduce((sum, deck) => sum + deck.byMonth[i], 0),
+    appearances: groups.map((group) =>
+      rankedLineups.reduce(
+        (sum, deck) => sum + (deck.groups.includes(group) ? deck.byMonth[i] : 0),
+        0
+      )
+    ),
+  }));
+  const main = document.querySelector('#main');
+  const demoPlayers = document.querySelector('#demo-players');
+  const switchPlayer = document.querySelector('#switch-player');
+  const preview = new URLSearchParams(location.search);
+  let profile = Object.hasOwn(profiles, preview.get('player')) ? preview.get('player') : 'regular',
+    pageIndex = 0,
+    community =
+      input.platformOnly ||
+      ['#year', '#card-partners', '#deck-ranking', '#card-ranking'].includes(location.hash);
+  let selected = new Set(),
+    showName = true;
+  let showScores = true,
+    showRanks = true;
+  let ticketFormat = 'long';
+  const endingLabels = {
+    farewell: '下次开局见',
+    first: '首局纪念票',
+    postmark: year === '2026' ? '首年邮戳' : '年度邮戳',
+  };
+  let endingStyle = 'farewell';
+  let selectedChapters = new Set();
+  const privacyKey = 'loveca.annual-recap.hide-opponent-names';
+  let hideOpponentNames = false;
+  try {
+    hideOpponentNames = localStorage.getItem(privacyKey) === 'true';
+  } catch {
+    // The offline preview can still change the setting for this visit.
+  }
+
+  function frequencies(keys) {
+    const counts = new Map();
+    for (const key of keys) counts.set(key, (counts.get(key) || 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'));
+  }
+  function leaders(rows) {
+    return rows.filter((row) => row[1] === rows[0]?.[1]).map((row) => row[0]);
+  }
+  function dateText(date) {
+    const [, m, d] = date.split('-');
+    return Number(m) + ' 月 ' + Number(d) + ' 日';
+  }
+  function datePeriod(start, end) {
+    const first = dateText(start).replaceAll(' ', '');
+    if (start === end) return first;
+    const last =
+      start.slice(0, 7) === end.slice(0, 7)
+        ? Number(end.slice(8)) + '日'
+        : dateText(end).replaceAll(' ', '');
+    return first + '到' + last;
+  }
+  function weekStart(day) {
+    const d = new Date(day + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+  }
+  function hourCounts(rows) {
+    const counts = Array(24).fill(0);
+    for (const { time } of rows) if (time) counts[Number(time.slice(0, 2))]++;
+    return counts;
+  }
+  function busiestPeriod(byDay) {
+    // The dated starts are already in Beijing calendar order. Compare seven calendar days, including both endpoints.
+    const days = Array.from(byDay, ([date, starts]) => ({
+      date,
+      dayNumber: Date.parse(date) / 86400000,
+      count: starts.length,
+    }));
+    let left = 0,
+      count = 0,
+      best = null;
+    for (const day of days) {
+      count += day.count;
+      while (day.dayNumber - days[left].dayNumber >= 7) count -= days[left++].count;
+      if (!best || count > best.count) best = { start: days[left].date, end: day.date, count };
+    }
+    return best;
+  }
+
+  function mainDeckCopies(slots) {
+    const copies = new Map();
+    for (const { code, count } of slots ?? []) {
+      if (!code || !Number.isInteger(count) || count <= 0) return [];
+      const base = code.split('-').slice(0, 3).join('-');
+      copies.set(base, (copies.get(base) ?? 0) + count);
+    }
+    return [...copies].sort(([a], [b]) => a.localeCompare(b));
+  }
+  const deckLabels = new Map(
+    Object.entries(deckSlots).map(([id, slots]) => [
+      JSON.stringify(mainDeckCopies(slots)),
+      builds[id].label,
+    ])
+  );
+  function personalLineupRanks(rows) {
+    const cards = new Map(),
+      decks = new Map();
+    const memberAppearances = [];
+    for (const row of rows) {
+      const copies = mainDeckCopies(row.mainDeck ?? deckSlots[row.deck]);
+      const key = copies.length
+        ? JSON.stringify(copies)
+        : builds[row.deck]
+          ? JSON.stringify(mainDeckCopies(deckSlots[row.deck]))
+          : null;
+      if (key) {
+        const representative = copies
+          .map(([code]) => personalPrints.get(code))
+          .find((c) => c?.cardType === 'MEMBER');
+        const deck = decks.get(key) ?? {
+          name:
+            deckLabels.get(key) ?? (representative ? representative.name + '构筑' : '未命名构筑'),
+          games: 0,
+        };
+        deck.games++;
+        decks.set(key, deck);
+      }
+      const members = new Set();
+      for (const [code, count] of copies) {
+        const print = personalPrints.get(code);
+        if (!print) continue;
+        if (print.cardType === 'MEMBER') members.add(print.name);
+        const tally = cards.get(code) ?? { ...print, games: 0, copies: 0 };
+        tally.games++;
+        tally.copies += count;
+        cards.set(code, tally);
+      }
+      memberAppearances.push(...members);
+    }
+    return {
+      members: frequencies(memberAppearances),
+      playedDecks: [...decks.values()].sort(
+        (a, b) => b.games - a.games || a.name.localeCompare(b.name, 'zh-CN')
+      ),
+      cards: [...cards.values()].sort(
+        (a, b) => b.games - a.games || b.copies - a.copies || a.code.localeCompare(b.code)
+      ),
+    };
+  }
+  function topThree(rows, unit) {
+    const shown = rows.slice(0, 3);
+    const cutoff = shown.at(-1)?.games;
+    const extra = rows.slice(3).filter((row) => row.games === cutoff).length;
+    return { shown, note: extra ? '另有 ' + extra + ' ' + unit + '同为 ' + cutoff + ' 场' : '' };
+  }
+  function personalUsage(rows, saved) {
+    const snapshots = rows.filter((row) => Object.hasOwn(builds, row.deck));
+    const identified = rows.filter((row) => row.sourceDeckId);
+    const sources = new Map(frequencies(identified.map((row) => row.sourceDeckId)));
+    const deckRanks = saved
+      .filter((deck) => sources.has(deck.id))
+      .map((deck) => ({
+        ...deck,
+        count: sources.get(deck.id),
+      }))
+      .sort(
+        (left, right) =>
+          right.count - left.count ||
+          left.name.localeCompare(right.name, 'zh-CN') ||
+          left.id.localeCompare(right.id)
+      );
+    const buildRanks = frequencies(snapshots.map((row) => row.deck));
+    const sourceBuilds = new Map();
+    for (const row of snapshots) {
+      if (!row.sourceDeckId) continue;
+      if (!sourceBuilds.has(row.sourceDeckId)) sourceBuilds.set(row.sourceDeckId, []);
+      sourceBuilds.get(row.sourceDeckId).push(row.deck);
+    }
+    // Choose a distinct observed face from each frequently played saved deck, then from other played builds.
+    const faces = new Set();
+    for (const deck of deckRanks) {
+      const representative = frequencies(sourceBuilds.get(deck.id) ?? [])
+        .map(([id]) => builds[id].image)
+        .find((image) => image && !faces.has(image));
+      if (representative) faces.add(representative);
+      if (faces.size === 3) break;
+    }
+    const coverArt = [
+      ...new Set([...faces, ...buildRanks.map(([id]) => builds[id].image), ...defaultFan]),
+    ].slice(0, 3);
+    const groups = frequencies(snapshots.flatMap((row) => [...new Set(builds[row.deck].groups)]));
+    return {
+      labeled: rows.filter((row) => row.sourceDeckId || Object.hasOwn(builds, row.deck)).length,
+      deckTotal: identified.length,
+      deckRanks,
+      builds: buildRanks,
+      ...personalLineupRanks(rows),
+      coverArt,
+      groupTotal: snapshots.filter((row) => builds[row.deck].groups.length).length,
+      groups,
+    };
+  }
+  // Input is the viewer's online starts, in Beijing date/time order.
+  function opponentHistory(online, viewerId) {
+    const seen = new Set();
+    const players = new Map();
+    const days = new Map();
+    for (const row of online) {
+      if (row.opponentKind && row.opponentKind !== 'USER') continue;
+      const id = row.opponentUserId;
+      if ((id && id === viewerId) || (row.matchId && seen.has(row.matchId))) continue;
+      if (row.matchId) seen.add(row.matchId);
+      if (!days.has(row.date)) days.set(row.date, []);
+      days.get(row.date).push(row);
+      if (!id) continue;
+      const player = players.get(id) ?? {
+        id,
+        name: '未留昵称的玩家',
+        count: 0,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+      };
+      if (row.opponentDisplayName) player.name = row.opponentDisplayName;
+      player.count++;
+      if (row.mode === '排位' ? row.settled : row.finished) {
+        if (row.winnerSeat == null && ['DRAW', 'INFINITE_LOOP'].includes(row.endReason)) {
+          player.draws++;
+        } else if (
+          ['FIRST', 'SECOND'].includes(row.viewerSeat) &&
+          ['FIRST', 'SECOND'].includes(row.winnerSeat)
+        ) {
+          if (row.viewerSeat === row.winnerSeat) player.wins++;
+          else player.losses++;
+        }
+      }
+      players.set(id, player);
+    }
+    let run = null;
+    let longest = null;
+    for (const [date, starts] of days) {
+      // Only claim a run when every possible order of equally precise starts agrees.
+      const dateOnly = starts.some((row) => !row.time);
+      for (let i = 0; i < starts.length;) {
+        const first = starts[i];
+        let end = i + 1;
+        while (end < starts.length && (dateOnly || starts[end].time === first.time)) end++;
+        const id = first.opponentUserId;
+        if (id && starts.slice(i, end).every((r) => r.opponentUserId === id)) {
+          if (run?.id !== id) run = { id, count: 0, start: date };
+          run.count += end - i;
+          if (run.count >= 3 && (!longest || run.count > longest.count))
+            longest = { ...run, end: date };
+        } else {
+          run = null;
+        }
+        i = end;
+      }
+    }
+    const ranked = [...players.values()].sort(
+      (a, b) =>
+        b.count - a.count || a.name.localeCompare(b.name, 'zh-CN') || a.id.localeCompare(b.id)
+    );
+    return { ranked, streak: longest && { ...longest, name: players.get(longest.id).name } };
+  }
+  function tableMemories(sample, eligible) {
+    const result = [];
+    const inReport = (day) => day >= year + '-01-01' && day <= reportEnd;
+    const wallpaper = (sample.wallpaperPublishDays ?? []).filter(inReport).sort()[0];
+    if (wallpaper)
+      result.push({
+        date: wallpaper,
+        title: '给牌桌换个样子',
+        line: '这一天，你调整了自己的牌桌壁纸。',
+      });
+    const badge = (sample.badges ?? [])
+      .filter((b) => inReport(b.awardedDay))
+      .sort((a, b) => a.awardedDay.localeCompare(b.awardedDay))[0];
+    if (badge)
+      result.push({
+        date: badge.awardedDay,
+        title: badge.season + ' 徽章入册',
+        line: '这枚赛季徽章，成了你牌桌外的收藏。',
+      });
+    const practiceDecks = new Map();
+    const savedNames = new Map(sample.saved.map((d) => [d.id, d.name]));
+    for (const row of eligible) {
+      if (!row.sourceDeckId) continue;
+      if (modeFamilies[row.mode] !== '联机对局') {
+        if (!practiceDecks.has(row.sourceDeckId)) practiceDecks.set(row.sourceDeckId, row.date);
+      } else if (practiceDecks.get(row.sourceDeckId) < row.date) {
+        const name = savedNames.get(row.sourceDeckId);
+        result.push({
+          date: row.date,
+          title: '从练习桌到联机牌桌',
+          line: name
+            ? '练过的「' + name + '」，这一天也陪你打了联机。'
+            : '那副练过的卡组，这一天也陪你打了联机。',
+        });
+        break;
+      }
+    }
+    return result.sort((a, b) => a.date.localeCompare(b.date));
+  }
+  function memoryList() {
+    return (
+      '<ol class="memory-notes">' +
+      stats.memories
+        .map(
+          (m) =>
+            '<li><time datetime="' +
+            m.date +
+            '">' +
+            m.date.slice(5).replace('-', ' / ') +
+            '</time><div><h2>' +
+            htmlText(m.title) +
+            '</h2><p>' +
+            htmlText(m.line) +
+            '</p></div></li>'
+        )
+        .join('') +
+      '</ol>'
+    );
+  }
+  // Starts are already in Beijing calendar order. Equal clock times keep the more recent date.
+  function clockMemory(logs, period) {
+    const morning = period === 'morning';
+    const starts = logs.filter(
+      ({ time }) =>
+        /^\d{2}:[0-5]\d$/.test(time) &&
+        (morning ? time >= '05:00' && time < '08:00' : time < '05:00')
+    );
+    if (!starts.length) return null;
+    const row = starts.reduce((chosen, r) =>
+      (morning ? r.time <= chosen.time : r.time >= chosen.time) ? r : chosen
+    );
+    const practice = modeFamilies[row.mode] !== '联机对局';
+    const when = morning ? '清晨' : '凌晨';
+    const label = (morning ? '清晨' : '深夜') + (practice ? '练牌' : '的牌桌');
+    return {
+      id: period,
+      row,
+      practice,
+      when,
+      label,
+      dayCount: new Set(starts.map((r) => r.date)).size,
+    };
+  }
+  function summarize(sample) {
+    const seenMatches = new Set();
+    const logs = sample.logs
+      .filter((row) => {
+        if (
+          row.date < year + '-01-01' ||
+          row.date > reportEnd ||
+          !Object.hasOwn(modeFamilies, row.mode)
+        )
+          return false;
+        if (row.matchId && seenMatches.has(row.matchId)) return false;
+        if (row.matchId) seenMatches.add(row.matchId);
+        return true;
+      })
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''));
+    const dates = [...new Set(logs.map((row) => row.date))];
+    const byDay = new Map();
+    for (const row of logs) {
+      if (!byDay.has(row.date)) byDay.set(row.date, []);
+      byDay.get(row.date).push(row);
+    }
+    const drills = [...new Set(logs.filter((r) => r.mode === '对墙打').map((r) => r.date))];
+    const online = logs.filter((row) => modeFamilies[row.mode] === '联机对局');
+    const ranked = online.filter((row) => row.mode === '排位');
+    const settled = ranked.filter((row) => row.settled);
+    const eligible = logs.filter((row) => {
+      if (row.mode === '排位') return row.settled;
+      if (modeFamilies[row.mode] === '联机对局') return row.finished;
+      return row.mode === '对墙打' || (row.mode === '双人调试' && row.ownSeat === true);
+    });
+    const usage = {
+      all: personalUsage(eligible, sample.saved),
+      ranked: personalUsage(settled, sample.saved),
+    };
+    const bySeason = new Map();
+    for (const row of settled) {
+      if (!row.season) continue;
+      if (!bySeason.has(row.season)) bySeason.set(row.season, []);
+      bySeason.get(row.season).push(row);
+    }
+    const seasons = [...bySeason].map(([id, rows]) => {
+      rows.sort((a, b) => a.ratedOrder - b.ratedOrder);
+      return {
+        id,
+        cover: sample.seasonCovers?.[id],
+        standing: sample.standings?.[id],
+        highlights: rankedHighlights(rows, sample.matchRanks),
+        rows,
+        decks: frequencies(rows.map((row) => (builds[row.deck] ? row.deck : 'unknown'))),
+      };
+    });
+    const richRanked = settled.length >= 8 && seasons.length > 0;
+    return {
+      logs,
+      dates,
+      drills,
+      online,
+      memories: tableMemories(sample, eligible),
+      opponents: opponentHistory(online, sample.viewerUserId),
+      ranked,
+      usage,
+      seasons,
+      byDay,
+      activityPeak: busiestPeriod(byDay),
+      hourMax: Math.max(0, ...[...byDay.values()].map((rows) => Math.max(...hourCounts(rows)))),
+      families: frequencies(logs.map((row) => modeFamilies[row.mode])),
+      onlineModes: frequencies(online.map((row) => row.mode)),
+      richRanked,
+      annualRankPercent:
+        Number.isInteger(sample.annualRankPercent) &&
+        sample.annualRankPercent > 0 &&
+        sample.annualRankPercent <= 100
+          ? sample.annualRankPercent
+          : null,
+      hasRankDetail: richRanked || seasons.some((s) => s.standing || s.highlights.length),
+      seasonDecks:
+        seasons.filter((season) => season.decks.some(([id]) => id !== 'unknown')).length >= 2,
+      earned: sample.badges ?? [],
+      clockMemories: [clockMemory(logs, 'night'), clockMemory(logs, 'morning')].filter(Boolean),
+      saved: sample.saved.filter((d) => d.createdThisYear !== false),
+    };
+  }
+  let stats = summarize(profiles[profile]);
+  community ||= !stats.logs.length;
+  let seasonIndex = 0;
+  let usageScope =
+    preview.get('scope') === 'ranked' &&
+    (stats.usage.ranked.groups.length || stats.usage.ranked.deckRanks.length)
+      ? 'ranked'
+      : 'all';
+  let usageFromRanked = false;
+  function hasUsage() {
+    const all = stats.usage.all;
+    return Boolean(all.playedDecks.length || all.cards.length || all.deckRanks.length);
+  }
+  function chapters() {
+    if (!stats.logs.length) return [];
+    const pages = ['cover'];
+    if (hasUsage()) pages.push('favorites');
+    pages.push('first', 'practice');
+    if (stats.opponents.ranked[0]?.count > 1) pages.push('opponents');
+    if (stats.ranked.length) pages.push('ranked');
+    if (stats.richRanked && stats.seasonDecks) pages.push('season-decks');
+    if (stats.usage.all.groups.length || stats.usage.all.deckRanks.length) pages.push('reveal');
+    else if (!hasUsage() && !stats.usage.all.labeled && stats.saved.length) pages.push('binder');
+    if (stats.clockMemories.length) pages.push('clock');
+    if (stats.memories.length) pages.push('memories');
+    return [...pages, 'ticket'];
+  }
+  const requestedChapter = preview.get('chapter');
+  let letterSealed = !requestedChapter && !community;
+  const soundButton = document.querySelector('#recap-sound');
+  const recapAudio = new Audio();
+  recapAudio.preload = 'none';
+  const soundKey = 'loveca.annual-recap.sound';
+  let preferSound = true;
+  try {
+    preferSound = localStorage.getItem(soundKey) !== 'off';
+  } catch {
+    // Offline previews can keep the choice in memory.
+  }
+  let soundOn = letterSealed && preferSound;
+  let track = null;
+  let playAttempt = 0;
+  function displaySound() {
+    soundButton.setAttribute('aria-pressed', String(soundOn));
+    soundButton.title = soundOn ? '关闭声音' : '开启声音';
+    const hint = document.querySelector('#letter-sound-hint');
+    if (hint) hint.textContent = soundOn ? '拆信时播放音乐' : '静音拆信';
+  }
+  function pauseSound() {
+    playAttempt++;
+    recapAudio.pause();
+  }
+  function soundFailed() {
+    if (!soundOn) return;
+    if (track === 'cue') return playTrack('theme');
+    soundOn = false;
+    displaySound();
+  }
+  function playTrack(next) {
+    if (!soundOn || document.hidden) return;
+    const attempt = ++playAttempt;
+    if (track !== next || recapAudio.error) {
+      track = next;
+      recapAudio.loop = next === 'theme';
+      recapAudio.volume = next === 'cue' ? 0.5 : 0.18;
+      recapAudio.src = soundTracks[next];
+    }
+    recapAudio.play().catch((error) => {
+      if (playAttempt !== attempt || error.name === 'AbortError') return;
+      soundFailed();
+    });
+  }
+  recapAudio.addEventListener('error', () => {
+    if (recapAudio.error) soundFailed();
+  });
+  recapAudio.addEventListener('ended', () => {
+    if (track === 'cue') playTrack('theme');
+  });
+  soundButton.onclick = () => {
+    soundOn = !soundOn;
+    preferSound = soundOn;
+    try {
+      localStorage.setItem(soundKey, soundOn ? 'on' : 'off');
+    } catch {
+      // The control also works when storage is unavailable.
+    }
+    if (!soundOn) pauseSound();
+    else if (!letterSealed || community) playTrack('theme');
+    displaySound();
+  };
+  function resumeSound() {
+    if (track && soundOn && (!letterSealed || community)) {
+      playTrack(recapAudio.ended ? 'theme' : track);
+    }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseSound();
+    else resumeSound();
+  });
+  window.addEventListener('pagehide', pauseSound);
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) resumeSound();
+  });
+  pageIndex = Math.max(
+    0,
+    chapters().indexOf(['night', 'morning'].includes(requestedChapter) ? 'clock' : requestedChapter)
+  );
+  function leadingMemberNames(members) {
+    const top = leaders(members);
+    return top.length > 2
+      ? top.slice(0, 2).join('、') + ' 等 ' + top.length + ' 人并列'
+      : top.join('、');
+  }
+  function metrics() {
+    const result = [];
+    const all = stats.usage.all;
+    if (all.groupTotal >= 3 && all.groups.length)
+      result.push(['年度团', leaders(all.groups).join(' × ')]);
+    if (all.members.length && all.groupTotal >= 3)
+      result.push(['年度成员', leaders(all.members).slice(0, 2).join('、')]);
+    if (stats.dates.length) result.push(['打牌天数', stats.dates.length + ' 天']);
+    if (stats.online.length) result.push(['联机对局', stats.online.length + ' 场']);
+    if (stats.drills.length) result.push(['对墙打天数', stats.drills.length + ' 天']);
+    const debugCount = stats.families.find(([family]) => family === '双人调试')?.[1];
+    if (debugCount) result.push(['双人调试', debugCount + ' 场']);
+    if (all.deckRanks.length) result.push(['用过的自存卡组', all.deckRanks.length + ' 副']);
+    if (stats.saved.length) result.push(['今年留下的卡组', stats.saved.length + ' 副']);
+    return result;
+  }
+  function resetTicket() {
+    ticketFormat = 'long';
+    endingStyle = 'farewell';
+    selectedChapters = new Set([...chapters(), ...stats.clockMemories.map((m) => m.id)]);
+    if (hasUsage()) selectedChapters.add('reveal');
+    selected = new Set(
+      metrics()
+        .slice(0, 3)
+        .map((m) => m[0])
+    );
+    showName = true;
+    showScores = true;
+    showRanks = true;
+  }
+  resetTicket();
+  function fan() {
+    const [center, left, right] = stats.usage.all.coverArt;
+    return (
+      '<div class="artstage fan" aria-hidden="true">' +
+      [
+        [left, 'l'],
+        [right, 'r'],
+        [center, 'c'],
+      ]
+        .map(
+          ([src, position]) => '<img class="playcard ' + position + '" alt="" src="' + src + '">'
+        )
+        .join('') +
+      '</div>'
+    );
+  }
+  function htmlText(value) {
+    return String(value).replace(
+      /[&<>"']/g,
+      (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]
+    );
+  }
+  function dateTicket(row) {
+    return `<div class="ticket-paper"><header>排位入场券<span>${year}</span></header>
+    <div class="dateprint">${row.date.slice(5).replace('-', ' / ')}</div>
+    <div class="stub"><strong>${htmlText(row.season || '排位赛')}</strong><i class="barcode" aria-hidden="true"></i></div></div>`;
+  }
+  function defaultActivityDay(month) {
+    const candidates = stats.dates.filter((day) =>
+      month
+        ? day.startsWith(month)
+        : day >= stats.activityPeak.start && day <= stats.activityPeak.end
+    );
+    return (
+      candidates.reduce(
+        (best, day) =>
+          !best || stats.byDay.get(day).length > stats.byDay.get(best).length ? day : best,
+        null
+      ) ?? (month ? month + '-01' : null)
+    );
+  }
+  let activityDay = defaultActivityDay();
+
+  function activityCounts(rows) {
+    const online = rows.filter((r) => modeFamilies[r.mode] === '联机对局').length;
+    return { practice: rows.length - online, online, total: rows.length };
+  }
+  function activityBreakdown(counts) {
+    return '练牌 ' + counts.practice + ' 场，联机 ' + counts.online + ' 场';
+  }
+  function activityStack(counts, max) {
+    return (
+      '<span class="activity-stack" style="height:' +
+      (max ? (100 * counts.total) / max : 0) +
+      '%"><i class="practice-part" style="flex-grow:' +
+      counts.practice +
+      '"></i><i class="online-part" style="flex-grow:' +
+      counts.online +
+      '"></i></span>'
+    );
+  }
+  function monthSummary(day) {
+    const month = day.slice(0, 7);
+    return (
+      Number(month.slice(5)) +
+      ' 月共 ' +
+      stats.logs.filter((r) => r.date.startsWith(month)).length +
+      ' 场'
+    );
+  }
+  function activityTrend() {
+    const months = Array.from(
+      { length: 12 },
+      (_, i) => reportEnd.slice(0, 5) + String(i + 1).padStart(2, '0')
+    );
+    const counts = months.map((m) =>
+      activityCounts(stats.logs.filter((r) => r.date.startsWith(m)))
+    );
+    const max = Math.max(...counts.map((c) => c.total));
+    return (
+      '<section class="practice-trend" aria-label="每月打牌场数"><header><h2>每月开局</h2><div class="activity-legend"><span>练牌</span><span>联机</span></div></header><div class="month-trend">' +
+      months
+        .map((month, i) => {
+          const c = counts[i],
+            future = month > reportEnd.slice(0, 7);
+          return (
+            '<button type="button" data-activity-month="' +
+            month +
+            '" aria-pressed="' +
+            (month === activityDay.slice(0, 7)) +
+            '" aria-label="' +
+            (i + 1) +
+            ' 月，' +
+            (future ? '统计期外' : '共 ' + c.total + ' 场，' + activityBreakdown(c)) +
+            '" ' +
+            (future ? 'disabled' : '') +
+            '><span class="month-plot">' +
+            activityStack(c, max) +
+            '</span><span>' +
+            (i + 1) +
+            '</span></button>'
+          );
+        })
+        .join('') +
+      '</div><div class="month-foot"><span id="month-total">' +
+      monthSummary(activityDay) +
+      '</span>' +
+      usageTip(
+        'mode-key',
+        '统计范围',
+        '练牌包含对墙打和双人调试。联机包含房间约战、公共桌匹配、娱乐模式和排位，每场只计一次。'
+      ) +
+      '</div></section>'
+    );
+  }
+  function dayLevel(n) {
+    return n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 6 ? 3 : 4;
+  }
+  function activityAtlas() {
+    const year = Number(reportEnd.slice(0, 4));
+    function half(startMonth) {
+      const start = Date.UTC(year, startMonth, 1),
+        end = Date.UTC(year, startMonth + 6, 1);
+      const offset = (new Date(start).getUTCDay() + 6) % 7,
+        monthLabels = [],
+        cells = [];
+      for (let stamp = start, i = offset; stamp < end; stamp += 86400000, i++) {
+        const day = new Date(stamp).toISOString().slice(0, 10),
+          col = Math.floor(i / 7) + 1,
+          row = (i % 7) + 1;
+        if (day.endsWith('-01'))
+          monthLabels.push(
+            '<span style="grid-column:' + col + '">' + Number(day.slice(5, 7)) + '月</span>'
+          );
+        const position = 'style="grid-column:' + col + ';grid-row:' + row + '"';
+        if (day > reportEnd) {
+          cells.push('<i aria-hidden="true" class="future-day" ' + position + '></i>');
+          continue;
+        }
+        const c = activityCounts(stats.byDay.get(day) ?? []);
+        cells.push(
+          '<button type="button" ' +
+            position +
+            ' data-activity-day="' +
+            day +
+            '" tabindex="' +
+            (day === activityDay ? 0 : -1) +
+            '" aria-pressed="' +
+            (day === activityDay) +
+            '" aria-label="' +
+            dateText(day) +
+            '，共 ' +
+            c.total +
+            ' 场，' +
+            activityBreakdown(c) +
+            '" class="day-level-' +
+            dayLevel(c.total) +
+            '"></button>'
+        );
+      }
+      return (
+        '<div class="year-half" style="--weeks:' +
+        Math.ceil(((end - start) / 86400000 + offset) / 7) +
+        '"><div class="half-months" aria-hidden="true">' +
+        monthLabels.join('') +
+        '</div><div class="weekday-axis" aria-hidden="true"><span>一</span><span>四</span><span>日</span></div><div class="half-days">' +
+        cells.join('') +
+        '</div></div>'
+      );
+    }
+    return (
+      '<header class="atlas-head"><h2>全年足迹</h2><span>' +
+      stats.dates.length +
+      ' 天 · ' +
+      stats.logs.length +
+      ' 场</span></header><div class="year-atlas" aria-label="逐日打牌场数">' +
+      half(0) +
+      half(6) +
+      '</div><div class="atlas-key" aria-label="空白为零场，颜色由浅至深为一场、两至三场、四至六场、七场以上"><span>少</span>' +
+      [0, 1, 2, 3, 4].map((n) => '<i class="day-level-' + n + '"></i>').join('') +
+      '<span>多</span>' +
+      (reportEnd.endsWith('12-31') ? '' : '<i class="future-day"></i><span>统计期外</span>') +
+      '</div>'
+    );
+  }
+  function activityTimeline() {
+    const rows = stats.byDay.get(activityDay) ?? [],
+      counts = activityCounts(rows);
+    const month = activityDay.slice(0, 7);
+    const last = Math.min(
+      new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate(),
+      month === reportEnd.slice(0, 7) ? Number(reportEnd.slice(8)) : 31
+    );
+    const options = Array.from({ length: last }, (_, i) => {
+      const day = month + '-' + String(i + 1).padStart(2, '0');
+      return (
+        '<option value="' +
+        day +
+        '" ' +
+        (day === activityDay ? 'selected' : '') +
+        '>' +
+        Number(month.slice(5)) +
+        '月' +
+        (i + 1) +
+        '日</option>'
+      );
+    }).join('');
+    const heading =
+      '<header class="day-head"><select id="activity-date" aria-label="选择当天日期">' +
+      options +
+      '</select><span><b>共 ' +
+      counts.total +
+      ' 场</b><small>' +
+      activityBreakdown(counts) +
+      '</small>' +
+      '</span></header>';
+    if (!rows.length) return heading + '<p class="time-note">这天没有开局记录。</p>';
+    const timed = rows.filter((r) => r.time),
+      missing = rows.length - timed.length;
+    if (!timed.length) return heading + '<p class="time-note">这天只留下了日期。</p>';
+    const hours = Array.from({ length: 24 }, (_, h) =>
+      activityCounts(timed.filter((r) => Number(r.time.slice(0, 2)) === h))
+    );
+    const summary = hours
+      .flatMap((c, h) => (c.total ? [h + ' 时，' + activityBreakdown(c)] : []))
+      .join('。');
+    const groups = ['练牌', '联机']
+      .map((label, i) => {
+        const times = timed
+          .filter((r) => (modeFamilies[r.mode] === '联机对局') === Boolean(i))
+          .map((r) => '<time>' + r.time + '</time>');
+        return times.length
+          ? '<span class="time-group"><b>' +
+              label +
+              '</b><span>' +
+              times.join(' ') +
+              '</span></span>'
+          : '';
+      })
+      .join('');
+    return (
+      heading +
+      '<div class="practice-hours" role="img" aria-label="' +
+      summary +
+      '">' +
+      hours.map((c) => activityStack(c, stats.hourMax)).join('') +
+      '</div><div class="practice-clock" aria-hidden="true"><span>0 时</span><span>6</span><span>12</span><span>18</span><span>24 时</span></div>' +
+      usageTip(
+        'opening-times',
+        '开局时刻',
+        groups + (missing ? '<span>' + missing + ' 场只留下了日期。</span>' : '')
+      )
+    );
+  }
+  function bindActivityCalendar() {
+    const page = main.querySelector('.practice-story');
+    const selectDay = (day) => {
+      closeUsageTip();
+      activityDay = day;
+      page.querySelector('#month-total').textContent = monthSummary(day);
+      for (const el of page.querySelectorAll('[data-activity-month]'))
+        el.setAttribute('aria-pressed', String(el.dataset.activityMonth === day.slice(0, 7)));
+      for (const el of page.querySelectorAll('[data-activity-day]')) {
+        const current = el.dataset.activityDay === day;
+        el.setAttribute('aria-pressed', String(current));
+        el.tabIndex = current ? 0 : -1;
+      }
+      page.querySelector('#practice-detail').innerHTML = activityTimeline();
+      bindUsageTips();
+    };
+    page.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-activity-month],[data-activity-day]');
+      if (b) selectDay(b.dataset.activityDay ?? defaultActivityDay(b.dataset.activityMonth));
+    });
+    page.addEventListener('change', (e) => {
+      if (e.target.id !== 'activity-date') return;
+      selectDay(e.target.value);
+      page.querySelector('#activity-date').focus({ preventScroll: true });
+    });
+    page.querySelector('.year-atlas').addEventListener('keydown', (e) => {
+      const offset = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }[e.key];
+      if (!offset || !e.target.dataset.activityDay) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const stamp = Date.parse(e.target.dataset.activityDay) + offset * 86400000;
+      const day = new Date(
+        Math.min(
+          Date.parse(reportEnd),
+          Math.max(Date.parse(reportEnd.slice(0, 4) + '-01-01'), stamp)
+        )
+      )
+        .toISOString()
+        .slice(0, 10);
+      selectDay(day);
+      page.querySelector('[data-activity-day="' + day + '"]').focus({ preventScroll: true });
+    });
+    bindUsageTips();
+  }
+
+  function savedDeckList() {
+    return `<div class="ranking"><header>我的卡组<span>今年创建且仍保存</span></header><ol>${stats.saved
+      .map((deck) => `<li><span>${htmlText(deck.name)}</span></li>`)
+      .join('')}</ol></div>`;
+  }
+  const familyStyles = { 对墙打: 'practice', 双人调试: 'debug', 联机对局: 'online' };
+  function modeOverview() {
+    const max = stats.families[0][1];
+    const bars = stats.families
+      .map(
+        ([mode, count]) => `<li>
+    <div><strong>${mode}</strong><span><b>${count}</b> 场</span></div>
+    <div class="mode-track" aria-hidden="true"><i class="family-${familyStyles[mode]}" style="width:${(count / max) * 100}%"></i></div>
+  </li>`
+      )
+      .join('');
+    const breakdown = stats.onlineModes
+      .map(([mode, count]) => `<li><span>${mode}</span><b>${count}</b></li>`)
+      .join('');
+    let days = '';
+    if (stats.families.length === 1 && stats.families[0][0] === '双人调试') {
+      const week = frequencies(stats.dates.map(weekStart))[0][0];
+      const daysToShow =
+        stats.dates.length <= 7
+          ? stats.dates
+          : stats.dates.filter((day) => weekStart(day) === week);
+      days = `<div class="mode-detail"><h3>${stats.dates.length <= 7 ? '调试日历' : '调试最勤的一周'}</h3><div class="debug-dates">${daysToShow
+        .map((day) => `<time datetime="${day}">${day.slice(5).replace('-', '.')}</time>`)
+        .join('')}</div></div>`;
+    }
+    return `<section class="personal-figure mode-overview" aria-label="各模式开局场数">
+    <header class="figure-heading"><h2>今年玩过的模式</h2><span>开局场数</span></header>
+    <ul class="mode-rows">${bars}</ul>${
+      breakdown ? `<div class="mode-detail"><h3>联机玩法</h3><ul>${breakdown}</ul></div>` : ''
+    }${days}</section>`;
+  }
+  const groupArt = { 莲之空: art.kaho, 'Liella!': art.kanon, 虹咲: art.ayumu, 'μ’s': art.honoka };
+  function usageSwitcher() {
+    const { all, ranked } = stats.usage;
+    if (!ranked.groups.length && !ranked.deckRanks.length) return '';
+    if (all.labeled === ranked.labeled) return '<p class="single-scope">排位对局</p>';
+    return `<div class="usage-switch" role="group" aria-label="用牌统计范围">${[
+      ['all', '全部对局'],
+      ['ranked', '只看排位'],
+    ]
+      .map(
+        ([id, label]) =>
+          `<button type="button" data-usage-scope="${id}" aria-pressed="${usageScope === id}" aria-controls="usage-groups usage-decks">${label}</button>`
+      )
+      .join('')}</div><span class="sr-only" id="usage-status" role="status"></span>`;
+  }
+  function usageTip(id, label, description) {
+    return `<div class="usage-method"><button type="button" aria-describedby="${id}" aria-controls="${id}" aria-expanded="false">
+    <span class="info-symbol" aria-hidden="true">i</span>${label}</button>
+    <span class="usage-tip" id="${id}" role="tooltip" hidden>${description}</span></div>`;
+  }
+  function annualLineup(sharing = false) {
+    const { playedDecks, cards, deckRanks } = stats.usage.all;
+    const decks = playedDecks.length
+      ? playedDecks
+      : deckRanks.map((deck) => ({
+          name: sharing
+            ? '自存卡组 ' + (stats.usage.all.deckRanks.findIndex((item) => item.id === deck.id) + 1)
+            : deck.name,
+          games: deck.count,
+        }));
+    return {
+      decks: topThree(decks, '副'),
+      collections: [
+        {
+          title: '常带成员卡',
+          ...topThree(
+            cards.filter((card) => card.cardType === 'MEMBER'),
+            '张'
+          ),
+        },
+        {
+          title: '常带 LIVE 卡',
+          ...topThree(
+            cards.filter((card) => card.cardType === 'LIVE'),
+            '张'
+          ),
+        },
+      ].filter((group) => group.shown.length),
+    };
+  }
+  function lineupDeckList(decks) {
+    return (
+      '<ol class="lineup-decks">' +
+      decks.shown
+        .map(({ name, games }) => {
+          const rank = decks.shown.findIndex((row) => row.games === games) + 1;
+          return `<li><span aria-label="第 ${rank} 名" class="lineup-rank">${rank}</span><b>${htmlText(name)}</b><span>${games} 场</span><i aria-hidden="true" style="--used:${games / decks.shown[0].games};"></i></li>`;
+        })
+        .join('') +
+      '</ol>' +
+      (decks.note ? '<small>' + decks.note + '</small>' : '')
+    );
+  }
+  function lineupGallery(collections) {
+    const sheetRows = Math.ceil(personalPrints.size / 10);
+    return collections
+      .map(
+        (group) =>
+          `<section class="lineup-gallery"><h2>${group.title}</h2><ul>${group.shown
+            .map((card) => {
+              const x = card.tile % 10,
+                y = Math.floor(card.tile / 10);
+              const style = card.image
+                ? `background-image:url('${card.image}');background-size:cover;background-position:center`
+                : `background-image:url('${personalCardSheet}');background-size:1000% ${sheetRows * 100}%;background-position:${(x * 100) / 9}% ${(y * 100) / (sheetRows - 1)}%`;
+              return `<li><span aria-hidden="true" class="lineup-print" style="${style}"></span><b>${htmlText(card.name)}</b><small>${cardValue(card)} · ${card.games} 场</small></li>`;
+            })
+            .join('')}</ul>${group.note ? '<p>' + group.note + '</p>' : ''}</section>`
+      )
+      .join('');
+  }
+  function groupPodium() {
+    const facts = stats.usage[usageScope];
+    if (!facts.groups.length)
+      return '<p class="usage-note">这些对局没有留下能识别团体的主卡组牌表。</p>';
+    const top = facts.groups.slice(0, 3);
+    const first = top[0][1];
+    const displayed = top.length === 1 ? top : [top[1], top[0], ...top.slice(2)];
+    const podium = displayed
+      .map(([name, count]) => {
+        const rank = top.findIndex(([, n]) => n === count) + 1;
+        const tie = facts.groups.filter(([, n]) => n === count).length > 1;
+        const img = groupArt[name];
+        const small = count / first < 0.35;
+        const place = (tie ? '<small>并列</small>' : '') + rank;
+        return `<li style="--share:${count / first};" aria-label="${name}，${tie ? '并列' : ''}第 ${rank} 名，${count} 场">
+      <div class="pod-body">${img ? `<img class="pod-art" src="${img}" alt="">` : ''}
+        <strong>${name}</strong><span>${small ? (tie ? '并列' : '') + '第 ' + rank + ' 名 · ' : ''}${count} 场</span></div>
+      <div class="pod-column pod-rank-${rank}" aria-hidden="true">${small ? '' : '<b>' + place + '</b>'}</div>
+    </li>`;
+      })
+      .join('');
+    const cutoff = top.at(-1)[1];
+    const alsoTied = facts.groups
+      .slice(3)
+      .filter(([, n]) => n === cutoff)
+      .map(([name]) => name);
+    const otherTies = alsoTied.length
+      ? `<p class="usage-note">${alsoTied.join('、')}也以 ${cutoff} 场并列第 ${top.findIndex(([, n]) => n === cutoff) + 1}。</p>`
+      : '';
+    const highestMembers = leadingMemberNames(facts.members);
+    return `<ul class="group-podium" aria-label="最常带的团，按实战入组场数排名">${podium}</ul>
+    ${otherTies}${highestMembers.length ? `<p class="pod-member">常带成员 <b>${htmlText(highestMembers)}</b></p>` : ''}
+    ${usageTip('group-tip', '统计范围', `有 ${facts.groupTotal} 场对局能从牌表识别出团体。每场每团计一次，混团分别计入。`)}`;
+  }
+  function usagePercent(n, total) {
+    const value = (n * 100) / total;
+    return value > 0 && value < 0.1 ? '＜0.1%' : Number(value.toFixed(1)) + '%';
+  }
+  function deckUsageChart() {
+    const facts = stats.usage[usageScope];
+    if (!facts.deckRanks.length) {
+      const buildsUsed = facts.builds
+        .slice(0, 10)
+        .map(([id, count]) => `<li><span>${htmlText(deckLabel(id))}</span><b>${count} 场</b></li>`)
+        .join('');
+      return `<section class="deck-bars old-builds"><header><h2>打过的构筑</h2></header><ol>${buildsUsed}</ol>
+      <p class="chart-empty">这些历史牌表可以认出构筑，暂时无法对应到你列表里的卡组。</p></section>`;
+    }
+    const highest = Math.max(
+      ...Object.values(stats.usage).map((s) =>
+        s.deckRanks.length ? (100 * s.deckRanks[0].count) / s.deckTotal : 0
+      )
+    );
+    const limit = Math.ceil(highest / 10) * 10;
+    const rows = facts.deckRanks.slice(0, 10);
+    const bars = rows
+      .map(({ name, count }) => {
+        const label = htmlText(name);
+        const rate = usagePercent(count, facts.deckTotal);
+        return `<li class="${count === rows[0].count ? 'most-used' : ''}" aria-label="${label}，${count} 场，使用率 ${rate}" title="${label} · ${count} 场">
+      <span class="deck-bar-label">${label}</span><span class="use-track" aria-hidden="true"><i style="width:${(10000 * count) / (limit * facts.deckTotal)}%"></i></span>
+      <span class="use-number">${rate}</span></li>`;
+      })
+      .join('');
+    return `<section class="deck-bars" aria-label="卡组使用率排名"><header><h2>卡组使用率</h2><span>${facts.deckRanks.length > 10 ? '前 10 副' : rows.length + ' 副'}</span></header>
+    <ol>${bars}</ol><div class="use-axis" aria-hidden="true"><span>0%</span><span>${limit}%</span></div>
+    ${usageTip('deck-tip', `统计自 ${facts.deckTotal} 场对局`, '只统计能确认所用卡组的对局。已删除的卡组也计入总场数，榜单展示仍在列表里的卡组。')}</section>`;
+  }
+  let openUsageTip = null;
+  let tipPinned = false;
+  function closeUsageTip() {
+    if (!openUsageTip) return;
+    highlightDeckTrace(openUsageTip, false);
+    openUsageTip.querySelector('[role="tooltip"]').hidden = true;
+    openUsageTip.querySelector('button').setAttribute('aria-expanded', 'false');
+    openUsageTip = null;
+    tipPinned = false;
+  }
+  function bindUsageTips() {
+    for (const wrapper of main.querySelectorAll('.usage-method')) {
+      const button = wrapper.querySelector('button');
+      const tip = wrapper.querySelector('[role="tooltip"]');
+      function show(pin = false) {
+        if (openUsageTip !== wrapper) closeUsageTip();
+        openUsageTip = wrapper;
+        highlightDeckTrace(wrapper, true);
+        tipPinned ||= pin;
+        tip.hidden = false;
+        const bounds = button.closest('.folio-scroll')?.getBoundingClientRect();
+        const anchor = button.getBoundingClientRect();
+        const above = anchor.top - (bounds?.top ?? 0);
+        const below = (bounds?.bottom ?? window.innerHeight) - anchor.bottom;
+        tip.classList.toggle('below', above < tip.offsetHeight + 8 && below > above);
+        button.setAttribute('aria-expanded', 'true');
+      }
+      button.onpointerenter = (event) => {
+        if (event.pointerType === 'mouse') show();
+      };
+      wrapper.onpointerleave = () => {
+        if (openUsageTip === wrapper && !tipPinned && !button.matches(':focus-visible'))
+          closeUsageTip();
+      };
+      button.onfocus = () => {
+        if (button.matches(':focus-visible')) show();
+      };
+      button.onblur = () => {
+        if (openUsageTip === wrapper) closeUsageTip();
+      };
+      button.onclick = () => {
+        if (openUsageTip === wrapper && tipPinned) closeUsageTip();
+        else show(true);
+      };
+    }
+  }
+  document.addEventListener('pointerdown', (event) => {
+    if (openUsageTip && !openUsageTip.contains(event.target)) closeUsageTip();
+  });
+  function bindUsage() {
+    bindUsageTips();
+    const group = main.querySelector('.usage-switch');
+    if (!group) return;
+    const buttons = [...group.querySelectorAll('button')];
+    function choose(button) {
+      closeUsageTip();
+      usageScope = button.dataset.usageScope;
+      for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
+      main.querySelector('#usage-groups').innerHTML = groupPodium();
+      main.querySelector('#usage-decks').innerHTML = deckUsageChart();
+      bindUsageTips();
+      main.querySelector('#usage-status').textContent =
+        button.textContent + '，已更新团体和卡组排名。';
+    }
+    group.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (button) choose(button);
+    });
+    group.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      const other = buttons.find((b) => b !== event.target);
+      choose(other);
+      other.focus();
+    });
+  }
+
+  function awardStrip() {
+    if (!stats.earned.length) return '';
+    return `<ul class="earned-badges" aria-label="已获得的赛季徽章">${stats.earned
+      .map(
+        (badge) =>
+          `<li aria-label="${htmlText(badge.season)} 赛季徽章"><span class="badge-frame" aria-hidden="true">
+        ${badge.image ? `<img src="${htmlText(badge.image)}" alt="">` : '✦'}</span><span>${htmlText(badge.season)}</span></li>`
+      )
+      .join('')}</ul>`;
+  }
+  function rankedHighlights(rows, matchRanks) {
+    const entries = [];
+    const places = [];
+    for (const row of rows) {
+      const place = matchRanks?.[row.matchId];
+      if (!place?.date || !Number.isInteger(place.total) || place.total <= 10) continue;
+      const { before, after } = place;
+      if (!Number.isInteger(after) || after < 1 || after > Math.min(12, place.total)) continue;
+      // A confirmed placement debut has a null prior rank. Missing history tells us nothing.
+      const improved = before === null || (Number.isInteger(before) && before > after);
+      const entry = after <= 10 && (before === null || (Number.isInteger(before) && before > 10));
+      const moment = { date: place.date, matchId: row.matchId, after, entry };
+      if (entry) entries.push(moment);
+      else if (after <= 10 || improved) places.push(moment);
+    }
+    if (entries.length) return entries;
+    if (!places.length) return [];
+    const best = Math.min(...places.map((m) => m.after));
+    return places.filter((m) => m.after === best);
+  }
+  function seasonResult(season) {
+    const standing = season.standing;
+    if (!standing) return '';
+    const { closedDay, rank } = standing;
+    const day = dateText(closedDay ?? reportEnd).replaceAll(' ', '');
+    const id = htmlText(season.id);
+    const place = `<span class="rank-number">第 ${rank} 名</span>`;
+    const line = closedDay
+      ? `${day}，你以${place}结束了 ${id} 赛季。`
+      : `截至${day}，你在 ${id} 赛季排${place}。`;
+
+    return `<p class="season-result"><span>${line}</span><img src="${sticker}" width="40" height="36" alt=""></p>`;
+  }
+  function annualRankNote() {
+    if (!stats.annualRankPercent) return '';
+    return `<div class="rank-comparison">${usageTip(
+      'annual-rank-tip',
+      `<span>全年排位表现超过了 <b>${stats.annualRankPercent}%</b> 的上榜玩家</span>`,
+      '只看上过榜的赛季，比较每个人在榜上的平均位置。'
+    )}</div>`;
+  }
+  function scoreTrend(season) {
+    const rows = season.rows;
+    // Snapshot the effective settlement sequence for each season. Never interpolate missing points.
+    const values = rows.flatMap((row) => [row.before, row.after]).filter(Number.isFinite);
+    const highlights = season.highlights
+      .map((m) => `${dateText(m.date).replaceAll(' ', '')}这场打完，你排在第 ${m.after} 名。`)
+      .join('<br>');
+    if (!values.length)
+      return (
+        `<p class="score-missing">${htmlText(season.id)} 没有留下逐场积分记录。</p>` +
+        (highlights ? usageTip('rank-marks', '赛中名次', highlights) : '')
+      );
+    const yearScores = stats.seasons
+      .flatMap((s) => s.rows.flatMap((row) => [row.before, row.after]))
+      .filter(Number.isFinite);
+    const floor = Math.floor(Math.min(...yearScores) / 10) * 10;
+    const ceiling = Math.max(floor + 10, Math.ceil(Math.max(...yearScores) / 10) * 10);
+    const x = (i) => 34 + (260 * i) / rows.length;
+    const y = (value) => 66 - ((value - floor) * 54) / (ceiling - floor);
+    const segments = rows
+      .map((row, i) => {
+        const start = Number.isFinite(row.before),
+          end = Number.isFinite(row.after);
+        const line =
+          start && end
+            ? `<line x1="${x(i)}" y1="${y(row.before)}" x2="${x(i + 1)}" y2="${y(row.after)}"/>`
+            : '';
+        const point = (i, value) => `<circle cx="${x(i)}" cy="${y(value)}" r="2.6"/>`;
+        return line + (start ? point(i, row.before) : '') + (end ? point(i + 1, row.after) : '');
+      })
+      .join('');
+    const first = rows[0].before,
+      last = rows.at(-1).after;
+    const ends =
+      Number.isFinite(first) && Number.isFinite(last)
+        ? `${first} → <b>${last}</b>`
+        : `最高 <b>${Math.max(...values)}</b>`;
+    const list = rows.map((row, i) => `第 ${i + 1} 场 ${row.after ?? '缺记录'}`).join('，');
+    const highlightIds = new Set(season.highlights.map((m) => m.matchId));
+    const marks = rows
+      .map((row, i) =>
+        highlightIds.has(row.matchId) && Number.isFinite(row.after)
+          ? `<circle class="rank-mark" cx="${x(i + 1)}" cy="${y(row.after)}" r="4.1"/>`
+          : ''
+      )
+      .join('');
+    const graph = `<svg class="score-line" viewBox="0 0 300 78" role="img" aria-label="${htmlText(season.id)}，${list}">
+    <text x="0" y="15">${ceiling}</text><text x="0" y="69">${floor}</text>
+    <path class="score-grid" d="M34 12H296 M34 39H296 M34 66H296"/><g>${segments}</g>${marks}</svg>`;
+    const plot = highlights
+      ? `<div class="score-points usage-method"><button type="button" aria-label="${htmlText(season.id)} 逐场积分，查看标记场次的名次" aria-expanded="false" aria-controls="rank-marks" aria-describedby="rank-marks">${graph}</button>
+        <span class="usage-tip" id="rank-marks" role="tooltip" hidden>${highlights}</span></div>`
+      : graph;
+    return `<div class="score-head"><h3>${htmlText(season.id)} · 逐场积分</h3><span>${ends}</span></div>${plot}
+    <div class="score-axis"><span>首场前</span><span>第 ${rows.length} 场后</span></div>`;
+  }
+  function seasonChoice(season, index, contents, label) {
+    return `<button type="button" data-season="${index}" aria-label="${htmlText(label)}" aria-pressed="${index === seasonIndex}" aria-controls="season-detail">
+    <span class="season-id">${htmlText(season.id)}</span>${contents}</button>`;
+  }
+  function opponentName(player) {
+    if (!hideOpponentNames) return player.name;
+    const index = stats.opponents.ranked.findIndex((other) => other.id === player.id);
+    return '对手 ' + (index + 1);
+  }
+  function opponentPrivacyToggle() {
+    return `<label class="privacy-toggle"><input type="checkbox" role="switch" id="hide-opponents" ${hideOpponentNames ? 'checked' : ''}><span>隐藏对手昵称</span></label>`;
+  }
+  function opponentScore(player, other = '对方') {
+    const decided = player.wins + player.losses + player.draws;
+    if (!decided) return '与' + other + '的交手暂无明确赛果';
+    const parts = ['你 ' + player.wins + ' : ' + player.losses + ' ' + other];
+    if (player.draws) parts.push(player.draws + ' 场平局');
+    if (decided < player.count) parts.push(player.count - decided + ' 场无明确赛果');
+    return parts.join(' · ');
+  }
+  function opponentStory() {
+    const { ranked, streak } = stats.opponents;
+    const top = ranked.slice(0, 3);
+    const rows = top
+      .map((player) => {
+        const place = ranked.findIndex((other) => other.count === player.count) + 1;
+        const tied = ranked[place]?.count === player.count;
+        return `<li><span class="opponent-place">${tied ? '<small>并列</small>' : ''}${place}</span>
+      <div class="opponent-result"><div><strong>${htmlText(opponentName(player))}</strong><span><b>${player.count}</b> 场</span></div>
+      <div class="opponent-track" aria-hidden="true"><i style="width:${(100 * player.count) / top[0].count}%"></i></div>
+      ${place === 1 ? '<p class="opponent-score">' + htmlText(opponentScore(player)) + '</p>' : ''}</div></li>`;
+      })
+      .join('');
+    const cutoff = top.at(-1).count;
+    const others = ranked.slice(3).filter((p) => p.count === cutoff).length;
+    const date = (day) => dateText(day).replaceAll(' ', '');
+    let title = '这一年，<br>谁常坐在你对面？';
+    let lead = '';
+    if (streak) {
+      title = `连着 ${streak.count} 场，<br>对面都是${htmlText(opponentName(streak))}。`;
+      lead =
+        streak.start === streak.end
+          ? date(streak.start)
+          : date(streak.start) + '到' + date(streak.end);
+    }
+    return {
+      theme: 'paper opponents-story',
+      eyebrow: '你的联机对手',
+      title,
+      lead,
+      controls: opponentPrivacyToggle(),
+      visual: `<section class="personal-figure opponent-list"><header class="figure-heading"><h2>最常交手的玩家</h2><span>全年场数</span></header>
+      <ol>${rows}</ol>${others ? `<p class="opponent-tie">另有 ${others} 位同为 ${cutoff} 场。</p>` : ''}
+      <p class="opponent-modes">${stats.onlineModes.map(([mode]) => mode).join(' · ')}</p></section>`,
+    };
+  }
+  function seasonBanner(title, caption) {
+    return `<header class="season-banner"><div class="season-art" aria-hidden="true"></div>
+    <div class="season-banner-copy"><h2>${title}</h2><p><b class="banner-season"></b> · ${caption}</p></div></header>`;
+  }
+  const compactCover = window.matchMedia('(max-width: 719px)');
+  function showSeasonCover() {
+    const frame = main.querySelector('.season-art');
+    if (!frame) return;
+    const { cover } = stats.seasons[seasonIndex];
+    const asset = compactCover.matches ? cover?.compact : cover?.wide;
+    frame.replaceChildren();
+    if (cover?.mode !== 'CUSTOM' || !asset) return;
+    const img = new Image();
+    img.alt = '';
+    img.style.objectPosition = `${asset.focus.x * 100}% ${asset.focus.y * 100}%`;
+    frame.dataset.mask = cover.maskLevel;
+    img.onload = () => img.classList.add('ready');
+    img.src = asset.url;
+    frame.append(img);
+  }
+  compactCover.addEventListener('change', showSeasonCover);
+  function rankedSeasons() {
+    const largest = Math.max(...stats.seasons.map((s) => s.rows.length));
+    const rows = stats.seasons
+      .map((season, index) =>
+        seasonChoice(
+          season,
+          index,
+          `<span class="season-track"><i style="width:${(100 * season.rows.length) / largest}%"></i></span>
+    <span class="season-count">${season.rows.length} 场</span>`,
+          `${season.id}，${season.rows.length} 场，查看赛季回顾`
+        )
+      )
+      .join('');
+    return `<section class="personal-figure season-figure" aria-label="排位赛季">
+    ${seasonBanner('各赛季对局', '已结算')}
+    <div class="season-choices">${rows}</div><div id="season-detail" class="season-detail" aria-live="polite">
+    ${scoreTrend(stats.seasons[seasonIndex])}</div></section>`;
+  }
+  function deckLabel(id) {
+    return builds[id]?.label ?? '缺牌表';
+  }
+  function deckColor(id) {
+    if (demo || id === 'unknown') return id;
+    const colors = ['flower', 'liella', 'niji', 'muse', 'mix', 'duet', 'shiki'];
+    return colors[deckOrder().indexOf(id) % colors.length];
+  }
+  function deckOrder() {
+    return [...Object.keys(builds), 'unknown'].filter((id) =>
+      stats.seasons.some((season) => season.decks.some(([deck]) => deck === id))
+    );
+  }
+  function deckLegend(season) {
+    const counts = new Map(season.decks);
+    return `<h3>${htmlText(season.id)} · 各卡组场数</h3><ul class="deck-legend">${deckOrder()
+      .map(
+        (id) =>
+          `<li><i class="deck-color deck-${deckColor(id)}"></i><span>${htmlText(deckLabel(id))}</span><b>${counts.has(id) ? counts.get(id) + ' 场' : '—'}</b></li>`
+      )
+      .join('')}</ul>`;
+  }
+  function seasonalDecks() {
+    const order = deckOrder();
+    const rows = stats.seasons
+      .map((season, index) => {
+        const counts = new Map(season.decks);
+        const segments = order
+          .filter((id) => counts.has(id))
+          .map(
+            (id) =>
+              `<i class="deck-color deck-${deckColor(id)}" style="width:${(100 * counts.get(id)) / season.rows.length}%"></i>`
+          )
+          .join('');
+        const summary = season.decks.map(([id, n]) => `${deckLabel(id)} ${n} 场`).join('，');
+        return seasonChoice(
+          season,
+          index,
+          `<span class="deck-stack" aria-hidden="true">${segments}</span>`,
+          `${season.id}，${summary}`
+        );
+      })
+      .join('');
+    return `<section class="personal-figure deck-seasons" aria-label="各赛季的实战主卡组分布">
+    ${seasonBanner('各赛季用牌', '对局占比')}
+    <div class="season-choices">${rows}</div><div id="season-detail" class="season-detail" aria-live="polite">
+    ${deckLegend(stats.seasons[seasonIndex])}</div></section>`;
+  }
+  function bindSeasons(id) {
+    const buttons = [...main.querySelectorAll('[data-season]')];
+    function applySeasonTheme() {
+      const season = stats.seasons[seasonIndex];
+      main.querySelector('.page').dataset.seasonTone =
+        seasonTones[season.id] ?? ['amber', 'violet', 'jade'][seasonIndex % 3];
+      main.querySelector('.banner-season').textContent = season.id;
+      showSeasonCover();
+    }
+    applySeasonTheme();
+    function select(index) {
+      if (index === seasonIndex) return;
+      closeUsageTip();
+      seasonIndex = index;
+      applySeasonTheme();
+      buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+      const season = stats.seasons[index];
+      main.querySelector('#season-detail').innerHTML =
+        id === 'ranked' ? scoreTrend(season) : deckLegend(season);
+      if (id === 'ranked') {
+        main.querySelector('#season-result').innerHTML = seasonResult(season);
+        bindUsageTips();
+      }
+    }
+    buttons.forEach((button, index) => {
+      button.onclick = () => select(index);
+      button.onkeydown = (event) => {
+        const delta = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+        if (!delta) return;
+        event.preventDefault();
+        const next = (index + delta + buttons.length) % buttons.length;
+        select(next);
+        buttons[next].focus();
+      };
+    });
+  }
+
+  function ticketPage() {
+    const long = ticketFormat === 'long';
+    const items = long
+      ? [
+          ...new Map(
+            posterSections()
+              .slice(1)
+              .map((s) => [
+                s.setting ?? s.id,
+                s.setting === 'reveal' || s.id === 'reveal' ? '年度用牌' : s.label,
+              ])
+          ),
+        ]
+      : metrics().map(([label]) => [label, label]);
+    const choices = long ? selectedChapters : selected;
+    return `<article class="page ticket ticket-${ticketFormat}">
+    <header class="ticket-heading"><h1 tabindex="-1">终场留念</h1>
+    <fieldset class="ticket-formats"><legend class="sr-only">图片样式</legend>
+    ${[
+      ['long', '年度长图'],
+      ['short', '简版票根'],
+    ]
+      .map(
+        ([value, label]) =>
+          `<label><input type="radio" name="ticket-format" value="${value}" ${value === ticketFormat ? 'checked' : ''}>${label}</label>`
+      )
+      .join('')}</fieldset></header>
+    <div class="ticket-preview" role="region" tabindex="0" aria-label="${long ? '年度长图预览，可上下滚动' : '简版票根预览'}">
+      <div class="canvas-wrap"><canvas id="ticket" width="840" height="860" role="img" aria-label="分享图预览"></canvas></div>
+    </div>
+    <footer class="page-foot ticket-actions"><button type="button" class="edit-ticket" aria-haspopup="dialog" aria-controls="ticket-settings">调整内容</button>
+      <div class="step-nav"><button type="button" class="back" id="back">上一页</button><button type="button" class="next" id="next" aria-label="保存${long ? '长图' : '票根'} PNG">保存${long ? '长图' : '票根'} <span aria-hidden="true">↓</span></button></div>
+    </footer>
+    <dialog id="ticket-settings" aria-labelledby="ticket-settings-title">
+    <header><h2 id="ticket-settings-title">调整内容</h2><form method="dialog"><button class="settings-done">完成</button></form></header>
+    ${
+      items.length
+        ? `<fieldset class="choices"><legend>${long ? '印在长图上' : '票面内容 · 最多选三项'}</legend><div class="chips">
+      ${items.map(([id, label]) => `<label><input type="checkbox" value="${id}" ${choices.has(id) ? 'checked' : ''}>${label}</label>`).join('')}</div></fieldset>`
+        : ''
+    }
+    ${
+      long
+        ? `<fieldset class="ending-options"><legend>纪念落款</legend>
+      ${Object.entries(endingLabels)
+        .map(
+          ([value, label]) =>
+            `<label><input type="radio" name="ending" value="${value}" ${endingStyle === value ? 'checked' : ''}>${label}</label>`
+        )
+        .join('')}
+    </fieldset>`
+        : ''
+    }
+    <fieldset class="share-options"><legend>分享时显示</legend>
+      <label class="name-opt"><input id="name" type="checkbox"> 我的昵称「${htmlText(name)}」</label>
+      ${long && stats.seasons.some((s) => s.rows.some((r) => Number.isFinite(r.before) || Number.isFinite(r.after))) ? '<label class="name-opt ranked-option"><input type="checkbox" id="share-scores"> 排位积分与曲线</label>' : ''}
+      ${long && (stats.annualRankPercent || stats.seasons.some((s) => s.standing)) ? '<label class="name-opt ranked-option"><input type="checkbox" id="share-ranks"> 年度排位表现与名次</label>' : ''}
+    </fieldset>
+    ${long && items.some(([id]) => id === 'opponents') ? opponentPrivacyToggle() : ''}
+    </dialog></article>`;
+  }
+  function clockAction(row) {
+    return row.mode === '双人调试'
+      ? '打开了<b>双人调试</b>'
+      : '开了一局<b>' + htmlText(row.variant || row.mode) + '</b>';
+  }
+  function clockFace({ id, row }) {
+    const [hour, minute] = row.time.split(':');
+    const sky =
+      id === 'morning'
+        ? `<g fill="none" stroke="#dcab6f" stroke-width="2" stroke-linecap="round">
+         <path d="M120 8V3m15 9 3-5m7 17 6-3m-48-8-3-5m-6 18-5-2"/>
+       </g><circle cx="120" cy="35" r="18" fill="#e6aa65"/>`
+        : `<path d="M131 13a19 19 0 1 0 11 28 19 19 0 0 1-11-28Z" fill="#f1d5a3"/>
+       <g fill="#cfbfd4"><circle cx="51" cy="24" r="1.6"/><circle cx="77" cy="12" r="2"/><circle cx="154" cy="13" r="1.5"/></g>`;
+    return `<svg class="clock-landscape clock-landscape-${id}" viewBox="0 0 176 76" aria-hidden="true" focusable="false">
+      ${sky}
+      <path class="far-hill" d="M5 63C39 59 66 32 90 38S136 61 171 52Q138 74 91 62Q54 52 5 63Z"/>
+      <path class="near-hill" d="M2 66C43 70 77 50 110 51S151 61 174 59C143 72 131 67 110 65S42 77 2 66Z"/>
+      <path class="grass" d="M38 65Q35 53 29 49m10 16q0-13 8-22m-5 21q6-9 12-10" fill="none" stroke-width="1.7" stroke-linecap="round"/>
+    </svg>
+    <time datetime="${row.date}T${row.time}:00+08:00">${hour}<span>:</span>${minute}</time>`;
+  }
+  function story(id) {
+    switch (id) {
+      case 'envelope':
+        return {
+          page: `<article class="page paper envelope-page">
+        <div class="folio-scroll letter-stage">
+          <h1 class="sr-only" tabindex="-1">给${htmlText(name)}的 ${year} 年度来信</h1>
+          <label class="envelope" for="next" aria-hidden="true">
+            <span class="letter-insert">我的打牌日历</span><span class="letter-pocket"></span>
+            <span class="letter-flap"></span><span class="letter-seal">✿</span>
+            <span class="letter-address">${htmlText(name)} <small>亲启</small></span><span class="letter-sender">Loveca · ${year}</span>
+          </label>
+        </div>
+        <footer class="page-foot"><span class="step-count" id="letter-sound-hint"></span>
+          <button id="next" class="next" type="button" aria-label="拆开来信">拆开来信 <span aria-hidden="true">→</span></button>
+        </footer></article>`,
+        };
+      case 'cover':
+        return {
+          theme: 'cover',
+          eyebrow: year + (year === '2026' ? ' · Loveca 上线第一年' : ' · Loveca'),
+          title: '我的打牌日历',
+          visual: fan(),
+        };
+      case 'first': {
+        const days = stats.dates.length;
+        return {
+          theme: 'paper overview',
+          eyebrow: '你的打牌日历',
+          title: '这一年，<br>有 ' + days + ' 天在打牌。',
+          lead:
+            dateText(stats.logs[0].date) + '，你今年的第一场是<b>' + stats.logs[0].mode + '</b>。',
+          visual: modeOverview(),
+        };
+      }
+      case 'practice': {
+        const { start, end, count } = stats.activityPeak;
+        return {
+          theme: 'practice practice-story',
+          eyebrow: '你的打牌足迹',
+          title:
+            '<span class="practice-date">' +
+            datePeriod(start, end) +
+            '，</span>' +
+            (count === 1 ? '你坐上了牌桌。' : '你打了 ' + count + ' 场。'),
+          lead: stats.dates.length > 1 ? '这是你今年打牌最密集的一段时间。' : '',
+          controls: activityTrend(),
+          visual:
+            '<section class="practice-calendar" aria-label="打牌日历">' +
+            activityAtlas() +
+            '<section id="practice-detail" class="practice-detail">' +
+            activityTimeline() +
+            '</section></section>',
+        };
+      }
+      case 'ranked': {
+        const first = stats.ranked[0];
+        return {
+          theme: 'paper ranked-story',
+          eyebrow: '你的排位赛',
+          title: dateText(first.date).replaceAll(' ', '') + '，<br>你打了第一场排位。',
+          lead: stats.richRanked ? '' : '今年打了 <b>' + stats.ranked.length + ' 场排位</b>。',
+          controls:
+            annualRankNote() +
+            awardStrip() +
+            (stats.hasRankDetail
+              ? `<div id="season-result" aria-live="polite">${seasonResult(stats.seasons[seasonIndex])}</div>`
+              : '') +
+            (hasUsage() && (stats.usage.ranked.groups.length || stats.usage.ranked.deckRanks.length)
+              ? '<button type="button" class="rank-usage-link" id="rank-usage-link">查看排位用牌 <span aria-hidden="true">→</span></button>'
+              : ''),
+          visual: stats.hasRankDetail ? rankedSeasons() : dateTicket(first),
+        };
+      }
+      case 'opponents':
+        return opponentStory();
+      case 'season-decks': {
+        const first = stats.seasons.find((s) => s.decks.some(([id]) => id !== 'unknown'));
+        const last = stats.seasons.findLast((s) => s.decks.some(([id]) => id !== 'unknown'));
+        const favorites = (s) => leaders(s.decks.filter(([id]) => id !== 'unknown'));
+        const from = favorites(first),
+          to = favorites(last);
+        const complete = [first, last].every((s) => s.decks.every(([id]) => id !== 'unknown'));
+        const changed = complete && from.length === 1 && to.length === 1 && from[0] !== to[0];
+        return {
+          theme: 'binder deck-story',
+          eyebrow: '你的排位卡组',
+          title: '这几个赛季，<br>你常用哪副牌？',
+          lead: changed
+            ? htmlText(first.id) +
+              ' 最常用<b>' +
+              htmlText(deckLabel(from[0])) +
+              '</b>，到了 ' +
+              htmlText(last.id) +
+              '，换成了<b>' +
+              htmlText(deckLabel(to[0])) +
+              '</b>。'
+            : '',
+          visual: seasonalDecks(),
+        };
+      }
+      case 'clock': {
+        const moments = stats.clockMemories;
+        if (moments.length > 1) {
+          return {
+            theme: 'paper clock-pair',
+            title: '凌晨和清晨，你都打过牌。',
+            visual:
+              '<div class="clock-panels">' +
+              moments
+                .map(
+                  (m) =>
+                    `<figure class="night-print clock-${m.id}"><figcaption>
+               ${htmlText(dateText(m.row.date).replaceAll(' ', ''))} · ${m.when}</figcaption>
+               ${clockFace(m)}<p>${clockAction(m.row)}</p>
+               ${m.dayCount > 1 ? '<small>全年有 ' + m.dayCount + ' 天在' + m.when + '开局</small>' : ''}</figure>`
+                )
+                .join('') +
+              '</div>',
+          };
+        }
+        const [moment] = moments;
+        const { row, practice, when, label, dayCount } = moment;
+        const morning = moment.id === 'morning';
+        return {
+          theme: morning ? 'paper morning' : 'night',
+          eyebrow: label,
+          title:
+            '那天' +
+            when +
+            '，<br>' +
+            (morning ? '你来' : '你还在') +
+            (practice ? '练牌' : '打牌') +
+            (morning ? '了。' : '。'),
+          lead: dateText(row.date) + '，你' + clockAction(row) + '。',
+          visual: `<figure class="night-print">${clockFace(moment)}
+          ${dayCount > 1 ? '<figcaption>今年有 ' + dayCount + ' 天，你在' + when + '开过局。</figcaption>' : ''}</figure>`,
+        };
+      }
+      case 'favorites': {
+        const { decks, collections } = annualLineup();
+        return {
+          theme: 'paper lineup-story',
+          eyebrow: '我的年度用牌',
+          title: decks.shown.length ? '最常用的卡组' : '最常带的牌',
+          controls:
+            (decks.shown.length ? lineupDeckList(decks) : '') +
+            usageTip(
+              'lineup-tip',
+              '统计范围',
+              stats.usage.all.playedDecks.length
+                ? '合计全年能确认本人牌表的练牌和联机对局。相同主卡组归为一副。同一张成员或 LIVE 卡每场计一次，同场数优先展示累计携带张数较多的牌。'
+                : '这些对局保留了自存卡组来源。按卡组在列表里的身份累计，分享时用列表序号代替自定义名称。'
+            ),
+          visual: lineupGallery(collections),
+        };
+      }
+      case 'reveal':
+        return {
+          theme: 'reveal usage-story',
+          eyebrow: '你的年度用牌',
+          title: stats.usage.all.groups.length ? '最常带的团' : '我的常用卡组',
+          controls: usageSwitcher() + '<div id="usage-groups">' + groupPodium() + '</div>',
+          visual: '<div id="usage-decks">' + deckUsageChart() + '</div>',
+        };
+      case 'binder':
+        return {
+          theme: 'binder',
+          eyebrow: '今年留下的卡组',
+          title: '留下了 ' + stats.saved.length + ' 副牌。',
+          lead: '这些是你今年创建、至今仍在账号里保存的卡组。',
+          visual: savedDeckList(),
+        };
+      case 'memories':
+        return {
+          theme: 'paper memory-story',
+          title: '年度手记',
+          visual: memoryList(),
+        };
+      case 'ticket':
+        return { page: ticketPage() };
+      case 'community':
+        return {
+          theme: 'community',
+          eyebrow: year + ' 全站回顾' + (demo ? ' · 示例数据' : ''),
+          title: '大家都在几点开局？',
+          lead: '双人对局含房间约战、公共桌匹配、娱乐模式和排位。',
+          visual:
+            communityHours() +
+            communityDeckRanking() +
+            communityCardUsage() +
+            communityCardPartners() +
+            communityChart() +
+            communityPartners() +
+            communityActivity(),
+        };
+    }
+  }
+  // Keep every group's row in the same place as the reader moves between months.
+  const annualSample = months.reduce((total, { sample }) => total + sample, 0);
+  const annualGroups = groups
+    .map((name, index) => ({
+      name,
+      index,
+      count: months.reduce((total, { appearances }) => total + (appearances[index] ?? 0), 0),
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  function annualRateLabel(count) {
+    if (!annualSample) return '无样本';
+    if (!count) return '未入组';
+    return heatLevels.filter((level) => (count * 100) / annualSample >= level.min).at(-1).label;
+  }
+
+  function annualRate(count) {
+    if (!annualSample) return '—';
+    const percent = (100 * count) / annualSample;
+    if (percent > 0 && percent < 1) return '＜1%';
+    return Math.round(percent) + '%';
+  }
+
+  function communityHighlight() {
+    if (!annualSample) return '截至统计日还没有可分析的排位牌表。';
+    const top = annualGroups[0];
+    const tied = annualGroups.filter((group) => group.count === top.count);
+    if (tied.length > 1)
+      return tied.map((group) => group.name).join('、') + ' 并列全年最常入组的团。';
+    const rates = months.map(({ sample, appearances }) =>
+      sample ? (appearances[top.index] ?? 0) / sample : -1
+    );
+    const peak = rates.indexOf(Math.max(...rates));
+    return `今年的排位卡组里，<b>${top.name}</b>的卡最常见，尤其是 ${peak + 1} 月。`;
+  }
+
+  const heatLevels = [
+    { min: 0, label: '较少见' },
+    { min: 10, label: '有时可见' },
+    { min: 25, label: '常见' },
+    { min: 40, label: '很常见' },
+    { min: 50, label: '十分常见' },
+  ];
+
+  function monthCell(index, group) {
+    const record = months[index];
+    if (!record || !record.sample) {
+      const status = record ? '无样本' : '未纳入统计';
+      return `<td data-period="${index}" class="heat-cell ${record ? 'missing' : 'pending'}" title="${index + 1} 月 · ${status}"><span aria-hidden="true">${record ? '—' : '·'}</span><span class="sr-only">${status}</span></td>`;
+    }
+    const count = record.appearances[group.index] ?? 0;
+    const percent = (100 * count) / record.sample;
+    const band = count ? heatLevels.filter((level) => percent >= level.min).length : 0;
+    const label = band ? heatLevels[band - 1].label : '未入组';
+    return `<td data-period="${index}" class="heat-cell tone-${band}" title="${index + 1} 月 · ${group.name} · ${label}"><span class="sr-only">${label}</span></td>`;
+  }
+
+  function peakLabel(counts) {
+    const peak = Math.max(...counts);
+    if (!peak) return '暂无记录';
+    if (counts.every((count) => count === peak)) return '各时段相同';
+    const peaks = counts.flatMap((count, hour) => (count === peak ? [hour] : []));
+    return peaks.length === 1 ? peaks[0] + ' 时最多' : '多个时段并列';
+  }
+
+  function hourText(hour) {
+    const clock = (h) => String(h).padStart(2, '0') + ':00';
+    return `${clock(hour)}–${clock(hour + 1)}　对墙打 ${activity.hours.practice[hour]} 场 · 双人对局 ${activity.hours.human[hour]} 场`;
+  }
+
+  const hourHint = '选择时段查看开局场数';
+  function communityHours() {
+    const { practice, human } = activity.hours;
+    const max = Math.max(...practice, ...human);
+    if (!max) return '<p class="hour-empty">统计期内暂无开局记录。</p>';
+
+    // Plot each hourly count at the middle of its interval on one shared count scale.
+    const limit = max * 1.08;
+    const magnitude = 10 ** Math.floor(Math.log10(max));
+    const step = Math.max(
+      1,
+      magnitude * (max < 2 * magnitude ? 0.5 : max >= 5 * magnitude ? 2 : 1)
+    );
+    const ticks = [];
+    for (let n = 0; n <= limit; n += step) {
+      ticks.push(
+        `<div class="hour-guide" style="bottom:${(100 * n) / limit}%"><span>${n}</span></div>`
+      );
+    }
+    const points = (counts) =>
+      counts.map((count, h) => `${h + 0.5},${100 - (100 * count) / limit}`).join(' ');
+    const columns = practice.map(
+      (count, h) => `<button type="button" class="hour-column" data-hour="${h}"
+    style="--practice-y:${(100 * count) / limit}%;--human-y:${(100 * human[h]) / limit}%" tabindex="${h === 0 ? 0 : -1}" aria-label="${hourText(h)}">
+    <i class="practice-point" aria-hidden="true"></i><i class="human-point" aria-hidden="true"></i></button>`
+    );
+    return `<figure class="hour-figure" aria-label="对墙打和双人对局的全天开局分布">
+    <div class="hour-labels"><div><b>对墙打</b><small>${peakLabel(practice)}</small></div>
+      <div><b>双人对局</b><small>${peakLabel(human)}</small></div></div>
+    <div class="hour-unit">开局场数</div>
+    <div class="hour-plot">
+      <div class="hour-lines">
+        ${ticks.join('')}
+        <svg viewBox="0 0 24 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <polyline class="practice-line" points="${points(practice)}" vector-effect="non-scaling-stroke"/>
+          <polyline class="human-line" points="${points(human)}" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <div class="hour-columns" role="group" aria-label="逐小时开局数">${columns.join('')}</div>
+      </div>
+      <div class="hour-axis" aria-hidden="true">${[0, 6, 12, 18, 24].map((h) => `<span style="--tick:${(100 * h) / 24}%">${String(h).padStart(2, '0')}:00</span>`).join('')}</div>
+    </div>
+    <div class="hour-foot"><span>北京时间</span><span class="hour-readout">${hourHint}</span></div>
+  </figure>`;
+  }
+
+  function bindHourChart() {
+    const chart = main.querySelector('.hour-figure');
+    if (!chart) return;
+    const plot = chart.querySelector('.hour-columns');
+    const buttons = [...plot.querySelectorAll('button')];
+    const note = chart.querySelector('.hour-readout');
+    function preview(button) {
+      for (const item of buttons) item.classList.toggle('is-current', item === button);
+      note.textContent = button ? hourText(Number(button.dataset.hour)) : hourHint;
+    }
+    function focusHour(button) {
+      for (const item of buttons) item.tabIndex = item === button ? 0 : -1;
+      preview(button);
+    }
+    plot.addEventListener('pointerover', (event) => {
+      const button = event.target.closest('button');
+      if (button && event.pointerType === 'mouse') preview(button);
+    });
+    plot.addEventListener('pointerleave', () =>
+      preview(plot.contains(document.activeElement) ? document.activeElement : null)
+    );
+    plot.addEventListener('focusin', (event) => focusHour(event.target));
+    plot.addEventListener('focusout', (event) => {
+      if (!plot.contains(event.relatedTarget)) preview(null);
+    });
+    function buttonAt(x) {
+      const { left, width } = plot.getBoundingClientRect();
+      return buttons[Math.max(0, Math.min(23, Math.floor(((x - left) * buttons.length) / width)))];
+    }
+    let touchStart = null,
+      scrubbing = false;
+    plot.addEventListener(
+      'touchstart',
+      (event) => {
+        touchStart = event.touches.length === 1 ? event.touches[0] : null;
+        scrubbing = false;
+      },
+      { passive: true }
+    );
+    plot.addEventListener(
+      'touchmove',
+      (event) => {
+        if (!touchStart || event.touches.length !== 1) return;
+        const touch = event.touches[0];
+        const dx = Math.abs(touch.clientX - touchStart.clientX),
+          dy = Math.abs(touch.clientY - touchStart.clientY);
+        if (!scrubbing && dx > dy && dx > 4) scrubbing = true;
+        if (scrubbing && event.cancelable) {
+          event.preventDefault();
+          preview(buttonAt(touch.clientX));
+        }
+      },
+      { passive: false }
+    );
+    plot.addEventListener('touchend', (event) => {
+      if (scrubbing && touchStart && event.changedTouches.length) {
+        const button = buttonAt(event.changedTouches[0].clientX);
+        button.focus({ preventScroll: true });
+        focusHour(button);
+      }
+      touchStart = null;
+      scrubbing = false;
+    });
+    plot.addEventListener('touchcancel', () => {
+      touchStart = null;
+      scrubbing = false;
+      preview(null);
+    });
+    plot.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (button) focusHour(button);
+    });
+    plot.addEventListener('keydown', (event) => {
+      const hour = Number(event.target.dataset.hour);
+      const destinations = {
+        ArrowLeft: Math.max(0, hour - 1),
+        ArrowRight: Math.min(23, hour + 1),
+        Home: 0,
+        End: 23,
+      };
+      if (event.key === 'Escape') preview(null);
+      if (Object.hasOwn(destinations, event.key)) {
+        event.preventDefault();
+        buttons[destinations[event.key]].focus();
+      }
+    });
+  }
+
+  const entertainmentNames = {
+    hextech: '海克斯',
+    sealed: '开盒战',
+    constructed: '自由构筑',
+    other: '其他',
+  };
+
+  function communityActivity() {
+    const formats = Object.entries(activity.entertainment)
+      .filter(([, n]) => n > 0)
+      .sort((a, b) => b[1] - a[1]);
+    const entertainmentTotal = formats.reduce((sum, [, n]) => sum + n, 0);
+    const total = (mode) => activity.hours[mode].reduce((a, b) => a + b, 0).toLocaleString('zh-CN');
+    return `<section class="activity" aria-labelledby="activity-title"><h2 id="activity-title">这一年打过的对局</h2>
+    <div class="activity-counts">
+      <div><h3>对墙打</h3><p><b>${total('practice')}</b> 场</p></div>
+      <div><h3>双人对局</h3><p><b>${total('human')}</b> 场</p></div>
+    </div>
+    ${
+      entertainmentTotal
+        ? `<div class="entertainment">
+      <h3>其中 <b>${entertainmentTotal.toLocaleString('zh-CN')}</b> 场玩了娱乐模式</h3>
+      <ol class="mode-bars" aria-label="娱乐玩法，按开局场数降序">${formats.map(([format, n]) => `<li><span>${entertainmentNames[format]}</span><i aria-hidden="true" style="--bar:${(100 * n) / formats[0][1]}%"></i></li>`).join('')}</ol>
+    </div>`
+        : ''
+    }
+  </section>`;
+  }
+
+  function cardValue(card) {
+    return card.value == null
+      ? card.cardType === 'LIVE'
+        ? 'LIVE 卡'
+        : '成员卡'
+      : (card.cardType === 'LIVE' ? '分数 ' : '费用 ') + card.value;
+  }
+
+  function recapCard(code, rank) {
+    const card = recapCards[code];
+    const rate = cardUsage.find((item) => item.code === code)?.rate;
+    const preview =
+      rate === undefined
+        ? card.group + ' · ' + cardValue(card)
+        : '入组率 ' + (rate * 100).toFixed(1) + '%';
+    return `<button type="button" class="recap-card" data-card="${htmlText(code)}" aria-haspopup="dialog" aria-controls="card-dialog" aria-description="${preview}" aria-label="${htmlText(card.name)}，${cardValue(card)}，查看卡牌详情">
+    <span class="usage-art"><img src="${card.image}" alt="">${rank ? `<span class="card-position">${String(rank).padStart(2, '0')}</span>` : ''}</span>
+    <span class="usage-identity"><strong>${htmlText(card.name)}</strong><span class="card-meta"><span class="at-rest">${cardValue(card)}</span><span class="on-preview">${preview}</span></span></span>
+    <span class="card-arrow" aria-hidden="true">›</span></button>`;
+  }
+
+  const deckInks = ['#98324f', '#006b61', '#4667a8', '#b65316', '#75499b'];
+
+  function deckSeasonPlot(report) {
+    const periods = report.seasons;
+    if (periods.filter((p) => p.eligibleSeats > 0).length < 2) return '';
+    const peak = Math.max(
+      ...periods.flatMap((p) =>
+        p.eligibleSeats ? p.uses.map((n) => (100 * n) / p.eligibleSeats) : []
+      )
+    );
+    const step = [0.5, 1, 2, 5, 10, 25, 50].find((n) => n * 4 >= peak) ?? 50;
+    const ceiling = Math.max(step * 2, Math.ceil(peak / (step * 2)) * step * 2);
+    const x = (i) => 7 + (86 * i) / (periods.length - 1);
+    const traces = report.top
+      .map((_, deck) => {
+        let penDown = false,
+          path = '',
+          points = '';
+        periods.forEach((period, i) => {
+          if (!period.eligibleSeats) {
+            penDown = false;
+            return;
+          }
+          const y = 100 - (100 * ((100 * period.uses[deck]) / period.eligibleSeats)) / ceiling;
+          path += (penDown ? ' L' : ' M') + x(i) + ' ' + y;
+          points += `<i class="trend-dot shape-${deck}" style="left:${x(i)}%;top:${y}%"></i>
+          <span class="trace-value${y < 13 ? ' below' : ''}" style="left:${x(i)}%;top:${y}%">${usagePercent(period.uses[deck], period.eligibleSeats)}</span>`;
+          penDown = true;
+        });
+        return `<div class="deck-trace" data-trace="${deck}" aria-hidden="true" style="--series:${deckInks[deck]}">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${path}" vector-effect="non-scaling-stroke"/></svg>${points}</div>`;
+      })
+      .join('');
+    const controls = periods
+      .map(
+        (p, i) =>
+          `<button type="button" data-season-point="${i}" aria-pressed="false" style="left:${x(i)}%" title="${htmlText(p.name)}" aria-label="查看${htmlText(p.name)}使用占比">${htmlText(p.name)}</button>`
+      )
+      .join('');
+    return `<figure class="deck-season-plot"><figcaption>各赛季使用占比</figcaption>
+    <div class="deck-plot-scroll"><div class="deck-plot-frame" style="min-width:${Math.max(0, periods.length - 1) * 54 + 66}px">
+    <div class="deck-y-axis" aria-hidden="true"><span>${ceiling}%</span><span>${ceiling / 2}%</span><span>0%</span></div>
+    <div class="deck-plot-grid"><div class="deck-plot-lines">${traces}<i class="season-guide" hidden></i></div>
+    <div class="deck-x-axis" style="--label-width:min(120px,${86 / (periods.length - 1)}%)" role="group" aria-label="查看各赛季占比">${controls}</div></div></div></div>
+    <span class="sr-only" data-season-summary role="status"></span></figure>`;
+  }
+
+  function communityDeckRanking(report = annualArchetypes) {
+    if (!report?.top.length) return '';
+    const plot = deckSeasonPlot(report);
+    const rows = report.top
+      .map(({ name, uses, rank }, i) => {
+        const info = `全年 ${uses} 次使用，占可统计用牌记录的 ${usagePercent(uses, report.eligibleSeats)}。`;
+        return `<li class="usage-method archetype-row" data-deck-row="${i}" style="--series:${deckInks[i]}"><button type="button" aria-expanded="false" aria-describedby="arch-${i}" aria-controls="arch-${i}">
+      <span class="archetype-rank">${String(rank).padStart(2, '0')}</span><span class="deck-key shape-${i}" aria-hidden="true"></span><b>${htmlText(name)}</b>
+      <span class="deck-meter"><span class="archetype-track" aria-hidden="true"><i style="width:${(100 * uses) / report.top[0].uses}%"></i></span><span class="season-number"></span></span>
+      </button><span role="tooltip" id="arch-${i}" class="usage-tip" hidden>${info}</span></li>`;
+      })
+      .join('');
+    return `<section id="deck-ranking" class="community-deck-ranking" aria-labelledby="archetype-title">
+    <header><h2 id="archetype-title">年度常用卡组</h2><span>TOP ${report.top.length}</span></header>
+    <div class="deck-ranking-body${plot ? ' with-plot' : ''}"><div class="deck-order">
+    ${plot ? '<div class="deck-order-key"><span>全年排名</span><span data-deck-period></span></div>' : ''}
+    <ol>${rows}</ol>${report.tiedOutside ? '<p>另有 ' + report.tiedOutside + ' 类与榜尾并列。</p>' : ''}</div>${plot}</div>
+    ${usageTip('annual-deck-scope', '统计范围', `合计对墙打玩家席，以及排位、房间、匹配和娱乐对局的有效主卡组。全年按使用次数排名。折线取各赛季期间该类卡组占全部可统计席位的比例，赛季外记录计入全年；缺样本的赛季留空。本次有 ${report.eligibleSeats} 份记录，${report.unknownSeats} 份未识别，${report.ambiguousSeats} 份分类冲突。`)}</section>`;
+  }
+
+  function bindDeckSeasonPlot(report = annualArchetypes) {
+    const root = main.querySelector('#deck-ranking');
+    const plot = root?.querySelector('.deck-season-plot');
+    if (!plot) return;
+    const rows = [...root.querySelectorAll('[data-deck-row]')];
+    const buttons = [...plot.querySelectorAll('[data-season-point]')];
+    const lines = plot.querySelector('.deck-plot-lines'),
+      guide = plot.querySelector('.season-guide');
+    let pinned = null,
+      active;
+    function preview(index) {
+      if (active === index) return;
+      active = index;
+      const period = report.seasons[index],
+        values = [];
+      guide.hidden = !period;
+      if (period) guide.style.left = buttons[index].style.left;
+      root.classList.toggle('season-preview', Boolean(period));
+      root.querySelector('[data-deck-period]').textContent = period ? period.name + ' 占比' : '';
+      rows.forEach((row, i) => {
+        const value = !period
+          ? ''
+          : period.eligibleSeats
+            ? usagePercent(period.uses[i], period.eligibleSeats)
+            : '—';
+        row.querySelector('.season-number').textContent = value;
+        if (period?.eligibleSeats) values.push(report.top[i].name + ' ' + value);
+      });
+      buttons.forEach((b, i) => b.classList.toggle('active-period', i === index));
+      plot.querySelector('[data-season-summary]').textContent = period
+        ? period.name + '，' + (values.join('，') || '没有可统计牌表')
+        : '';
+    }
+    function pin(index) {
+      pinned = pinned === index ? null : index;
+      buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === pinned)));
+      preview(pinned);
+    }
+    function nearest(clientX) {
+      const box = lines.getBoundingClientRect();
+      return Math.max(
+        0,
+        Math.min(
+          buttons.length - 1,
+          Math.round((((clientX - box.left) / box.width - 0.07) / 0.86) * (buttons.length - 1))
+        )
+      );
+    }
+    lines.onpointermove = (e) => {
+      if (e.pointerType === 'mouse') preview(nearest(e.clientX));
+    };
+    lines.onclick = (e) => pin(nearest(e.clientX));
+    plot.onpointerleave = () => preview(pinned);
+    plot.onfocusout = (e) => {
+      if (!plot.contains(e.relatedTarget)) preview(pinned);
+    };
+    buttons.forEach((b, i) => {
+      b.onpointerenter = (e) => {
+        if (e.pointerType === 'mouse') preview(i);
+      };
+      b.onfocus = () => preview(i);
+      b.onclick = () => pin(i);
+      b.onkeydown = (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          buttons[
+            Math.max(0, Math.min(i + (e.key === 'ArrowRight' ? 1 : -1), buttons.length - 1))
+          ].focus();
+        }
+      };
+    });
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        pin(null);
+      }
+    });
+  }
+
+  function highlightDeckTrace(row, active) {
+    if (row.dataset.deckRow === undefined) return;
+    for (const trace of row.closest('#deck-ranking').querySelectorAll('[data-trace]')) {
+      const selected = trace.dataset.trace === row.dataset.deckRow;
+      trace.classList.toggle('highlighted', active && selected);
+      trace.classList.toggle('muted', active && !selected);
+    }
+  }
+
+  function communityCardUsage() {
+    const ranks = [
+      ['MEMBER', '成员卡'],
+      ['LIVE', 'LIVE 卡'],
+    ]
+      .map(([type, label]) => {
+        const cards = cardUsage.filter(({ code }) => recapCards[code].cardType === type);
+        if (!cards.length) return '';
+        return `<section class="type-card-ranking" aria-labelledby="cards-${type}"><h3 id="cards-${type}">${label} <small>TOP ${cards.length}</small></h3>
+      <ol class="usage-list">${cards.map(({ code }, i) => '<li>' + recapCard(code, i + 1) + '</li>').join('')}</ol></section>`;
+      })
+      .join('');
+    return ranks
+      ? `<section id="card-ranking" class="card-usage" aria-labelledby="usage-title"><header><h2 id="usage-title">年度常用卡</h2>${usageTip('annual-card-scope', '统计范围', '统计已结算排位和已结束的公共桌、房间对局，包含使用完整主卡组的娱乐对局。每位玩家等权，同一张牌每场最多计一次。')}</header>
+    <div class="type-card-rankings">${ranks}</div></section>`
+      : '';
+  }
+
+  function comboLineup(set) {
+    const cards = set.cardCodes.map((code) => recapCards[code]);
+    const count = cards.length;
+    const stack = set.cardCodes
+      .map((code, i) => {
+        const card = recapCards[code];
+        const tilt = (i - (count - 1) / 2) * 5;
+        return `<button type="button" class="stack-card ${card.cardType === 'LIVE' ? 'landscape' : ''}" data-card="${htmlText(code)}"
+      aria-label="${htmlText(card.name)}，${cardValue(card)}，查看卡牌详情" aria-haspopup="dialog" aria-controls="card-dialog"
+      style="--tilt:${tilt}deg" title="${htmlText(card.name)} · ${cardValue(card)}"><img alt="" src="${card.image}" /></button>`;
+      })
+      .join('');
+    return `<article class="combo-group">
+    <div class="stack-hand"><div class="stack-fan">${stack}</div></div>
+    <div class="stack-caption"><h3>${['双卡', '三卡', '四卡'][count - 2]}搭档</h3>
+      <p class="stack-names">${cards.map((c) => `<span>${htmlText(c.name)}</span>`).join('<wbr>')}</p></div>
+    <details class="combo-evidence"><summary>共现记录</summary>
+      <p>${set.playerCount} 位玩家带过这组牌。在 ${set.totalBuilds} 套不同的主卡组中，有 <b>${set.buildCount} 套</b>同时带齐了它们。</p>
+      <p>即使把这些牌拆成最常见的两部分，它们同时入组的频率仍是两部分独立出现时预期的 <b>${set.lift.toFixed(1)} 倍</b>。</p></details>
+  </article>`;
+  }
+  function communityCardPartners() {
+    if (!cardPartners.length) return '';
+    return `<section id="card-partners" class="card-partners" aria-labelledby="combo-title">
+    <h2 id="combo-title">常常一起入组的牌</h2>
+    <div class="combo-groups">${cardPartners.map(comboLineup).join('')}</div></section>`;
+  }
+  function openRecapCard(code) {
+    const card = recapCards[code];
+    const rate = cardUsage.find((item) => item.code === code)?.rate;
+    const dialog = document.querySelector('#card-dialog');
+    const image = new Image();
+    image.alt = card.name + '卡面';
+    image.src = card.image;
+    dialog.querySelector('.detail-art').replaceChildren(image);
+    dialog.querySelector('h2').textContent = card.name;
+    dialog.querySelector('.card-kind').textContent =
+      card.group + ' · ' + (card.cardType === 'LIVE' ? 'LIVE' : '成员');
+    dialog.querySelector('.card-code').textContent = code;
+    const facts =
+      card.value == null ? [] : [[card.cardType === 'LIVE' ? '分数' : '费用', card.value]];
+    if (card.blades !== undefined) facts.push(['Blade', card.blades]);
+    if (card.hearts) facts.push([card.cardType === 'LIVE' ? '所需心' : '心', card.hearts]);
+    if (rate !== undefined) facts.push(['年度入组率', (100 * rate).toFixed(1) + '%']);
+    const list = dialog.querySelector('dl');
+    list.replaceChildren();
+    for (const [label, value] of facts) {
+      const row = document.createElement('div'),
+        dt = document.createElement('dt'),
+        dd = document.createElement('dd');
+      dt.textContent = label;
+      dd.textContent = value;
+      row.append(dt, dd);
+      list.append(row);
+    }
+    const ability = dialog.querySelector('.card-ability');
+    ability.hidden = !card.text;
+    ability.textContent = card.text;
+    dialog.showModal();
+  }
+
+  function communityPartners() {
+    const pairs = groups.flatMap((left, index) =>
+      groups.slice(index + 1).map((right) => {
+        const count = rankedLineups
+          .filter((deck) => deck.groups.includes(left) && deck.groups.includes(right))
+          .reduce((sum, deck) => sum + deck.byMonth.reduce((a, b) => a + b, 0), 0);
+        return { left, right, count };
+      })
+    );
+    const peak = Math.max(...pairs.map((pair) => pair.count));
+    if (!(peak > 0)) return '';
+    const top = pairs.filter((pair) => pair.count === peak);
+    const title = top.map((pair) => pair.left + ' × ' + pair.right).join('、');
+    const images = { 莲之空: art.kaho, 虹咲: art.ayumu, 'Liella!': art.kanon, 'μ’s': art.honoka };
+    const first = top[0];
+    const illustrate = top.length === 1 && images[first.left] && images[first.right];
+    return `<section class="partner" aria-labelledby="partner-title">
+    <div><p class="kicker">年度跨团搭档</p><h2 id="partner-title">${title}</h2>
+    <p>${top.length > 1 ? '这些组合各' : '两个团的卡'}一起出现在 <b>${peak.toLocaleString('zh-CN')} 份</b>排位主卡组里，全年最多。</p></div>
+    ${illustrate ? `<div class="partner-art" aria-hidden="true"><img src="${images[first.left]}" alt=""><img src="${images[first.right]}" alt=""></div>` : ''}
+  </section>`;
+  }
+
+  function communityChart() {
+    const calendar = Array.from({ length: 12 }, (_, i) => i);
+    const headings = calendar.map((i) => {
+      // A future month has no details to open. Past months with an empty sample can still be read.
+      const label = `${i + 1}<span class="month-unit">月</span>`;
+      const heading = months[i]
+        ? `<button type="button" data-select-period="${i}" aria-label="查看 ${i + 1} 月" aria-pressed="false">${label}</button>`
+        : `<span aria-label="${i + 1} 月未纳入统计">${label}</span>`;
+      return `<th scope="col" class="month-heading" data-period="${i}">${heading}</th>`;
+    });
+    const rows = annualGroups.map(
+      (group) => `<tr>
+    <th scope="row" class="group-name">${group.name}</th>
+    <td class="annual-rate"><button type="button" class="year-rate" aria-pressed="false" aria-description="全年入组率 ${annualRate(group.count)}" aria-label="${group.name}，全年${annualRateLabel(group.count)}，查看入组率"><span class="mobile-year" aria-hidden="true">全年 </span><span class="at-rest">${annualRateLabel(group.count)}</span><span class="on-preview">${annualRate(group.count)}</span></button></td>
+    ${calendar.map((i) => monthCell(i, group)).join('')}
+  </tr>`
+    );
+    return `<section class="group-year-summary" aria-label="排位团体分布">
+    <div><h2>排位里的团体分布</h2><p>${communityHighlight()}</p></div>
+    <button type="button" id="open-group-year" aria-haspopup="dialog" aria-controls="group-year-dialog">看全年分布 <span aria-hidden="true">↗</span></button>
+    <dialog id="group-year-dialog" aria-labelledby="chart-title"><form method="dialog"><button class="group-dialog-close" aria-label="关闭团体分布">×</button></form>
+    <div class="year-chart">
+    <div class="chart-header"><div><h2 id="chart-title">排位里的团体分布</h2></div>
+      <div class="period-summary"><button type="button" data-select-period="all" aria-pressed="true" aria-label="查看全年">全年</button><span id="period-note" role="status"></span></div>
+    </div>
+    <table class="heatmap" aria-labelledby="chart-title" aria-describedby="heatmap-key">
+      <thead><tr><th scope="col" class="group-heading">团体</th><th scope="col" class="year-heading">全年</th>${headings.join('')}</tr></thead>
+      <tbody>${rows.join('')}</tbody>
+    </table>
+    <div id="heatmap-key"><span class="heat-scale" aria-label="颜色越深，入组越常见">少<span class="swatches" aria-hidden="true">${heatLevels.map((_, i) => `<i class="tone-${i + 1}"></i>`).join('')}</span>多</span><span>□ 未入组　— 无样本　· 未纳入统计</span><span>混团牌表可计入多个团。</span></div>
+    </div></dialog></section>`;
+  }
+
+  function selectPeriod(period) {
+    const chart = main.querySelector('.year-chart');
+    for (const button of chart.querySelectorAll('[data-select-period]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.selectPeriod === period));
+    }
+    for (const cell of chart.querySelectorAll('[data-period]')) {
+      cell.classList.toggle('selected-period', cell.dataset.period === period);
+    }
+    const note = chart.querySelector('#period-note');
+    if (period === 'all') {
+      note.textContent = annualSample.toLocaleString('zh-CN') + ' 份排位牌表';
+    } else {
+      const i = Number(period);
+      const { sample, appearances } = months[i];
+      if (!sample) {
+        note.textContent = `${i + 1} 月 · 无可分析牌表`;
+        return;
+      }
+      const peak = Math.max(...appearances);
+      const top = groups.filter((_, index) => appearances[index] === peak);
+      note.textContent = `${i + 1} 月 · ${top.join('、')}${top.length > 1 ? '并列' : ''}最常见`;
+    }
+  }
+
+  function render(focusTitle = false) {
+    closeUsageTip();
+    const pages = chapters(),
+      id = community ? 'community' : letterSealed ? 'envelope' : pages[pageIndex],
+      src = story(id);
+    const lastAction = community ? '回到个人篇' : id === 'cover' ? '翻开日历' : '下一页';
+    main.innerHTML =
+      src.page ??
+      '<article class="page ' +
+        src.theme +
+        '"><div class="folio-scroll" role="region" tabindex="0" aria-labelledby="chapter-title"><div class="spread"><div class="copy">' +
+        (src.eyebrow ? '<p class="kicker">' + src.eyebrow + '</p>' : '') +
+        '<h1 id="chapter-title" tabindex="-1">' +
+        src.title +
+        '</h1>' +
+        (src.lead ? '<p class="lead">' + src.lead + '</p>' : '') +
+        (src.note ? '<p class="aside-line">' + src.note + '</p>' : '') +
+        (src.controls || '') +
+        '</div><div class="visual">' +
+        src.visual +
+        '</div></div></div>' +
+        '<footer class="page-foot"' +
+        (pages.length ? '' : ' hidden') +
+        '><span class="step-count">' +
+        (community
+          ? '全站篇'
+          : `<i class="folio-progress" aria-hidden="true" style="--read:${(100 * (pageIndex + 1)) / pages.length}%"></i>` +
+            String(pageIndex + 1).padStart(2, '0') +
+            ' / ' +
+            String(pages.length).padStart(2, '0')) +
+        '</span><div class="step-nav">' +
+        (!community && pageIndex ? '<button class="back" id="back">上一页</button>' : '') +
+        '<button class="next" id="next">' +
+        lastAction +
+        ' <span aria-hidden="true">→</span></button></div></footer></article>';
+    document.querySelector('#personal').setAttribute('aria-pressed', String(!community));
+    document.querySelector('#community').setAttribute('aria-pressed', String(community));
+    document.querySelector('.mast nav').hidden = !pages.length;
+    if (switchPlayer) switchPlayer.hidden = community && pages.length > 0;
+    displaySound();
+    document.querySelector('#back')?.addEventListener('click', () => move(-1));
+    document.querySelector('#next').addEventListener('click', () => {
+      if (community) return setCommunity(false);
+      if (id === 'envelope') return openLetter();
+      if (id === 'ticket') return saveTicket();
+      move(1);
+    });
+    if (id === 'favorites' || id === 'ranked') bindUsageTips();
+    if (community) {
+      bindUsageTips();
+      bindHourChart();
+      bindDeckSeasonPlot();
+      main.querySelector('#open-group-year').onclick = () =>
+        main.querySelector('#group-year-dialog').showModal();
+      selectPeriod('all');
+      main.querySelector('.community').addEventListener('click', (event) => {
+        const target = event.target.closest('button');
+        for (const rate of main.querySelectorAll('.year-rate[aria-pressed="true"]')) {
+          if (rate !== target) rate.setAttribute('aria-pressed', 'false');
+        }
+        if (target?.matches('.year-rate')) {
+          const pinned = target.getAttribute('aria-pressed') === 'true';
+          target.setAttribute('aria-pressed', String(!pinned));
+          target.classList.toggle('preview-off', pinned);
+        }
+        if (target?.dataset.card) openRecapCard(target.dataset.card);
+      });
+      main.querySelector('.year-chart').addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-select-period]');
+        if (button) selectPeriod(button.dataset.selectPeriod);
+      });
+    }
+    main.querySelector('#rank-usage-link')?.addEventListener('click', () => {
+      usageFromRanked = true;
+      usageScope = 'ranked';
+      pageIndex = chapters().indexOf('reveal');
+      render(true);
+    });
+    if (id === 'reveal') bindUsage();
+    if (id === 'practice') bindActivityCalendar();
+    if (id === 'season-decks' || (id === 'ranked' && stats.hasRankDetail)) bindSeasons(id);
+    const privacy = main.querySelector('#hide-opponents');
+    if (privacy)
+      privacy.onchange = () => {
+        hideOpponentNames = privacy.checked;
+        try {
+          localStorage.setItem(privacyKey, String(hideOpponentNames));
+        } catch {
+          // Keep the in-memory choice if browser storage is unavailable.
+        }
+        if (id === 'ticket') updateTicket();
+        else {
+          const updated = opponentStory();
+          main.querySelector('h1').innerHTML = updated.title;
+          main.querySelector('.visual').innerHTML = updated.visual;
+        }
+      };
+    if (id === 'ticket') {
+      const settings = main.querySelector('#ticket-settings');
+      settings.querySelector('.ending-options')?.addEventListener('change', (event) => {
+        endingStyle = event.target.value;
+        updateTicket();
+        const previewPane = main.querySelector('.ticket-preview');
+        previewPane.scrollTop = previewPane.scrollHeight;
+      });
+      main.querySelector('.edit-ticket').onclick = () => settings.showModal();
+      settings.addEventListener('click', (event) => {
+        if (event.target !== settings) return;
+        const rect = settings.getBoundingClientRect();
+        if (
+          event.clientX < rect.left ||
+          event.clientX > rect.right ||
+          event.clientY < rect.top ||
+          event.clientY > rect.bottom
+        )
+          settings.close();
+      });
+      main.querySelector('.ticket-formats').onchange = (event) => {
+        ticketFormat = event.target.value;
+        render();
+        main.querySelector('.ticket-formats :checked').focus({ preventScroll: true });
+      };
+      const nameBox = document.querySelector('#name');
+      nameBox.checked = showName;
+      nameBox.onchange = () => {
+        showName = nameBox.checked;
+        updateTicket();
+      };
+      const scoresBox = main.querySelector('#share-scores'),
+        ranksBox = main.querySelector('#share-ranks');
+      if (scoresBox) {
+        scoresBox.checked = showScores;
+        scoresBox.onchange = () => {
+          showScores = scoresBox.checked;
+          updateTicket();
+        };
+      }
+      if (ranksBox) {
+        ranksBox.checked = showRanks;
+        ranksBox.onchange = () => {
+          showRanks = ranksBox.checked;
+          updateTicket();
+        };
+      }
+      main.querySelectorAll('.chips input').forEach(
+        (box) =>
+          (box.onchange = () => {
+            const choices = ticketFormat === 'long' ? selectedChapters : selected;
+            if (box.checked) choices.add(box.value);
+            else choices.delete(box.value);
+            updateTicket();
+          })
+      );
+      updateTicket();
+    }
+    if (focusTitle) {
+      main.querySelector('h1').focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }
+  // Inline previews keep their own space. Escape dismisses a preview until the next hover or focus.
+  main.addEventListener('pointerover', (event) => {
+    const card = event.target.closest('.recap-card,.year-rate');
+    if (card && !card.contains(event.relatedTarget)) card.classList.remove('preview-off');
+  });
+  main.addEventListener('focusin', (event) => event.target.classList.remove('preview-off'));
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    closeUsageTip();
+    for (const button of main.querySelectorAll(
+      '.recap-card:hover,.recap-card:focus,.year-rate:hover,.year-rate:focus,.year-rate[aria-pressed="true"]'
+    )) {
+      button.classList.add('preview-off');
+      if (button.matches('.year-rate')) button.setAttribute('aria-pressed', 'false');
+    }
+  });
+  const cardDialog = document.querySelector('#card-dialog');
+  cardDialog.addEventListener('click', (event) => {
+    if (event.target !== cardDialog) return;
+    const rect = cardDialog.getBoundingClientRect();
+    if (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    )
+      cardDialog.close();
+  });
+  function openLetter() {
+    const envelope = main.querySelector('.envelope');
+    if (!letterSealed || !envelope) return;
+    letterSealed = false;
+    envelope.classList.add('opening');
+    if (soundOn) playTrack('cue');
+    const reveal = () => {
+      if (main.contains(envelope)) render(true);
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) reveal();
+    else window.setTimeout(reveal, 760);
+  }
+  function move(delta) {
+    if (main.querySelector('.envelope')) return;
+    const pages = chapters();
+    const next =
+      delta < 0 && usageFromRanked && pages[pageIndex] === 'reveal'
+        ? pages.indexOf('ranked')
+        : pageIndex + delta;
+    if (community || next < 0 || next >= pages.length) return;
+    usageFromRanked = false;
+    if (delta > 0 && pages[next] === 'reveal') usageScope = 'all';
+    pageIndex = next;
+    render(true);
+  }
+  function selectReport(value) {
+    if (letterSealed && value !== community) {
+      pauseSound();
+      track = null;
+      soundOn = !value && preferSound;
+    }
+    community = value;
+  }
+  function setCommunity(value, changedPlayer = false) {
+    if (cardDialog.open) cardDialog.close();
+    selectReport(value || !stats.logs.length);
+    const url = new URL(location.href);
+    if (changedPlayer && /^https?:$/.test(url.protocol)) {
+      url.searchParams.set('player', profile);
+      url.searchParams.delete('chapter');
+    }
+    url.hash = community ? 'year' : '';
+    if (demo && url.href !== location.href) history.replaceState(null, '', url.href);
+    render(true);
+  }
+  function scrollToCommunitySection() {
+    if (['#card-partners', '#deck-ranking', '#card-ranking'].includes(location.hash))
+      document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }
+  window.addEventListener('hashchange', () => {
+    selectReport(
+      !stats.logs.length ||
+        ['#year', '#card-partners', '#deck-ranking', '#card-ranking'].includes(location.hash)
+    );
+    render(true);
+    scrollToCommunitySection();
+  });
+  document.querySelector('#personal').onclick = () => setCommunity(false);
+  document.querySelector('#community').onclick = () => setCommunity(true);
+  if (switchPlayer)
+    switchPlayer.onclick = () => {
+      for (const button of demoPlayers.querySelectorAll('[data-profile]')) {
+        button.setAttribute('aria-pressed', String(button.dataset.profile === profile));
+      }
+      demoPlayers.showModal();
+      demoPlayers.querySelector('[aria-pressed="true"]').focus();
+    };
+  demoPlayers?.querySelector('.player-choices').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-profile]');
+    if (!button) return;
+    demoPlayers.close();
+    profile = button.dataset.profile;
+    stats = summarize(profiles[profile]);
+    pauseSound();
+    track = null;
+    letterSealed = !!stats.logs.length;
+    soundOn = letterSealed && preferSound;
+    pageIndex = 0;
+    seasonIndex = 0;
+    usageScope = 'all';
+    usageFromRanked = false;
+    activityDay = defaultActivityDay();
+    resetTicket();
+    setCommunity(false, true);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      e.target.matches(
+        'input,select,[data-season],[data-activity-month],[data-activity-day],[data-usage-scope]'
+      ) ||
+      document.querySelector('dialog[open]') ||
+      community
+    )
+      return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      move(e.key === 'ArrowRight' ? 1 : -1);
+    }
+  });
+
+  // The share image keeps one memory from each eligible chapter.
+  function posterSections() {
+    const pages = chapters();
+    if (!pages.length) return [];
+    const first = stats.logs[0];
+    const shortDate = (day) => dateText(day).replaceAll(' ', '');
+    const sections = [
+      {
+        id: 'first',
+        label: '打牌日历',
+        days: stats.dates.length,
+        coverArt:
+          hasUsage() && !selectedChapters.has('reveal') ? defaultFan : stats.usage.all.coverArt,
+        caption: shortDate(first.date) + '，从' + first.mode + '开始',
+      },
+    ];
+    if (pages.includes('favorites')) {
+      const lineup = annualLineup(true);
+      sections.push({
+        id: 'favorites',
+        setting: 'reveal',
+        label: '年度用牌',
+        ...lineup,
+        art: personalCardSheet
+          ? [personalCardSheet]
+          : lineup.collections.flatMap((g) => g.shown.map((c) => c.image)),
+      });
+    }
+    if (pages.includes('opponents')) {
+      const { ranked, streak } = stats.opponents;
+      const top = ranked.filter((p) => p.count === ranked[0].count);
+      const tied = top.length > 1;
+      const names = top.slice(0, 2).map(opponentName).join('、');
+      const tally = (tied ? '各交手 ' : '交手 ') + top[0].count + ' 场';
+      const withTop = top.length === 1 && streak?.id === top[0].id;
+      sections.push({
+        id: 'opponents',
+        label: '联机对手',
+        heading: tied ? '交手最多的对手 · 并列' : '交手最多的对手',
+        focus: names + (top.length > 2 ? ' 等 ' + top.length + ' 人' : ''),
+        scores: top
+          .slice(0, 2)
+          .map((player) => opponentScore(player, tied ? opponentName(player) : '对方')),
+        caption: tally + (withTop ? '，有 ' + streak.count + ' 场连续相遇' : ''),
+        secondLine:
+          streak && !withTop
+            ? '曾与' + opponentName(streak) + '连续交手 ' + streak.count + ' 场'
+            : '',
+      });
+    }
+    if (pages.includes('practice')) {
+      const { start, end, count } = stats.activityPeak;
+      const days = [];
+      for (let date = Date.parse(start); date <= Date.parse(end); date += 86400000) {
+        const day = new Date(date).toISOString().slice(0, 10);
+        days.push({ day: Number(day.slice(8)), ...activityCounts(stats.byDay.get(day) ?? []) });
+      }
+      sections.push({
+        id: 'practice',
+        label: '打牌高峰',
+        period: datePeriod(start, end),
+        heading: stats.dates.length === 1 ? '开局那天' : '打牌高峰',
+        count,
+        days,
+      });
+    }
+    if (pages.includes('ranked')) {
+      const bySeason = new Map(stats.earned.map((b) => [b.season, { id: b.season, badge: b }]));
+      for (const season of stats.seasons) {
+        const score = season.rows.at(-1).after;
+        const mark = bySeason.get(season.id) ?? { id: season.id };
+        if (showScores && Number.isFinite(score)) mark.score = Math.round(score);
+        if (showRanks && season.standing) mark.standing = season.standing;
+        if (mark.badge || mark.standing || Number.isFinite(mark.score))
+          bySeason.set(season.id, mark);
+      }
+      const marks = [...bySeason.values()].sort((a, b) =>
+        a.id.localeCompare(b.id, 'zh-CN', { numeric: true })
+      );
+      const busiest = stats.seasons.reduce(
+        (best, s) => (!best || s.rows.length > best.rows.length ? s : best),
+        null
+      );
+      const curve =
+        showScores &&
+        busiest &&
+        busiest.rows.filter((r) => Number.isFinite(r.before) && Number.isFinite(r.after)).length >=
+          2
+          ? busiest
+          : null;
+      sections.push({
+        id: 'ranked',
+        marks,
+        curve,
+        percentile:
+          showRanks && stats.annualRankPercent
+            ? `全年排位表现超过了 ${stats.annualRankPercent}% 的上榜玩家`
+            : '',
+        label: '排位赛季',
+        heading: '首次踏上排位赛场',
+        focus: shortDate(stats.ranked[0].date),
+        caption: '全年 ' + stats.ranked.length + ' 场排位',
+        awards: stats.earned,
+      });
+    }
+    const usage = stats.usage.all;
+    if (!usage.groups.length && usage.deckRanks.length) {
+      sections.push({
+        id: 'reveal',
+        label: '年度用牌',
+        heading: '用过的自存卡组',
+        focus: usage.deckRanks.length + ' 副',
+      });
+    } else if (pages.includes('binder')) {
+      sections.push({
+        id: 'binder',
+        label: '我的卡册',
+        heading: '今年留下的卡组',
+        focus: stats.saved.length + ' 副',
+      });
+    }
+    for (const { id, label, when, row } of stats.clockMemories) {
+      sections.push({
+        id,
+        label,
+        focus: row.time,
+        caption: shortDate(row.date) + when + ' · ' + (row.variant || row.mode),
+      });
+    }
+    return sections;
+  }
+
+  const posterImages = new Map();
+  function posterImage(url) {
+    if (posterImages.has(url)) return posterImages.get(url);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = img.onerror = () => {
+      if (main.querySelector('#ticket')) updateTicket();
+    };
+    posterImages.set(url, img);
+    img.src = url;
+    return img;
+  }
+
+  // The print versions use the same paper, type and single coral accent as the cover.
+  const coverInk = '#35192f';
+  const coverPaper = '#fffdf9';
+  const coverCoral = '#e95678';
+  const coverSecondary = '#655865';
+
+  function drawPoster(canvas, sections) {
+    const width = 420,
+      inset = 32,
+      room = width - inset * 2;
+    const ink = '#462b39',
+      wine = '#722e4c',
+      cream = '#fff3d9',
+      mint = '#23655b';
+    const serif = 'Georgia, "Songti SC", "Noto Serif CJK SC", "SimSun", serif';
+    const script = '"Kaiti SC", "STKaiti", "KaiTi", "AR PL KaitiM GB", "Noto Serif CJK SC", serif';
+    const sans = 'system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
+    const ctx = canvas.getContext('2d');
+    const font = (size, family, weight = 400) => weight + ' ' + size + 'px ' + family;
+    function text(value, x, y, size, color, family = sans, weight = 400, align = 'left') {
+      ctx.font = font(size, family, weight);
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.fillText(String(value), x, y);
+    }
+    const segmenter = Intl.Segmenter ? new Intl.Segmenter('zh') : null;
+    function wrap(value, maxWidth, size, family, weight) {
+      ctx.font = font(size, family, weight);
+      const rows = [];
+      let line = '';
+      const tokens = value.match(/[A-Za-z0-9À-ž]+(?:[’'-][A-Za-z0-9À-ž]+)*[!！?.☆]*|./gsu) ?? [];
+      const pieces = tokens.flatMap((token) =>
+        ctx.measureText(token).width <= maxWidth
+          ? [token]
+          : [...(segmenter?.segment(token) ?? token)].map((part) => part.segment ?? part)
+      );
+      for (const glyph of pieces) {
+        if (!line && !glyph.trim()) continue;
+        if (line && ctx.measureText(line + glyph).width > maxWidth) {
+          rows.push(line.trimEnd());
+          line = '';
+          if (!glyph.trim()) continue;
+        }
+        line += glyph;
+      }
+      if (line.trim()) rows.push(line.trimEnd());
+      return rows;
+    }
+    function gradient(height, start, end) {
+      const g = ctx.createLinearGradient(0, 0, width, height);
+      g.addColorStop(0, start);
+      g.addColorStop(1, end);
+      return g;
+    }
+    function fill(color, x, y, w, h) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    }
+    function oval(x, y, rx, ry, rotation, color) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, rotation, 0, Math.PI * 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    function star(x, y, r, color) {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 4 - 0.5) * Math.PI;
+        const len = i % 2 ? r * 0.23 : r;
+        const a = x + Math.cos(angle) * len,
+          b = y + Math.sin(angle) * len;
+        if (i) ctx.lineTo(a, b);
+        else ctx.moveTo(a, b);
+      }
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    function card(x, y, w, angle, color, image) {
+      const h = w * 1.405;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.shadowColor = '#38243740';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 4;
+      ctx.fillStyle = '#fff2d4';
+      ctx.beginPath();
+      ctx.roundRect(-w / 2, -h / 2, w, h, 5);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.clip();
+      if (image?.naturalWidth) {
+        ctx.drawImage(image, -w / 2 + 2, -h / 2 + 2, w - 4, h - 4);
+      } else {
+        fill(color, -w / 2 + 2, -h / 2 + 2, w - 4, h - 4);
+        ctx.strokeStyle = '#f5dfa6';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12);
+        oval(0, 0, w * 0.28, h * 0.28, 0.52, '#ebd3a5');
+        oval(0, 0, w * 0.28, h * 0.28, -0.52, '#ebd3a5');
+        star(0, 0, w * 0.19, '#ffe6ab');
+        star(-w * 0.32, -h * 0.35, 3, '#ffe6ab');
+        star(w * 0.32, h * 0.35, 3, '#ffe6ab');
+      }
+      ctx.restore();
+    }
+
+    function lineupLayout(s) {
+      const gap = 9,
+        col = (room - 2 * gap) / 3;
+      const decks = s.decks.shown.map((row) => {
+        const lines = wrap(row.name, room - 96, 21, serif, 600);
+        return { ...row, lines, height: 30 + 26 * lines.length };
+      });
+      const groups = s.collections.map((group) => {
+        const cards = group.shown.map((card) => ({
+          ...card,
+          lines: wrap(card.name, col - 3, 15, sans, 600),
+        }));
+        const face = cards[0].cardType === 'LIVE' ? 87 : 108;
+        const nameHeight = Math.max(...cards.map((card) => card.lines.length)) * 20;
+        return {
+          ...group,
+          cards,
+          face,
+          nameHeight,
+          height: 81 + face + nameHeight + (group.note ? 22 : 0),
+        };
+      });
+      const deckHeight = decks.length
+        ? 73 + decks.reduce((sum, d) => sum + d.height, 0) + (s.decks.note ? 23 : 0)
+        : 0;
+      return {
+        col,
+        gap,
+        decks,
+        deckHeight,
+        groups,
+        height: deckHeight + groups.reduce((sum, g) => sum + g.height, 0),
+      };
+    }
+    function drawLineup(s, layout, alt) {
+      const { decks, deckHeight, groups, col, gap } = layout;
+      if (decks.length) {
+        fill(gradient(deckHeight, '#203f40', '#31524d'), 0, 0, width, deckHeight);
+        text('最常用的卡组', inset, 35, 26, '#fff2cd', serif, 650);
+        alt.push('最常用的卡组');
+        let y = 66;
+        for (const deck of decks) {
+          const rank = decks.findIndex((d) => d.games === deck.games) + 1;
+          const color = rank === 1 ? '#f5cb83' : '#b9d8c6';
+          text(String(rank).padStart(2, '0'), inset, y + 11, 17, color, serif, 550);
+          deck.lines.forEach((line, i) =>
+            text(line, inset + 36, y + 11 + 26 * i, 21, cream, serif, 600)
+          );
+          text(deck.games + ' 场', width - inset, y + 11, 16, cream, sans, 550, 'right');
+          const barY = y + 26 * deck.lines.length + 6;
+          fill('#57716a', inset + 36, barY, room - 36, 4);
+          fill(color, inset + 36, barY, ((room - 36) * deck.games) / decks[0].games, 4);
+          alt.push('第 ' + rank + ' 名 ' + deck.name + '，' + deck.games + ' 场');
+          y += deck.height;
+        }
+        if (s.decks.note) {
+          text(s.decks.note, inset, y + 2, 14, '#d8e5d6');
+          alt.push(s.decks.note);
+        }
+      }
+      let y = deckHeight;
+      const sheet = posterImages.get(personalCardSheet);
+      for (const group of groups) {
+        fill('#fff9ec', 0, y, width, group.height);
+        if (y > deckHeight) fill('#d9c9b3', inset, y, room, 1);
+        text(group.title, inset, y + 26, 20, wine, serif, 650);
+        alt.push(group.title);
+        group.cards.forEach((card, i) => {
+          const center = inset + col / 2 + i * (col + gap);
+          const side = Math.min(col - 2, card.cardType === 'LIVE' ? group.face / 0.72 : group.face);
+          const face = posterImages.get(card.image);
+          if (face?.naturalWidth) {
+            const crop = Math.min(face.naturalWidth, face.naturalHeight);
+            ctx.drawImage(
+              face,
+              (face.naturalWidth - crop) / 2,
+              (face.naturalHeight - crop) / 2,
+              crop,
+              crop,
+              center - side / 2,
+              y + 44 + (group.face - side) / 2,
+              side,
+              side
+            );
+          } else if (sheet?.naturalWidth) {
+            const tile = sheet.naturalWidth / 10;
+            ctx.drawImage(
+              sheet,
+              (card.tile % 10) * tile,
+              Math.floor(card.tile / 10) * tile,
+              tile,
+              tile,
+              center - side / 2,
+              y + 44 + (group.face - side) / 2,
+              side,
+              side
+            );
+          }
+          const labelY = y + 55 + group.face;
+          card.lines.forEach((line, j) =>
+            text(line, center, labelY + j * 20, 15, ink, sans, 600, 'center')
+          );
+          text(
+            cardValue(card) + ' · ' + card.games + ' 场',
+            center,
+            labelY + group.nameHeight + 3,
+            13,
+            '#614c50',
+            sans,
+            500,
+            'center'
+          );
+          alt.push(card.name + '，' + cardValue(card) + '，' + card.games + ' 场');
+        });
+        y += group.height;
+        if (group.note) {
+          text(group.note, inset, y - 12, 13, '#695756');
+          alt.push(group.note);
+        }
+      }
+    }
+    function rankRowHeight(s) {
+      return (
+        47 +
+        (s.awards.length ? 29 : 0) +
+        (s.marks.some((m) => Number.isFinite(m.score)) ? 23 : 0) +
+        (s.marks.some((m) => m.standing) ? 22 : 0)
+      );
+    }
+    function drawRankCurve(season, top) {
+      const rows = season.rows;
+      const values = rows.flatMap((r) => [r.before, r.after]).filter(Number.isFinite);
+      const low = Math.floor(Math.min(...values) / 10) * 10,
+        high = Math.max(low + 10, Math.ceil(Math.max(...values) / 10) * 10);
+      text(season.id + ' · 逐场积分', inset, top, 16, wine, sans, 600);
+      text(rows.length + ' 场', width - inset, top, 14, '#685649', sans, 400, 'right');
+      const left = inset + 42,
+        right = width - inset - 3,
+        bottom = top + 70;
+      const y = (value) => bottom - ((value - low) * 44) / (high - low),
+        x = (i) => left + ((right - left) * i) / rows.length;
+      for (const value of [low, high]) {
+        text(String(value), inset, y(value), 12, '#6e584c');
+        fill('#d9c9b0', left, y(value), right - left, 1);
+      }
+      for (const [i, row] of rows.entries()) {
+        if (Number.isFinite(row.before) && Number.isFinite(row.after)) {
+          ctx.beginPath();
+          ctx.moveTo(x(i), y(row.before));
+          ctx.lineTo(x(i + 1), y(row.after));
+          ctx.strokeStyle = mint;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+        for (const [idx, value] of [
+          [i, row.before],
+          [i + 1, row.after],
+        ]) {
+          if (!Number.isFinite(value)) continue;
+          ctx.beginPath();
+          ctx.arc(x(idx), y(value), 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = mint;
+          ctx.fill();
+        }
+      }
+      text('首场前', left, top + 91, 13, '#6e584c');
+      text('第 ' + rows.length + ' 场后', right, top + 91, 13, '#6e584c', sans, 400, 'right');
+    }
+    // Measure variable names and ties before drawing so the exported sheet can grow.
+    const panels = sections.map((s) => {
+      let size = 38,
+        family = serif,
+        weight = 600,
+        maxWidth = room;
+      if (s.id === 'opponents') {
+        size = 63;
+        family = script;
+        weight = 500;
+      }
+      const layout = s.id === 'favorites' ? lineupLayout(s) : null;
+      const hasCards = s.art?.length > 0;
+      if (hasCards) maxWidth = 206;
+      ctx.font = font(size, family, weight);
+      if (s.focus && ctx.measureText(s.focus).width > maxWidth)
+        size = s.id === 'opponents' ? 41 : 29;
+      const lines = wrap(s.focus ?? '', maxWidth, size, family, weight);
+      const captionLines = [s.caption, s.secondLine]
+        .filter(Boolean)
+        .flatMap((line) => wrap(line, hasCards ? maxWidth : room, 16, sans, 400));
+      const scoreLines = (s.scores ?? []).flatMap((score) => wrap(score, room, 18, sans, 650));
+      const lineStep = Math.ceil(size * 1.24);
+      let height;
+      switch (s.id) {
+        case 'first':
+          height = 251 + (showName ? 25 : 0);
+          break;
+        case 'favorites':
+          height = layout.height;
+          break;
+        case 'opponents':
+          height =
+            116 + lines.length * lineStep + scoreLines.length * 28 + captionLines.length * 25;
+          break;
+        case 'practice':
+          height = s.days.length > 1 ? 252 : 172;
+          break;
+        case 'ranked':
+          height =
+            167 +
+            Math.ceil(s.marks.length / 3) * rankRowHeight(s) +
+            (s.percentile ? 33 : 0) +
+            (s.curve ? 130 : 0);
+          break;
+        case 'morning':
+        case 'night':
+          height = 196;
+          break;
+        default:
+          height = Math.max(
+            hasCards ? 224 : 158,
+            100 + lines.length * lineStep + captionLines.length * 25
+          );
+      }
+      return {
+        s,
+        size,
+        family,
+        weight,
+        lines,
+        lineStep,
+        captionLines,
+        scoreLines,
+        height,
+        hasCards,
+        layout,
+      };
+    });
+    const closingHeight = 185;
+    canvas.height = (panels.reduce((total, p) => total + p.height, 0) + closingHeight) * 2;
+    ctx.scale(canvas.width / width, 2);
+    ctx.textBaseline = 'middle';
+    const alt = [year + ' 我的打牌手记', ...(showName ? [name] : [])];
+    let top = 0;
+    for (const p of panels) {
+      const { s, height: h } = p;
+      ctx.save();
+      ctx.translate(0, top);
+      ctx.beginPath();
+      ctx.rect(0, 0, width, h);
+      ctx.clip();
+      alt.push(s.label);
+      switch (s.id) {
+        case 'first': {
+          fill('#fcf4f3', 0, 0, width, h);
+          const blossom = posterImages.get(coverBlossom);
+          if (blossom?.naturalWidth) {
+            ctx.save();
+            ctx.globalAlpha = 0.7;
+            ctx.drawImage(blossom, width - 152, 40, 180, 156);
+            ctx.restore();
+          }
+          text('Loveca', inset, 27, 17, coverInk, sans, 700);
+          text(year, width - inset, 27, 16, coverSecondary, sans, 600, 'right');
+          fill(coverCoral, inset, 49, 26, 2);
+          const [front, left, right] = s.coverArt.map((url) => posterImages.get(url));
+          ctx.save();
+          ctx.translate(340, 159);
+          card(-27, 0, 68, -0.35, '#3b6660', left);
+          card(27, 0, 68, 0.27, '#976a48', right);
+          card(1, -6, 72, -0.04, '#854557', front);
+          ctx.restore();
+          text('我的打牌手记', inset, 86, 29, coverInk, sans, 700);
+          const days = String(s.days);
+          text(days, inset - 2, 149, 78, coverInk, sans, 650);
+          const numWidth = ctx.measureText(days).width;
+          text('天在打牌', inset + numWidth + 6, 168, 17, coverInk, sans, 550);
+          text(s.caption, inset, 210, 16, coverSecondary);
+          if (showName) text(name, inset, 239, 17, coverInk, script, 600);
+          alt.push(s.days + ' 天在打牌', s.caption);
+          break;
+        }
+        case 'favorites':
+          drawLineup(s, p.layout, alt);
+          break;
+        case 'opponents': {
+          fill(gradient(h, '#55243d', '#773b4d'), 0, 0, width, h);
+          for (const [x, y] of [
+            [-63, 5],
+            [width + 63, h - 3],
+          ]) {
+            oval(x, y, 109, 171, -0.48, '#efb99c22');
+            oval(x, y, 120, 181, -0.48, '#efb99c22');
+          }
+          text(s.heading, width / 2, 36, 16, '#f1ccc0', sans, 500, 'center');
+          const nameY = 68;
+          p.lines.forEach((line, i) =>
+            text(
+              line,
+              width / 2,
+              nameY + p.lineStep * (i + 0.5),
+              p.size,
+              '#ffe4a2',
+              p.family,
+              p.weight,
+              'center'
+            )
+          );
+          const ruleY = nameY + p.lines.length * p.lineStep + 7;
+          fill('#c19579', width / 2 - 34, ruleY, 26, 1);
+          star(width / 2, ruleY, 3.5, '#f3d29e');
+          fill('#c19579', width / 2 + 8, ruleY, 26, 1);
+          p.scoreLines.forEach((line, i) =>
+            text(line, width / 2, ruleY + 31 + i * 28, 18, cream, sans, 650, 'center')
+          );
+          const captionY = ruleY + 31 + p.scoreLines.length * 28;
+          p.captionLines.forEach((line, i) =>
+            text(line, width / 2, captionY + i * 25, 16, cream, sans, 400, 'center')
+          );
+          alt.push(s.heading, s.focus, ...s.scores, ...[s.caption, s.secondLine].filter(Boolean));
+          break;
+        }
+        case 'practice': {
+          fill('#fbf7e9', 0, 0, width, h);
+          text(s.heading, inset, 34, 16, mint, sans, 600);
+          text(s.period, inset, 78, 24, ink, serif, 600);
+          text(String(s.count), inset - 1, 126, 51, mint, serif, 600);
+          text('场对局', inset + ctx.measureText(String(s.count)).width + 9, 137, 17, ink);
+          if (s.days.length > 1) {
+            const max = Math.max(...s.days.map((d) => d.total)),
+              spacing = room / s.days.length;
+            s.days.forEach((d, i) => {
+              const x = inset + (i + 0.5) * spacing,
+                bar = Math.min(29, spacing * 0.65),
+                scale = 47 / max;
+              fill('#327869', x - bar / 2, 207 - d.practice * scale, bar, d.practice * scale);
+              fill('#ad543f', x - bar / 2, 207 - d.total * scale, bar, d.online * scale);
+              if (!d.total) fill('#b9bb9b', x - bar / 2, 206, bar, 1);
+              text(String(d.day), x, 226, 14, '#536354', sans, 500, 'center');
+            });
+            fill('#327869', width - 161, 129, 9, 9);
+            text('练牌', width - 147, 134, 14, ink);
+            fill('#ad543f', width - 91, 129, 9, 9);
+            text('联机', width - 77, 134, 14, ink);
+          }
+          alt.push(s.heading, s.period, s.count + ' 场对局');
+          if (s.days.length > 1)
+            alt.push(...s.days.map((d) => d.day + '日 ' + activityBreakdown(d)));
+          break;
+        }
+        case 'ranked': {
+          fill('#f9efdd', 0, 0, width, h);
+          text(s.heading, inset, 34, 16, '#80582c', sans, 600);
+          text(s.focus, inset, 87, 38, ink, serif, 600);
+          text(s.caption, inset, 133, 16, '#684c3f');
+          const rowHeight = rankRowHeight(s);
+          const withScores = s.marks.some((m) => Number.isFinite(m.score));
+          alt.push(s.heading, s.focus, s.caption);
+          s.marks.forEach((mark, i) => {
+            const cols = Math.min(3, s.marks.length - 3 * Math.floor(i / 3));
+            const x = inset + (((i % 3) + 0.5) * room) / cols,
+              y = 177 + Math.floor(i / 3) * rowHeight;
+            const color = ['#866339', '#6b5081', '#346b60'][i % 3];
+            if (mark.badge) {
+              ctx.beginPath();
+              ctx.arc(x, y, 17, 0, Math.PI * 2);
+              ctx.fillStyle = '#fff9ea';
+              ctx.fill();
+              oval(x, y, 17, 17, 0, color);
+              const img = mark.badge.image && posterImages.get(mark.badge.image);
+              if (img?.naturalWidth) {
+                const factor = 26 / Math.max(img.naturalWidth, img.naturalHeight);
+                ctx.drawImage(
+                  img,
+                  x - (img.naturalWidth * factor) / 2,
+                  y - (img.naturalHeight * factor) / 2,
+                  img.naturalWidth * factor,
+                  img.naturalHeight * factor
+                );
+              } else star(x, y, 9, color);
+            }
+            const labelY = s.awards.length ? y + 31 : y + 3;
+            text(mark.id, x, labelY, 17, color, serif, 650, 'center');
+            if (Number.isFinite(mark.score))
+              text(mark.score + ' 分', x, labelY + 23, 18, ink, serif, 650, 'center');
+            if (mark.standing)
+              text(
+                '第 ' + mark.standing.rank + ' 名',
+                x,
+                labelY + (withScores ? 45 : 23),
+                15,
+                '#72523b',
+                sans,
+                500,
+                'center'
+              );
+            alt.push(
+              mark.id + (mark.badge ? ' 徽章' : ''),
+              Number.isFinite(mark.score) ? mark.score + ' 分' : '',
+              mark.standing
+                ? '赛季榜第 ' + mark.standing.rank + ' 名，共 ' + mark.standing.total + ' 人'
+                : ''
+            );
+          });
+          let y = 159 + Math.ceil(s.marks.length / 3) * rowHeight;
+          if (s.percentile) {
+            text(s.percentile, width / 2, y + 7, 16, wine, sans, 600, 'center');
+            alt.push(s.percentile);
+            y += 33;
+          }
+          if (s.curve) {
+            fill('#d8c6a3', inset, y, room, 1);
+            drawRankCurve(s.curve, y + 22);
+            alt.push(
+              s.curve.id + ' 逐场积分',
+              ...s.curve.rows.map(
+                (r, i) =>
+                  '第 ' + (i + 1) + ' 场 ' + (r.before ?? '缺记录') + ' 到 ' + (r.after ?? '缺记录')
+              )
+            );
+          }
+          break;
+        }
+        case 'night':
+        case 'morning': {
+          const morning = s.id === 'morning';
+          const sky = morning
+            ? gradient(h, '#fff1ce', '#f1d5ab')
+            : gradient(h, '#252c4f', '#424967');
+          fill(sky, 0, 0, width, h);
+          // A lit window frames the timestamp without competing with it.
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(267, 27, 116, 146, [57, 57, 3, 3]);
+          ctx.clip();
+          fill(morning ? '#b29d80' : '#818ca6', 267, 27, 116, 146);
+          fill(
+            morning ? gradient(h, '#afd5d5', '#ffe2a4') : gradient(h, '#444b7c', '#9987a0'),
+            272,
+            32,
+            106,
+            141
+          );
+          ctx.fillStyle = morning ? '#fff7cf' : '#ffe9af';
+          ctx.beginPath();
+          ctx.arc(345, morning ? 105 : 64, morning ? 18 : 13, 0, 2 * Math.PI);
+          ctx.fill();
+          if (!morning)
+            [
+              [298, 89],
+              [322, 52],
+              [359, 96],
+              [330, 108],
+            ].forEach(([x, y]) => star(x, y, 2.4, '#f8ddb3'));
+          for (const [x, y, w] of [
+            [271, 136, 16],
+            [287, 121, 23],
+            [310, 133, 21],
+            [331, 117, 18],
+            [349, 129, 29],
+          ]) {
+            fill(morning ? '#7c938a' : '#474665', x, y, w, 173 - y);
+            fill(morning ? '#c9d7bd' : '#e1bd8e', x + 5, y + 7, 3, 4);
+          }
+          fill(morning ? '#b29d80' : '#666983', 319, 31, 4, 143);
+          ctx.restore();
+          fill(morning ? '#9b876d' : '#a9a1ae', 263, 172, 124, 3);
+          text(s.label, inset, 40, 16, morning ? '#734f34' : '#dcdbea');
+          text(s.focus, inset - 2, 99, 57, morning ? '#844329' : '#ffe3a8', serif, 500);
+          text(s.caption, inset, 151, 16, morning ? '#503d35' : '#fff3e3');
+          alt.push(s.focus, s.caption);
+          break;
+        }
+        default: {
+          fill(gradient(h, '#ecf3e7', '#cddfd0'), 0, 0, width, h);
+          if (p.hasCards) {
+            const faces = s.art.map((url) => posterImages.get(url));
+            faces.forEach((img, i) => {
+              const offset = i - (faces.length - 1) / 2;
+              card(
+                323 + offset * 23,
+                h / 2 + 2 + Math.abs(offset) * 7,
+                faces.length > 1 ? 78 : 103,
+                0.09 + offset * 0.22,
+                '#557967',
+                img
+              );
+            });
+          }
+          text(s.heading, inset, 36, 16, mint, sans, 600);
+          p.lines.forEach((line, i) =>
+            text(line, inset, 65 + (i + 0.5) * p.lineStep, p.size, mint, p.family, p.weight)
+          );
+          const detailsY = 83 + p.lines.length * p.lineStep;
+          p.captionLines.forEach((line, i) => text(line, inset, detailsY + i * 25, 16, ink));
+          alt.push(s.heading, s.focus, s.caption, s.secondLine);
+        }
+      }
+      ctx.restore();
+      top += h;
+    }
+    let closingText;
+    if (endingStyle === 'first') {
+      const first = stats.logs[0];
+      const date = first.date.replaceAll('-', '.');
+      const firstModeKnown = stats.byDay
+        .get(first.date)
+        .every(
+          (row) => row.mode === first.mode || (first.time && row.time && row.time > first.time)
+        );
+      const note = firstModeKnown ? '那天的第一场 · ' + first.mode : '你第一次在这里打牌的日子';
+      fill('#f1f4eb', 0, top, width, closingHeight);
+      text('首局纪念票', inset, top + 34, 16, mint, sans, 650);
+      text(date, inset, top + 75, 35, coverInk, serif, 650);
+      text(note, inset, top + 110, 14, coverSecondary);
+      ctx.save();
+      ctx.strokeStyle = '#a3b6ab';
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.moveTo(312, top + 17);
+      ctx.lineTo(312, top + 122);
+      ctx.stroke();
+      ctx.restore();
+      let x = 330;
+      for (const bar of [3, 1, 4, 2, 1, 3, 4, 1, 2, 3, 1, 2, 3]) {
+        fill(mint, x, top + 49, bar, 42);
+        x += bar + 2;
+      }
+      closingText = '首局纪念票，' + date + '，' + note;
+    } else if (endingStyle === 'postmark') {
+      const days = stats.dates.length + ' 个打牌日';
+      const note = '最近一次开局 · ' + dateText(stats.dates.at(-1)).replaceAll(' ', '');
+      fill('#faf2ef', 0, top, width, closingHeight);
+      text(year === '2026' ? '首年邮戳' : '年度邮戳', inset, top + 34, 16, wine, sans, 650);
+      text(days, inset, top + 75, 32, coverInk, serif, 650);
+      text(note, inset, top + 110, 14, coverSecondary);
+      ctx.save();
+      ctx.translate(348, top + 75);
+      ctx.rotate(-0.12);
+      ctx.strokeStyle = '#ad6679';
+      for (const radius of [39, 34]) {
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      text('LOVECA', 0, -16, 9, wine, sans, 600, 'center');
+      text(year, 0, 1, 21, wine, serif, 650, 'center');
+      text(year === '2026' ? '首年留念' : '年度留念', 0, 18, 9, wine, sans, 500, 'center');
+      ctx.restore();
+      closingText = endingLabels.postmark + '，' + days + '，' + note;
+    } else {
+      const farewell = '下次开局见。';
+      const thanks =
+        year === '2026' ? '谢谢你来打牌，陪 Loveca 走过第一年。' : '谢谢你来打牌，明年再一起开局。';
+      fill('#fcf4f3', 0, top, width, closingHeight);
+      fill(coverCoral, inset, top + 32, 26, 2);
+      text(farewell, inset, top + 68, 35, coverInk, serif, 650);
+      text(thanks, inset, top + 107, 14, coverSecondary);
+      card(width - inset - 35, top + 76, 58, 0.12, wine, posterImages.get(cardBackArt));
+      closingText = farewell + thanks;
+    }
+
+    const signatureY = top + closingHeight - 48;
+    ctx.strokeStyle = '#d5c4c8';
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    ctx.moveTo(inset, signatureY);
+    ctx.lineTo(width - inset, signatureY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    text('Loveca', inset, signatureY + 22, 16, coverInk, sans, 700);
+    text(
+      prefix + '截至 ' + reportEnd.replaceAll('-', '.'),
+      width - inset,
+      signatureY + 22,
+      13,
+      '#655550',
+      sans,
+      400,
+      'right'
+    );
+    canvas.setAttribute(
+      'aria-label',
+      [alt.filter(Boolean).join('，'), closingText, prefix + '北京时间 · 截至 ' + reportEnd].join(
+        '\n'
+      )
+    );
+  }
+
+  function updateTicket() {
+    const canvas = document.querySelector('#ticket');
+    if (ticketFormat === 'long') {
+      for (const privacy of main.querySelectorAll('.privacy-toggle'))
+        privacy.hidden = !selectedChapters.has('opponents');
+      for (const option of main.querySelectorAll('.ranked-option'))
+        option.hidden = !selectedChapters.has('ranked');
+      const sections = posterSections().filter(
+        (section) => section.id === 'first' || selectedChapters.has(section.setting ?? section.id)
+      );
+      const sources = sections.flatMap(
+        (s) => s.coverArt ?? s.art ?? s.awards?.map((b) => b.image).filter(Boolean) ?? []
+      );
+      const images = [coverBlossom, cardBackArt, ...sources].map(posterImage);
+      drawPoster(canvas, sections);
+      main.querySelector('#next').disabled = images.some((img) => !img.complete);
+      return;
+    }
+    main.querySelectorAll('.chips input').forEach((box) => {
+      box.disabled = !box.checked && selected.size >= 3;
+    });
+    canvas.height = 860;
+    const ctx = canvas.getContext('2d');
+    const rows = metrics().filter(([key]) => selected.has(key));
+    canvas.setAttribute(
+      'aria-label',
+      '年度票根，' +
+        (showName ? name + '，' : '') +
+        rows.map(([key, v]) => key + ' ' + v).join('，') +
+        (demo ? '，示例数据' : '')
+    );
+    const W = canvas.width,
+      H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(12, 12, W - 24, H - 24, 32);
+    ctx.clip();
+    ctx.fillStyle = coverPaper;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = coverCoral;
+    ctx.fillRect(52, 143, 52, 6);
+    function text(
+      value,
+      x,
+      y,
+      size,
+      color = coverInk,
+      font = 'system-ui',
+      bold = false,
+      max = 735
+    ) {
+      ctx.fillStyle = color;
+      ctx.font = (bold ? 'bold ' : '') + size + 'px ' + font;
+      ctx.fillText(value, x, y, max);
+    }
+    text('Loveca', 52, 92, 44, coverInk, 'system-ui', true);
+    text(year, 594, 94, 56, coverSecondary, 'system-ui', false, 180);
+    text('年度票根', 52, 241, 80, coverInk, 'system-ui', true);
+    if (showName) text(name, 55, 303, 36, coverSecondary);
+    rows.forEach(([label, val], i) => {
+      const y = 400 + i * 87;
+      text(label, 55, y, 28, coverSecondary);
+      text(val, 280, y + 2, 39, coverInk, 'system-ui', true, 492);
+    });
+    ctx.fillStyle = '#f8f3ed';
+    ctx.fillRect(0, 664, W, 210);
+    ctx.strokeStyle = '#cbbec5';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 9]);
+    ctx.beginPath();
+    ctx.moveTo(0, 665);
+    ctx.lineTo(W, 665);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    text(
+      year + '.01.01  —  ' + reportEnd.slice(5).replace('-', '.'),
+      51,
+      737,
+      36,
+      '#493140',
+      'Georgia'
+    );
+    text(prefix + '北京时间', 52, 795, 24, '#634954');
+    ctx.fillStyle = '#50313e';
+    let x = 600;
+    [6, 3, 8, 2, 5, 4, 7, 3, 7, 2, 9, 5, 3].forEach((width) => {
+      ctx.fillRect(x, 716, width, 72);
+      x += width + 6;
+    });
+    ctx.globalCompositeOperation = 'destination-out';
+    for (const x of [12, W - 12]) {
+      ctx.beginPath();
+      ctx.arc(x, 665, 23, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  function saveTicket() {
+    const link = document.createElement('a');
+    link.download =
+      ticketFormat === 'long'
+        ? 'Loveca-' + year + '-年度长图.png'
+        : 'Loveca-' + year + '-年度票根.png';
+    link.href = document.querySelector('#ticket').toDataURL('image/png');
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
+  render();
+  scrollToCommunitySection();
+};

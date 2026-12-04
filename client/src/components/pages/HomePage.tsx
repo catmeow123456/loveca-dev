@@ -47,7 +47,7 @@ import { useCasualTableStore } from '@/store/casualTableStore';
 import { useAuthStore } from '@/store/authStore';
 import { useDeckStore } from '@/store/deckStore';
 import { useGameStore } from '@/store/gameStore';
-import { isApiConfigured } from '@/lib/apiClient';
+import { apiClient, isApiConfigured } from '@/lib/apiClient';
 import { fetchMatchRecords } from '@/lib/onlineClient';
 import { useDeckPointTableRules, useDeckPointTableDisplayReady } from '@/hooks/useDeckPointTable';
 import { buildHomeDeckProjection } from '@/lib/homeDeckProjection';
@@ -100,6 +100,7 @@ interface HomePageProps {
   onNavigateToThemeTable: () => void;
   onNavigateToMatchRecords: (matchId?: string) => void;
   onNavigateToOnlineDebug: () => void;
+  onNavigateToAnnualRecap?: () => void;
   onNavigateToAdminCenter: () => void;
   onNavigateToAiBattle: () => void;
   onNavigateToTutorial: () => void;
@@ -120,6 +121,7 @@ export function HomePage({
   onNavigateToThemeTable,
   onNavigateToMatchRecords,
   onNavigateToOnlineDebug,
+  onNavigateToAnnualRecap,
   onNavigateToAdminCenter,
   onNavigateToAiBattle,
   onNavigateToTutorial,
@@ -146,6 +148,29 @@ export function HomePage({
     currentTask?.otherParticipation?.kind === 'ONLINE_ROOM' ||
     currentTask?.otherParticipation?.kind === 'ONLINE_MATCH';
   const canUseOnline = !offlineMode && isApiConfigured;
+  const [recapOpen, setRecapOpen] = useState(false);
+  useEffect(() => {
+    if (!canUseOnline || !user?.id) return;
+    let alive = true;
+    const load = async () => {
+      try {
+        const r = await apiClient.get<{ enabled: boolean }>('/api/annual-recap/availability');
+        if (alive) setRecapOpen(r.data?.enabled ?? false);
+      } catch {
+        if (alive) setRecapOpen(false);
+      }
+    };
+    void load();
+    window.addEventListener('focus', load);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 60_000);
+    return () => {
+      alive = false;
+      window.removeEventListener('focus', load);
+      window.clearInterval(timer);
+    };
+  }, [canUseOnline, user?.id]);
   const canReturnRoom = canUseOnline && Boolean(savedRoomCode || hasOtherRoom);
   const endedRoom = table?.runtime?.status === 'ENDED';
   const ownerId = offlineMode ? `offline:${offlineUser?.username ?? ''}` : (user?.id ?? '');
@@ -301,6 +326,16 @@ export function HomePage({
     }
   }
   const entries: HomeEntryAction[] = [
+    ...(recapOpen && canUseOnline && onNavigateToAnnualRecap
+      ? [
+          {
+            id: 'annual-recap' as const,
+            title: '年度打牌日历',
+            icon: CalendarClock,
+            onClick: onNavigateToAnnualRecap,
+          },
+        ]
+      : []),
     { id: 'tutorial', title: '新手教程', icon: School, onClick: onNavigateToTutorial },
     {
       id: 'spectate',
@@ -361,6 +396,9 @@ export function HomePage({
       >
         <main className="excel-entry">
           <h1>大厅 · {displayUsername}</h1>
+          {recapOpen && canUseOnline && onNavigateToAnnualRecap && (
+            <button onClick={onNavigateToAnnualRecap}>年度打牌日历</button>
+          )}
           <p>{canUseOnline ? '已联网' : '离线模式'}</p>
           {canReturnRoom && (
             <section aria-label="当前房间">

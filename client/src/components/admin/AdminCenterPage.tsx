@@ -29,6 +29,7 @@ import { ASSET_CATALOG_PERMISSIONS } from '@/lib/assetCatalogPermissions';
 interface AdminCenterPageProps {
   readonly role: UserRole;
   readonly onBack: () => void;
+  readonly onOpenAnnualRecap: () => void;
   readonly onOpenAnnouncements: () => void;
   readonly onOpenCards: () => void;
   readonly onOpenAssets: () => void;
@@ -158,6 +159,13 @@ export function AdminCenterPage(props: AdminCenterPageProps) {
       id: 'platform-operations',
       title: '平台运营',
       modules: [
+        {
+          title: '年度总结',
+          description: '计算、预览与开放当年报告',
+          icon: Sparkles,
+          onOpen: props.onOpenAnnualRecap,
+          permission: 'platform.manage',
+        },
         {
           title: '平台配置',
           description: '平台状态、维护窗口与公告',

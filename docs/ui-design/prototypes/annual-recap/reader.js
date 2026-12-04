@@ -1,0 +1,1 @@
+../../../../assets/annual-recap/reader.js

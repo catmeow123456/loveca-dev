@@ -3011,3 +3011,31 @@ export const rankedRatingRevisions = pgTable(
     ),
   ]
 );
+
+export const annualRecapYears = pgTable('annual_recap_years', {
+  year: integer('year').primaryKey(),
+  enabled: boolean('enabled').notNull().default(false),
+  failedAt: timestamp('failed_at', { withTimezone: true }),
+});
+
+export const annualRecapPlatforms = pgTable('annual_recap_platforms', {
+  year: integer('year')
+    .primaryKey()
+    .references(() => annualRecapYears.year),
+  calculatedAt: timestamp('calculated_at', { withTimezone: true }).notNull(),
+  report: jsonb('report').notNull(),
+});
+
+export const annualRecapPlayers = pgTable(
+  'annual_recap_players',
+  {
+    year: integer('year')
+      .notNull()
+      .references(() => annualRecapPlatforms.year),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    report: jsonb('report').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.year, table.userId] })]
+);

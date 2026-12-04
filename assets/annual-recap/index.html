@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>打牌日历 · Loveca</title>
+    <link rel="stylesheet" href="recap.css" />
+    <script src="reader.js" defer></script>
+    <script src="open.js" defer></script>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="mast">
+        <div class="brand" aria-label="Loveca 年度回顾">
+          <img src="/icon.jpg" width="32" height="32" alt="" /> Loveca
+          <span>年度回顾</span>
+        </div>
+        <div class="mast-actions">
+          <button
+            type="button"
+            id="recap-sound"
+            aria-label="回顾声音"
+            aria-pressed="false"
+            title="开启声音"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 9h4l5-4v14l-5-4H3z" />
+              <path class="sound-waves" d="M15 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" />
+              <path class="sound-cross" d="m16 9 5 6m0-6-5 6" />
+            </svg>
+          </button>
+          <nav aria-label="回顾篇目">
+            <button id="personal" aria-pressed="true">个人篇</button
+            ><button id="community" aria-pressed="false">全站篇</button>
+          </nav>
+        </div>
+      </header>
+      <main id="main"></main>
+      <footer class="foot">
+        <span id="cutoff"></span>
+      </footer>
+      <dialog id="card-dialog" aria-labelledby="card-title">
+        <form method="dialog">
+          <button class="card-close" aria-label="关闭卡牌详情" autofocus>×</button>
+        </form>
+        <div class="detail-layout">
+          <div class="detail-art"></div>
+          <div class="detail-copy">
+            <p class="card-kind"></p>
+            <h2 id="card-title"></h2>
+            <p class="card-code"></p>
+            <dl class="detail-facts"></dl>
+            <p class="card-ability"></p>
+          </div>
+        </div>
+      </dialog>
+    </div>
+  </body>
+</html>

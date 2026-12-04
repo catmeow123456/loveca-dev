@@ -1,4 +1,5 @@
 export const HOME_ENTRY_IDS = [
+  'annual-recap',
   'tutorial',
   'battle-lobby',
   'ranked',
@@ -16,6 +17,7 @@ export type HomeEntryId = (typeof HOME_ENTRY_IDS)[number];
 const STORAGE_KEY = 'loveca.home.hiddenEntries';
 export const DEFAULT_HIDDEN_HOME_ENTRIES: HomeEntryId[] = ['debug', 'online-debug', 'deck-manager'];
 export const DEFAULT_HOME_ENTRY_ORDER: HomeEntryId[] = [
+  'annual-recap',
   'tutorial',
   'spectate',
   'match-records',
