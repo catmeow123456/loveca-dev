@@ -842,9 +842,6 @@ h1:focus {
   background: white;
   transform: translateX(12px);
 }
-.opponents-story .privacy-toggle {
-  margin-top: 12px;
-}
 #ticket-settings {
   width: min(360px, calc(100% - 24px));
   max-height: calc(100dvh - 32px);
@@ -2240,81 +2237,158 @@ body:has(#card-dialog[open]) {
 .overview h1 {
   font-size: clamp(38px, 4.4vw, 62px);
 }
-.page.opponents-story {
-  --fg: #422d3c;
-  --accent: #854054;
-  --rule: #cbb8b2;
+.page.opponents-story,
+.page.memory-story {
+  --surface: #fbf6ee;
 }
-.opponents-story h1 {
-  font-size: clamp(35px, 4.2vw, 58px);
+.opponents-story .spread,
+.memory-story .spread {
+  width: min(100%, 920px);
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: clamp(28px, 5vh, 52px);
+}
+.opponents-story .copy,
+.memory-story .copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px clamp(10px, 2vw, 22px);
+}
+.opponents-story .copy::after,
+.memory-story .copy::after {
+  content: '';
+  height: 1px;
+  flex: 1 1 12px;
+  background: #d9c9bb;
+}
+.opponents-story h1,
+.memory-story h1 {
+  font-size: clamp(30px, 4.2vw, 50px);
+  white-space: nowrap;
+}
+.opponents-story .privacy-toggle {
+  order: 1;
+}
+.opponent-panel {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  gap: clamp(20px, 4vw, 40px);
+}
+.duel {
+  width: min(100%, 416px);
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+}
+.duel-hand {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  padding: 12px 6%;
+  isolation: isolate;
+}
+.duel-card {
+  --angle: -7deg;
+  --card-ink: #914966;
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: clamp(160px, 43vw, 217px);
+  padding: 24px 12px;
+  gap: 1px;
+  color: #fff6e6;
+}
+.duel-card + .duel-card {
+  --angle: 7deg;
+  --card-ink: #416e67;
+}
+.duel-card::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 3%;
+  transform: rotate(var(--angle));
+  border-radius: 8px;
+  border: 3px solid #fff8ea;
+  background: var(--card-ink) url('assets/duel-card.svg') center / 100% 100% no-repeat;
+  box-shadow:
+    0 2px 1px #5b413433,
+    0 6px 12px -6px #553b4259;
+}
+.duel-card + .duel-card::before {
+  transform: rotate(var(--angle)) scaleX(-1);
+}
+.duel-card b {
+  font:
+    500 clamp(50px, 6.5vw, 84px) / 1 Georgia,
+    serif;
+  font-variant-numeric: lining-nums tabular-nums;
   overflow-wrap: anywhere;
 }
-.opponent-list ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.duel-card span {
+  max-width: 100%;
+  font-size: clamp(14px, 1.6vw, 19px);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
-.opponent-list li {
-  display: grid;
-  grid-template-columns: 3em minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-  padding: 15px 0;
-  border-bottom: 1px solid var(--rule);
-}
-.opponent-place {
-  display: grid;
-  justify-items: center;
-  color: var(--accent);
+.duel-card small {
+  margin-inline-start: 2px;
   font:
-    italic 30px Georgia,
-    serif;
-}
-.opponent-place small {
-  font:
-    11px system-ui,
+    500 12px / 1 system-ui,
     sans-serif;
 }
-.opponent-result > div:first-child {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 7px;
-}
-.opponent-result strong {
-  font-size: 18px;
+.duel figcaption {
+  margin-top: clamp(16px, 3vh, 28px);
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
-.opponent-result span {
-  flex: none;
-  font-size: 13px;
+.duel figcaption p {
+  margin: 3px 0 0;
+  color: var(--fg);
+  font-weight: 550;
 }
-.opponent-result b {
-  font-size: 18px;
+.opponent-field {
+  width: min(100%, 360px);
+  min-width: 0;
 }
-.opponent-track {
-  height: 5px;
-  background: #e4d5ce;
+.opponent-field ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
-.opponent-track i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
+.opponent-field li {
+  border-block-start: 1px solid var(--rule);
+  padding: 14px 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: 14px;
 }
-.opponent-score {
-  margin: 7px 0 0;
-  color: var(--wine);
-  font-size: 15px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+.opponent-field strong {
+  overflow-wrap: anywhere;
+  font-size: 17px;
 }
-.opponent-tie,
-.opponent-modes {
+.opponent-place {
+  color: var(--accent);
+  font-family: var(--title-face);
+}
+.opponent-field small {
+  grid-column: 2 / -1;
   color: var(--soft);
-  font-size: 13px;
-  line-height: 1.65;
-  margin: 10px 0 0;
+}
+@media (min-width: 760px) {
+  .opponent-panel:has(.opponent-field) {
+    grid-template-columns: 1.3fr 1fr;
+  }
 }
 .earned-badges {
   display: flex;
@@ -2808,9 +2882,6 @@ body:has(#card-dialog[open]) {
     grid-column: 1 / -1;
     margin: 0;
   }
-  .memory-story h1 {
-    font-size: clamp(26px, 7.8vw, 38px);
-  }
   .ranked-story h1,
   .deck-story h1,
   .overview h1 {
@@ -3269,53 +3340,82 @@ body:has(#card-dialog[open]) {
   font-variant-numeric: tabular-nums;
   margin-right: 4px;
 }
-.page.memory-story {
-  --surface: #fbf5ef;
-}
-.memory-story h1 {
-  white-space: nowrap;
-}
-.memory-story .copy::after {
-  content: '';
-  display: block;
-  width: clamp(125px, 16vw, 185px);
-  aspect-ratio: 188 / 148;
-  margin-top: 20px;
-  background: url('assets/album-lily.svg') center / contain no-repeat;
-}
 .memory-notes {
+  display: flex;
+  justify-content: center;
   list-style: none;
-  padding: 4px 0;
+  padding: 0;
   margin: 0;
 }
 .memory-notes li {
-  display: grid;
-  grid-template-columns: 66px 1fr;
-  gap: 19px;
-  padding: 20px 0;
-  border-bottom: 1px solid #ddcfb5;
+  flex: 1 1 0;
+  max-width: 250px;
+  min-width: 0;
+  padding: 4px clamp(10px, 2vw, 26px) 12px;
+  text-align: center;
 }
-.memory-notes li:last-child {
-  border-bottom: 0;
+.memory-notes li + li {
+  border-inline-start: 1px dashed #d4c3b3;
+}
+.memory-print {
+  display: block;
+  width: min(100%, 142px);
+  aspect-ratio: 1;
+  margin: 0 auto 16px;
+  background: url('assets/memory-prints.svg') 0 0 / 300% 100% no-repeat;
+  transform: rotate(-5deg);
+  filter: drop-shadow(1px 3px 1px #6a4c4524);
+}
+.memory-deck .memory-print {
+  background-position: 50% 0;
+  transform: rotate(4deg);
+}
+.memory-badge .memory-print {
+  background-position: 100% 0;
+  transform: rotate(-3deg);
 }
 .memory-notes time {
-  color: #8f4e3e;
+  color: #865d52;
   font:
-    italic 19px Georgia,
+    italic 19px / 1.2 Georgia,
     serif;
   white-space: nowrap;
 }
-.memory-notes h2 {
-  font-size: 20px;
-  margin: 0;
-  color: #542e40;
-}
 .memory-notes p {
-  color: #68544f;
-  font-size: 15px;
-  line-height: 1.65;
-  margin: 5px 0 0;
+  margin: 6px 0 0;
+  font-size: clamp(16px, 1.7vw, 19px);
+  font-weight: 550;
+  line-height: 1.6;
+  text-wrap: pretty;
   overflow-wrap: anywhere;
+}
+.memory-deck p span {
+  display: inline-block;
+}
+@media (max-width: 680px) {
+  .opponents-story .spread,
+  .memory-story .spread {
+    padding-block: 22px;
+  }
+  .memory-notes {
+    flex-direction: column;
+  }
+  .memory-notes li {
+    max-width: none;
+    display: grid;
+    grid-template-columns: clamp(76px, 22vw, 108px) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(14px, 4.6vw, 24px);
+    padding: 14px 2px;
+    text-align: start;
+  }
+  .memory-notes li + li {
+    border-inline-start: 0;
+    border-block-start: 1px dashed #d4c3b3;
+  }
+  .memory-print {
+    margin: 0;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .stack-card img {
@@ -3372,16 +3472,6 @@ body:has(#card-dialog[open]) {
 @media (max-width: 680px) {
   .overview .spread {
     padding-bottom: 46px;
-  }
-  .memory-story .copy {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .memory-story .copy::after {
-    flex: 0 0 clamp(72px, 24vw, 112px);
-    margin: 0;
   }
   .practice-story .spread {
     grid-template-columns: minmax(0, 1fr);

@@ -305,8 +305,8 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     if (wallpaper)
       result.push({
         date: wallpaper,
-        title: '给牌桌换个样子',
-        line: '这一天，你调整了自己的牌桌壁纸。',
+        kind: 'wallpaper',
+        title: '换了牌桌壁纸',
       });
     const badge = (sample.badges ?? [])
       .filter((b) => inReport(b.awardedDay))
@@ -314,8 +314,8 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     if (badge)
       result.push({
         date: badge.awardedDay,
-        title: badge.season + ' 徽章入册',
-        line: '这枚赛季徽章，成了你牌桌外的收藏。',
+        kind: 'badge',
+        title: '收下 ' + badge.season + ' 徽章',
       });
     const practiceDecks = new Map();
     const savedNames = new Map(sample.saved.map((d) => [d.id, d.name]));
@@ -327,10 +327,9 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
         const name = savedNames.get(row.sourceDeckId);
         result.push({
           date: row.date,
-          title: '从练习桌到联机牌桌',
-          line: name
-            ? '练过的「' + name + '」，这一天也陪你打了联机。'
-            : '那副练过的卡组，这一天也陪你打了联机。',
+          kind: 'deck',
+          deck: name ? '「' + name + '」' : '这副卡组',
+          title: '从练习到联机',
         });
         break;
       }
@@ -339,19 +338,14 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
   }
   function memoryList() {
     return (
-      '<ol class="memory-notes">' +
+      '<ol class="memory-notes" role="list">' +
       stats.memories
         .map(
           (m) =>
-            '<li><time datetime="' +
-            m.date +
-            '">' +
-            m.date.slice(5).replace('-', ' / ') +
-            '</time><div><h2>' +
-            htmlText(m.title) +
-            '</h2><p>' +
-            htmlText(m.line) +
-            '</p></div></li>'
+            `<li class="memory-${m.kind}">
+              <span class="memory-print" aria-hidden="true"></span>
+              <div><time datetime="${htmlText(m.date)}">${m.date.slice(5).replace('-', ' / ')}</time>
+              <p>${m.deck ? htmlText(m.deck) + '<wbr>' : ''}<span>${htmlText(m.title)}</span></p></div></li>`
         )
         .join('') +
       '</ol>'
@@ -1287,48 +1281,68 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
   function opponentPrivacyToggle() {
     return `<label class="privacy-toggle"><input type="checkbox" role="switch" id="hide-opponents" ${hideOpponentNames ? 'checked' : ''}><span>隐藏对手昵称</span></label>`;
   }
-  function opponentScore(player, other = '对方') {
-    const decided = player.wins + player.losses + player.draws;
-    if (!decided) return '与' + other + '的交手暂无明确赛果';
-    const parts = ['你 ' + player.wins + ' : ' + player.losses + ' ' + other];
-    if (player.draws) parts.push(player.draws + ' 场平局');
-    if (decided < player.count) parts.push(player.count - decided + ' 场无明确赛果');
-    return parts.join(' · ');
+  function scoreNotes(player) {
+    const unknown = player.count - player.wins - player.losses - player.draws;
+    if (unknown === player.count) return '暂无明确赛果';
+    return [player.draws && player.draws + ' 场平局', unknown && unknown + ' 场无明确赛果']
+      .filter(Boolean)
+      .join(' · ');
   }
-  function opponentStory() {
+  function opponentScore(player, other = '对方') {
+    if (!player.wins && !player.losses && !player.draws) return '与' + other + '的交手暂无明确赛果';
+    return ['你 ' + player.wins + ' : ' + player.losses + ' ' + other, scoreNotes(player)]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  function opponentPanel() {
     const { ranked, streak } = stats.opponents;
+    const first = ranked[0];
+    const tiedFirst = ranked[1]?.count === first.count;
+    const known = first.wins + first.losses + first.draws > 0;
+    const peer = htmlText(opponentName(first));
+    const notes = scoreNotes(first);
+    const sameRun = streak?.id === first.id;
+    const date = streak && datePeriod(streak.start, streak.end);
+    const run =
+      streak &&
+      `${date}，${sameRun ? '你们' : '你和' + htmlText(opponentName(streak))}连打了 ${streak.count} 场`;
+    const captions = [
+      tiedFirst && '并列第一',
+      !(sameRun && streak.count === first.count) && `全年交手 ${first.count} 场`,
+      notes,
+    ].filter(Boolean);
     const top = ranked.slice(0, 3);
     const rows = top
+      .slice(1)
       .map((player) => {
         const place = ranked.findIndex((other) => other.count === player.count) + 1;
         const tied = ranked[place]?.count === player.count;
-        return `<li><span class="opponent-place">${tied ? '<small>并列</small>' : ''}${place}</span>
-      <div class="opponent-result"><div><strong>${htmlText(opponentName(player))}</strong><span><b>${player.count}</b> 场</span></div>
-      <div class="opponent-track" aria-hidden="true"><i style="width:${(100 * player.count) / top[0].count}%"></i></div>
-      ${place === 1 ? '<p class="opponent-score">' + htmlText(opponentScore(player)) + '</p>' : ''}</div></li>`;
+        return `<li><span class="opponent-place">${tied ? '并列 ' : ''}${place}</span>
+          <strong>${htmlText(opponentName(player))}</strong><span>${player.count} 场</span>
+          ${place === 1 ? '<small>' + htmlText(opponentScore(player)) + '</small>' : ''}</li>`;
       })
       .join('');
     const cutoff = top.at(-1).count;
     const others = ranked.slice(3).filter((p) => p.count === cutoff).length;
-    const date = (day) => dateText(day).replaceAll(' ', '');
-    let title = '这一年，<br>谁常坐在你对面？';
-    let lead = '';
-    if (streak) {
-      title = `连着 ${streak.count} 场，<br>对面都是${htmlText(opponentName(streak))}。`;
-      lead =
-        streak.start === streak.end
-          ? date(streak.start)
-          : date(streak.start) + '到' + date(streak.end);
-    }
+    return `<section class="opponent-panel">
+      <figure class="duel"><div class="duel-hand" role="img" aria-label="交手最多的对手，${peer}。${htmlText(opponentScore(first))}">
+        <div class="duel-card"><span>你</span><b>${known ? first.wins + '<small>胜</small>' : '—'}</b></div>
+        <div class="duel-card"><span>${peer}</span><b>${known ? first.losses + '<small>胜</small>' : '—'}</b></div>
+      </div><figcaption>${captions.length ? '<span>' + captions.join(' · ') + '</span>' : ''}
+        ${run ? '<p>' + run + '</p>' : ''}</figcaption></figure>
+      ${
+        rows
+          ? `<div class="opponent-field"><ol role="list" aria-label="其他常遇的对手">${rows}</ol>
+        ${others ? `<small>另有 ${others} 位同为 ${cutoff} 场</small>` : ''}</div>`
+          : ''
+      }</section>`;
+  }
+  function opponentStory() {
     return {
       theme: 'paper opponents-story',
-      eyebrow: '你的联机对手',
-      title,
-      lead,
+      title: '常遇的对手',
       controls: opponentPrivacyToggle(),
-      visual: `<section class="personal-figure opponent-list"><header class="figure-heading"><h2>最常交手的玩家</h2><span>全年场数</span></header>
-      <ol>${rows}</ol>${others ? `<p class="opponent-tie">另有 ${others} 位同为 ${cutoff} 场。</p>` : ''}
-      <p class="opponent-modes">${stats.onlineModes.map(([mode]) => mode).join(' · ')}</p></section>`,
+      visual: opponentPanel(),
     };
   }
   function seasonBanner(title, caption) {
@@ -2393,11 +2407,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
           // Keep the in-memory choice if browser storage is unavailable.
         }
         if (id === 'ticket') updateTicket();
-        else {
-          const updated = opponentStory();
-          main.querySelector('h1').innerHTML = updated.title;
-          main.querySelector('.visual').innerHTML = updated.visual;
-        }
+        else main.querySelector('.visual').innerHTML = opponentPanel();
       };
     if (id === 'ticket') {
       const settings = main.querySelector('#ticket-settings');
