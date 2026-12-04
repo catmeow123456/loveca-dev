@@ -1,4 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Globe2,
+  LockKeyhole,
+  RefreshCw,
+  Search,
+  UsersRound,
+} from 'lucide-react';
+import './annual-recap-admin.css';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AnnualRecapPage } from '../pages/AnnualRecapPage';
 import { listAdminUsers, type AdminUserSummary } from '@/lib/adminUserClient';
@@ -95,125 +106,174 @@ export function AnnualRecapAdminPage({ onBack }: { onBack: () => void }) {
   return (
     <div className="app-shell min-h-screen">
       <AdminPageHeader title="年度总结" category="内容与平台" onBack={onBack} />
-      <main className="mx-auto grid max-w-3xl gap-5 p-4 sm:p-8">
+      <main className="recap-admin">
         {error && (
-          <p role="alert">
-            {error} <button onClick={refresh}>刷新状态</button>
-          </p>
+          <div className="recap-admin-alert" role="alert">
+            {error}{' '}
+            <button type="button" onClick={refresh}>
+              刷新状态
+            </button>
+          </div>
         )}
         {status ? (
           <>
-            <section className="product-workbench p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-xl font-bold">{status.year} 年度总结</h2>
+            <section
+              className="product-workbench recap-release"
+              aria-labelledby="recap-release-title"
+            >
+              <header className="recap-release-cover">
+                <span>{status.year}</span>
+                <h2 id="recap-release-title">年度打牌日历</h2>
+              </header>
+              <div className="recap-release-body">
                 <button
+                  className="recap-release-switch"
                   type="button"
                   role="switch"
+                  aria-label="向玩家开放"
                   aria-checked={status.enabled}
                   disabled={busy || !status.calculatedAt}
-                  className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold disabled:opacity-50"
                   onClick={() =>
                     void act(() => apiClient.put(path + 'visibility', { enabled: !status.enabled }))
                   }
                 >
-                  <span
-                    aria-hidden="true"
-                    className={
-                      'inline-flex h-5 w-9 items-center rounded-full p-0.5 ' +
-                      (status.enabled
-                        ? 'bg-[var(--accent-primary)] justify-end'
-                        : 'bg-[var(--text-muted)] justify-start')
-                    }
-                  >
-                    <span className="h-4 w-4 rounded-full bg-white" />
-                  </span>
-                  向玩家开放
+                  {status.enabled ? <UsersRound size={17} /> : <LockKeyhole size={17} />}
+                  <span>{status.enabled ? '已向玩家开放' : '仅管理员可见'}</span>
+                  <i aria-hidden="true" />
                 </button>
-              </div>
-              <p className="my-4 text-sm text-[var(--text-secondary)]" role="status">
-                {status.running
-                  ? '正在计算，完成后会自动更新。'
-                  : status.failed
-                    ? '上次计算失败，可以重新计算。'
-                    : status.calculatedAt
-                      ? '最近计算于 ' +
-                        new Date(status.calculatedAt).toLocaleString('zh-CN', {
+                <div role="status" className="recap-refresh-status">
+                  {status.running ? (
+                    '正在生成报告…'
+                  ) : status.failed ? (
+                    '上次计算失败'
+                  ) : status.calculatedAt ? (
+                    <>
+                      最近生成
+                      <time dateTime={status.calculatedAt}>
+                        {new Date(status.calculatedAt).toLocaleString('zh-CN', {
                           timeZone: 'Asia/Shanghai',
+                          month: 'long',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
                           hour12: false,
-                        }) +
-                        '（北京时间）'
-                      : '尚未生成报告'}
-              </p>
-              <div className="flex flex-wrap gap-3">
+                        })}
+                        （北京时间）
+                      </time>
+                    </>
+                  ) : (
+                    '尚未生成报告'
+                  )}
+                </div>
                 <button
-                  className="button-secondary min-h-10 px-4 text-sm font-semibold disabled:opacity-50"
+                  type="button"
+                  className={
+                    'recap-admin-action ' +
+                    (status.calculatedAt ? 'button-secondary' : 'button-primary')
+                  }
                   disabled={busy || status.running}
                   onClick={() => act(() => apiClient.post(path + 'recalculate', {}))}
                 >
-                  {status.calculatedAt ? '重新计算' : '生成当年报告'}
-                </button>
-                <button
-                  className="button-secondary min-h-10 px-4 text-sm font-semibold disabled:opacity-50"
-                  disabled={!status.calculatedAt}
-                  onClick={() => setPreview('platform')}
-                >
-                  预览全站篇
+                  <RefreshCw size={15} /> {status.calculatedAt ? '重新计算' : '生成当年报告'}
                 </button>
               </div>
             </section>
-            {status.calculatedAt && (
-              <section className="product-workbench p-5">
-                <h2 className="mb-3 text-lg font-bold">预览个人篇</h2>
-                <input
-                  className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3 py-2"
-                  type="search"
-                  aria-label="搜索玩家"
-                  placeholder="输入用户名或昵称"
-                  value={query}
-                  onChange={(e) => {
-                    setOffset(0);
-                    setQuery(e.target.value);
-                  }}
-                />
-                {searchError ? (
-                  <p role="alert">{searchError}</p>
-                ) : searching ? (
-                  <p role="status">正在查找玩家…</p>
-                ) : !accounts.length ? (
-                  <p>没有找到玩家</p>
-                ) : (
-                  <ul className="mt-2 divide-y divide-[var(--border-subtle)]">
-                    {accounts.map((p) => (
-                      <li key={p.id}>
-                        <button
-                          className="flex w-full items-center justify-between gap-2 py-3 text-left"
-                          onClick={() => setPreview('players/' + p.id)}
-                        >
-                          <span>
-                            {p.display_name || p.username}{' '}
-                            {p.display_name && <small>@{p.username}</small>}
-                          </span>
-                          <span>预览 →</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {(offset > 0 || total > 10) && (
-                  <div className="mt-3 flex gap-4">
-                    <button disabled={!offset || searching} onClick={() => setOffset(offset - 10)}>
-                      上一页
-                    </button>
-                    <button
-                      disabled={offset + 10 >= total || searching}
-                      onClick={() => setOffset(offset + 10)}
-                    >
-                      下一页
-                    </button>
-                  </div>
-                )}
-              </section>
-            )}
+            <section
+              className="product-workbench recap-previews"
+              aria-labelledby="recap-preview-title"
+            >
+              <header className="recap-preview-head">
+                <h2 id="recap-preview-title">报告预览</h2>
+                <button
+                  type="button"
+                  className="recap-platform-preview"
+                  disabled={!status.calculatedAt}
+                  onClick={() => setPreview('platform')}
+                >
+                  <Globe2 size={16} />
+                  预览全站篇
+                  <ArrowRight size={15} />
+                </button>
+              </header>
+              {status.calculatedAt ? (
+                <>
+                  <label className="recap-player-search">
+                    <Search size={17} aria-hidden="true" />
+                    <input
+                      type="search"
+                      aria-label="搜索玩家"
+                      placeholder="搜索玩家昵称或用户名"
+                      value={query}
+                      onChange={(e) => {
+                        setOffset(0);
+                        setQuery(e.target.value);
+                      }}
+                    />
+                  </label>
+                  {searchError ? (
+                    <p className="recap-preview-note" role="alert">
+                      {searchError}
+                    </p>
+                  ) : searching ? (
+                    <p className="recap-preview-note" role="status">
+                      正在查找玩家…
+                    </p>
+                  ) : !accounts.length ? (
+                    <p className="recap-preview-note">没有找到玩家</p>
+                  ) : (
+                    <ul className="recap-account-list" aria-label="个人报告">
+                      {accounts.map((player) => (
+                        <li key={player.id}>
+                          <button
+                            type="button"
+                            onClick={() => setPreview('players/' + player.id)}
+                            aria-label={
+                              '预览 ' + (player.display_name || player.username) + ' 的个人报告'
+                            }
+                          >
+                            <span className="recap-account-initial" aria-hidden="true">
+                              {Array.from(player.display_name || player.username)[0]}
+                            </span>
+                            <span className="recap-account-name">
+                              <strong>{player.display_name || player.username}</strong>
+                              {player.display_name && player.display_name !== player.username && (
+                                <small>@{player.username}</small>
+                              )}
+                            </span>
+                            <ChevronRight size={17} aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {(offset > 0 || total > 10) && (
+                    <div className="recap-pagination">
+                      <span>
+                        {Math.floor(offset / 10) + 1} / {Math.max(1, Math.ceil(total / 10))}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="上一页"
+                        disabled={!offset || searching}
+                        onClick={() => setOffset(offset - 10)}
+                      >
+                        <ChevronLeft size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="下一页"
+                        disabled={offset + 10 >= total || searching}
+                        onClick={() => setOffset(offset + 10)}
+                      >
+                        <ChevronRight size={18} />
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="recap-preview-note">生成报告后，即可预览全站和玩家的年度记录。</p>
+              )}
+            </section>
           </>
         ) : (
           !error && <p role="status">正在读取年度总结状态…</p>

@@ -58,6 +58,84 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
   let showScores = true,
     showRanks = true;
   let ticketFormat = 'long';
+  const ticketPortraits = {
+    'μ’s': [
+      ['高坂穗乃果', 'assets/portraits/PL!-bp3-001-R.webp'],
+      ['绚濑绘里', 'assets/portraits/PL!-bp3-002-R.webp'],
+      ['南琴梨', 'assets/portraits/PL!-bp3-003-R.webp'],
+      ['园田海未', 'assets/portraits/PL!-bp3-004-R+.webp'],
+      ['星空凛', 'assets/portraits/PL!-bp3-005-R.webp'],
+      ['西木野真姬', 'assets/portraits/PL!-bp3-006-R.webp'],
+      ['东条希', 'assets/portraits/PL!-bp3-007-R.webp'],
+      ['小泉花阳', 'assets/portraits/PL!-bp3-008-R+.webp'],
+      ['矢泽日香', 'assets/portraits/PL!-bp3-009-R+.webp'],
+    ],
+    Aqours: [
+      ['高海千歌', 'assets/portraits/PL!S-bp2-001-R.webp'],
+      ['樱内梨子', 'assets/portraits/PL!S-bp2-002-R.webp'],
+      ['松浦果南', 'assets/portraits/PL!S-bp2-003-R.webp'],
+      ['黑泽黛雅', 'assets/portraits/PL!S-bp2-004-R.webp'],
+      ['渡边曜', 'assets/portraits/PL!S-bp2-005-R+.webp'],
+      ['津岛善子', 'assets/portraits/PL!S-bp2-006-R.webp'],
+      ['国木田花丸', 'assets/portraits/PL!S-bp2-007-R+.webp'],
+      ['小原鞠莉', 'assets/portraits/PL!S-bp2-008-R+.webp'],
+      ['黑泽露比', 'assets/portraits/PL!S-bp2-009-R.webp'],
+    ],
+    虹咲: [
+      ['上原步梦', 'assets/ticket-stage.webp'],
+      ['中须霞', 'assets/portraits/PL!N-bp1-002-P.webp'],
+      ['樱坂雫', 'assets/portraits/PL!N-bp1-003-P.webp'],
+      ['朝香果林', 'assets/portraits/PL!N-bp1-004-P.webp'],
+      ['宫下爱', 'assets/portraits/PL!N-bp1-005-P.webp'],
+      ['近江彼方', 'assets/portraits/PL!N-bp1-006-P.webp'],
+      ['优木雪菜', 'assets/portraits/PL!N-bp1-007-P.webp'],
+      ['艾玛·维尔德', 'assets/portraits/PL!N-bp1-008-P.webp'],
+      ['天王寺璃奈', 'assets/portraits/PL!N-bp1-009-P.webp'],
+      ['三船栞子', 'assets/portraits/PL!N-bp1-010-P.webp'],
+      ['米娅·泰勒', 'assets/portraits/PL!N-bp1-011-P.webp'],
+      ['钟岚珠', 'assets/portraits/PL!N-bp1-012-P.webp'],
+    ],
+    'Liella!': [
+      ['涩谷香音', 'assets/portraits/PL!SP-bp1-001-P.webp'],
+      ['唐可可', 'assets/portraits/PL!SP-bp1-002-P.webp'],
+      ['岚千砂都', 'assets/portraits/PL!SP-bp1-003-P.webp'],
+      ['平安名堇', 'assets/portraits/PL!SP-bp1-004-P.webp'],
+      ['叶月恋', 'assets/portraits/PL!SP-bp1-005-P.webp'],
+      ['樱小路希奈子', 'assets/portraits/PL!SP-bp1-006-P.webp'],
+      ['米女芽衣', 'assets/portraits/PL!SP-bp1-007-P.webp'],
+      ['若菜四季', 'assets/portraits/PL!SP-bp1-008-P.webp'],
+      ['鬼冢夏美', 'assets/portraits/PL!SP-bp1-009-P.webp'],
+      ['薇恩·玛格丽特', 'assets/portraits/PL!SP-bp1-010-P.webp'],
+      ['鬼冢冬毬', 'assets/portraits/PL!SP-bp1-011-P.webp'],
+    ],
+    莲之空: [
+      ['日野下花帆', 'assets/portraits/PL!HS-bp1-001-P.webp'],
+      ['村野沙耶香', 'assets/portraits/PL!HS-bp1-002-P.webp'],
+      ['乙宗梢', 'assets/portraits/PL!HS-bp1-003-P+.webp'],
+      ['夕雾缀理', 'assets/portraits/PL!HS-bp1-004-P+.webp'],
+      ['大泽瑠璃乃', 'assets/portraits/PL!HS-bp1-005-P.webp'],
+      ['藤岛慈', 'assets/portraits/PL!HS-bp1-006-P+.webp'],
+      ['百生吟子', 'assets/portraits/PL!HS-bp1-007-P.webp'],
+      ['徒町小铃', 'assets/portraits/PL!HS-bp1-008-P.webp'],
+      ['安养寺姬芽', 'assets/portraits/PL!HS-bp1-009-P.webp'],
+      ['赛拉丝·柳田·利林费尔德', 'assets/portraits/PL!HS-sd1-007-SD.webp'],
+      ['桂城泉', 'assets/portraits/PL!HS-bp5-008-P.webp'],
+    ],
+    'A-RISE': [
+      ['绮罗翼', 'assets/portraits/PL!-bp5-111-R.webp'],
+      ['优木杏树', 'assets/portraits/PL!-bp5-222-R.webp'],
+      ['统堂英玲奈', 'assets/portraits/PL!-bp5-333-R.webp'],
+    ],
+    'Saint Snow': [
+      ['鹿角圣良', 'assets/portraits/PL!S-bp5-111-R.webp'],
+      ['鹿角理亚', 'assets/portraits/PL!S-bp5-222-R.webp'],
+    ],
+    'Sunny Passion': [
+      ['柊摩央', 'assets/portraits/PL!SP-bp5-111-R.webp'],
+      ['圣泽悠奈', 'assets/portraits/PL!SP-bp5-222-R.webp'],
+    ],
+  };
+  let portraitGroup, portraitIndex;
   const endingLabels = {
     farewell: '下次开局见',
     first: '首局纪念票',
@@ -588,6 +666,8 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
   }
   function resetTicket() {
     ticketFormat = 'long';
+    portraitGroup = '虹咲';
+    portraitIndex = 0;
     endingStyle = 'farewell';
     selectedChapters = new Set([...chapters(), ...stats.clockMemories.map((m) => m.id)]);
     if (hasUsage()) selectedChapters.add('reveal');
@@ -1469,6 +1549,72 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     });
   }
 
+  function portraitDialog() {
+    return `<dialog id="portrait-dialog" aria-labelledby="portrait-title">
+      <header><h2 id="portrait-title">换人物</h2>
+      <form method="dialog"><button type="submit" aria-label="关闭人物选择" autofocus>✕</button></form></header>
+      <input class="portrait-search" type="search" aria-label="搜索人物" placeholder="搜索人物名字" />
+      <div class="portrait-groups" role="group" aria-label="按团体浏览">
+      ${['', ...Object.keys(ticketPortraits)].map((group) => `<button type="button" data-group="${htmlText(group)}">${htmlText(group || '全部')}</button>`).join('')}</div>
+      <div class="portrait-gallery" role="group" aria-label="票面人物"></div></dialog>`;
+  }
+
+  function bindPortraitDialog() {
+    const dialog = main.querySelector('#portrait-dialog');
+    const trigger = main.querySelector('#choose-portrait');
+    const search = dialog.querySelector('.portrait-search');
+    const groups = dialog.querySelector('.portrait-groups');
+    const gallery = dialog.querySelector('.portrait-gallery');
+    let filter;
+    function showChoices() {
+      const term = search.value.trim().toLocaleLowerCase();
+      for (const chip of groups.children)
+        chip.setAttribute('aria-pressed', String(chip.dataset.group === filter));
+      const cards = [];
+      for (const [group, members] of Object.entries(ticketPortraits)) {
+        if (filter && filter !== group) continue;
+        members.forEach(([name, source], index) => {
+          if (term && !name.toLocaleLowerCase().includes(term)) return;
+          const selected = group === portraitGroup && index === portraitIndex;
+          cards.push(`<button type="button" data-group="${htmlText(group)}" data-index="${index}"
+            aria-label="${htmlText(name)}" aria-pressed="${selected}">
+            <span><img alt="" src="${source}" loading="lazy"></span>${htmlText(name)}</button>`);
+        });
+      }
+      gallery.innerHTML = cards.join('') || '<p role="status">没有找到这个人物</p>';
+      gallery.scrollTop = 0;
+    }
+    trigger.onclick = () => {
+      filter = portraitGroup;
+      search.value = '';
+      showChoices();
+      dialog.showModal();
+    };
+    groups.onclick = (event) => {
+      const chip = event.target.closest('[data-group]');
+      if (!chip) return;
+      filter = chip.dataset.group;
+      search.value = '';
+      showChoices();
+    };
+    search.oninput = () => {
+      filter = '';
+      showChoices();
+    };
+    gallery.onclick = (event) => {
+      const card = event.target.closest('button[data-index]');
+      if (!card) return;
+      portraitGroup = card.dataset.group;
+      portraitIndex = Number(card.dataset.index);
+      const [, source] = ticketPortraits[portraitGroup][portraitIndex];
+      const previous = posterImages.get(source);
+      if (previous?.complete && !previous.naturalWidth) posterImages.delete(source);
+      updateTicket();
+      dialog.close();
+      trigger.focus({ preventScroll: true });
+    };
+  }
+
   function ticketPage() {
     const long = ticketFormat === 'long';
     const items = long
@@ -1497,11 +1643,18 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       )
       .join('')}</fieldset></header>
     <div class="ticket-preview" role="region" tabindex="0" aria-label="${long ? '年度长图预览，可上下滚动' : '简版票根预览'}">
-      <div class="canvas-wrap"><canvas id="ticket" width="840" height="860" role="img" aria-label="分享图预览"></canvas></div>
+      <div class="canvas-wrap">${
+        long
+          ? ''
+          : `<div class="portrait-tools"><span role="status" id="portrait-error" hidden>人物图暂未载入</span>
+        <button type="button" id="choose-portrait" aria-haspopup="dialog" aria-controls="portrait-dialog">
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="8" r="3.4"/><path d="M3 20v-2a7 7 0 0 1 11-5.7m2-5.3h5m-2-2 2 2-2 2m2 7h-5m2-2-2 2 2 2"/></svg>换人物</button></div>`
+      }<canvas id="ticket" width="840" height="860" role="img" aria-label="分享图预览"></canvas></div>
     </div>
     <footer class="page-foot ticket-actions"><button type="button" class="edit-ticket" aria-haspopup="dialog" aria-controls="ticket-settings">调整内容</button>
       <div class="step-nav"><button type="button" class="back" id="back">上一页</button><button type="button" class="next" id="next" aria-label="保存${long ? '长图' : '票根'} PNG">保存${long ? '长图' : '票根'} <span aria-hidden="true">↓</span></button></div>
     </footer>
+    ${long ? '' : portraitDialog()}
     <dialog id="ticket-settings" aria-labelledby="ticket-settings-title">
     <header><h2 id="ticket-settings-title">调整内容</h2><form method="dialog"><button class="settings-done">完成</button></form></header>
     ${
@@ -2411,6 +2564,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       };
     if (id === 'ticket') {
       const settings = main.querySelector('#ticket-settings');
+      if (ticketFormat === 'short') bindPortraitDialog();
       settings.querySelector('.ending-options')?.addEventListener('change', (event) => {
         endingStyle = event.target.value;
         updateTicket();
@@ -3529,9 +3683,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     ctx.fillStyle = '#d69daa';
     ctx.fillRect(178, 28, 167, 215);
     if (portrait.naturalWidth) {
-      const w = portrait.naturalWidth,
-        h = portrait.naturalHeight;
-      ctx.drawImage(portrait, w * 0.205, h * 0.04, w * 0.72, h * 0.66, 180, 31, 164, 210);
+      ctx.drawImage(portrait, 180, 31, 164, 210);
     } else {
       shape('M180 31h38l80 211h-24Zm119 0h45l-104 211h-19Z', '#f6d4bb');
       glint(266, 128, 3, paper);
@@ -3610,6 +3762,9 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       'aria-label',
       [
         year + ' 年度票根',
+        portrait.naturalWidth
+          ? '票面人物 ' + ticketPortraits[portraitGroup][portraitIndex][0]
+          : '星光舞台',
         ...(holder.length ? [name] : []),
         ...rows.map(([label, value]) => label + ' ' + value),
         year + '.01.01 — ' + reportEnd.replaceAll('-', '.'),
@@ -3639,12 +3794,13 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     main.querySelectorAll('.chips input').forEach((box) => {
       box.disabled = !box.checked && selected.size >= 3;
     });
-    const portrait = posterImage('assets/ticket-stage.webp');
+    const portrait = posterImage(ticketPortraits[portraitGroup][portraitIndex][1]);
     drawTicketStub(
       canvas,
       metrics().filter(([label]) => selected.has(label)),
       portrait
     );
+    main.querySelector('#portrait-error').hidden = !portrait.complete || portrait.naturalWidth > 0;
     main.querySelector('#next').disabled = !portrait.complete;
   }
   function saveTicket() {
