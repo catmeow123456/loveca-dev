@@ -773,7 +773,11 @@ h1:focus {
   padding-block: var(--preview-pad);
 }
 .ticket-short .canvas-wrap {
-  width: min(92%, 364px, calc((100cqh - 2 * var(--preview-pad)) * 840 / 860));
+  width: min(
+    94%,
+    404px,
+    max(280px, calc((100cqh - 2 * var(--preview-pad)) * var(--ticket-ratio, 0.7)))
+  );
 }
 #ticket {
   display: block;

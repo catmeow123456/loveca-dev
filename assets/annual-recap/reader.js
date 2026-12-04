@@ -2749,11 +2749,33 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     return img;
   }
 
-  // The print versions use the same paper, type and single coral accent as the cover.
+  // The long print carries the cover colors into its opening and closing pages.
   const coverInk = '#35192f';
-  const coverPaper = '#fffdf9';
   const coverCoral = '#e95678';
   const coverSecondary = '#655865';
+
+  const segmenter = Intl.Segmenter ? new Intl.Segmenter('zh') : null;
+  function wrapPrintText(ctx, value, maxWidth) {
+    const rows = [];
+    let line = '';
+    const tokens = value.match(/[A-Za-z0-9À-ž]+(?:[’'-][A-Za-z0-9À-ž]+)*[!！?.☆]*|./gsu) ?? [];
+    const pieces = tokens.flatMap((token) =>
+      ctx.measureText(token).width <= maxWidth
+        ? [token]
+        : [...(segmenter?.segment(token) ?? token)].map((part) => part.segment ?? part)
+    );
+    for (const glyph of pieces) {
+      if (!line && !glyph.trim()) continue;
+      if (line && ctx.measureText(line + glyph).width > maxWidth) {
+        rows.push(line.trimEnd());
+        line = '';
+        if (!glyph.trim()) continue;
+      }
+      line += glyph;
+    }
+    if (line.trim()) rows.push(line.trimEnd());
+    return rows;
+  }
 
   function drawPoster(canvas, sections) {
     const width = 420,
@@ -2774,28 +2796,9 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       ctx.textAlign = align;
       ctx.fillText(String(value), x, y);
     }
-    const segmenter = Intl.Segmenter ? new Intl.Segmenter('zh') : null;
     function wrap(value, maxWidth, size, family, weight) {
       ctx.font = font(size, family, weight);
-      const rows = [];
-      let line = '';
-      const tokens = value.match(/[A-Za-z0-9À-ž]+(?:[’'-][A-Za-z0-9À-ž]+)*[!！?.☆]*|./gsu) ?? [];
-      const pieces = tokens.flatMap((token) =>
-        ctx.measureText(token).width <= maxWidth
-          ? [token]
-          : [...(segmenter?.segment(token) ?? token)].map((part) => part.segment ?? part)
-      );
-      for (const glyph of pieces) {
-        if (!line && !glyph.trim()) continue;
-        if (line && ctx.measureText(line + glyph).width > maxWidth) {
-          rows.push(line.trimEnd());
-          line = '';
-          if (!glyph.trim()) continue;
-        }
-        line += glyph;
-      }
-      if (line.trim()) rows.push(line.trimEnd());
-      return rows;
+      return wrapPrintText(ctx, value, maxWidth);
     }
     function gradient(height, start, end) {
       const g = ctx.createLinearGradient(0, 0, width, height);
@@ -3446,6 +3449,175 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     );
   }
 
+  function drawTicketStub(canvas, rows, portrait) {
+    const width = 360,
+      stageHeight = 244;
+    const ctx = canvas.getContext('2d');
+    const sans = 'system-ui, "PingFang SC", sans-serif';
+    const serif = 'Georgia, "Songti SC", "Noto Serif CJK SC", serif';
+    const ink = '#46273e',
+      muted = '#745965',
+      paper = '#fff8e9';
+    const valueFont = '650 18px ' + sans;
+    const nameFont = '600 22px ' + serif;
+
+    ctx.font = valueFont;
+    const fields = rows.map(([label, value]) => ({
+      label,
+      lines: wrapPrintText(ctx, value, 195),
+    }));
+    ctx.font = nameFont;
+    const holder = showName && name ? wrapPrintText(ctx, name, 239) : [];
+    const tear =
+      stageHeight +
+      (fields.length ? 20 : 0) +
+      fields.reduce((height, field) => height + 19 + field.lines.length * 23, 0);
+    const height = tear + 78 + (holder.length ? 14 + holder.length * 26 : 0);
+    const scale = canvas.width / width;
+    canvas.height = Math.ceil(height * scale);
+    canvas.parentElement.style.setProperty('--ticket-ratio', canvas.width / canvas.height);
+    ctx.scale(scale, scale);
+    function print(value, x, y, font, color = ink, align = 'left') {
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.fillText(value, x, y);
+    }
+    function shape(path, color) {
+      ctx.fillStyle = color;
+      ctx.fill(new Path2D(path));
+    }
+    const spark = new Path2D('M0 -10 Q1 -2 7 0 Q1 2 0 10 Q-1 2 -7 0 Q-1 -2 0 -10Z');
+    function glint(x, y, size, color) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(size, size);
+      ctx.fillStyle = color;
+      ctx.fill(spark);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(1, 1, width - 2, height - 2, 8);
+    ctx.clip();
+    ctx.fillStyle = paper;
+    ctx.fillRect(0, 0, width, height);
+
+    // The printed stage stays the same when the player hides their personal metrics.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, width, stageHeight);
+    ctx.clip();
+    const wash = ctx.createLinearGradient(0, 0, width, stageHeight);
+    wash.addColorStop(0, '#41253e');
+    wash.addColorStop(0.65, '#873e64');
+    wash.addColorStop(1, '#c1637a');
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, width, stageHeight);
+    ctx.strokeStyle = '#f6c5cb51';
+    ctx.lineWidth = 0.8;
+    for (const offset of [0, 6, 12]) {
+      ctx.stroke(
+        new Path2D(
+          `M-8 ${58 + offset} Q86 ${69 + offset} 174 -6 M16 ${248 + offset} Q114 ${194 + offset} 204 211`
+        )
+      );
+    }
+    const arch = new Path2D('M180 241V113a82 82 0 0 1 164 0v104Z');
+    ctx.save();
+    ctx.clip(arch);
+    ctx.fillStyle = '#d69daa';
+    ctx.fillRect(178, 28, 167, 215);
+    if (portrait.naturalWidth) {
+      const w = portrait.naturalWidth,
+        h = portrait.naturalHeight;
+      ctx.drawImage(portrait, w * 0.205, h * 0.04, w * 0.72, h * 0.66, 180, 31, 164, 210);
+    } else {
+      shape('M180 31h38l80 211h-24Zm119 0h45l-104 211h-19Z', '#f6d4bb');
+      glint(266, 128, 3, paper);
+      glint(232, 151, 0.8, paper);
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#ffe6d4';
+    ctx.lineWidth = 2;
+    ctx.stroke(arch);
+    shape('M0 237 Q75 202 160 226 Q234 246 360 212 V245 H0Z', '#cf8598');
+    shape('M0 242 Q76 217 158 233 Q251 252 360 223 V245 H0Z', '#f0b6ab');
+    glint(22, 26, 0.7, '#ffd7c7');
+    print('Loveca', 35, 32, 'italic bold 20px Georgia, serif', paper);
+    glint(142, 77, 0.65, '#efbdc9');
+    glint(159, 69, 0.32, '#f8d4aa');
+    print(year, 16, 147, 'italic 65px Georgia, serif', '#ffe2c6');
+    print('年度票根', 21, 188, '700 36px ' + serif, paper);
+    ctx.restore();
+
+    let y = stageHeight + 12;
+    for (const [index, field] of fields.entries()) {
+      if (index) {
+        ctx.fillStyle = '#e6d8c9';
+        ctx.fillRect(21, y, 318, 0.8);
+      }
+      print(field.label, 21, y + 28, '500 14px ' + sans, muted);
+      field.lines.forEach((line, i) => print(line, 337, y + 29 + i * 23, valueFont, ink, 'right'));
+      y += 19 + field.lines.length * 23;
+    }
+
+    ctx.fillStyle = '#f8e9e4';
+    ctx.fillRect(0, tear, width, height - tear);
+    ctx.strokeStyle = '#b79098';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(0, tear);
+    ctx.lineTo(width, tear);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    y = tear + 27;
+    if (holder.length) {
+      print('持票人', 21, y, '500 13px ' + sans, muted);
+      holder.forEach((line, i) => print(line, 82, y + 1 + 26 * i, nameFont));
+      y += 14 + 26 * holder.length;
+    }
+    print(
+      year + '.01.01 — ' + reportEnd.slice(5).replace('-', '.'),
+      21,
+      y + 4,
+      'bold 20px Georgia, serif'
+    );
+    print(prefix + '北京时间', 21, y + 29, '500 13px ' + sans, muted);
+    // A small star postmark signs the detachable portion.
+    ctx.save();
+    ctx.translate(308, height - 44);
+    ctx.rotate(-0.18);
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = '#a16277';
+    for (const r of [18, 21]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    glint(-2, 1, 1.1, '#a16277');
+    glint(8, -7, 0.4, '#a16277');
+    ctx.restore();
+    ctx.globalCompositeOperation = 'destination-out';
+    for (const x of [0, width]) {
+      ctx.beginPath();
+      ctx.arc(x, tear, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    canvas.setAttribute(
+      'aria-label',
+      [
+        year + ' 年度票根',
+        ...(holder.length ? [name] : []),
+        ...rows.map(([label, value]) => label + ' ' + value),
+        year + '.01.01 — ' + reportEnd.replaceAll('-', '.'),
+        prefix + '北京时间',
+      ].join('，')
+    );
+  }
+
   function updateTicket() {
     const canvas = document.querySelector('#ticket');
     if (ticketFormat === 'long') {
@@ -3467,82 +3639,13 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     main.querySelectorAll('.chips input').forEach((box) => {
       box.disabled = !box.checked && selected.size >= 3;
     });
-    canvas.height = 860;
-    const ctx = canvas.getContext('2d');
-    const rows = metrics().filter(([key]) => selected.has(key));
-    canvas.setAttribute(
-      'aria-label',
-      '年度票根，' +
-        (showName ? name + '，' : '') +
-        rows.map(([key, v]) => key + ' ' + v).join('，') +
-        (demo ? '，示例数据' : '')
+    const portrait = posterImage('assets/ticket-stage.webp');
+    drawTicketStub(
+      canvas,
+      metrics().filter(([label]) => selected.has(label)),
+      portrait
     );
-    const W = canvas.width,
-      H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(12, 12, W - 24, H - 24, 32);
-    ctx.clip();
-    ctx.fillStyle = coverPaper;
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = coverCoral;
-    ctx.fillRect(52, 143, 52, 6);
-    function text(
-      value,
-      x,
-      y,
-      size,
-      color = coverInk,
-      font = 'system-ui',
-      bold = false,
-      max = 735
-    ) {
-      ctx.fillStyle = color;
-      ctx.font = (bold ? 'bold ' : '') + size + 'px ' + font;
-      ctx.fillText(value, x, y, max);
-    }
-    text('Loveca', 52, 92, 44, coverInk, 'system-ui', true);
-    text(year, 594, 94, 56, coverSecondary, 'system-ui', false, 180);
-    text('年度票根', 52, 241, 80, coverInk, 'system-ui', true);
-    if (showName) text(name, 55, 303, 36, coverSecondary);
-    rows.forEach(([label, val], i) => {
-      const y = 400 + i * 87;
-      text(label, 55, y, 28, coverSecondary);
-      text(val, 280, y + 2, 39, coverInk, 'system-ui', true, 492);
-    });
-    ctx.fillStyle = '#f8f3ed';
-    ctx.fillRect(0, 664, W, 210);
-    ctx.strokeStyle = '#cbbec5';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([10, 9]);
-    ctx.beginPath();
-    ctx.moveTo(0, 665);
-    ctx.lineTo(W, 665);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    text(
-      year + '.01.01  —  ' + reportEnd.slice(5).replace('-', '.'),
-      51,
-      737,
-      36,
-      '#493140',
-      'Georgia'
-    );
-    text(prefix + '北京时间', 52, 795, 24, '#634954');
-    ctx.fillStyle = '#50313e';
-    let x = 600;
-    [6, 3, 8, 2, 5, 4, 7, 3, 7, 2, 9, 5, 3].forEach((width) => {
-      ctx.fillRect(x, 716, width, 72);
-      x += width + 6;
-    });
-    ctx.globalCompositeOperation = 'destination-out';
-    for (const x of [12, W - 12]) {
-      ctx.beginPath();
-      ctx.arc(x, 665, 23, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+    main.querySelector('#next').disabled = !portrait.complete;
   }
   function saveTicket() {
     const link = document.createElement('a');
