@@ -2024,6 +2024,13 @@ export class OnlineMatchService {
     }
 
     if (
+      command.type === GameCommandType.SET_SOLITAIRE_MEMBER_BONUS &&
+      match.matchMode !== 'SOLITAIRE'
+    ) {
+      return { success: false, error: '模拟加成仅供对墙玩家操作' };
+    }
+
+    if (
       match.originKind === 'AI_DEBUG' &&
       participant.participantKind === 'SYSTEM' &&
       (!aiSystemSubmission || command.type === GameCommandType.SURRENDER)

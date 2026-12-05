@@ -1,3 +1,4 @@
+import { finishPendingSolitaireBonuses } from './solitaire-member-bonus.js';
 import {
   appendTriggeredAbility,
   recordTriggeredAbility,
@@ -3345,6 +3346,7 @@ function getLiveSuccessEffectPlayerId(game: GameState): string | null {
 }
 
 export function resolvePendingCardEffects(game: GameState): CardEffectRunnerResult {
+  game = finishPendingSolitaireBonuses(game);
   game = captureCardEntrance(game);
   if (game.entranceRuntime?.pending) return { gameState: game, resolvedAbilityIds: [] };
   if (game.entranceRuntime?.resumePendingEffects !== undefined) {
@@ -3736,6 +3738,7 @@ function getAbilityOrderOptionLabel(
 }
 
 function continuePendingCardEffects(game: GameState, orderedResolution: boolean): GameState {
+  game = finishPendingSolitaireBonuses(game);
   if (game.activeEffect) {
     return game;
   }

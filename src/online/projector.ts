@@ -1,3 +1,4 @@
+import { getMemberBonusPlayer, projectSolitaireBonus } from '../application/solitaire-member-bonus.js';
 import { isDarkColumnLockActive } from '../domain/hextech/suppression.js';
 import {
   getDarkLockedColumns,
@@ -118,6 +119,7 @@ interface ProjectPlayerViewStateOptions {
   readonly gameMode?: GameMode;
   readonly now?: number;
   readonly allowRulesModeSuccessLiveSkip?: boolean;
+  readonly allowLocalDebugMemberBonuses?: boolean;
 }
 
 type VisibleSurface = Extract<ViewCardObject['surface'], 'BACK' | 'FRONT'>;
@@ -349,7 +351,14 @@ export function projectPlayerViewState(
   const activeSeat = getSeatByPlayerIndex(game.activePlayerIndex);
   const firstSeat = getSeatByPlayerIndex(game.firstPlayerIndex);
   const manualOperationSwitchBlockedReason = getManualOperationModeSwitchBlockedReason(game);
+  const bonusPlayer = getMemberBonusPlayer(
+    game,
+    viewerPlayerId,
+    options.gameMode,
+    options.allowLocalDebugMemberBonuses
+  );
   const match: MatchViewState = {
+    ...(bonusPlayer ? { solitaireBonus: projectSolitaireBonus(game, bonusPlayer) } : {}),
     matchId: game.gameId,
     rulesetId: game.rulesetId,
     ...(game.hextech
