@@ -1,7 +1,9 @@
+import type { SolitaireBonusEdit } from '../shared/types/solitaire-member-bonus.js';
 import { SlotPosition, SubPhase, ZoneType } from '../shared/types/enums.js';
 import type { CardDefinedSpecialMemberPlayMode } from '../shared/rules/member-play-options.js';
 
 export enum GameCommandType {
+  SET_SOLITAIRE_MEMBER_BONUS = 'SET_SOLITAIRE_MEMBER_BONUS',
   REROLL_HEXTECH = 'REROLL_HEXTECH',
   SELECT_HEXTECH = 'SELECT_HEXTECH',
   ACTIVATE_HEXTECH = 'ACTIVATE_HEXTECH',
@@ -55,6 +57,10 @@ export interface BaseGameCommand {
   readonly playerId: string;
   readonly timestamp: number;
   readonly idempotencyKey?: string;
+}
+
+export interface SetSolitaireMemberBonusCommand extends BaseGameCommand, SolitaireBonusEdit {
+  readonly type: GameCommandType.SET_SOLITAIRE_MEMBER_BONUS;
 }
 
 export interface MulliganCommand extends BaseGameCommand {
@@ -353,6 +359,7 @@ export interface HextechCommand extends BaseGameCommand {
 }
 
 export type GameCommand =
+  | SetSolitaireMemberBonusCommand
   | HextechAbilityCommand
   | HextechCommand
   | AckCardEntranceCommand

@@ -1,3 +1,4 @@
+import type { SolitaireBonusEdit } from '../../shared/types/solitaire-member-bonus.js';
 import { isCardAbilitySuppressedByDarkHextech } from '../hextech/suppression.js';
 import { victoryLiveCount, type BattleRulesetId } from '../rules/battle-ruleset.js';
 import type { HextechState } from '../hextech/state.js';
@@ -434,6 +435,7 @@ export interface TemporaryOnEnterAbilityGrant {
 }
 
 export interface LiveResolutionState {
+  readonly pendingSolitaireBonuses?: ReadonlyArray<Omit<SolitaireBonusEdit, 'windowId'> & { readonly playerId?: string }>;
   /** 是否正在进行 Live */
   readonly isInLive: boolean;
   /** 当前手番玩家 ID（表演阶段） */

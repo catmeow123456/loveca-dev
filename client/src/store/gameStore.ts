@@ -1,3 +1,4 @@
+import type { SolitaireBonusEdit } from '@game/shared/types/solitaire-member-bonus';
 import type { HextechPool } from '@game/domain/hextech/catalog';
 import { reportBattleConnection } from '@/lib/battleConnection';
 import { beginBattleCommandSubmission, battleCommandIdentity } from '@/lib/battleCommandSubmission';
@@ -504,6 +505,7 @@ export interface GameStore {
   ) => CommandDispatchResult;
   /** 换牌（Mulligan） */
   mulligan: (cardIdsToMulligan: string[]) => CommandDispatchResult;
+  setSolitaireMemberBonus: (edit: SolitaireBonusEdit) => CommandDispatchResult;
   /** 切换成员状态（活跃/等待） */
   tapMember: (cardId: string, slot: SlotPosition) => CommandDispatchResult;
   /** 切换能量状态（活跃/等待） */
@@ -792,6 +794,7 @@ export const useGameStore = create<GameStore>((set, get) => {
   const gameSession = createGameSession({
     cardEntrance: 'LOCAL',
     allowRulesModeSuccessLiveSkip: true,
+    allowLocalDebugMemberBonuses: true,
     onEvent: (event: GameSessionEvent) => {
       handleGameSessionEvent(event, get);
     },
@@ -1654,6 +1657,17 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
     },
 
+    setSolitaireMemberBonus: (edit) =>
+      runViewerCommand(
+        (playerId) => ({
+          ...edit,
+          type: GameCommandType.SET_SOLITAIRE_MEMBER_BONUS,
+          playerId,
+          timestamp: Date.now(),
+        }),
+        { failureMessage: '模拟加成未保存', logError: true }
+      ),
+
     tapMember: (cardId, slot) => {
       return runViewerCommand((playerId) => createTapMemberCommand(playerId, cardId, slot), {
         failureMessage: '切换状态失败',
@@ -1935,10 +1949,14 @@ export const useGameStore = create<GameStore>((set, get) => {
         return;
       }
 
-      const { gameSession, freePlayEnabled } = get();
-      // 游戏模式只控制自动化策略，不绕过权威的规则/自由模式切换。
+      const { gameSession, playerViewState } = get();
       gameSession.gameMode = mode;
-      set({ gameMode: mode, freePlayEnabled });
+      set({
+        gameMode: mode,
+        ...(mode === GameMode.SOLITAIRE && playerViewState
+          ? { viewingPlayerId: playerViewState.match.participants.FIRST.id }
+          : {}),
+      });
       get().addLog(`切换游戏模式: ${mode === GameMode.SOLITAIRE ? '对墙打' : '调试'}`, 'info');
       // 同步状态以反映模式变更
       get().syncState();

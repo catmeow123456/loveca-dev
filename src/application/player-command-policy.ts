@@ -1,7 +1,8 @@
 import type { GameState } from '../domain/entities/game.js';
 import { hasPendingAbilityOrChoice } from '../domain/entities/game.js';
-import { GamePhase, SubPhase } from '../shared/types/enums.js';
+import { GameMode, GamePhase, SubPhase } from '../shared/types/enums.js';
 import { getManualOperationMode } from './manual-operation-mode.js';
+import { getMemberBonusPlayer } from './solitaire-member-bonus.js';
 import { GameCommandType } from './game-commands.js';
 
 export type PlayerCommandCategory =
@@ -14,6 +15,7 @@ export interface PlayerCommandPolicyDecision {
 }
 
 const COMMAND_CATEGORIES = {
+  [GameCommandType.SET_SOLITAIRE_MEMBER_BONUS]: 'DEBUG_ONLY',
   [GameCommandType.REROLL_HEXTECH]: 'FLOW_INPUT',
   [GameCommandType.SELECT_HEXTECH]: 'FLOW_INPUT',
   [GameCommandType.ACTIVATE_HEXTECH]: 'NORMAL_RULE_ACTION',
@@ -75,10 +77,18 @@ export function classifyPlayerCommand(commandType: GameCommandType): PlayerComma
 export function getPlayerCommandPolicyDecision(
   state: GameState,
   playerId: string,
-  commandType: GameCommandType
+  commandType: GameCommandType,
+  gameMode: GameMode = GameMode.DEBUG,
+  allowLocalDebugMemberBonuses = false
 ): PlayerCommandPolicyDecision {
   const category = classifyPlayerCommand(commandType);
   const mode = getManualOperationMode(state);
+  if (commandType === GameCommandType.SET_SOLITAIRE_MEMBER_BONUS) {
+    const allowed =
+      !state.isEnded &&
+      !!getMemberBonusPlayer(state, playerId, gameMode, allowLocalDebugMemberBonuses);
+    return decision(category, allowed, '模拟加成仅供对墙练习和本地调试使用');
+  }
 
   if (commandType === GameCommandType.SURRENDER) {
     return decision(category, !state.isEnded, state.isEnded ? '对局已结束，不能再认输' : null);

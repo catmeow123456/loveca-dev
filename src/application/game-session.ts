@@ -1,3 +1,8 @@
+import {
+  finishPendingSolitaireBonuses,
+  setSolitaireBonus,
+  validateSolitaireBonus,
+} from './solitaire-member-bonus.js';
 import { continueHextechAcquisitions } from './hextech/acquire.js';
 import { hasPendingHextechInput } from '../domain/hextech/state.js';
 import { validateHextechAbilityCommand, applyHextechAbilityCommand } from './hextech/abilities.js';
@@ -311,6 +316,8 @@ export interface GameSessionOptions {
   gameMode?: GameMode;
   /** 规则模式下是否允许跳过成功 Live 入区；仅供对墙打与调试桌面开启。 */
   allowRulesModeSuccessLiveSkip?: boolean;
+  /** 只有本地双人调试桌可以为双方设置成员模拟加成。 */
+  allowLocalDebugMemberBonuses?: boolean;
   /** 事件监听器 */
   onEvent?: (event: GameSessionEvent) => void;
   /** 权威时钟；仅供服务端 deadline 与确定性测试使用。 */
@@ -1462,6 +1469,7 @@ export class GameSession {
       gameMode: this._gameMode,
       now: this.now(),
       allowRulesModeSuccessLiveSkip: this.canSkipSuccessLiveSelectionInRulesMode(),
+      allowLocalDebugMemberBonuses: this.options.allowLocalDebugMemberBonuses,
     });
   }
 
@@ -1621,6 +1629,7 @@ export class GameSession {
       playerViewState: projectPlayerViewState(clonedSnapshot, playerId, {
         seq: snapshotSeq,
         gameMode: this._gameMode,
+        allowLocalDebugMemberBonuses: this.options.allowLocalDebugMemberBonuses,
       }),
       publicEvents: this.getPublicEventsSince(snapshotSeq),
       privateEvents: this.privateEventsBySeat[seat].filter(
@@ -1718,9 +1727,19 @@ export class GameSession {
     }
     if (state.entranceRuntime?.pending) return '请等待双方登场演出结束';
 
-    const policyDecision = getPlayerCommandPolicyDecision(state, command.playerId, command.type);
+    const policyDecision = getPlayerCommandPolicyDecision(
+      state,
+      command.playerId,
+      command.type,
+      this._gameMode,
+      this.options.allowLocalDebugMemberBonuses
+    );
     if (!policyDecision.allowed) {
       return policyDecision.reason ?? '当前不能执行该操作';
+    }
+
+    if (command.type === GameCommandType.SET_SOLITAIRE_MEMBER_BONUS) {
+      return validateSolitaireBonus(state, command);
     }
 
     if (
@@ -2879,6 +2898,12 @@ export class GameSession {
 
   private applyCommand(state: GameState, command: GameCommand): CommandExecutionResult {
     switch (command.type) {
+      case GameCommandType.SET_SOLITAIRE_MEMBER_BONUS:
+        return {
+          success: true,
+          gameState: setSolitaireBonus(state, command),
+          declarationType: command.type,
+        };
       case GameCommandType.ACTIVATE_HEXTECH:
       case GameCommandType.RESOLVE_HEXTECH_SEARCH: {
         let next = applyHextechAbilityCommand(
@@ -5448,7 +5473,7 @@ export class GameSession {
   }
 
   private setAuthorityState(nextState: GameState, options: StateTransitionOptions = {}): void {
-    nextState = captureCardEntrance(nextState);
+    nextState = captureCardEntrance(finishPendingSolitaireBonuses(nextState));
     const runtime = nextState.entranceRuntime;
     if (runtime?.pending) {
       nextState = {
