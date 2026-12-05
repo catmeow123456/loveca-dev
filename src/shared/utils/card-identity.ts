@@ -257,11 +257,15 @@ export function getCardUnitIdentities(card: CardIdentityLike): readonly CardUnit
 
 export function getSharedCardUnitIdentity(
   firstCard: CardIdentityLike,
-  secondCard: CardIdentityLike
+  ...otherCards: readonly CardIdentityLike[]
 ): CardUnitIdentity | null {
-  const secondUnitKeys = new Set(getCardUnitIdentities(secondCard).map((identity) => identity.key));
+  const otherUnitKeys = otherCards.map(
+    (card) => new Set(getCardUnitIdentities(card).map((identity) => identity.key))
+  );
   return (
-    getCardUnitIdentities(firstCard).find((identity) => secondUnitKeys.has(identity.key)) ?? null
+    getCardUnitIdentities(firstCard).find((identity) =>
+      otherUnitKeys.every((keys) => keys.has(identity.key))
+    ) ?? null
   );
 }
 

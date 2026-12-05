@@ -3,7 +3,7 @@
 > 文档类型：专题说明
 > 适用范围：已实现卡效的基础编号登记、完成状态、同编号罕度覆盖、复用模块与测试入口
 > 当前状态：卡牌效果完成状态主登记册；新增或完成卡效时优先同步本文档
-> 最后更新：2026-12-02
+> 最后更新：2026-12-05
 
 本文件是卡效完成状态登记册，按“基础编号”记录。Loveca 中同基础编号不同罕度视为同一张卡，例如 `PL!HS-bp1-004-P` / `PL!HS-bp1-004-R+` / `PL!HS-bp1-004-SEC` 均归为 `PL!HS-bp1-004`。
 
@@ -19,6 +19,21 @@
 - 同构批量扩样本：`docs/card-effect-reuse-audit/card_effect_batch_expansions.md`
 - 缺口与下一步：`docs/card-effect-reuse-audit/module_gap_list.md`
 
+## 2026-12-05 水团 PB2
+
+`cards_export_2026-12-05.json` 的 `PL!S-pb2-` 前缀共 38 个基础编号、42 条印刷。31 个有能力的基础编号共 39 段，另有一张无能力成员及六张能量。本批完成五名成员与一首 LIVE 的七段能力，均按基础编号覆盖全罕度。费用 15「黑泽露比」的 P+ 与旧 R 日中卡文相同，沿用原登记。新增 LLE 能量「Aqours」（`PL!S-pb2-E14-LLE`）的日中正文均为空。
+
+| 基础编号 | 卡牌及导出印刷 | 实现与复用 | 定向测试 |
+| --- | --- | --- | --- |
+| `PL!S-pb2-005` | 费用 10「渡边曜」，R | 普通声援诱发，每个来源实例每回合一次。结算时本次己方声援公开过 Aqours LIVE 即追加声援两张，走标准判心流程。LIVE 成功时按本次己方普通与追加声援的实际公开张数判定，达到十张则抽一。两段分别复用 `on-cheer-conditional-additional-cheer` 和 `live-draw-cards`。 | `s-pb2-005-you.test.ts` |
+| `PL!S-pb2-009` | 费用 4「黑泽露比」，PP | 对方抽两张。与费用 11「高海千歌」共用 `on-enter-opponent-draw`，支持刷新与不足额抽牌。 | `s-pb2-dec05-on-enter.test.ts`、`s-pb2-010-chika.test.ts` |
+| `PL!S-pb2-020` | 费用 2「樱内梨子」，N | `s-pb2-020-sakurauchi-riko` 将卡组顶四张移入休息室，刷新后继续处理。按实际移动记录求结构化 UNIT 交集，展示仅含仍在休息室的牌。有共同 UNIT 时选择红、绿、蓝之一，给予原舞台成员一个该色 HEART 至 LIVE 结束。支持「New Romantic Sailors」重新发动登场能力。 | `s-pb2-dec05-on-enter.test.ts` |
+| `PL!S-pb2-023` | 费用 9「渡边曜」，N | LIVE 开始时，己方 LIVE 区有正面 CYaRon！卡则原舞台成员 BLADE 加三至 LIVE 结束。复用 UNIT 查询、来源生命周期及成员 BLADE 修正。 | `s-pb2-023-watanabe-you.test.ts` |
+| `PL!S-pb2-031` | 费用 9「黑泽黛雅」，N | 复用 `discard-look-top-select-to-hand`。可弃一手并私密检视顶五，可选一张必要 HEART 含绿的 LIVE 公开后加入手牌，其余成批进休息室；已支付时也可选择零张。 | `s-pb2-dec05-on-enter.test.ts` |
+| `PL!S-pb2-040` | 分数 2「Braveheart Coaster」，L | LIVE 开始时己方舞台有至少两名 CYaRon！成员，分别检查双方手牌总数 ≥12、能量区总张数 ≥15。每项使本曲加一分并增加一个必要红 HEART。两项均满足时印刷的两分变四分。 | `s-pb2-040-braveheart-coaster.test.ts` |
+
+`s-pb2-dec05.test.ts` 用本批精简印刷夹具核对日文时点、完整中文段落、全罕度及规则模式支付，并将两名渡边曜与 Braveheart Coaster 放在同一局，验证盖放、九张普通声援、两张追加、四分判定及成功抽牌。全前缀卡文审计沿用下文 11 月 27 日已确认的费用 11「黑泽黛雅」单项中文勘误。
+
 ## 2026-12-02 水团 PB2
 
 以 `../references/cards_export_2026-12-02.json` 为准。全前缀共 31 个基础编号、34 条印刷。本批新增 8 个基础编号、10 条印刷、11 段能力，均按基础编号覆盖全罕度。费用 2「高海千歌」新收录的 R 印刷沿用已有两段能力。批次夹具保留新增 10 条印刷的规则字段；`december-02-draft-effects.test.ts` 按日文时点逐段核对完整中文、全罕度绑定、起动按钮正文与规则模式打出。
@@ -26,10 +41,10 @@
 | 基础编号 | 卡牌及导出印刷 | 实现与复用 | 定向测试 |
 | --- | --- | --- | --- |
 | `PL!S-pb2-008` | 费用 7「小原鞠莉」，PP | 登场时分别比较双方成功区和手牌张数，任一项落后即给予原舞台实例两个红 HEART 至 LIVE 结束，使用来源成员 HEART 修正。 | `s-pb2-008-mari.test.ts` |
-| `PL!S-pb2-010` | 费用 11「高海千歌」，P+ | 登场令对方抽一。LIVE 成功时按己方舞台上其他 CYaRon！成员数抽牌，再弃一张；零抽时仍需尽可能弃牌。复用 `drawCardsForPlayer` 与 `shared/draw-then-discard`。 | `s-pb2-010-chika.test.ts` |
+| `PL!S-pb2-010` | 费用 11「高海千歌」，P+ | 登场令对方抽一。LIVE 成功时按己方舞台上其他 CYaRon！成员数抽牌，再弃一张；零抽时仍需尽可能弃牌。复用 `shared/on-enter-opponent-draw` 与 `shared/draw-then-discard`。 | `s-pb2-010-chika.test.ts` |
 | `PL!S-pb2-011` | 费用 13「樱内梨子」，P+、R | 中央常时检查己方 LIVE 区的 Guilty Kiss 身份，合计两侧待机 Aqours 成员的有效 BLADE。区内有里侧卡时条件不成立，空区暂按全称条件成立，待裁定。登场时选择 BLADE 严格较少的对方成员待机，来源离场后读取原实例最后的有效值。 | `s-pb2-011-sakurauchi-riko.test.ts`、`december-02-draft-effects.test.ts` |
 | `PL!S-pb2-013` | 费用 20「黑泽黛雅」，P+、R | 共用 `getAzaleaGreenHeartTotal`。己方舞台 AZALEA 有效绿心 ≥5 时，此卡在手牌的费用减三，随后计算换手。登场结算时重新统计，≥10 时通过公开选择回收一张休息室 AZALEA LIVE。 | `s-pb2-013-kurosawa-dia.test.ts`、`december-02-draft-effects.test.ts` |
-| `PL!S-pb2-018` | 费用 15「黑泽露比」，R | 先由自己从休息室选择至多两张 CYaRon！ LIVE，再由对手从其休息室选择至多两张任意 LIVE。两步独立公开所选卡并重验，实际入手产生对应事件。 | `s-pb2-018-ruby.test.ts` |
+| `PL!S-pb2-018` | 费用 15「黑泽露比」，R、P+ | 先由自己从休息室选择至多两张 CYaRon！ LIVE，再由对手从其休息室选择至多两张任意 LIVE。两步独立公开所选卡并重验，实际入手产生对应事件。 | `s-pb2-018-ruby.test.ts` |
 | `PL!S-pb2-030` | 费用 17「松浦果南」，N | 每回合可起动一次，使用标准能量选择及支付流程横置一能量，给予原舞台实例两个绿 HEART 至 LIVE 结束。 | `s-pb2-030-kanan.test.ts` |
 | `PL!S-pb2-041` | 分数 2「Amazing Travel DNA」，L | 己方舞台至少一名成员且全属 AZALEA 时，可从休息室选一张费用 ≤20 的 AZALEA 成员。公开后实际置底，按该成员具体绿心数减少本曲的必要绿心。 | `s-pb2-041-amazing-travel-dna.test.ts`、`december-02-draft-effects.test.ts` |
 | `PL!S-pb2-042` | 分数 8「New Romantic Sailors」，L | 可将两名结构化姓名不同的己方 Guilty Kiss 成员待机，使本曲加一分，再选择是否发动己方舞台 Guilty Kiss 成员的一段已登记登场能力。复用舞台委托与原能力的实际支付流程。本批导出中，具有原生登场能力的 27 个 Guilty Kiss 基础编号均已登记对应的舞台委托处理器，包含费用 4「樱内梨子」。 | `s-pb2-042-new-romantic-sailors.test.ts`、`s-bp7-005-you.test.ts`、`december-02-draft-effects.test.ts` |

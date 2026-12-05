@@ -28,6 +28,7 @@ import {
   N_SD2_014_ON_ENTER_DISCARD_LOOK_TOP_THREE_NIJIGASAKI_CARD_ABILITY_ID,
   PL_N_BP3_012_ON_ENTER_DISCARD_LOOK_TOP_NIJIGASAKI_CARD_ABILITY_ID,
   PL_BP5_014_ON_ENTER_DISCARD_LOOK_TOP_BLUE_OR_PURPLE_HEART_MEMBER_ABILITY_ID,
+  S_PB2_031_ON_ENTER_DISCARD_LOOK_TOP_GREEN_LIVE_ABILITY_ID,
   S_PB2_032_ON_ENTER_DISCARD_LOOK_TOP_AQOURS_MEMBER_ABILITY_ID,
   SP_BP7_018_ON_ENTER_DISCARD_LIVE_LOOK_TOP_FIVE_TAKE_ONE_ABILITY_ID,
 } from '../../ability-ids.js';
@@ -238,6 +239,7 @@ export function registerDiscardLookTopSelectToHandWorkflowHandlers(deps: {
     N_BP7_018_ON_ENTER_DISCARD_LOOK_TOP_FIVE_NO_BLADE_NIJIGASAKI_MEMBER_ABILITY_ID,
     N_SD2_012_ON_ENTER_DISCARD_LOOK_TOP_THREE_NIJIGASAKI_CARD_ABILITY_ID,
     N_SD2_014_ON_ENTER_DISCARD_LOOK_TOP_THREE_NIJIGASAKI_CARD_ABILITY_ID,
+    S_PB2_031_ON_ENTER_DISCARD_LOOK_TOP_GREEN_LIVE_ABILITY_ID,
     S_PB2_032_ON_ENTER_DISCARD_LOOK_TOP_AQOURS_MEMBER_ABILITY_ID,
     SP_BP7_018_ON_ENTER_DISCARD_LIVE_LOOK_TOP_FIVE_TAKE_ONE_ABILITY_ID,
   ]) {
@@ -306,8 +308,11 @@ function startDiscardLookTopSelectToHandWorkflow(
 
   const cardCode = getAbilityTemplateCardCode(game, ability) ?? sourceCard.data.cardCode;
   const aliasCardConfig = getDiscardLookTopAliasCardConfig(cardCode);
+  const requiresGreenLive =
+    ability.abilityId === S_PB2_031_ON_ENTER_DISCARD_LOOK_TOP_GREEN_LIVE_ABILITY_ID;
+  const canDiscardSourceCard = aliasCardConfig?.canDiscardSourceCard === true || requiresGreenLive;
   const selectableCardIds = player.hand.cardIds.filter((cardId) => {
-    if (cardId === ability.sourceCardId && aliasCardConfig?.canDiscardSourceCard !== true) {
+    if (cardId === ability.sourceCardId && !canDiscardSourceCard) {
       return false;
     }
     if (!isSpBp7018DiscardLiveLookTopFiveCard(cardCode)) {
@@ -319,9 +324,9 @@ function startDiscardLookTopSelectToHandWorkflow(
   const selectableCardType = getDiscardLookTopSelectableCardType(cardCode);
   const printedHeartCountConfig = getDiscardLookTopPrintedHeartCountCardConfig(cardCode);
   const metadata: DiscardLookTopMetadata = {
-    topCount: getDiscardLookTopCount(cardCode),
+    topCount: requiresGreenLive ? 5 : getDiscardLookTopCount(cardCode),
     memberOnly: selectableCardType === 'MEMBER' || aliasCardConfig?.memberOnly === true,
-    liveOnly: selectableCardType === 'LIVE',
+    liveOnly: selectableCardType === 'LIVE' || requiresGreenLive,
     cardSelectorAlias: aliasCardConfig?.alias,
     cardSelectorKind: aliasCardConfig?.selectorKind,
     noBladeHeartOnly: aliasCardConfig?.noBladeHeartOnly === true,
@@ -333,6 +338,7 @@ function startDiscardLookTopSelectToHandWorkflow(
     maxSelectCount: getDiscardLookTopMaxSelectCount(cardCode),
     selectionRequired: isDiscardLookTopSelectionRequired(cardCode),
     revealSelectedBeforeHand:
+      requiresGreenLive ||
       isDiscardLookTopMemberCard(cardCode) ||
       isDiscardLookTopFiveLiveCard(cardCode) ||
       isSBp2005RedGreenBlueHeartMemberCard(cardCode) ||
@@ -342,16 +348,20 @@ function startDiscardLookTopSelectToHandWorkflow(
     orderedResolution: options.orderedResolution,
   };
 
+  const effectText = requiresGreenLive
+    ? getAbilityEffectText(ability.abilityId)
+    : getDiscardLookTopEffectText(cardCode);
   if (
-    [GENERIC_DISCARD_LOOK_TOP_ABILITY_ID, BP3_010_ON_ENTER_LOOK_LIVE_EFFECT_ID].includes(
-      ability.abilityId
-    ) &&
+    (requiresGreenLive ||
+      [GENERIC_DISCARD_LOOK_TOP_ABILITY_ID, BP3_010_ON_ENTER_LOOK_LIVE_EFFECT_ID].includes(
+        ability.abilityId
+      )) &&
     isAbilityActivationCostWaived(ability)
   ) {
     return startLookTopSelectToHandWorkflow(
       game,
       ability,
-      createLookTopConfig(getDiscardLookTopEffectText(cardCode), metadata),
+      createLookTopConfig(effectText, metadata, ability.abilityId),
       {
         orderedResolution: options.orderedResolution,
         continuePendingCardEffects: options.continuePendingCardEffects,
@@ -387,7 +397,7 @@ function startDiscardLookTopSelectToHandWorkflow(
       activeEffect: createOptionalDiscardHandToWaitingRoomActiveEffect({
         ability,
         playerId: player.id,
-        effectText: getDiscardLookTopEffectText(cardCode),
+        effectText,
         stepId: DISCARD_LOOK_SELECT_DISCARD_STEP_ID,
         selectableCardIds,
         orderedResolution: options.orderedResolution,
@@ -461,7 +471,7 @@ function startDiscardLookTopInspection(
       controllerId: effect.controllerId,
     },
     {
-      ...createLookTopConfig(effect.effectText, metadata),
+      ...createLookTopConfig(effect.effectText, metadata, effect.abilityId),
       startActionPayload: { discardCardId },
       publicEffectSummaryContext: {
         effectKind: 'DISCARD_LOOK_TOP_SELECT_TO_HAND',
@@ -480,14 +490,15 @@ function startDiscardLookTopInspection(
 
 function createLookTopConfig(
   effectText: string,
-  metadata: DiscardLookTopMetadata
+  metadata: DiscardLookTopMetadata,
+  abilityId: string
 ): LookTopSelectToHandWorkflowConfig {
   const isAqoursWithoutBladeHeart =
     metadata.cardSelectorAlias === 'Aqours' && metadata.noBladeHeartOnly;
   const groupMemberText = isAqoursWithoutBladeHeart
     ? '不持有BLADE HEART的Aqours成员卡'
     : `${metadata.cardSelectorAlias}成员卡`;
-  return {
+  const config: LookTopSelectToHandWorkflowConfig = {
     effectText,
     topCount: metadata.topCount,
     selector: createDiscardLookTopSelector(metadata),
@@ -570,6 +581,19 @@ function createLookTopConfig(
       ? '已公开所选Aqours成员卡。展示结束后加入手牌，其余检视牌放置入休息室。'
       : effectText,
     revealActionStep: 'REVEAL_SELECTED',
+  };
+  if (abilityId !== S_PB2_031_ON_ENTER_DISCARD_LOOK_TOP_GREEN_LIVE_ABILITY_ID) return config;
+
+  const target = '必要HEART包含[緑ハート]的LIVE卡';
+  return {
+    ...config,
+    selector: liveRequiresPrintedHeartColorAtLeast(HeartColor.GREEN, 1),
+    selectStepText: `可以将其中的1张${target}公开并加入手牌，其余放置入休息室。`,
+    noTargetStepText: `没有${target}。确认后全部放置入休息室。`,
+    selectionLabel: '选择要公开并加入手牌的LIVE卡',
+    confirmSelectionLabel: '公开并加入手牌',
+    skipSelectionLabel: '全部放置入休息室',
+    revealStepText: '已公开所选LIVE卡。展示结束后加入手牌，其余检视牌放置入休息室。',
   };
 }
 

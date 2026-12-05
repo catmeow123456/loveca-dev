@@ -36,11 +36,25 @@ import {
   PL_BP4_023_LIVE_SUCCESS_PINK_REMAINING_HEART_DRAW_ONE_ABILITY_ID,
   PL_N_BP4_003_LIVE_SUCCESS_HIGHER_SCORE_DRAW_ABILITY_ID,
   S_BP3_005_LIVE_SUCCESS_FEWER_REVEALED_CHEER_CARDS_DRAW_ONE_ABILITY_ID,
+  S_PB2_005_LIVE_SUCCESS_TEN_REVEALED_CHEER_DRAW_ONE_ABILITY_ID,
 } from '../../ability-ids.js';
 
 type ContinuePendingCardEffects = (game: GameState, orderedResolution: boolean) => GameState;
 
 type LiveDrawConfig =
+  | {
+      readonly abilityId: typeof S_PB2_005_LIVE_SUCCESS_TEN_REVEALED_CHEER_DRAW_ONE_ABILITY_ID;
+      readonly expectedBaseCardCodes: readonly ['PL!S-pb2-005'];
+      readonly sourceKind: 'STAGE_MEMBER';
+      readonly requireSourceInZoneAtResolution: false;
+      readonly conditionType: 'OWN_REVEALED_CHEER_COUNT_AT_LEAST';
+      readonly minCount: number;
+      readonly actionStep: 'DRAW_ONE';
+      readonly noOpSteps: {
+        readonly sourceMissing: 'SOURCE_IDENTITY_INVALID';
+        readonly conditionNotMet: 'REVEALED_CHEER_COUNT_BELOW_MINIMUM';
+      };
+    }
   | {
       readonly abilityId: typeof HS_AD2_001_LIVE_SUCCESS_MORE_REVEALED_CHEER_DRAW_ONE_ABILITY_ID;
       readonly expectedBaseCardCodes: readonly ['PL!HS-ad2-001'];
@@ -135,6 +149,19 @@ type LiveDrawConfig =
     };
 
 const LIVE_DRAW_CONFIGS: readonly LiveDrawConfig[] = [
+  {
+    abilityId: S_PB2_005_LIVE_SUCCESS_TEN_REVEALED_CHEER_DRAW_ONE_ABILITY_ID,
+    expectedBaseCardCodes: ['PL!S-pb2-005'],
+    sourceKind: 'STAGE_MEMBER',
+    requireSourceInZoneAtResolution: false,
+    conditionType: 'OWN_REVEALED_CHEER_COUNT_AT_LEAST',
+    minCount: 10,
+    actionStep: 'DRAW_ONE',
+    noOpSteps: {
+      sourceMissing: 'SOURCE_IDENTITY_INVALID',
+      conditionNotMet: 'REVEALED_CHEER_COUNT_BELOW_MINIMUM',
+    },
+  },
   {
     abilityId: HS_AD2_001_LIVE_SUCCESS_MORE_REVEALED_CHEER_DRAW_ONE_ABILITY_ID,
     expectedBaseCardCodes: ['PL!HS-ad2-001'],
@@ -247,6 +274,12 @@ type EvaluatedCondition =
       readonly ownScore: number;
       readonly opponentScore: number;
       readonly scoreHigherThanOpponent: boolean;
+      readonly conditionMet: boolean;
+    }
+  | {
+      readonly conditionType: 'OWN_REVEALED_CHEER_COUNT_AT_LEAST';
+      readonly ownRevealedCheerCardIds: readonly string[];
+      readonly ownRevealedCheerCount: number;
       readonly conditionMet: boolean;
     }
   | {
@@ -387,15 +420,16 @@ function getLiveDrawContext(
           ? sourceOnStage
           : sourceInLiveZone,
     sourceCardMatchesExpectedBase,
-    condition: evaluateCondition(game, ability.controllerId, config.conditionType),
+    condition: evaluateCondition(game, ability.controllerId, config),
   };
 }
 
 function evaluateCondition(
   game: GameState,
   playerId: string,
-  conditionType: LiveDrawConfig['conditionType']
+  config: LiveDrawConfig
 ): EvaluatedCondition {
+  const { conditionType } = config;
   if (conditionType === 'OWN_NIJIGASAKI_WITH_ENERGY_BELOW') {
     const memberCardIds = getStageMemberCardIdsMatching(
       game,
@@ -481,14 +515,22 @@ function evaluateCondition(
   }
 
   const player = getPlayerById(game, playerId);
-  const opponent = player ? getOpponent(game, player.id) : null;
   const ownRevealedCheerCardIds = player
     ? selectCurrentLiveRevealedCheerCardIds(game, player.id)
     : [];
+  const ownRevealedCheerCount = ownRevealedCheerCardIds.length;
+  if (conditionType === 'OWN_REVEALED_CHEER_COUNT_AT_LEAST') {
+    return {
+      conditionType,
+      ownRevealedCheerCardIds,
+      ownRevealedCheerCount,
+      conditionMet: ownRevealedCheerCount >= config.minCount,
+    };
+  }
+  const opponent = player ? getOpponent(game, player.id) : null;
   const opponentRevealedCheerCardIds = opponent
     ? selectCurrentLiveRevealedCheerCardIds(game, opponent.id)
     : [];
-  const ownRevealedCheerCount = ownRevealedCheerCardIds.length;
   const opponentRevealedCheerCount = opponentRevealedCheerCardIds.length;
   return {
     conditionType,
@@ -575,12 +617,16 @@ function getConfirmationConfig(
     };
   }
 
-  const { ownRevealedCheerCount, opponentRevealedCheerCount, conditionMet } = context.condition;
+  const { ownRevealedCheerCount, conditionMet } = context.condition;
   const actualDrawCount =
     context.sourceValid && context.sourceCardMatchesExpectedBase && conditionMet
       ? getActualDrawCount(game, ability.controllerId)
       : 0;
-  const previewText = `本次自己因声援公开${ownRevealedCheerCount}张，对方${opponentRevealedCheerCount}张，${conditionMet ? '满足条件' : '未满足条件'}，实际抽${actualDrawCount}张卡。`;
+  const opponentText =
+    context.condition.conditionType === 'OWN_REVEALED_CHEER_COUNT_AT_LEAST'
+      ? ''
+      : `，对方${context.condition.opponentRevealedCheerCount}张`;
+  const previewText = `本次自己因声援公开${ownRevealedCheerCount}张${opponentText}，${conditionMet ? '满足条件' : '未满足条件'}，实际抽${actualDrawCount}张卡。`;
   return {
     effectText: `${getAbilityEffectText(ability.abilityId)}（${previewText}）`,
     stepText: '确认后按当前声援公开张数结算此效果。',
@@ -712,12 +758,6 @@ function createActionPayload(
     };
   }
 
-  if (
-    config.conditionType !== 'OWN_REVEALED_CHEER_COUNT_LESS_THAN_OPPONENT' &&
-    config.conditionType !== 'OWN_REVEALED_CHEER_COUNT_MORE_THAN_OPPONENT'
-  ) {
-    throw new Error(`Mismatched conditional draw config: ${config.abilityId}`);
-  }
   const noOpStep = !context.sourceValid
     ? config.noOpSteps.sourceMissing
     : config.noOpSteps.conditionNotMet;
@@ -728,9 +768,13 @@ function createActionPayload(
     sourceSlot: context.sourceSlot,
     step: canDraw ? config.actionStep : noOpStep,
     ownRevealedCheerCardIds: context.condition.ownRevealedCheerCardIds,
-    opponentRevealedCheerCardIds: context.condition.opponentRevealedCheerCardIds,
+    ...('opponentRevealedCheerCardIds' in context.condition
+      ? {
+          opponentRevealedCheerCardIds: context.condition.opponentRevealedCheerCardIds,
+          opponentRevealedCheerCount: context.condition.opponentRevealedCheerCount,
+        }
+      : {}),
     ownRevealedCheerCount: context.condition.ownRevealedCheerCount,
-    opponentRevealedCheerCount: context.condition.opponentRevealedCheerCount,
     conditionMet: context.condition.conditionMet,
     drawnCardIds,
   };

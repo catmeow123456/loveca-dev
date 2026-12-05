@@ -6,7 +6,7 @@ import {
   type GameState,
 } from '../../../../domain/entities/game.js';
 import {
-  getCardUnitIdentities,
+  getSharedCardUnitIdentity,
   hasAtLeastDifferentNamedCards,
 } from '../../../../shared/utils/card-identity.js';
 import { groupAliasIs } from '../../../effects/card-selectors.js';
@@ -38,12 +38,10 @@ function getStageCondition(game: GameState, playerId: string) {
   const stageIds = getStageMemberCardIdsMatching(game, playerId, isAqours);
   const getData = (cardId: string) => getCardById(game, cardId)?.data;
   const cards = stageIds.flatMap((id) => getData(id) ?? []);
-  const [firstUnits, ...otherUnitLists] = cards.map(getCardUnitIdentities);
+  const [firstCard, ...otherCards] = cards;
   const sharedUnit =
-    cards.length === MEMBER_COUNT
-      ? firstUnits?.find((unit) =>
-          otherUnitLists.every((units) => units.some((candidate) => candidate.key === unit.key))
-        )
+    firstCard && cards.length === MEMBER_COUNT
+      ? (getSharedCardUnitIdentity(firstCard, ...otherCards) ?? undefined)
       : undefined;
   const distinctNames =
     sharedUnit !== undefined &&
