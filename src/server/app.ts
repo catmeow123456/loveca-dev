@@ -8,6 +8,7 @@ import { config } from './config.js';
 import { authenticate } from './middleware/authenticate.js';
 import { attachRequestContext } from './middleware/request-context.js';
 import { errorHandler } from './middleware/error-handler.js';
+import { annualRecapRouter } from './routes/annual-recap.js';
 import { authRouter } from './routes/auth.js';
 import { cardsRouter } from './routes/cards.js';
 import { cardImageCatalogRouter } from './routes/card-image-catalog.js';
@@ -113,6 +114,7 @@ export function createApp(): express.Express {
   app.use(authenticate);
 
   // Routes
+  app.use('/api/annual-recap', annualRecapRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/config', appConfigRouter);
   app.use('/api/cards', cardsRouter);

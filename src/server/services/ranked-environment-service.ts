@@ -180,7 +180,7 @@ export function aggregateRankedSeasonEnvironment(
     user_id: observation.user_id,
     winner_seat: observation.winner_seat,
     top_ranked: observation.top_ranked,
-    cards: readObservationCards(observation.main_deck_cards, observation.match_id),
+    cards: readMainDeckUsageCards(observation.main_deck_cards, observation.match_id),
   }));
   const rowsByMatch = new Map<string, ParsedObservation[]>();
   for (const observation of parsedObservations) {
@@ -233,7 +233,7 @@ export function aggregateRankedSeasonEnvironment(
       rankings.push({
         section,
         weighting,
-        cards: buildCardRanking(cohort, weighting),
+        cards: rankMainDeckCardUsage(cohort, weighting),
       });
     }
   }
@@ -261,8 +261,8 @@ export function aggregateRankedSeasonEnvironment(
   };
 }
 
-function buildCardRanking(
-  observations: readonly ParsedObservation[],
+export function rankMainDeckCardUsage(
+  observations: readonly Pick<ParsedObservation, 'user_id' | 'cards'>[],
   weighting: RankedSeasonCardEnvironmentWeighting
 ): readonly RankedSeasonCardUsageView[] {
   const deckCountByPlayer = new Map<string, number>();
@@ -405,7 +405,7 @@ function readObservationRows(rows: readonly EnvironmentStatsRow[]): ObservationR
   return observations;
 }
 
-function readObservationCards(value: unknown, matchId: string): ObservationCard[] {
+export function readMainDeckUsageCards(value: unknown, matchId: string): ObservationCard[] {
   if (!Array.isArray(value) || value.length === 0) throw invalidObservation(matchId);
   const seen = new Set<string>();
   return value.map((entry) => {

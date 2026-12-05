@@ -1,0 +1,241 @@
+.recap-admin {
+  width: min(100%, 1020px);
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 48px) clamp(14px, 3vw, 32px);
+  display: grid;
+  grid-template-columns: minmax(230px, 0.7fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: 20px;
+}
+.recap-admin button {
+  cursor: pointer;
+}
+.recap-admin button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.recap-admin button:focus-visible,
+.recap-player-search:focus-within {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+.recap-admin-alert {
+  grid-column: 1 / -1;
+  color: var(--semantic-error);
+}
+.recap-admin-alert button {
+  padding: 8px;
+  text-decoration: underline;
+}
+.recap-release-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 22px;
+  color: #fff4e8;
+  background: #58364e;
+}
+.recap-release-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 48%;
+  z-index: -1;
+  background: url('/annual-recap/assets/album-blossom.svg') 30% 53% / 165px auto no-repeat;
+  opacity: 0.38;
+}
+.recap-release-cover span {
+  font:
+    italic 42px/1 Georgia,
+    serif;
+  color: #f3cdbf;
+}
+.recap-release-cover h2 {
+  margin-top: 8px;
+  font-size: 19px;
+  font-weight: 650;
+}
+.recap-release-body,
+.recap-previews {
+  padding: 8px 20px 18px;
+}
+.recap-release-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 54px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 14px;
+  font-weight: 600;
+}
+.recap-release-switch i {
+  display: flex;
+  margin-inline-start: auto;
+  width: 35px;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--text-muted);
+}
+.recap-release-switch i::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+}
+.recap-release-switch[aria-checked='true'] i {
+  justify-content: flex-end;
+  background: var(--semantic-success);
+}
+.recap-refresh-status {
+  display: grid;
+  gap: 3px;
+  margin-block: 14px 9px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.recap-refresh-status time {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.recap-admin-action,
+.recap-platform-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.recap-preview-head,
+.recap-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.recap-preview-head {
+  min-height: 55px;
+}
+.recap-preview-head h2 {
+  font-size: 19px;
+  font-weight: 650;
+}
+.recap-platform-preview {
+  padding-inline: 6px;
+  color: var(--text-secondary);
+}
+.recap-platform-preview:hover:not(:disabled) {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.recap-player-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  margin: 3px 0 8px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+.recap-player-search input {
+  min-width: 0;
+  flex: 1;
+  height: 42px;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+.recap-account-list li + li {
+  border-top: 1px solid var(--border-subtle);
+}
+.recap-account-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 4px;
+  text-align: start;
+}
+.recap-account-list button:hover,
+.recap-pagination button:hover:not(:disabled) {
+  background: var(--bg-elevated);
+}
+.recap-account-initial {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent-primary) 11%, var(--bg-elevated));
+  color: var(--text-secondary);
+  font-size: 15px;
+  font-weight: 650;
+}
+.recap-account-name {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.recap-account-name strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.recap-account-name small,
+.recap-account-list svg,
+.recap-pagination,
+.recap-preview-note {
+  color: var(--text-secondary);
+}
+.recap-preview-note {
+  padding-block: 16px;
+  font-size: 14px;
+}
+.recap-pagination {
+  justify-content: end;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 4px;
+  font-size: 13px;
+}
+.recap-pagination button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+}
+@media (max-width: 680px) {
+  .recap-admin {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .recap-release-cover {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 18px 20px;
+  }
+  .recap-release-cover h2 {
+    margin: 0;
+  }
+  .recap-release-cover span {
+    font-size: 32px;
+  }
+  .recap-release-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 10px;
+  }
+  .recap-release-switch {
+    grid-column: 1 / -1;
+  }
+}

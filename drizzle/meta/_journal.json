@@ -358,6 +358,13 @@
       "when": 1794844448992,
       "tag": "0050_add_dark_hextech_pool",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796402128392,
+      "tag": "0051_annual_recaps",
+      "breakpoints": true
     }
   ]
 }
