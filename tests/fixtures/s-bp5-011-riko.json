@@ -1,0 +1,26 @@
+{
+  "cardCode": "PL!S-bp5-011-N",
+  "nameCn": "樱内梨子",
+  "nameJp": "桜内梨子",
+  "rare": "N",
+  "cardType": "MEMBER",
+  "cost": 4,
+  "blade": 1,
+  "groupNames": ["Aqours"],
+  "unitName": "「GuiltyKiss」",
+  "unitNameRaw": "Guilty Kiss",
+  "bladeHearts": [
+    {
+      "effect": "HEART",
+      "heartColor": "BLUE"
+    }
+  ],
+  "hearts": [
+    {
+      "color": "BLUE",
+      "count": 1
+    }
+  ],
+  "cardTextCn": "【登场】存在于自己的舞台的成员持有的HEART中[青ハート]合计大于等于5个的场合，对方的LIVE开始时，使1张存在于对方LIVE卡区的LIVE卡成功所需的必要HEART增加[無ハート]。",
+  "cardTextJp": "【登場】自分のステージにいるメンバーが持つハートに[青ハート]が合計5つ以上ある場合、相手のライブ開始時、相手のライブカード置き場にあるライブカード1枚は、成功させるための必要ハートが[無ハート]多くなる。"
+}

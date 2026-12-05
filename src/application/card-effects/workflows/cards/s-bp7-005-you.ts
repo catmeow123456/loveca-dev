@@ -1,6 +1,5 @@
 import { getCardActiveEffect } from '../../../../domain/entities/game.js';
 import { getStageMemberLifecycleId } from '../../runtime/ability-source-lifecycle.js';
-import { getTemporaryOnEnterAbilityInvocation } from '../../runtime/temporary-on-enter-ability-grants.js';
 import { isMemberCardData } from '../../../../domain/entities/card.js';
 import {
   addAction,
@@ -10,13 +9,7 @@ import {
   type GameState,
   type PendingAbilityState,
 } from '../../../../domain/entities/game.js';
-import {
-  CardType,
-  GamePhase,
-  SlotPosition,
-  TriggerCondition,
-  ZoneType,
-} from '../../../../shared/types/enums.js';
+import { CardType, GamePhase, SlotPosition, ZoneType } from '../../../../shared/types/enums.js';
 import { cardCodeMatchesBase } from '../../../../shared/utils/card-code.js';
 import { groupAliasIs, typeIs } from '../../../effects/card-selectors.js';
 import type { CardAbilityDefinition } from '../../ability-definition-types.js';
@@ -28,7 +21,10 @@ import { registerActivatedAbilityHandler } from '../../runtime/activated-registr
 import { startPendingActiveEffect } from '../../runtime/active-effect.js';
 import { stackMemberCardBelowStageMember } from '../../runtime/actions.js';
 import { getStageMemberDelegatableOnEnterDefinitions } from '../../runtime/delegatable-definitions.js';
-import { startDelegatedAbilitySequence } from '../../runtime/delegated-ability-sequence.js';
+import {
+  createDelegatedStageOnEnterAbility,
+  startDelegatedAbilitySequence,
+} from '../../runtime/delegated-ability-sequence.js';
 import {
   discardHandCardsToWaitingRoomAndEnqueueTriggers,
   type EnqueueTriggeredCardEffectsForEnterWaitingRoom,
@@ -669,31 +665,12 @@ function createInvokedOnEnter(
   sourceSlot: SlotPosition,
   abilityId: string
 ): PendingAbilityState {
-  const onEnterInvocation = getTemporaryOnEnterAbilityInvocation(
-    game,
-    effect.controllerId,
-    sourceCardId,
-    abilityId
-  );
-  return {
+  return createDelegatedStageOnEnterAbility(game, effect, {
     id: `you:${effect.id}:${sourceCardId}:${abilityId}`,
     abilityId,
-    sourceLifecycleId: getStageMemberLifecycleId(game, sourceCardId),
-    onEnterInvocation,
     sourceCardId,
-    controllerId: effect.controllerId,
-    mandatory: true,
-    timingId: TriggerCondition.ON_ENTER_STAGE,
-    // Neither native nor granted invocation is a new stage-entry event.
-    eventIds: [],
     sourceSlot,
-    metadata: {
-      delegatedByAbilityId: effect.abilityId,
-      delegatedBySourceCardId: effect.sourceCardId,
-      delegatedOnEnterFromStage: true,
-      noEnterStageEvent: true,
-    },
-  };
+  });
 }
 
 function getStageOnEnterDefinitions(

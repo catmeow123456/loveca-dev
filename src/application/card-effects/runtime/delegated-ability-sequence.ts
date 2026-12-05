@@ -1,4 +1,7 @@
-import { getCurrentTemporaryOnEnterAbilityGrants } from './temporary-on-enter-ability-grants.js';
+import {
+  getCurrentTemporaryOnEnterAbilityGrants,
+  getTemporaryOnEnterAbilityInvocation,
+} from './temporary-on-enter-ability-grants.js';
 import {
   addAction,
   getCardById,
@@ -13,7 +16,41 @@ import {
   type DelegatePendingAbility,
 } from './starter-registry.js';
 import { isCurrentStageMemberAbilitySource } from './source-member.js';
-import { GamePhase } from '../../../shared/types/enums.js';
+import { getStageMemberLifecycleId } from './ability-source-lifecycle.js';
+import { GamePhase, TriggerCondition, type SlotPosition } from '../../../shared/types/enums.js';
+
+/** Reinvoke a stage member's ability with its real costs, without simulating entry. */
+export function createDelegatedStageOnEnterAbility(
+  game: GameState,
+  parent: Pick<PendingAbilityState, 'abilityId' | 'sourceCardId' | 'controllerId'>,
+  child: {
+    readonly id: string;
+    readonly abilityId: string;
+    readonly sourceCardId: string;
+    readonly sourceSlot: SlotPosition;
+  }
+): PendingAbilityState {
+  return {
+    ...child,
+    sourceLifecycleId: getStageMemberLifecycleId(game, child.sourceCardId),
+    onEnterInvocation: getTemporaryOnEnterAbilityInvocation(
+      game,
+      parent.controllerId,
+      child.sourceCardId,
+      child.abilityId
+    ),
+    controllerId: parent.controllerId,
+    mandatory: true,
+    timingId: TriggerCondition.ON_ENTER_STAGE,
+    eventIds: [],
+    metadata: {
+      delegatedByAbilityId: parent.abilityId,
+      delegatedBySourceCardId: parent.sourceCardId,
+      delegatedOnEnterFromStage: true,
+      noEnterStageEvent: true,
+    },
+  };
+}
 
 export interface StartDelegatedAbilitySequenceOptions {
   readonly id: string;

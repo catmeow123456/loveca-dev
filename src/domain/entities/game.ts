@@ -884,6 +884,15 @@ export type PendingSpecialMemberPlayState = PendingSpecialMemberPlayBaseState &
 // 游戏状态定义
 // ============================================
 
+export interface ScheduledOpponentLiveStartEffect {
+  readonly id: string;
+  readonly abilityId: string;
+  readonly controllerId: string;
+  readonly sourceCardId: string;
+  readonly sourceLifecycleId: string;
+  readonly afterEventSequence: number;
+}
+
 /**
  * 游戏状态
  * 包含完整的游戏状态信息
@@ -972,6 +981,9 @@ export interface GameState {
 
   /** Forced delegated abilities resolve here before returning to the global pending pool. */
   readonly delegatedAbilitySequence?: DelegatedAbilitySequenceState | null;
+
+  /** Resolved abilities waiting once for their controller's opponent to start a LIVE. */
+  readonly scheduledOpponentLiveStartEffects?: readonly ScheduledOpponentLiveStartEffect[];
 
   /** Current check timing, retained across player choices and ability resolution. */
   readonly checkTimingContext: CheckTimingContextState | null;

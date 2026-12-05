@@ -163,8 +163,6 @@ const N_BP5_002_CONTINUOUS_ABILITY_ID = 'PL!N-bp5-002:continuous-stage-most-hear
 const S_BP5_008_CONTINUOUS_ABILITY_ID = 'PL!S-bp5-008:continuous-opponent-remaining-heart-score';
 const S_BP5_010_CONTINUOUS_REQUIREMENT_ABILITY_ID =
   'PL!S-bp5-010:continuous-red-heart-five-opponent-live-requirement-plus-one';
-const S_BP5_011_CONTINUOUS_REQUIREMENT_ABILITY_ID =
-  'PL!S-bp5-011:continuous-blue-heart-five-opponent-live-requirement-plus-one';
 const S_PR_030_031_CONTINUOUS_ABILITY_ID =
   'PL!S-PR-030-031:continuous-any-stage-cost-thirteen-gain-two-blade';
 const N_PR_020_S_PR_037_CONTINUOUS_ABILITY_ID =
@@ -10245,21 +10243,19 @@ describe('PL!N-pb1-011 continuous energyBelow BLADE', () => {
     ).toBe(3);
   });
 
-  it('adds necessary 無 Heart +1 to one opponent LIVE when PL!S-bp5-011 sees five blue Hearts', () => {
-    const { game, source, opponentLive } = setupSbp5RequirementScenario({
+  it('does not apply a continuous requirement from a five-blue-Heart stage with PL!S-bp5-011', () => {
+    const { game, opponentLive } = setupSbp5RequirementScenario({
       sourceCardCode: 'PL!S-bp5-011-N',
       sourceHeartColor: HeartColor.BLUE,
       sourceHeartCount: 5,
     });
-
-    expect(collectLiveModifiers(game)).toContainEqual({
-      kind: 'REQUIREMENT',
-      liveCardId: opponentLive.instanceId,
-      modifiers: [{ color: HeartColor.RAINBOW, countDelta: 1 }],
-      sourceCardId: source.instanceId,
-      abilityId: S_BP5_011_CONTINUOUS_REQUIREMENT_ABILITY_ID,
-      visibilityDependency: { kind: 'PLAYER_LIVE_ZONE_CONTENTS', playerId: 'p2' },
-    });
+    expect(
+      getLiveCardRequirementModifiers(
+        game.liveResolution,
+        opponentLive.instanceId,
+        collectLiveModifiers(game)
+      )
+    ).toEqual([]);
   });
 
   it('does not add PL!S-bp5-010 requirement when the matching Heart total is below five', () => {

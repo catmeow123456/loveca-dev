@@ -60,7 +60,7 @@ AI 输入复用的 `runtime/selection-query.ts` 已覆盖 owning workflow 登记
 
 2026-08-29：`PL!-bp5-008` 费用 13「小泉花阳」与 `PL!-pb2-020` 费用 15「绚濑绘里」已将“自己成功 LIVE 有效分数达到阈值→来源成员获得固定 Heart 向量”从单例晋升为 `live-modifiers.ts` 内部窄配置 factory；稳定轴仅为基础编号、阈值、Heart 向量与 abilityId。`PL!-pb2-030` 费用 5「南琴梨（南小鸟）」的 `floor(有效分数合计 / 5)` SOURCE_MEMBER BLADE 保持为独立 continuous definition，只复用有效分数 query 与 BLADE factory，不把 Heart 阈值 family 扩成任意奖励/公式 DSL。
 
-Continuous modifier 的隐藏信息投影已收口到 definition 必填 `visibility` 分类与统一 collector：`PUBLIC` 保持公开，`PLAYER_LIVE_ZONE_CONTENTS / SELF|OPPONENT` 解析真实 LIVE 区拥有者并自动标记本次所有 modifier。当前已审查覆盖 9 个基础编号：`PL!-bp4-002`、`PL!-bp6-022`、`PL!N-bp1-012`、`PL!N-pb1-001`、`PL!N-pb1-007`、`PL!SP-bp5-012`、`PL!SP-bp2-010`、`PL!S-bp5-010`、`PL!S-bp5-011`。权威结算不过滤；只有 projector 过滤成员有效值与 requirement map 等玩家视图。这不代表已覆盖 LIVE 区以外的任意隐藏信息依赖。
+Continuous modifier 的隐藏信息投影已收口到 definition 必填 `visibility` 分类与统一 collector：`PUBLIC` 保持公开，`PLAYER_LIVE_ZONE_CONTENTS / SELF|OPPONENT` 解析真实 LIVE 区拥有者并自动标记本次所有 modifier。当前按基础编号核对的清单见 `tests/unit/continuous-live-modifier-visibility.test.ts`。费用 4「樱内梨子」在对方实际 LIVE 开始后才选已公开的曲目。权威结算不过滤；只有 projector 过滤成员有效值与 requirement map 等玩家视图。这不代表已覆盖 LIVE 区以外的任意隐藏信息依赖。
 
 ## 2026-07 bottom direct-mill coverage
 

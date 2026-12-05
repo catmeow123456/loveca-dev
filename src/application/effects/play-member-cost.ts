@@ -4,11 +4,14 @@ import { getCardById, getPlayerById, type GameState } from '../../domain/entitie
 import { getActiveEnergyIds } from '../../domain/entities/zone.js';
 import {
   costCalculator,
+  S_PB2_013_DIA_BASE_CARD_CODE,
   type AvailableResources,
   type StageMemberInfo,
   type SuccessLiveCardInfo,
 } from '../../domain/rules/cost-calculator.js';
+import { collectLiveModifiers, getAzaleaGreenHeartTotal } from '../../domain/rules/live-modifiers.js';
 import { OrientationState, SlotPosition } from '../../shared/types/enums.js';
+import { cardCodeMatchesBase } from '../../shared/utils/card-code.js';
 import { getMemberEffectiveCost } from './conditions.js';
 
 /**
@@ -66,6 +69,11 @@ export function buildPlayMemberCostResources(
     handCardIds: [...handCardIds],
     successLiveCards,
     energyDeckCardCount: player.energyDeck.cardIds.length,
+    ...(cardCodeMatchesBase(sourceCard.data.cardCode, S_PB2_013_DIA_BASE_CARD_CODE)
+      ? {
+          azaleaGreenHeartTotal: getAzaleaGreenHeartTotal(game, playerId, collectLiveModifiers(game)),
+        }
+      : {}),
   };
 }
 

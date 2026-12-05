@@ -91,13 +91,21 @@ import { registerLlBp8001NicoAiSerasWorkflowHandlers } from './card-effects/work
 import { registerSPb2000KananMariWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-000-kanan-mari.js';
 import { registerSPb2007HanamaruWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-007-hanamaru.js';
 import { registerSPb2016HanamaruWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-016-hanamaru.js';
+import { registerSPb2011SakurauchiRikoWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-011-sakurauchi-riko.js';
+import { registerSPb2013KurosawaDiaWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-013-kurosawa-dia.js';
 import { registerSPb2021KananWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-021-kanan.js';
 import { registerSPb2014YouWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-014-you.js';
 import { registerSPb2019ChikaWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-019-chika.js';
+import { registerSPb2008MariWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-008-mari.js';
+import { registerSPb2010ChikaWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-010-chika.js';
+import { registerSPb2018RubyWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-018-ruby.js';
+import { registerSPb2030KananWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-030-kanan.js';
 import { registerSPb2004DiaWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-004-dia.js';
 import { registerSPb2015YoshikoWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-015-yoshiko.js';
 import { registerSPb2038AqoursHeroesWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-038-aqours-heroes.js';
 import { registerSPb2039HopStepWaiWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-039-hop-step-wai.js';
+import { registerSPb2041AmazingTravelDnaWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-041-amazing-travel-dna.js';
+import { registerSPb2042NewRomanticSailorsWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-042-new-romantic-sailors.js';
 import {
   and,
   costGte,
@@ -147,6 +155,7 @@ import { getPendingOrderOptionHintWithRegistry } from './card-effects/runtime/pe
 import { getEnterWaitingRoomAbilityTriggers } from './card-effects/runtime/enter-waiting-room-triggers.js';
 import { resolveActiveEffectStepWithRegistry } from './card-effects/runtime/step-registry.js';
 import { advanceDelegatedAbilitySequence } from './card-effects/runtime/delegated-ability-sequence.js';
+import { enqueueScheduledOpponentLiveStartEffects } from './card-effects/runtime/scheduled-opponent-live-start.js';
 import {
   enqueueEnergyMovedToDeckCardEffects,
   getLatestEnergyMovedToDeckEvents,
@@ -615,6 +624,7 @@ import { registerSBp5001ChikaWorkflowHandlers } from './card-effects/workflows/c
 import { registerSBp5002RikoWorkflowHandlers } from './card-effects/workflows/cards/s-bp5-002-riko.js';
 import { registerSBp5003KananWorkflowHandlers } from './card-effects/workflows/cards/s-bp5-003-kanan.js';
 import { registerSBp5004DiaWorkflowHandlers } from './card-effects/workflows/cards/s-bp5-004-dia.js';
+import { registerSBp5011SakurauchiRikoWorkflowHandlers } from './card-effects/workflows/cards/s-bp5-011-sakurauchi-riko.js';
 import { registerSBp5005YouWorkflowHandlers } from './card-effects/workflows/cards/s-bp5-005-you.js';
 import { registerSBp5009RubyWorkflowHandlers } from './card-effects/workflows/cards/s-bp5-009-ruby.js';
 import { registerSBp5016HanamaruWorkflowHandlers } from './card-effects/workflows/cards/s-bp5-016-hanamaru.js';
@@ -1013,6 +1023,7 @@ registerSBp5001ChikaWorkflowHandlers();
 registerSBp5002RikoWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSBp5003KananWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSBp5004DiaWorkflowHandlers({ enqueueTriggeredCardEffects });
+registerSBp5011SakurauchiRikoWorkflowHandlers();
 registerSBp5005YouWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSBp5009RubyWorkflowHandlers();
 registerSBp5016HanamaruWorkflowHandlers();
@@ -1301,13 +1312,21 @@ registerLlBp8001NicoAiSerasWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSPb2000KananMariWorkflowHandlers();
 registerSPb2007HanamaruWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSPb2016HanamaruWorkflowHandlers({ enqueueTriggeredCardEffects });
+registerSPb2011SakurauchiRikoWorkflowHandlers({ enqueueTriggeredCardEffects });
+registerSPb2013KurosawaDiaWorkflowHandlers();
 registerSPb2021KananWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSPb2014YouWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSPb2019ChikaWorkflowHandlers();
+registerSPb2008MariWorkflowHandlers();
+registerSPb2010ChikaWorkflowHandlers({ enqueueTriggeredCardEffects });
+registerSPb2018RubyWorkflowHandlers();
+registerSPb2030KananWorkflowHandlers();
 registerSPb2004DiaWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSPb2015YoshikoWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSPb2038AqoursHeroesWorkflowHandlers();
 registerSPb2039HopStepWaiWorkflowHandlers();
+registerSPb2041AmazingTravelDnaWorkflowHandlers();
+registerSPb2042NewRomanticSailorsWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerPlBp3001HonokaWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerPlBp3022YumeNoTobiraWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerNBp3028TsunagaruConnectWorkflowHandlers({ enqueueTriggeredCardEffects });
@@ -1602,14 +1621,10 @@ export function enqueueTriggeredCardEffects(
   }
 
   if (triggerConditions.includes(TriggerCondition.ON_LIVE_START)) {
-    state = enqueueDarkHextechLiveStart(
-      state,
-      options.liveStartEvents ?? getLatestLiveStartEventsFromLog(state)
-    );
-    state = enqueueLiveStartCardEffects(
-      state,
-      options.liveStartEvents ?? getLatestLiveStartEventsFromLog(state)
-    );
+    const liveStartEvents = options.liveStartEvents ?? getLatestLiveStartEventsFromLog(state);
+    state = enqueueDarkHextechLiveStart(state, liveStartEvents);
+    state = enqueueLiveStartCardEffects(state, liveStartEvents);
+    state = enqueueScheduledOpponentLiveStartEffects(state, liveStartEvents);
   }
 
   if (triggerConditions.includes(TriggerCondition.ON_LIVE_SUCCESS)) {
@@ -3750,7 +3765,10 @@ function continuePendingCardEffects(game: GameState, orderedResolution: boolean)
   if (delegatedSequenceState) {
     return delegatedSequenceState.delegatedAbilitySequence
       ? delegatedSequenceState
-      : continuePendingCardEffects(delegatedSequenceState, orderedResolution);
+      : continuePendingCardEffects(
+          delegatedSequenceState,
+          game.delegatedAbilitySequence?.orderedResolution ?? orderedResolution
+        );
   }
 
   if (game.checkTimingContext) {

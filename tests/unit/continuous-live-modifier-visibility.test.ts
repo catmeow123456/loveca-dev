@@ -39,7 +39,6 @@ describe('continuous live modifier visibility governance', () => {
         { cardCode: 'PL!N-pb1-001', player: 'SELF' },
         { cardCode: 'PL!N-pb1-007', player: 'SELF' },
         { cardCode: 'PL!S-bp5-010', player: 'OPPONENT' },
-        { cardCode: 'PL!S-bp5-011', player: 'OPPONENT' },
         { cardCode: 'PL!SP-bp2-010', player: 'OPPONENT' },
         { cardCode: 'PL!SP-bp5-012', player: 'SELF' },
       ].sort((left, right) => left.cardCode.localeCompare(right.cardCode))
