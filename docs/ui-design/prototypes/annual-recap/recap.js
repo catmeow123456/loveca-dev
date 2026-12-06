@@ -31,6 +31,17 @@ const builds = {
   muse: { label: 'μ’s · 穗乃果', groups: ['μ’s'], image: art.honoka },
   niji: { label: '虹咲 · 步梦', groups: ['虹咲'], image: art.ayumu },
 };
+for (const [build, id, name] of [
+  ['flower', 'flower', '莲之空 · 花帆轴'],
+  ['liella', 'liella', 'Liella! · 香音轴'],
+  ['duet', 'liella', 'Liella! · 香音轴'],
+  ['niji', 'niji', '虹咲 · 步梦轴'],
+  ['muse', 'muse', 'μ’s · 穗乃果轴'],
+]) {
+  builds[build].classification = { status: 'CLASSIFIED', id, name };
+}
+builds.mix.classification = { status: 'AMBIGUOUS' };
+builds.shiki.classification = { status: 'UNKNOWN' };
 // Public starter prints for the invented opening snapshots. Each row is a base code, title,
 // cost/score, copy count and LIVE flag. Atlas tiles follow this same print order.
 const samplePrints = {
@@ -313,18 +324,6 @@ const profiles = {
       S2: { rank: 8, total: 65, closedDay: '2026-10-01' },
       S3: { rank: 4, total: 82, closedDay: null },
     },
-    // Fictional positions immediately before and after a settlement on the full eligible board.
-    matchRanks: {
-      'S1-4': { date: '2026-06-06', before: 21, after: 16, total: 46 },
-      'S1-5': { date: '2026-06-13', before: 16, after: 11, total: 52 },
-      'S1-6': { date: '2026-06-27', before: 12, after: 15, total: 57 },
-      'S2-6': { date: '2026-09-05', before: 14, after: 10, total: 50 },
-      'S2-7': { date: '2026-09-12', before: 10, after: 7, total: 54 },
-      'S2-8': { date: '2026-09-26', before: 12, after: 8, total: 63 },
-      'S3-9': { date: '2026-11-15', before: 13, after: 9, total: 67 },
-      'S3-10': { date: '2026-11-21', before: 9, after: 7, total: 72 },
-      'S3-11': { date: '2026-11-28', before: 7, after: 4, total: 79 },
-    },
     wallpaperPublishDays: ['2026-05-03', '2026-08-16'],
     badges: [
       { season: 'S1', awardedDay: '2026-06-30', image: 'assets/first-ranked-season.webp' },
@@ -388,6 +387,24 @@ const rankedLineups = [
   { groups: ['Aqours', 'Saint Snow'], byMonth: [0, 0, 0, 1, 3, 3, 4, 3, 4, 5, 4] },
   { groups: ['μ’s', 'A-RISE'], byMonth: [0, 0, 1, 1, 1, 2, 4, 2, 4, 4, 3] },
 ];
+// Fictional LIVE slots for the same seat samples, independent of which members were in the deck.
+const rankedLiveGroups = [...groups, null]
+  .map((group) => ({
+    group,
+    byMonth: rankedLineups[0].byMonth.map((_, month) =>
+      rankedLineups.reduce((sum, lineup) => {
+        const [main, side] = lineup.groups;
+        const other = main === 'Aqours' && !side ? 2 : 0;
+        const sideCount = side ? 4 : 0;
+        const count =
+          (group === main ? 12 - sideCount - other : 0) +
+          (group === side ? sideCount : 0) +
+          (group === null ? other : 0);
+        return sum + count * lineup.byMonth[month];
+      }, 0)
+    ),
+  }))
+  .filter((row) => row.byMonth.some(Boolean));
 // Fictional starts by Beijing hour, in chronological order from midnight.
 const activity = {
   hours: {
@@ -423,12 +440,23 @@ const annualArchetypes = {
   ],
   tiedOutside: 0,
 };
+// Only the common two-cost cards present in the prototype's sample decks.
+const excludedCardCodes = [
+  'PL!HS-sd1-009',
+  'PL!HS-sd1-015',
+  'PL!SP-sd1-006',
+  'PL!N-sd1-006',
+  'PL!N-sd1-011',
+  'PL!-sd1-002',
+  'PL!-sd1-005',
+];
 const cardUsage = [
   { code: 'PL!HS-sd1-009-SD', rate: 0.2955747978462847 },
   { code: 'PL!HS-sd1-006-SD', rate: 0.29473638161454646 },
   { code: 'PL!HS-sd1-001-SD', rate: 0.2940339925903092 },
   { code: 'PL!HS-sd1-012-SD', rate: 0.29332008947702526 },
   { code: 'PL!SP-sd1-019-SD', rate: 0.27720961872464434 },
+  { code: 'PL!HS-sd1-004-SD', rate: 0.249 },
   { code: 'PL!SP-sd1-024-SD', rate: 0.22719724696278712 },
   { code: 'PL!SP-sd1-023-SD', rate: 0.2269318968681394 },
   { code: 'PL!SP-sd1-025-SD', rate: 0.21148166769144905 },
@@ -630,7 +658,6 @@ const soundTracks = {
   cue: '../../../../assets/music/music-start.mp3',
   theme: '../../../../assets/music/event-menu-theme.mp3',
 };
-const sticker = '../../../../assets/tutorial/mascot/stickers/kosuzu-cheer.png';
 window.openAnnualAlbum({
   profiles,
   builds,
@@ -638,9 +665,11 @@ window.openAnnualAlbum({
   personalPrints,
   groups,
   rankedLineups,
+  rankedLiveGroups,
   activity,
   annualArchetypes,
   cardUsage,
+  excludedCardCodes,
   cardPartners,
   recapCards,
   art,
@@ -648,7 +677,6 @@ window.openAnnualAlbum({
   cardBackArt,
   personalCardSheet,
   soundTracks,
-  sticker,
   name: '小满',
   reportEnd: '2026-11-30',
   demo: true,

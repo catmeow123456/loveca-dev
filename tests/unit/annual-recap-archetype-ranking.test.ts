@@ -68,6 +68,15 @@ it('counts the solo player and both online seats with the frozen release, preser
   report.addMatch([seat(1), seat(9)], { origin: 'PUBLIC_TABLE', startedAt: boundary });
   report.addMatch([seat(1), seat(7)], ranked);
   report.addMatch([seat(1)], ranked);
+  expect(report.deckClassification(cardsFor(1))).toEqual({
+    status: 'CLASSIFIED',
+    id: '1',
+    name: '分类1',
+  });
+  expect(report.deckClassification(cardsFor(8))).toEqual(report.deckClassification(cardsFor(1)));
+  expect(report.deckClassification(cardsFor(9))).toEqual({ status: 'UNKNOWN' });
+  expect(report.deckClassification(cardsFor(7))).toBeUndefined();
+  expect(report.deckClassification(cardsFor(1).slice(0, 12))).toBeUndefined();
   expect(report.summary()).toEqual({
     releaseVersion: 2,
     eligibleSeats: 10,

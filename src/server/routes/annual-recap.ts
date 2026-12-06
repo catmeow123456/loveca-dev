@@ -5,6 +5,7 @@ import { requireAdmin } from '../middleware/require-admin.js';
 import { validate } from '../middleware/validate.js';
 import { pool } from '../db/pool.js';
 import { adminStatus, currentYear, startCalculation } from '../annual-recap/service.js';
+import { annualCardUsageExclusions } from '../annual-recap/card-usage-exclusions.js';
 
 export const annualRecapRouter = Router();
 annualRecapRouter.use((_req, res, next) => {
@@ -19,7 +20,12 @@ annualRecapRouter.get('/availability', async (_req, res) => {
 
 async function report(res: Response, admin: boolean, userId: string | null) {
   const year = currentYear();
-  const r = await pool.query(
+  const r = await pool.query<{
+    year: number;
+    calculatedAt: Date;
+    platform: unknown;
+    personal: unknown;
+  }>(
     `SELECT s.year,s.calculated_at AS "calculatedAt",s.report AS platform,
     CASE WHEN p.id IS NOT NULL THEN jsonb_build_object('name',coalesce(nullif(p.display_name,''),p.username),'data',u.report) END AS personal
     FROM annual_recap_platforms s JOIN annual_recap_years y USING(year)
@@ -28,15 +34,16 @@ async function report(res: Response, admin: boolean, userId: string | null) {
     [year, userId, admin]
   );
   if (!r.rowCount) {
-    res
-      .status(404)
-      .json({
-        data: null,
-        error: { code: 'NOT_AVAILABLE', message: '这份年度报告暂未开放或尚未生成' },
-      });
+    res.status(404).json({
+      data: null,
+      error: { code: 'NOT_AVAILABLE', message: '这份年度报告暂未开放或尚未生成' },
+    });
     return;
   }
-  res.json({ data: r.rows[0], error: null });
+  res.json({
+    data: { ...r.rows[0], excludedCardCodes: [...annualCardUsageExclusions] },
+    error: null,
+  });
 }
 annualRecapRouter.get('/me', (req, res) => report(res, false, req.user!.id));
 annualRecapRouter.get('/platform', (_req, res) => report(res, false, null));

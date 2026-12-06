@@ -1,5 +1,6 @@
 import { annualArchetypeCounter, type AnnualClassifier } from './archetype-ranking.js';
 import { findCardPartners } from './card-partners.js';
+import { annualCardUsageExclusions } from './card-usage-exclusions.js';
 import type { ReplaySerializedPayloadEnvelope } from '../../online/replay-types.js';
 import {
   rankMainDeckCardUsage,
@@ -139,10 +140,12 @@ export async function annualTotals(config: AnnualClassifier | null) {
       byOrigin,
       players: new Set(observations.map((row) => row.user_id)).size,
       cards: (['MEMBER', 'LIVE'] as const).flatMap((type) => {
-        // Keep every observed seat in the player denominator; apply the type before the season ranking's top-30 cut.
+        // Keep every observed seat in the player denominator while limiting the ranking candidates.
         const cohort = observations.map(({ user_id, cards }) => ({
           user_id,
-          cards: cards.filter((c) => c.cardType === type),
+          cards: cards.filter(
+            (c) => c.cardType === type && !annualCardUsageExclusions.has(c.baseCardCode)
+          ),
         }));
         return rankMainDeckCardUsage(cohort, 'PLAYER_EQUAL')
           .slice(0, 5)
@@ -161,5 +164,5 @@ export async function annualTotals(config: AnnualClassifier | null) {
       partners: findCardPartners(observations),
     };
   }
-  return { add, summary, deckName: archetypes?.deckName };
+  return { add, summary, deckClassification: archetypes?.deckClassification };
 }

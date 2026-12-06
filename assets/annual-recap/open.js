@@ -1,6 +1,6 @@
 // The authenticated host passes just the selected report after the frame has loaded.
 window.showAnnualReport = function (report) {
-  const { platform, personal, calculatedAt } = report;
+  const { platform, personal, calculatedAt, excludedCardCodes } = report;
   const day = new Date(Date.parse(calculatedAt) + 8 * 3600000).toISOString().slice(0, 10);
   const profile = personal?.data ?? { logs: [], saved: [] };
   const builds = profile.builds ?? {};
@@ -8,6 +8,7 @@ window.showAnnualReport = function (report) {
     '统计至 ' + day.replaceAll('-', '.') + ' · 北京时间';
   window.openAnnualAlbum({
     ...platform,
+    excludedCardCodes,
     name: personal?.name ?? '',
     reportEnd: day,
     platformOnly: !personal,
@@ -24,7 +25,6 @@ window.showAnnualReport = function (report) {
       kanon: 'assets/kanon-card.webp',
       honoka: 'assets/honoka-card.webp',
     },
-    sticker: '/tutorial/mascot/stickers/kosuzu-cheer.png',
     soundTracks: { cue: '/music/music-start.mp3', theme: '/music/event-menu-theme.mp3' },
   });
 };

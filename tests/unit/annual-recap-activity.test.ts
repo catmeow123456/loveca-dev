@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { serializeReplayPayload } from '../../src/server/services/replay-payload-serialization.js';
+import { annualTotals } from '../../src/server/annual-recap/totals.js';
 import {
   DARK_HEXTECH_RULES_VERSION,
   HEXTECH_RULES_VERSION,
@@ -90,4 +91,48 @@ it('ranks five LIVE cards independently even when members occupy the entire comb
   expect(
     usage.cards.map((c: { cardType: string; adoptionRate: number }) => [c.cardType, c.adoptionRate])
   ).toEqual([...Array(5).fill(['MEMBER', 1]), ...Array(5).fill(['LIVE', 0.5])]);
+});
+
+it('fills the annual member ranking after excluding both types of two-cost recovery cards', async () => {
+  function member(baseCardCode: string, rarity = 'SD') {
+    return {
+      baseCardCode,
+      cardCode: baseCardCode + '-' + rarity,
+      name: baseCardCode,
+      cardType: 'MEMBER' as const,
+      count: 4,
+    };
+  }
+  const totals = await annualTotals(null);
+  totals.add({
+    origin: 'RANKED',
+    matchId: 'ranked-test',
+    startedAt: '2026-10-22T12:00:00Z',
+    finished: true,
+    seats: (['FIRST', 'SECOND'] as const).map((seat, i) => ({
+      seat,
+      user: seat,
+      cards: [
+        member('PL!-sd1-002', i ? 'SD' : 'P'),
+        member('PL!-sd1-005', i ? 'SD' : 'P'),
+        member('PL!HS-sd1-013'),
+        ...Array.from({ length: 9 }, (_, n) =>
+          member('PL!-bp1-' + String(1 + 9 * i + n).padStart(3, '0'), 'R')
+        ),
+        ...['PL!-sd1-019', 'PL!-sd1-020', 'PL!-sd1-021'].map((code) => ({
+          ...member(code),
+          cardType: 'LIVE' as const,
+        })),
+      ],
+    })),
+  });
+  const { usage } = totals.summary();
+  const members = usage.cards.filter((card) => card.cardType === 'MEMBER');
+  expect(members).toHaveLength(5);
+  expect(members[0]).toMatchObject({ cardCode: 'PL!HS-sd1-013-SD', adoptionRate: 1 });
+  expect(members.slice(1).map((card) => card.adoptionRate)).toEqual([0.5, 0.5, 0.5, 0.5]);
+  expect(members.map((card) => card.cardCode)).not.toContain('PL!-sd1-002-P');
+  expect(members.map((card) => card.cardCode)).not.toContain('PL!-sd1-005-P');
+  expect(usage.players).toBe(2);
+  expect(usage.byOrigin.RANKED).toBe(1);
 });

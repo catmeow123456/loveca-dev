@@ -17,6 +17,9 @@ export interface AnnualClassifier {
   overrides: Record<string, { status: 'CLASSIFIED' | 'UNKNOWN' | 'EXCLUDED'; id: string | null }>;
 }
 
+export type AnnualDeckClassification =
+  { status: 'CLASSIFIED'; id: string; name: string } | { status: 'UNKNOWN' | 'AMBIGUOUS' };
+
 export async function annualArchetypeCounter(config: AnnualClassifier) {
   const release = readDeckClassifierSnapshot(config.snapshot);
   if (hashDeckClassifierSnapshot(release) !== config.hash) throw new Error('分类快照校验失败');
@@ -53,9 +56,15 @@ export async function annualArchetypeCounter(config: AnnualClassifier) {
     return value;
   }
   return {
-    deckName(cards: readonly DeckCardInput[]) {
+    deckClassification: (cards: readonly DeckCardInput[]): AnnualDeckClassification | undefined => {
       const result = decision(cards);
-      return result.status === 'CLASSIFIED' && result.id ? names.get(result.id)?.name : undefined;
+      if (result.status === 'UNKNOWN' || result.status === 'AMBIGUOUS')
+        return { status: result.status };
+      if (result.status === 'CLASSIFIED' && result.id) {
+        const archetype = names.get(result.id);
+        if (archetype) return { status: 'CLASSIFIED', id: archetype.id, name: archetype.name };
+      }
+      return undefined;
     },
     addMatch(
       seats: readonly { cards: readonly DeckCardInput[] }[],
