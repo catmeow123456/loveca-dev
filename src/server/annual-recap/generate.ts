@@ -6,6 +6,9 @@ import {
 } from '../../shared/utils/card-identity.js';
 import { annualTotals, deckObservations, type AnnualMatch } from './totals.js';
 import { classifierQuery, matchQuery, rankQuery } from './queries.js';
+import type { AnnualDeckClassification } from './archetype-ranking.js';
+import { getBaseCardCode } from '../../shared/utils/card-code.js';
+import { rankedLiveGroupCounter } from './live-group-distribution.js';
 
 export function beijingDay(date: Date) {
   return new Date(date.getTime() + 8 * 3600_000).toISOString().slice(0, 10);
@@ -40,6 +43,17 @@ interface Face {
   group: string;
   text: string;
 }
+type PublishedCardRow = {
+  card_code: string;
+  name: string;
+  card_type: Face['cardType'];
+  group_names: string[] | null;
+  work_names: string[] | null;
+  cost: number | null;
+  score: number | null;
+  image_filename: string | null;
+  card_text_cn: string | null;
+};
 interface Player {
   logs: Record<string, unknown>[];
   saved: { id: string; name: string; createdThisYear: boolean }[];
@@ -50,7 +64,13 @@ interface Player {
   annualRankPercent?: number;
   builds: Record<
     string,
-    { label: string; groups: string[]; image: string; slots: { code: string; count: number }[] }
+    {
+      label: string;
+      groups: string[];
+      image: string;
+      slots: { code: string; count: number }[];
+      classification?: AnnualDeckClassification;
+    }
   >;
   cards: Record<string, Face>;
   matchRanks: Record<string, unknown>;
@@ -103,13 +123,27 @@ export async function generateReports(db: PoolClient, year: number, cutoff: Date
   const config = (await db.query(classifierQuery, bounds)).rows[0]?.json_build_object;
   const totals = await annualTotals(config ?? null);
   const catalog = new Map<string, Face>();
+  const liveGroupsByCode = new Map<string, Set<string>>();
   for (const c of (
-    await db.query(`SELECT card_code,coalesce(name_cn,name_jp) AS name,card_type,group_names,work_names,
+    await db.query<PublishedCardRow>(`SELECT card_code,coalesce(name_cn,name_jp,card_code) AS name,card_type,group_names,work_names,
       cost,score,image_filename,card_text_cn FROM cards WHERE status='PUBLISHED' AND card_type IN ('MEMBER','LIVE')`)
   ).rows) {
+    if (c.card_type === 'LIVE') {
+      const code = getBaseCardCode(c.card_code);
+      const liveGroups = liveGroupsByCode.get(code) ?? new Set<string>();
+      for (const group of KNOWN_GROUP_IDENTITY_NAMES) {
+        if (cardBelongsToGroup({ groupNames: c.group_names ?? undefined }, group))
+          liveGroups.add(groupLabel(group));
+      }
+      liveGroupsByCode.set(code, liveGroups);
+    }
     const identities = KNOWN_GROUP_IDENTITY_NAMES.filter((g) =>
       cardBelongsToGroup(
-        { cardCode: c.card_code, groupNames: c.group_names, workNames: c.work_names },
+        {
+          cardCode: c.card_code,
+          groupNames: c.group_names ?? undefined,
+          workNames: c.work_names ?? undefined,
+        },
         g
       )
     ).map(groupLabel);
@@ -226,6 +260,10 @@ export async function generateReports(db: PoolClient, year: number, cutoff: Date
     });
   const lineups = new Map<string, { groups: string[]; byMonth: number[] }>();
   const months = Number(beijingDay(cutoff).slice(5, 7));
+  const liveGroups = rankedLiveGroupCounter(months, (code) => {
+    const groups = liveGroupsByCode.get(code);
+    return groups?.size === 1 ? [...groups][0] : null;
+  });
   await db.query('DECLARE recap_matches NO SCROLL CURSOR FOR ' + matchQuery, bounds);
   for (;;) {
     const batch = await db.query<{ match: SourceMatch }>('FETCH FORWARD 64 FROM recap_matches');
@@ -233,6 +271,8 @@ export async function generateReports(db: PoolClient, year: number, cutoff: Date
     for (const { match: m } of batch.rows) {
       const decks = deckObservations(m);
       const local = new Date(Date.parse(m.startedAt) + 8 * 3600_000).toISOString();
+      const month = Number(local.slice(5, 7)) - 1;
+      if (m.origin === 'RANKED' && m.finished) liveGroups.addMatch(month, decks);
       for (const { cards } of decks) {
         for (const c of cards)
           if (!catalog.has(c.cardCode)) {
@@ -306,22 +346,27 @@ export async function generateReports(db: PoolClient, year: number, cutoff: Date
             face.groups.forEach((g) => groupSet.add(g));
           }
           const groups = [...groupSet].sort();
-          const main =
-            cards
-              .filter((c) => c.cardType === 'MEMBER')
-              .sort((a, b) => b.count - a.count || a.cardCode.localeCompare(b.cardCode))[0] ??
-            cards[0];
-          p.builds[id] ??= {
-            label: totals.deckName?.(cards) ?? main.name + '构筑',
-            image: p.cards[main.baseCardCode].image,
-            groups,
-            slots,
-          };
+          if (!p.builds[id]) {
+            const main =
+              cards
+                .filter((c) => c.cardType === 'MEMBER')
+                .sort((a, b) => b.count - a.count || a.cardCode.localeCompare(b.cardCode))[0] ??
+              cards[0];
+            const classification = totals.deckClassification?.(cards);
+            p.builds[id] = {
+              label:
+                classification?.status === 'CLASSIFIED' ? classification.name : main.name + '构筑',
+              image: p.cards[main.baseCardCode].image,
+              groups,
+              slots,
+              classification,
+            };
+          }
           log.deck = id;
           if (m.origin === 'RANKED' && decks.length === 2 && groups.length) {
             const key = JSON.stringify(groups),
               row = lineups.get(key) ?? { groups, byMonth: Array<number>(months).fill(0) };
-            row.byMonth[Number(local.slice(5, 7)) - 1]++;
+            row.byMonth[month]++;
             lineups.set(key, row);
           }
         }
@@ -343,6 +388,7 @@ export async function generateReports(db: PoolClient, year: number, cutoff: Date
     recapCards: Object.fromEntries([...codes].map((code) => [code, catalog.get(code)])),
     groups: KNOWN_GROUP_IDENTITY_NAMES.map(groupLabel),
     rankedLineups: [...lineups.values()],
+    rankedLiveGroups: liveGroups.summary(),
   };
   await db.query(
     `INSERT INTO annual_recap_platforms VALUES($1,$2,$3) ON CONFLICT(year) DO UPDATE SET calculated_at=excluded.calculated_at,report=excluded.report`,

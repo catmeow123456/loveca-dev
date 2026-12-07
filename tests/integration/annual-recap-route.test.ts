@@ -84,7 +84,12 @@ it('gates both reports by publication and resolves the player from the authentic
   expect((await visibility(true)).status).toBe(200);
   const mine = await get('/me?userId=' + admin, me);
   expect(mine.headers.get('Cache-Control')).toContain('no-store');
-  expect((await mine.json()).data.personal).toEqual({ name: '玩家', data: null });
+  const body: unknown = await mine.json();
+  expect(body).toHaveProperty('data.personal', { name: '玩家', data: null });
+  expect(body).toHaveProperty(
+    'data.excludedCardCodes',
+    expect.arrayContaining(['PL!-sd1-002', 'PL!-sd1-005'])
+  );
   expect((await (await get('/platform', me)).json()).data.platform).toEqual({ human: 7 });
   expect((await visibility(false)).status).toBe(200);
   expect((await get('/me', admin)).status).toBe(404);

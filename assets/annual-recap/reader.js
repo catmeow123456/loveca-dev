@@ -7,6 +7,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     personalPrints,
     groups,
     rankedLineups,
+    rankedLiveGroups = [],
     activity,
     annualArchetypes,
     cardUsage,
@@ -17,11 +18,12 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     cardBackArt,
     personalCardSheet,
     soundTracks,
-    sticker,
     reportEnd,
     name,
   } = input;
   const year = reportEnd.slice(0, 4);
+  const excludedCardCodes = new Set(input.excludedCardCodes);
+  const cardUsageExclusionNote = '2 费自爆回收件（回收成员或 LIVE）不计入榜单。';
   const demo = !!input.demo;
   const prefix = demo ? '示例数据 · ' : '';
   const defaultFan = [art.ayumu, art.kanon, art.honoka];
@@ -35,15 +37,10 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     娱乐模式: '联机对局',
     排位: '联机对局',
   };
-  const months = Array.from({ length: Number(reportEnd.slice(5, 7)) }).map((_, i) => ({
-    sample: rankedLineups.reduce((sum, deck) => sum + deck.byMonth[i], 0),
-    appearances: groups.map((group) =>
-      rankedLineups.reduce(
-        (sum, deck) => sum + (deck.groups.includes(group) ? deck.byMonth[i] : 0),
-        0
-      )
-    ),
-  }));
+  const months = Array.from({ length: Number(reportEnd.slice(5, 7)) }, (_, i) => {
+    const counts = rankedLiveGroups.map((row) => row.byMonth[i] ?? 0);
+    return { total: counts.reduce((sum, count) => sum + count, 0), counts };
+  });
   const main = document.querySelector('#main');
   const demoPlayers = document.querySelector('#demo-players');
   const switchPlayer = document.querySelector('#switch-player');
@@ -200,11 +197,14 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     return best;
   }
 
+  function baseCardCode(code) {
+    return code.split('-').slice(0, 3).join('-');
+  }
   function mainDeckCopies(slots) {
     const copies = new Map();
     for (const { code, count } of slots ?? []) {
       if (!code || !Number.isInteger(count) || count <= 0) return [];
-      const base = code.split('-').slice(0, 3).join('-');
+      const base = baseCardCode(code);
       copies.set(base, (copies.get(base) ?? 0) + count);
     }
     return [...copies].sort(([a], [b]) => a.localeCompare(b));
@@ -219,6 +219,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     const cards = new Map(),
       decks = new Map();
     const memberAppearances = [];
+    let memberDecks = 0;
     for (const row of rows) {
       const copies = mainDeckCopies(row.mainDeck ?? deckSlots[row.deck]);
       const key = copies.length
@@ -228,6 +229,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
           : null;
       if (key) {
         const representative = copies
+          .filter(([code]) => !excludedCardCodes.has(code))
           .map(([code]) => personalPrints.get(code))
           .find((c) => c?.cardType === 'MEMBER');
         const deck = decks.get(key) ?? {
@@ -240,6 +242,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       }
       const members = new Set();
       for (const [code, count] of copies) {
+        if (excludedCardCodes.has(code)) continue;
         const print = personalPrints.get(code);
         if (!print) continue;
         if (print.cardType === 'MEMBER') members.add(print.name);
@@ -248,10 +251,12 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
         tally.copies += count;
         cards.set(code, tally);
       }
+      if (members.size) memberDecks++;
       memberAppearances.push(...members);
     }
     return {
       members: frequencies(memberAppearances),
+      memberDecks,
       playedDecks: [...decks.values()].sort(
         (a, b) => b.games - a.games || a.name.localeCompare(b.name, 'zh-CN')
       ),
@@ -301,16 +306,14 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     const coverArt = [
       ...new Set([...faces, ...buildRanks.map(([id]) => builds[id].image), ...defaultFan]),
     ].slice(0, 3);
-    const groups = frequencies(snapshots.flatMap((row) => [...new Set(builds[row.deck].groups)]));
     return {
       labeled: rows.filter((row) => row.sourceDeckId || Object.hasOwn(builds, row.deck)).length,
       deckTotal: identified.length,
       deckRanks,
       builds: buildRanks,
+      classificationMix: deckClassificationMix(buildRanks),
       ...personalLineupRanks(rows),
       coverArt,
-      groupTotal: snapshots.filter((row) => builds[row.deck].groups.length).length,
-      groups,
     };
   }
   // Input is the viewer's online starts, in Beijing date/time order.
@@ -499,11 +502,19 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
         id,
         cover: sample.seasonCovers?.[id],
         standing: sample.standings?.[id],
-        highlights: rankedHighlights(rows, sample.matchRanks),
         rows,
         decks: frequencies(rows.map((row) => (builds[row.deck] ? row.deck : 'unknown'))),
       };
     });
+    const shortNames = seasons.map((season) => seasonNumber(season.id));
+    const uniqueNumbers = shortNames.every(Boolean) && new Set(shortNames).size === seasons.length;
+    seasons.forEach((season, index) => {
+      season.label = uniqueNumbers ? shortNames[index] : '#' + (index + 1);
+    });
+    const bestScoreSeason = seasons.reduce((best, season) => {
+      const score = finalSeasonScore(season);
+      return score !== null && (!best || score > finalSeasonScore(best)) ? season : best;
+    }, null);
     const richRanked = settled.length >= 8 && seasons.length > 0;
     return {
       logs,
@@ -515,6 +526,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       ranked,
       usage,
       seasons,
+      bestScoreSeason,
       byDay,
       activityPeak: busiestPeriod(byDay),
       hourMax: Math.max(0, ...[...byDay.values()].map((rows) => Math.max(...hourCounts(rows)))),
@@ -527,7 +539,11 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
         sample.annualRankPercent <= 100
           ? sample.annualRankPercent
           : null,
-      hasRankDetail: richRanked || seasons.some((s) => s.standing || s.highlights.length),
+      hasRankDetail:
+        richRanked ||
+        Boolean(bestScoreSeason) ||
+        seasons.length > 1 ||
+        seasons.some((s) => s.standing),
       seasonDecks:
         seasons.filter((season) => season.decks.some(([id]) => id !== 'unknown')).length >= 2,
       earned: sample.badges ?? [],
@@ -539,11 +555,11 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
   community ||= !stats.logs.length;
   let seasonIndex = 0;
   let usageScope =
-    preview.get('scope') === 'ranked' &&
-    (stats.usage.ranked.groups.length || stats.usage.ranked.deckRanks.length)
-      ? 'ranked'
-      : 'all';
+    preview.get('scope') === 'ranked' && hasDeckUsage(stats.usage.ranked) ? 'ranked' : 'all';
   let usageFromRanked = false;
+  function hasDeckUsage(usage) {
+    return Boolean(usage.builds.length || usage.deckRanks.length);
+  }
   function hasUsage() {
     const all = stats.usage.all;
     return Boolean(all.playedDecks.length || all.cards.length || all.deckRanks.length);
@@ -556,7 +572,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     if (stats.opponents.ranked[0]?.count > 1) pages.push('opponents');
     if (stats.ranked.length) pages.push('ranked');
     if (stats.richRanked && stats.seasonDecks) pages.push('season-decks');
-    if (stats.usage.all.groups.length || stats.usage.all.deckRanks.length) pages.push('reveal');
+    if (hasDeckUsage(stats.usage.all)) pages.push('reveal');
     else if (!hasUsage() && !stats.usage.all.labeled && stats.saved.length) pages.push('binder');
     if (stats.clockMemories.length) pages.push('clock');
     if (stats.memories.length) pages.push('memories');
@@ -642,18 +658,10 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     0,
     chapters().indexOf(['night', 'morning'].includes(requestedChapter) ? 'clock' : requestedChapter)
   );
-  function leadingMemberNames(members) {
-    const top = leaders(members);
-    return top.length > 2
-      ? top.slice(0, 2).join('、') + ' 等 ' + top.length + ' 人并列'
-      : top.join('、');
-  }
   function metrics() {
     const result = [];
     const all = stats.usage.all;
-    if (all.groupTotal >= 3 && all.groups.length)
-      result.push(['年度团', leaders(all.groups).join(' × ')]);
-    if (all.members.length && all.groupTotal >= 3)
+    if (all.members.length && all.memberDecks >= 3)
       result.push(['年度成员', leaders(all.members).slice(0, 2).join('、')]);
     if (stats.dates.length) result.push(['打牌天数', stats.dates.length + ' 天']);
     if (stats.online.length) result.push(['联机对局', stats.online.length + ' 场']);
@@ -1016,10 +1024,9 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       breakdown ? `<div class="mode-detail"><h3>联机玩法</h3><ul>${breakdown}</ul></div>` : ''
     }${days}</section>`;
   }
-  const groupArt = { 莲之空: art.kaho, 'Liella!': art.kanon, 虹咲: art.ayumu, 'μ’s': art.honoka };
   function usageSwitcher() {
     const { all, ranked } = stats.usage;
-    if (!ranked.groups.length && !ranked.deckRanks.length) return '';
+    if (!hasDeckUsage(ranked)) return '';
     if (all.labeled === ranked.labeled) return '<p class="single-scope">排位对局</p>';
     return `<div class="usage-switch" role="group" aria-label="用牌统计范围">${[
       ['all', '全部对局'],
@@ -1027,7 +1034,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     ]
       .map(
         ([id, label]) =>
-          `<button type="button" data-usage-scope="${id}" aria-pressed="${usageScope === id}" aria-controls="usage-groups usage-decks">${label}</button>`
+          `<button type="button" data-usage-scope="${id}" aria-pressed="${usageScope === id}" aria-controls="usage-decks">${label}</button>`
       )
       .join('')}</div><span class="sr-only" id="usage-status" role="status"></span>`;
   }
@@ -1097,43 +1104,72 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       )
       .join('');
   }
-  function groupPodium() {
-    const facts = stats.usage[usageScope];
-    if (!facts.groups.length)
-      return '<p class="usage-note">这些对局没有留下能识别团体的主卡组牌表。</p>';
-    const top = facts.groups.slice(0, 3);
-    const first = top[0][1];
-    const displayed = top.length === 1 ? top : [top[1], top[0], ...top.slice(2)];
-    const podium = displayed
-      .map(([name, count]) => {
-        const rank = top.findIndex(([, n]) => n === count) + 1;
-        const tie = facts.groups.filter(([, n]) => n === count).length > 1;
-        const img = groupArt[name];
-        const small = count / first < 0.35;
-        const place = (tie ? '<small>并列</small>' : '') + rank;
-        return `<li style="--share:${count / first};" aria-label="${name}，${tie ? '并列' : ''}第 ${rank} 名，${count} 场">
-      <div class="pod-body">${img ? `<img class="pod-art" src="${img}" alt="">` : ''}
-        <strong>${name}</strong><span>${small ? (tie ? '并列' : '') + '第 ' + rank + ' 名 · ' : ''}${count} 场</span></div>
-      <div class="pod-column pod-rank-${rank}" aria-hidden="true">${small ? '' : '<b>' + place + '</b>'}</div>
-    </li>`;
-      })
-      .join('');
-    const cutoff = top.at(-1)[1];
-    const alsoTied = facts.groups
-      .slice(3)
-      .filter(([, n]) => n === cutoff)
-      .map(([name]) => name);
-    const otherTies = alsoTied.length
-      ? `<p class="usage-note">${alsoTied.join('、')}也以 ${cutoff} 场并列第 ${top.findIndex(([, n]) => n === cutoff) + 1}。</p>`
-      : '';
-    const highestMembers = leadingMemberNames(facts.members);
-    return `<ul class="group-podium" aria-label="最常带的团，按实战入组场数排名">${podium}</ul>
-    ${otherTies}${highestMembers.length ? `<p class="pod-member">常带成员 <b>${htmlText(highestMembers)}</b></p>` : ''}
-    ${usageTip('group-tip', '统计范围', `有 ${facts.groupTotal} 场对局能从牌表识别出团体。每场每团计一次，混团分别计入。`)}`;
-  }
   function usagePercent(n, total) {
     const value = (n * 100) / total;
     return value > 0 && value < 0.1 ? '＜0.1%' : Number(value.toFixed(1)) + '%';
+  }
+  function deckClassificationMix(buildRanks) {
+    const categories = new Map();
+    let unknown = 0;
+    let ambiguous = 0;
+    for (const [id, count] of buildRanks) {
+      const classification = builds[id]?.classification;
+      if (classification?.status === 'CLASSIFIED') {
+        const bucket = categories.get(classification.id) ?? {
+          id: classification.id,
+          name: classification.name,
+          count: 0,
+        };
+        bucket.count += count;
+        categories.set(classification.id, bucket);
+      } else if (classification?.status === 'UNKNOWN') {
+        unknown += count;
+      } else if (classification?.status === 'AMBIGUOUS') {
+        ambiguous += count;
+      }
+    }
+    const sorted = [...categories.values()].sort(
+      (a, b) =>
+        b.count - a.count || a.name.localeCompare(b.name, 'zh-CN') || a.id.localeCompare(b.id)
+    );
+    const other = sorted.slice(5).reduce((sum, category) => sum + category.count, 0);
+    return [
+      ...sorted.slice(0, 5),
+      { name: '其他已识别卡组', count: other, color: '#627663' },
+      { name: '未识别', count: unknown, color: '#847983' },
+      { name: '分类待复核', count: ambiguous, color: '#81634d' },
+    ].filter((category) => category.count > 0);
+  }
+  function deckMixChart() {
+    const segments = stats.usage[usageScope].classificationMix;
+    if (!segments.length) return '';
+    const total = segments.reduce((sum, category) => sum + category.count, 0);
+    const ids = [
+      ...new Set(
+        [...stats.usage.all.classificationMix, ...stats.usage.ranked.classificationMix].flatMap(
+          (category) => (category.id ? [category.id] : [])
+        )
+      ),
+    ];
+    const colors = [...deckInks, '#bc5978', '#34613e', '#725029', '#4e498e', '#467e91'];
+    let previous = 0;
+    const stops = [];
+    const rows = segments
+      .map(({ id, name, count, color }) => {
+        const ink = color ?? colors[ids.indexOf(id)];
+        const end = previous + count;
+        stops.push(`${ink} ${(100 * previous) / total}% ${(100 * end) / total}%`);
+        previous = end;
+        return `<li style="--mix-ink:${ink}"><i aria-hidden="true"></i><span>${htmlText(name)}</span>
+        <span class="deck-mix-value"><b>${usagePercent(count, total)}</b><small>${count} 场</small></span></li>`;
+      })
+      .join('');
+    return `<section class="deck-mix" aria-labelledby="deck-mix-title">
+      <header><h2 id="deck-mix-title">卡组分类分布</h2>${usageTip('deck-mix-scope', '统计范围', '按实战使用的主卡组分类，每场只记自己的卡组。占比包含已有牌表但未识别或待复核的对局。')}</header>
+      <div class="deck-mix-body">
+        <div class="deck-mix-ring" aria-hidden="true" style="--mix-segments:conic-gradient(${stops.join(', ')})"><span><b>${total}</b> 场</span></div>
+        <ul aria-label="各类卡组的场数与占比">${rows}</ul>
+      </div></section>`;
   }
   function deckUsageChart() {
     const facts = stats.usage[usageScope];
@@ -1223,11 +1259,9 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       closeUsageTip();
       usageScope = button.dataset.usageScope;
       for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
-      main.querySelector('#usage-groups').innerHTML = groupPodium();
-      main.querySelector('#usage-decks').innerHTML = deckUsageChart();
+      main.querySelector('#usage-decks').innerHTML = deckMixChart() + deckUsageChart();
       bindUsageTips();
-      main.querySelector('#usage-status').textContent =
-        button.textContent + '，已更新团体和卡组排名。';
+      main.querySelector('#usage-status').textContent = button.textContent + '，已更新统计。';
     }
     group.addEventListener('click', (event) => {
       const button = event.target.closest('button');
@@ -1242,48 +1276,27 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     });
   }
 
+  function seasonNumber(name) {
+    const number = name.match(/^s\s*(\d+)(?=$|[\s:：·\-–—])/i)?.[1];
+    return number ? 'S' + number : null;
+  }
   function awardStrip() {
     if (!stats.earned.length) return '';
     return `<ul class="earned-badges" aria-label="已获得的赛季徽章">${stats.earned
       .map(
         (badge) =>
-          `<li aria-label="${htmlText(badge.season)} 赛季徽章"><span class="badge-frame" aria-hidden="true">
-        ${badge.image ? `<img src="${htmlText(badge.image)}" alt="">` : '✦'}</span><span>${htmlText(badge.season)}</span></li>`
+          `<li title="${htmlText(badge.season)}" aria-label="${htmlText(badge.season)} 赛季徽章"><span class="badge-frame" aria-hidden="true">
+        ${badge.image ? `<img src="${htmlText(badge.image)}" alt="">` : '✦'}</span><span>${htmlText(seasonNumber(badge.season) ?? badge.season)}</span></li>`
       )
       .join('')}</ul>`;
   }
-  function rankedHighlights(rows, matchRanks) {
-    const entries = [];
-    const places = [];
-    for (const row of rows) {
-      const place = matchRanks?.[row.matchId];
-      if (!place?.date || !Number.isInteger(place.total) || place.total <= 10) continue;
-      const { before, after } = place;
-      if (!Number.isInteger(after) || after < 1 || after > Math.min(12, place.total)) continue;
-      // A confirmed placement debut has a null prior rank. Missing history tells us nothing.
-      const improved = before === null || (Number.isInteger(before) && before > after);
-      const entry = after <= 10 && (before === null || (Number.isInteger(before) && before > 10));
-      const moment = { date: place.date, matchId: row.matchId, after, entry };
-      if (entry) entries.push(moment);
-      else if (after <= 10 || improved) places.push(moment);
-    }
-    if (entries.length) return entries;
-    if (!places.length) return [];
-    const best = Math.min(...places.map((m) => m.after));
-    return places.filter((m) => m.after === best);
-  }
   function seasonResult(season) {
     const standing = season.standing;
-    if (!standing) return '';
+    if (!standing) return '<span class="season-result-note">暂无名次</span>';
     const { closedDay, rank } = standing;
     const day = dateText(closedDay ?? reportEnd).replaceAll(' ', '');
-    const id = htmlText(season.id);
-    const place = `<span class="rank-number">第 ${rank} 名</span>`;
-    const line = closedDay
-      ? `${day}，你以${place}结束了 ${id} 赛季。`
-      : `截至${day}，你在 ${id} 赛季排${place}。`;
-
-    return `<p class="season-result"><span>${line}</span><img src="${sticker}" width="40" height="36" alt=""></p>`;
+    return `<span class="season-rank">第 <strong>${rank}</strong> 名</span>
+      <span class="season-result-note">${closedDay ? day + '结算' : '截至' + day}</span>`;
   }
   function annualRankNote() {
     if (!stats.annualRankPercent) return '';
@@ -1295,63 +1308,41 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
   }
   function scoreTrend(season) {
     const rows = season.rows;
-    // Snapshot the effective settlement sequence for each season. Never interpolate missing points.
     const values = rows.flatMap((row) => [row.before, row.after]).filter(Number.isFinite);
-    const highlights = season.highlights
-      .map((m) => `${dateText(m.date).replaceAll(' ', '')}这场打完，你排在第 ${m.after} 名。`)
-      .join('<br>');
-    if (!values.length)
-      return (
-        `<p class="score-missing">${htmlText(season.id)} 没有留下逐场积分记录。</p>` +
-        (highlights ? usageTip('rank-marks', '赛中名次', highlights) : '')
-      );
-    const yearScores = stats.seasons
-      .flatMap((s) => s.rows.flatMap((row) => [row.before, row.after]))
-      .filter(Number.isFinite);
-    const floor = Math.floor(Math.min(...yearScores) / 10) * 10;
-    const ceiling = Math.max(floor + 10, Math.ceil(Math.max(...yearScores) / 10) * 10);
+    const floor = Math.floor(Math.min(...values) / 10) * 10;
+    const ceiling = Math.max(floor + 10, Math.ceil(Math.max(...values) / 10) * 10);
     const x = (i) => 34 + (260 * i) / rows.length;
-    const y = (value) => 66 - ((value - floor) * 54) / (ceiling - floor);
-    const segments = rows
-      .map((row, i) => {
-        const start = Number.isFinite(row.before),
-          end = Number.isFinite(row.after);
-        const line =
-          start && end
-            ? `<line x1="${x(i)}" y1="${y(row.before)}" x2="${x(i + 1)}" y2="${y(row.after)}"/>`
-            : '';
-        const point = (i, value) => `<circle cx="${x(i)}" cy="${y(value)}" r="2.6"/>`;
-        return line + (start ? point(i, row.before) : '') + (end ? point(i + 1, row.after) : '');
-      })
-      .join('');
-    const first = rows[0].before,
-      last = rows.at(-1).after;
-    const ends =
-      Number.isFinite(first) && Number.isFinite(last)
-        ? `${first} → <b>${last}</b>`
-        : `最高 <b>${Math.max(...values)}</b>`;
+    const y = (value) => 78 - ((value - floor) * 66) / (ceiling - floor);
+    const first = rows[0].before;
+    const last = rows.at(-1).after;
+    let trace = '',
+      marks = '';
+    function mark(i, value) {
+      marks += `<circle cx="${x(i)}" cy="${y(value)}" r="2"/>`;
+    }
+    rows.forEach(({ before, after }, i) => {
+      const hasBefore = Number.isFinite(before),
+        hasAfter = Number.isFinite(after);
+      if (hasBefore && hasAfter) {
+        if (i === 0 || rows[i - 1].after !== before || !Number.isFinite(rows[i - 1].before))
+          trace += `M${x(i)} ${y(before)} `;
+        trace += `L${x(i + 1)} ${y(after)} `;
+      } else if (hasBefore) mark(i, before);
+      if (hasAfter && (!hasBefore || i === rows.length - 1)) mark(i + 1, after);
+    });
+    if (Number.isFinite(first) && Number.isFinite(rows[0].after)) mark(0, first);
+    const initial = Number.isFinite(first) ? seasonScore.format(first) : '—';
     const list = rows.map((row, i) => `第 ${i + 1} 场 ${row.after ?? '缺记录'}`).join('，');
-    const highlightIds = new Set(season.highlights.map((m) => m.matchId));
-    const marks = rows
-      .map((row, i) =>
-        highlightIds.has(row.matchId) && Number.isFinite(row.after)
-          ? `<circle class="rank-mark" cx="${x(i + 1)}" cy="${y(row.after)}" r="4.1"/>`
-          : ''
-      )
-      .join('');
-    const graph = `<svg class="score-line" viewBox="0 0 300 78" role="img" aria-label="${htmlText(season.id)}，${list}">
-    <text x="0" y="15">${ceiling}</text><text x="0" y="69">${floor}</text>
-    <path class="score-grid" d="M34 12H296 M34 39H296 M34 66H296"/><g>${segments}</g>${marks}</svg>`;
-    const plot = highlights
-      ? `<div class="score-points usage-method"><button type="button" aria-label="${htmlText(season.id)} 逐场积分，查看标记场次的名次" aria-expanded="false" aria-controls="rank-marks" aria-describedby="rank-marks">${graph}</button>
-        <span class="usage-tip" id="rank-marks" role="tooltip" hidden>${highlights}</span></div>`
-      : graph;
-    return `<div class="score-head"><h3>${htmlText(season.id)} · 逐场积分</h3><span>${ends}</span></div>${plot}
-    <div class="score-axis"><span>首场前</span><span>第 ${rows.length} 场后</span></div>`;
+    const graph = `<svg class="score-line" viewBox="0 0 300 87" role="img" aria-label="${htmlText(season.id)}，首场前 ${initial}，${list}">
+    <text x="0" y="15">${ceiling}</text><text x="0" y="81">${floor}</text>
+    <path class="score-grid" d="M34 12H296 M34 45H296 M34 78H296"/><path class="score-trace" d="${trace}" vector-effect="non-scaling-stroke"/>${marks}</svg>`;
+    return `<section class="season-breakdown" aria-label="${htmlText(season.id)} 逐场积分">
+    <div class="score-head"><h3>${htmlText(season.label)} · 积分走势</h3><span>${initial} → <b>${seasonScore.format(last)}</b></span></div>${graph}
+    <div class="score-axis"><span>第一场前</span><span>第 ${rows.length} 场后</span></div></section>`;
   }
   function seasonChoice(season, index, contents, label) {
     return `<button type="button" data-season="${index}" aria-label="${htmlText(label)}" aria-pressed="${index === seasonIndex}" aria-controls="season-detail">
-    <span class="season-id">${htmlText(season.id)}</span>${contents}</button>`;
+    <span class="season-id">${htmlText(season.label)}</span>${contents}</button>`;
   }
   function opponentName(player) {
     if (!hideOpponentNames) return player.name;
@@ -1425,9 +1416,9 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       visual: opponentPanel(),
     };
   }
-  function seasonBanner(title, caption) {
+  function seasonBanner(title) {
     return `<header class="season-banner"><div class="season-art" aria-hidden="true"></div>
-    <div class="season-banner-copy"><h2>${title}</h2><p><b class="banner-season"></b> · ${caption}</p></div></header>`;
+    <div class="season-banner-copy"><h2>${title}</h2><p class="banner-season"></p></div></header>`;
   }
   const compactCover = window.matchMedia('(max-width: 719px)');
   function showSeasonCover() {
@@ -1446,23 +1437,65 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     frame.append(img);
   }
   compactCover.addEventListener('change', showSeasonCover);
-  function rankedSeasons() {
-    const largest = Math.max(...stats.seasons.map((s) => s.rows.length));
-    const rows = stats.seasons
-      .map((season, index) =>
-        seasonChoice(
-          season,
-          index,
-          `<span class="season-track"><i style="width:${(100 * season.rows.length) / largest}%"></i></span>
-    <span class="season-count">${season.rows.length} 场</span>`,
-          `${season.id}，${season.rows.length} 场，查看赛季回顾`
-        )
-      )
+  const seasonScore = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 });
+  function finalSeasonScore(season) {
+    const score = season.rows.at(-1).after;
+    return Number.isFinite(score) ? score : null;
+  }
+  function seasonAxis(floor, ceiling, metric) {
+    const labels = [ceiling, (floor + ceiling) / 2, floor]
+      .map((value) => `<span>${seasonScore.format(value)}</span>`)
       .join('');
-    return `<section class="personal-figure season-figure" aria-label="排位赛季">
-    ${seasonBanner('各赛季对局', '已结算')}
-    <div class="season-choices">${rows}</div><div id="season-detail" class="season-detail" aria-live="polite">
-    ${scoreTrend(stats.seasons[seasonIndex])}</div></section>`;
+    return `<div class="season-y-axis season-${metric}-axis" aria-hidden="true">${labels}</div>`;
+  }
+  function rankedSeasons() {
+    const scores = stats.seasons.map(finalSeasonScore);
+    const known = scores.filter(Number.isFinite);
+    const floor = known.length ? Math.floor(Math.min(...known) / 10) * 10 : null;
+    const ceiling =
+      floor === null ? 0 : floor + 20 * Math.max(1, Math.ceil((Math.max(...known) - floor) / 20));
+    const largest = Math.max(...stats.seasons.map((season) => season.rows.length));
+    const step = [1, 5, 10, 25, 50, 100].find((n) => 10 * n >= largest) ?? 100;
+    const countMax = Math.ceil(largest / (2 * step)) * 2 * step;
+    const choices = stats.seasons
+      .map((season, index) => {
+        const count = season.rows.length,
+          score = scores[index];
+        const summary = `${season.id}，${count} 场，${score === null ? '暂无积分' : seasonScore.format(score) + ' 分'}`;
+        const dot =
+          score === null
+            ? ''
+            : `<span class="season-dot" style="bottom:${(100 * (score - floor)) / (ceiling - floor)}%"></span>`;
+        return `<button type="button" data-season="${index}" aria-pressed="${index === seasonIndex}" aria-label="${htmlText(summary)}">
+          <span class="season-column" aria-hidden="true">
+            <span class="season-bar" style="height:${(100 * count) / countMax}%"></span>${dot}
+          </span><span class="season-id">${htmlText(season.label)}</span>
+        </button>`;
+      })
+      .join('');
+    return `<section class="personal-figure season-figure${stats.bestScoreSeason ? ' has-breakdown' : ''}" aria-label="排位赛季">
+    <div class="season-overview">
+    <header class="season-banner ranked-banner"><div class="season-art" aria-hidden="true"></div>
+      <div class="season-banner-copy"><h2><span class="ranked-season-label"></span> 赛季表现</h2><p class="banner-season"></p></div>
+      <div id="season-result" aria-live="polite"></div>
+    </header>
+    <div class="season-chart-key"><span class="season-key-count">打了 <b data-season-value="count"></b></span>
+      ${known.length ? '<span class="season-key-score">积分 <b data-season-value="score"></b></span>' : ''}
+    </div>
+    <div class="season-trends-scroll"><div class="season-trends${known.length ? ' has-score' : ''}" style="--season-count:${scores.length}">
+      ${seasonAxis(0, countMax, 'count')}
+      <div class="season-choices season-chart-axis" role="group" aria-label="切换赛季">${choices}</div>
+      ${known.length ? seasonAxis(floor, ceiling, 'score') : ''}
+    </div></div></div>
+    ${stats.bestScoreSeason ? scoreTrend(stats.bestScoreSeason) : ''}</section>`;
+  }
+  function updateRankedSummary(season) {
+    main.querySelector('[data-season-value="count"]').textContent = season.rows.length + ' 场';
+    const score = finalSeasonScore(season);
+    const scoreValue = main.querySelector('[data-season-value="score"]');
+    if (scoreValue)
+      scoreValue.textContent = score === null ? '暂无' : seasonScore.format(score) + ' 分';
+    main.querySelector('#season-result').innerHTML = seasonResult(season);
   }
   function deckLabel(id) {
     return builds[id]?.label ?? '缺牌表';
@@ -1508,7 +1541,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       })
       .join('');
     return `<section class="personal-figure deck-seasons" aria-label="各赛季的实战主卡组分布">
-    ${seasonBanner('各赛季用牌', '对局占比')}
+    ${seasonBanner('各赛季用牌')}
     <div class="season-choices">${rows}</div><div id="season-detail" class="season-detail" aria-live="polite">
     ${deckLegend(stats.seasons[seasonIndex])}</div></section>`;
   }
@@ -1517,9 +1550,16 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     function applySeasonTheme() {
       const season = stats.seasons[seasonIndex];
       main.querySelector('.page').dataset.seasonTone =
-        seasonTones[season.id] ?? ['amber', 'violet', 'jade'][seasonIndex % 3];
-      main.querySelector('.banner-season').textContent = season.id;
+        seasonTones[season.label] ?? ['amber', 'violet', 'jade'][seasonIndex % 3];
+      const banner = main.querySelector('.banner-season');
+      banner.textContent = season.id;
+      banner.title = season.id;
       showSeasonCover();
+      if (id === 'ranked') {
+        main.querySelector('.ranked-season-label').textContent = season.label;
+        if (season.id.trim().toUpperCase() === season.label) banner.textContent = '';
+        updateRankedSummary(season);
+      }
     }
     applySeasonTheme();
     function select(index) {
@@ -1528,13 +1568,8 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       seasonIndex = index;
       applySeasonTheme();
       buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
-      const season = stats.seasons[index];
-      main.querySelector('#season-detail').innerHTML =
-        id === 'ranked' ? scoreTrend(season) : deckLegend(season);
-      if (id === 'ranked') {
-        main.querySelector('#season-result').innerHTML = seasonResult(season);
-        bindUsageTips();
-      }
+      if (id === 'season-decks')
+        main.querySelector('#season-detail').innerHTML = deckLegend(stats.seasons[index]);
     }
     buttons.forEach((button, index) => {
       button.onclick = () => select(index);
@@ -1762,21 +1797,29 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       }
       case 'ranked': {
         const first = stats.ranked[0];
+        const date = dateText(first.date).replaceAll(' ', '');
+        const usageLink = hasDeckUsage(stats.usage.ranked)
+          ? '<button type="button" class="rank-usage-link" id="rank-usage-link">排位卡组 <span aria-hidden="true">→</span></button>'
+          : '';
+        if (stats.hasRankDetail)
+          return {
+            theme: 'paper ranked-story ranked-overview',
+            title: '我的排位赛',
+            controls: annualRankNote(),
+            visual:
+              rankedSeasons() +
+              `<footer class="rank-context">
+              ${awardStrip()}
+              <div class="rank-context-info"><span>首次排位 <time datetime="${first.date}">${date}</time></span>${usageLink}</div>
+            </footer>`,
+          };
         return {
           theme: 'paper ranked-story',
           eyebrow: '你的排位赛',
-          title: dateText(first.date).replaceAll(' ', '') + '，<br>你打了第一场排位。',
-          lead: stats.richRanked ? '' : '今年打了 <b>' + stats.ranked.length + ' 场排位</b>。',
-          controls:
-            annualRankNote() +
-            awardStrip() +
-            (stats.hasRankDetail
-              ? `<div id="season-result" aria-live="polite">${seasonResult(stats.seasons[seasonIndex])}</div>`
-              : '') +
-            (hasUsage() && (stats.usage.ranked.groups.length || stats.usage.ranked.deckRanks.length)
-              ? '<button type="button" class="rank-usage-link" id="rank-usage-link">查看排位用牌 <span aria-hidden="true">→</span></button>'
-              : ''),
-          visual: stats.hasRankDetail ? rankedSeasons() : dateTicket(first),
+          title: date + '，<br>你打了第一场排位。',
+          lead: '今年打了 <b>' + stats.ranked.length + ' 场排位</b>。',
+          controls: annualRankNote() + awardStrip() + usageLink,
+          visual: dateTicket(first),
         };
       }
       case 'opponents':
@@ -1856,7 +1899,8 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
               'lineup-tip',
               '统计范围',
               stats.usage.all.playedDecks.length
-                ? '合计全年能确认本人牌表的练牌和联机对局。相同主卡组归为一副。同一张成员或 LIVE 卡每场计一次，同场数优先展示累计携带张数较多的牌。'
+                ? '合计全年能确认本人牌表的练牌和联机对局。相同主卡组归为一副，同一张牌每场计一次。' +
+                    cardUsageExclusionNote
                 : '这些对局保留了自存卡组来源。按卡组在列表里的身份累计，分享时用列表序号代替自定义名称。'
             ),
           visual: lineupGallery(collections),
@@ -1866,9 +1910,9 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
         return {
           theme: 'reveal usage-story',
           eyebrow: '你的年度用牌',
-          title: stats.usage.all.groups.length ? '最常带的团' : '我的常用卡组',
-          controls: usageSwitcher() + '<div id="usage-groups">' + groupPodium() + '</div>',
-          visual: '<div id="usage-decks">' + deckUsageChart() + '</div>',
+          title: '我的常用卡组',
+          controls: usageSwitcher(),
+          visual: '<div id="usage-decks">' + deckMixChart() + deckUsageChart() + '</div>',
         };
       case 'binder':
         return {
@@ -1904,39 +1948,34 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     }
   }
   // Keep every group's row in the same place as the reader moves between months.
-  const annualSample = months.reduce((total, { sample }) => total + sample, 0);
-  const annualGroups = groups
-    .map((name, index) => ({
-      name,
+  const annualLiveCount = months.reduce((total, month) => total + month.total, 0);
+  const annualGroups = rankedLiveGroups
+    .map(({ group }, index) => ({
+      group,
+      name: group ?? '其他 LIVE',
       index,
-      count: months.reduce((total, { appearances }) => total + (appearances[index] ?? 0), 0),
+      count: months.reduce((total, { counts }) => total + counts[index], 0),
     }))
-    .sort((a, b) => b.count - a.count);
+    .sort((a, b) => Number(a.group === null) - Number(b.group === null) || b.count - a.count);
 
   function annualRateLabel(count) {
-    if (!annualSample) return '无样本';
-    if (!count) return '未入组';
-    return heatLevels.filter((level) => (count * 100) / annualSample >= level.min).at(-1).label;
+    if (!count) return '未出现';
+    return heatLevels.filter((level) => (count * 100) / annualLiveCount >= level.min).at(-1).label;
   }
 
   function annualRate(count) {
-    if (!annualSample) return '—';
-    const percent = (100 * count) / annualSample;
+    const percent = (100 * count) / annualLiveCount;
     if (percent > 0 && percent < 1) return '＜1%';
     return Math.round(percent) + '%';
   }
 
   function communityHighlight() {
-    if (!annualSample) return '截至统计日还没有可分析的排位牌表。';
-    const top = annualGroups[0];
-    const tied = annualGroups.filter((group) => group.count === top.count);
-    if (tied.length > 1)
-      return tied.map((group) => group.name).join('、') + ' 并列全年最常入组的团。';
-    const rates = months.map(({ sample, appearances }) =>
-      sample ? (appearances[top.index] ?? 0) / sample : -1
-    );
-    const peak = rates.indexOf(Math.max(...rates));
-    return `今年的排位卡组里，<b>${top.name}</b>的卡最常见，尤其是 ${peak + 1} 月。`;
+    const known = annualGroups.filter((row) => row.group !== null && row.count > 0);
+    if (!known.length) return '暂时还看不出各团的分布。';
+    const top = known[0];
+    const tied = known.filter((row) => row.count === top.count);
+    if (tied.length > 1) return tied.map((row) => htmlText(row.name)).join('、') + '的歌并列最多。';
+    return `今年排位卡组里，<b>${htmlText(top.name)}</b>的歌最多。`;
   }
 
   const heatLevels = [
@@ -1949,15 +1988,15 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
 
   function monthCell(index, group) {
     const record = months[index];
-    if (!record || !record.sample) {
+    if (!record || !record.total) {
       const status = record ? '无样本' : '未纳入统计';
       return `<td data-period="${index}" class="heat-cell ${record ? 'missing' : 'pending'}" title="${index + 1} 月 · ${status}"><span aria-hidden="true">${record ? '—' : '·'}</span><span class="sr-only">${status}</span></td>`;
     }
-    const count = record.appearances[group.index] ?? 0;
-    const percent = (100 * count) / record.sample;
+    const count = record.counts[group.index];
+    const percent = (100 * count) / record.total;
     const band = count ? heatLevels.filter((level) => percent >= level.min).length : 0;
-    const label = band ? heatLevels[band - 1].label : '未入组';
-    return `<td data-period="${index}" class="heat-cell tone-${band}" title="${index + 1} 月 · ${group.name} · ${label}"><span class="sr-only">${label}</span></td>`;
+    const label = band ? heatLevels[band - 1].label : '未出现';
+    return `<td data-period="${index}" class="heat-cell tone-${band}" title="${index + 1} 月 · ${htmlText(group.name)} · ${label}"><span class="sr-only">${label}</span></td>`;
   }
 
   function peakLabel(counts) {
@@ -2316,14 +2355,17 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       ['LIVE', 'LIVE 卡'],
     ]
       .map(([type, label]) => {
-        const cards = cardUsage.filter(({ code }) => recapCards[code].cardType === type);
+        const cards = cardUsage.filter(
+          ({ code }) =>
+            !excludedCardCodes.has(baseCardCode(code)) && recapCards[code]?.cardType === type
+        );
         if (!cards.length) return '';
         return `<section class="type-card-ranking" aria-labelledby="cards-${type}"><h3 id="cards-${type}">${label} <small>TOP ${cards.length}</small></h3>
       <ol class="usage-list">${cards.map(({ code }, i) => '<li>' + recapCard(code, i + 1) + '</li>').join('')}</ol></section>`;
       })
       .join('');
     return ranks
-      ? `<section id="card-ranking" class="card-usage" aria-labelledby="usage-title"><header><h2 id="usage-title">年度常用卡</h2>${usageTip('annual-card-scope', '统计范围', '统计已结算排位和已结束的公共桌、房间对局，包含使用完整主卡组的娱乐对局。每位玩家等权，同一张牌每场最多计一次。')}</header>
+      ? `<section id="card-ranking" class="card-usage" aria-labelledby="usage-title"><header><h2 id="usage-title">年度常用卡</h2>${usageTip('annual-card-scope', '统计范围', '统计已结算排位和已结束的公共桌、房间对局，包含使用完整主卡组的娱乐对局。每位玩家等权，同一张牌每场最多计一次。' + cardUsageExclusionNote)}</header>
     <div class="type-card-rankings">${ranks}</div></section>`
       : '';
   }
@@ -2335,9 +2377,9 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       .map((code, i) => {
         const card = recapCards[code];
         const tilt = (i - (count - 1) / 2) * 5;
-        return `<button type="button" class="stack-card ${card.cardType === 'LIVE' ? 'landscape' : ''}" data-card="${htmlText(code)}"
+        return `<button type="button" class="stack-card" data-card="${htmlText(code)}"
       aria-label="${htmlText(card.name)}，${cardValue(card)}，查看卡牌详情" aria-haspopup="dialog" aria-controls="card-dialog"
-      style="--tilt:${tilt}deg" title="${htmlText(card.name)} · ${cardValue(card)}"><img alt="" src="${card.image}" /></button>`;
+      style="--tilt:${tilt}deg" title="${htmlText(card.name)} · ${cardValue(card)}"><span class="stack-face"><img alt="" src="${card.image}" /></span></button>`;
       })
       .join('');
     return `<article class="combo-group">
@@ -2354,6 +2396,15 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     return `<section id="card-partners" class="card-partners" aria-labelledby="combo-title">
     <h2 id="combo-title">常常一起入组的牌</h2>
     <div class="combo-groups">${cardPartners.map(comboLineup).join('')}</div></section>`;
+  }
+  function bindPartnerCardImages() {
+    for (const image of main.querySelectorAll('.stack-face img')) {
+      // Published thumbnails are already portrait. Preview assets may still be landscape.
+      const orient = () =>
+        image.classList.toggle('is-landscape', image.naturalWidth > image.naturalHeight);
+      if (image.complete) orient();
+      else image.addEventListener('load', orient, { once: true });
+    }
   }
   function openRecapCard(code) {
     const card = recapCards[code];
@@ -2413,6 +2464,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
   }
 
   function communityChart() {
+    if (!annualLiveCount) return '';
     const calendar = Array.from({ length: 12 }, (_, i) => i);
     const headings = calendar.map((i) => {
       // A future month has no details to open. Past months with an empty sample can still be read.
@@ -2424,8 +2476,8 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     });
     const rows = annualGroups.map(
       (group) => `<tr>
-    <th scope="row" class="group-name">${group.name}</th>
-    <td class="annual-rate"><button type="button" class="year-rate" aria-pressed="false" aria-description="全年入组率 ${annualRate(group.count)}" aria-label="${group.name}，全年${annualRateLabel(group.count)}，查看入组率"><span class="mobile-year" aria-hidden="true">全年 </span><span class="at-rest">${annualRateLabel(group.count)}</span><span class="on-preview">${annualRate(group.count)}</span></button></td>
+    <th scope="row" class="group-name">${htmlText(group.name)}</th>
+    <td class="annual-rate"><button type="button" class="year-rate" aria-pressed="false" aria-description="全年 LIVE 占比 ${annualRate(group.count)}" aria-label="${htmlText(group.name)}，全年${annualRateLabel(group.count)}，查看占比"><span class="mobile-year" aria-hidden="true">全年 </span><span class="at-rest">${annualRateLabel(group.count)}</span><span class="on-preview">${annualRate(group.count)}</span></button></td>
     ${calendar.map((i) => monthCell(i, group)).join('')}
   </tr>`
     );
@@ -2441,7 +2493,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       <thead><tr><th scope="col" class="group-heading">团体</th><th scope="col" class="year-heading">全年</th>${headings.join('')}</tr></thead>
       <tbody>${rows.join('')}</tbody>
     </table>
-    <div id="heatmap-key"><span class="heat-scale" aria-label="颜色越深，入组越常见">少<span class="swatches" aria-hidden="true">${heatLevels.map((_, i) => `<i class="tone-${i + 1}"></i>`).join('')}</span>多</span><span>□ 未入组　— 无样本　· 未纳入统计</span><span>混团牌表可计入多个团。</span></div>
+    <div id="heatmap-key"><span class="heat-scale" aria-label="颜色越深，LIVE 占比越高">少<span class="swatches" aria-hidden="true">${heatLevels.map((_, i) => `<i class="tone-${i + 1}"></i>`).join('')}</span>多</span><span>□ 未出现　— 无样本　· 未统计</span><span>按排位卡组携带的 LIVE 统计</span></div>
     </div></dialog></section>`;
   }
 
@@ -2455,17 +2507,20 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     }
     const note = chart.querySelector('#period-note');
     if (period === 'all') {
-      note.textContent = annualSample.toLocaleString('zh-CN') + ' 份排位牌表';
+      note.textContent = (annualLiveCount / 12).toLocaleString('zh-CN') + ' 份排位牌表';
     } else {
       const i = Number(period);
-      const { sample, appearances } = months[i];
-      if (!sample) {
+      const { total, counts } = months[i];
+      if (!total) {
         note.textContent = `${i + 1} 月 · 无可分析牌表`;
         return;
       }
-      const peak = Math.max(...appearances);
-      const top = groups.filter((_, index) => appearances[index] === peak);
-      note.textContent = `${i + 1} 月 · ${top.join('、')}${top.length > 1 ? '并列' : ''}最常见`;
+      const known = annualGroups.filter((row) => row.group !== null && counts[row.index] > 0);
+      const peak = Math.max(...known.map((row) => counts[row.index]));
+      const top = known.filter((row) => counts[row.index] === peak).map((row) => row.name);
+      note.textContent = top.length
+        ? `${i + 1} 月 · ${top.join('、')}${top.length > 1 ? '并列' : ''}最多`
+        : `${i + 1} 月 · 暂无团体分布`;
     }
   }
 
@@ -2521,9 +2576,12 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       bindUsageTips();
       bindHourChart();
       bindDeckSeasonPlot();
-      main.querySelector('#open-group-year').onclick = () =>
-        main.querySelector('#group-year-dialog').showModal();
-      selectPeriod('all');
+      bindPartnerCardImages();
+      const groupYear = main.querySelector('#open-group-year');
+      if (groupYear) {
+        groupYear.onclick = () => main.querySelector('#group-year-dialog').showModal();
+        selectPeriod('all');
+      }
       main.querySelector('.community').addEventListener('click', (event) => {
         const target = event.target.closest('button');
         for (const rate of main.querySelectorAll('.year-rate[aria-pressed="true"]')) {
@@ -2536,7 +2594,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
         }
         if (target?.dataset.card) openRecapCard(target.dataset.card);
       });
-      main.querySelector('.year-chart').addEventListener('click', (event) => {
+      main.querySelector('.year-chart')?.addEventListener('click', (event) => {
         const button = event.target.closest('button[data-select-period]');
         if (button) selectPeriod(button.dataset.selectPeriod);
       });
@@ -2863,15 +2921,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
         awards: stats.earned,
       });
     }
-    const usage = stats.usage.all;
-    if (!usage.groups.length && usage.deckRanks.length) {
-      sections.push({
-        id: 'reveal',
-        label: '年度用牌',
-        heading: '用过的自存卡组',
-        focus: usage.deckRanks.length + ' 副',
-      });
-    } else if (pages.includes('binder')) {
+    if (pages.includes('binder')) {
       sections.push({
         id: 'binder',
         label: '我的卡册',

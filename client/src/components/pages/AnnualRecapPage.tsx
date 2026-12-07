@@ -5,6 +5,7 @@ import { apiClient } from '@/lib/apiClient';
 interface Report {
   year: number;
   calculatedAt: string;
+  excludedCardCodes: readonly string[];
   platform: object;
   personal: { name: string; data: object | null } | null;
 }
