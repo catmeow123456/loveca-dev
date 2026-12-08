@@ -526,6 +526,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       ranked,
       usage,
       seasons,
+      seasonDeckKeys: seasonDeckKeys(seasons),
       bestScoreSeason,
       byDay,
       activityPeak: busiestPeriod(byDay),
@@ -1340,10 +1341,6 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     <div class="score-head"><h3>${htmlText(season.label)} · 积分走势</h3><span>${initial} → <b>${seasonScore.format(last)}</b></span></div>${graph}
     <div class="score-axis"><span>第一场前</span><span>第 ${rows.length} 场后</span></div></section>`;
   }
-  function seasonChoice(season, index, contents, label) {
-    return `<button type="button" data-season="${index}" aria-label="${htmlText(label)}" aria-pressed="${index === seasonIndex}" aria-controls="season-detail">
-    <span class="season-id">${htmlText(season.label)}</span>${contents}</button>`;
-  }
   function opponentName(player) {
     if (!hideOpponentNames) return player.name;
     const index = stats.opponents.ranked.findIndex((other) => other.id === player.id);
@@ -1415,10 +1412,6 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       controls: opponentPrivacyToggle(),
       visual: opponentPanel(),
     };
-  }
-  function seasonBanner(title) {
-    return `<header class="season-banner"><div class="season-art" aria-hidden="true"></div>
-    <div class="season-banner-copy"><h2>${title}</h2><p class="banner-season"></p></div></header>`;
   }
   const compactCover = window.matchMedia('(max-width: 719px)');
   function showSeasonCover() {
@@ -1500,50 +1493,57 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
   function deckLabel(id) {
     return builds[id]?.label ?? '缺牌表';
   }
-  function deckColor(id) {
-    if (demo || id === 'unknown') return id;
-    const colors = ['flower', 'liella', 'niji', 'muse', 'mix', 'duet', 'shiki'];
-    return colors[deckOrder().indexOf(id) % colors.length];
-  }
-  function deckOrder() {
-    return [...Object.keys(builds), 'unknown'].filter((id) =>
-      stats.seasons.some((season) => season.decks.some(([deck]) => deck === id))
-    );
+  function seasonDeckKeys(seasons) {
+    const palette = ['#146b68', '#993a60', '#504d9d', '#aa651d', '#3665a4', '#7a7330', '#87517a'];
+    const ids = new Set(seasons.flatMap((season) => season.decks.map(([id]) => id)));
+    ids.delete('unknown');
+    const keys = new Map([['unknown', { label: '缺牌表', ink: 'var(--missing-deck-ink)' }]]);
+    const byName = new Map();
+    let index = 0;
+    for (const id of ids) {
+      const label = deckLabel(id);
+      const ink = palette[index] ?? `hsl(${(index * 137.5) % 360} 45% 38%)`;
+      index++;
+      keys.set(id, { label, ink });
+      if (!byName.has(label)) byName.set(label, []);
+      byName.get(label).push(id);
+    }
+    for (const variants of byName.values()) {
+      if (variants.length > 1)
+        variants.forEach((id, i) => {
+          keys.get(id).variant = '牌表 ' + (i + 1);
+        });
+    }
+    return keys;
   }
   function deckLegend(season) {
-    const counts = new Map(season.decks);
-    return `<h3>${htmlText(season.id)} · 各卡组场数</h3><ul class="deck-legend">${deckOrder()
-      .map(
-        (id) =>
-          `<li><i class="deck-color deck-${deckColor(id)}"></i><span>${htmlText(deckLabel(id))}</span><b>${counts.has(id) ? counts.get(id) + ' 场' : '—'}</b></li>`
-      )
+    return `<ul class="deck-legend" aria-label="${htmlText(season.label)} 各卡组场数">${season.decks
+      .map(([id, count]) => {
+        const { label, variant, ink } = stats.seasonDeckKeys.get(id);
+        return `<li><i aria-hidden="true" style="--deck-ink:${ink}"></i>
+          <span>${htmlText(label)}${variant ? ' <small>' + variant + '</small>' : ''}</span><b>${count} 场</b></li>`;
+      })
       .join('')}</ul>`;
   }
   function seasonalDecks() {
-    const order = deckOrder();
     const rows = stats.seasons
       .map((season, index) => {
-        const counts = new Map(season.decks);
-        const segments = order
-          .filter((id) => counts.has(id))
+        const segments = season.decks
           .map(
-            (id) =>
-              `<i class="deck-color deck-${deckColor(id)}" style="width:${(100 * counts.get(id)) / season.rows.length}%"></i>`
+            ([id, count]) =>
+              `<i style="--deck-ink:${stats.seasonDeckKeys.get(id).ink};flex-grow:${count}"></i>`
           )
           .join('');
-        const summary = season.decks.map(([id, n]) => `${deckLabel(id)} ${n} 场`).join('，');
-        return seasonChoice(
-          season,
-          index,
-          `<span class="deck-stack" aria-hidden="true">${segments}</span>`,
-          `${season.id}，${summary}`
-        );
+        return `<button type="button" data-season="${index}" aria-label="${htmlText(season.id)}，${season.rows.length} 场" aria-pressed="${index === seasonIndex}" aria-controls="season-detail">
+          <span class="season-id">${htmlText(season.label)}</span><span class="deck-stack" aria-hidden="true">${segments}</span>
+          <span class="deck-season-count">${season.rows.length} 场</span></button>`;
       })
       .join('');
     return `<section class="personal-figure deck-seasons" aria-label="各赛季的实战主卡组分布">
-    ${seasonBanner('各赛季用牌')}
-    <div class="season-choices">${rows}</div><div id="season-detail" class="season-detail" aria-live="polite">
-    ${deckLegend(stats.seasons[seasonIndex])}</div></section>`;
+      <div><h2>各赛季用牌占比</h2><div class="deck-season-scroll"><div class="season-choices" role="group" aria-label="切换赛季">${rows}</div></div></div>
+      <section id="season-detail" aria-live="polite"><header class="season-banner"><div class="season-art" aria-hidden="true"></div>
+        <div class="season-banner-copy"><p>本季用牌</p><h2 class="banner-season"></h2></div></header>
+        <div class="deck-season-list">${deckLegend(stats.seasons[seasonIndex])}</div></section></section>`;
   }
   function bindSeasons(id) {
     const buttons = [...main.querySelectorAll('[data-season]')];
@@ -1569,7 +1569,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       applySeasonTheme();
       buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
       if (id === 'season-decks')
-        main.querySelector('#season-detail').innerHTML = deckLegend(stats.seasons[index]);
+        main.querySelector('.deck-season-list').innerHTML = deckLegend(stats.seasons[index]);
     }
     buttons.forEach((button, index) => {
       button.onclick = () => select(index);
@@ -1831,17 +1831,20 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
         const from = favorites(first),
           to = favorites(last);
         const complete = [first, last].every((s) => s.decks.every(([id]) => id !== 'unknown'));
-        const changed = complete && from.length === 1 && to.length === 1 && from[0] !== to[0];
+        const changed =
+          complete &&
+          from.length === 1 &&
+          to.length === 1 &&
+          deckLabel(from[0]) !== deckLabel(to[0]);
         return {
           theme: 'binder deck-story',
-          eyebrow: '你的排位卡组',
-          title: '这几个赛季，<br>你常用哪副牌？',
+          title: '我的排位卡组',
           lead: changed
-            ? htmlText(first.id) +
+            ? htmlText(first.label) +
               ' 最常用<b>' +
               htmlText(deckLabel(from[0])) +
               '</b>，到了 ' +
-              htmlText(last.id) +
+              htmlText(last.label) +
               '，换成了<b>' +
               htmlText(deckLabel(to[0])) +
               '</b>。'
