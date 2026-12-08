@@ -3204,13 +3204,24 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
         }
       }
     }
-    function rankRowHeight(s) {
-      return (
-        47 +
-        (s.awards.length ? 29 : 0) +
-        (s.marks.some((m) => Number.isFinite(m.score)) ? 23 : 0) +
-        (s.marks.some((m) => m.standing) ? 22 : 0)
-      );
+    const badgeHeight = 54;
+    function rankLayout(marks) {
+      const rows = [];
+      const rowCount = Math.ceil(marks.length / 4);
+      let start = 0;
+      let height = 0;
+      for (let i = 0; i < rowCount; i++) {
+        const count = Math.ceil((marks.length - start) / (rowCount - i));
+        const row = marks.slice(start, start + count);
+        const labelY = height + (row.some((m) => m.badge) ? badgeHeight + 12 : 8);
+        const scoreY = labelY + 19;
+        const hasScore = row.some((m) => Number.isFinite(m.score));
+        const rankY = (hasScore ? scoreY : labelY) + 18;
+        rows.push({ marks: row, top: height, labelY, scoreY, rankY });
+        height = (row.some((m) => m.standing) ? rankY : hasScore ? scoreY : labelY) + 23;
+        start += count;
+      }
+      return { rows, height };
     }
     function drawRankCurve(season, top) {
       const rows = season.rows;
@@ -3262,7 +3273,8 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
         family = script;
         weight = 500;
       }
-      const layout = s.id === 'favorites' ? lineupLayout(s) : null;
+      const layout =
+        s.id === 'favorites' ? lineupLayout(s) : s.id === 'ranked' ? rankLayout(s.marks) : null;
       const hasCards = s.art?.length > 0;
       if (hasCards) maxWidth = 206;
       ctx.font = font(size, family, weight);
@@ -3290,11 +3302,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
           height = s.days.length > 1 ? 252 : 172;
           break;
         case 'ranked':
-          height =
-            167 +
-            Math.ceil(s.marks.length / 3) * rankRowHeight(s) +
-            (s.percentile ? 33 : 0) +
-            (s.curve ? 130 : 0);
+          height = 167 + layout.height + (s.percentile ? 33 : 0) + (s.curve ? 130 : 0);
           break;
         case 'morning':
         case 'night':
@@ -3437,56 +3445,49 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
           text(s.heading, inset, 34, 16, '#80582c', sans, 600);
           text(s.focus, inset, 87, 38, ink, serif, 600);
           text(s.caption, inset, 133, 16, '#684c3f');
-          const rowHeight = rankRowHeight(s);
-          const withScores = s.marks.some((m) => Number.isFinite(m.score));
+          const gridTop = 159;
           alt.push(s.heading, s.focus, s.caption);
-          s.marks.forEach((mark, i) => {
-            const cols = Math.min(3, s.marks.length - 3 * Math.floor(i / 3));
-            const x = inset + (((i % 3) + 0.5) * room) / cols,
-              y = 177 + Math.floor(i / 3) * rowHeight;
-            const color = ['#866339', '#6b5081', '#346b60'][i % 3];
-            if (mark.badge) {
-              ctx.beginPath();
-              ctx.arc(x, y, 17, 0, Math.PI * 2);
-              ctx.fillStyle = '#fff9ea';
-              ctx.fill();
-              oval(x, y, 17, 17, 0, color);
-              const img = mark.badge.image && posterImages.get(mark.badge.image);
-              if (img?.naturalWidth) {
-                const factor = 26 / Math.max(img.naturalWidth, img.naturalHeight);
-                ctx.drawImage(
-                  img,
-                  x - (img.naturalWidth * factor) / 2,
-                  y - (img.naturalHeight * factor) / 2,
-                  img.naturalWidth * factor,
-                  img.naturalHeight * factor
+          const pitch = room / (p.layout.rows[0]?.marks.length || 1);
+          for (const row of p.layout.rows) {
+            row.marks.forEach((mark, i) => {
+              const x = width / 2 + (i + 0.5 - row.marks.length / 2) * pitch;
+              if (mark.badge) {
+                const y = gridTop + row.top + badgeHeight / 2;
+                const img = mark.badge.image && posterImages.get(mark.badge.image);
+                if (img?.naturalWidth) {
+                  const scale = Math.min(68 / img.naturalWidth, badgeHeight / img.naturalHeight);
+                  const w = img.naturalWidth * scale,
+                    h = img.naturalHeight * scale;
+                  ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
+                } else {
+                  oval(x, y, 21, 21, 0, '#ac895a');
+                  star(x, y, 14, '#957347');
+                }
+              }
+              text(mark.label, x, gridTop + row.labelY, 13, '#684c3f', sans, 650, 'center');
+              if (Number.isFinite(mark.score))
+                text(mark.score + ' 分', x, gridTop + row.scoreY, 15, ink, sans, 600, 'center');
+              if (mark.standing)
+                text(
+                  '第 ' + mark.standing.rank + ' 名',
+                  x,
+                  gridTop + row.rankY,
+                  13,
+                  '#725a49',
+                  sans,
+                  400,
+                  'center'
                 );
-              } else star(x, y, 9, color);
-            }
-            const labelY = s.awards.length ? y + 31 : y + 3;
-            text(mark.label, x, labelY, 17, color, serif, 650, 'center');
-            if (Number.isFinite(mark.score))
-              text(mark.score + ' 分', x, labelY + 23, 18, ink, serif, 650, 'center');
-            if (mark.standing)
-              text(
-                '第 ' + mark.standing.rank + ' 名',
-                x,
-                labelY + (withScores ? 45 : 23),
-                15,
-                '#72523b',
-                sans,
-                500,
-                'center'
+              alt.push(
+                mark.id + (mark.badge ? ' 徽章' : ''),
+                Number.isFinite(mark.score) ? mark.score + ' 分' : '',
+                mark.standing
+                  ? '赛季榜第 ' + mark.standing.rank + ' 名，共 ' + mark.standing.total + ' 人'
+                  : ''
               );
-            alt.push(
-              mark.id + (mark.badge ? ' 徽章' : ''),
-              Number.isFinite(mark.score) ? mark.score + ' 分' : '',
-              mark.standing
-                ? '赛季榜第 ' + mark.standing.rank + ' 名，共 ' + mark.standing.total + ' 人'
-                : ''
-            );
-          });
-          let y = 159 + Math.ceil(s.marks.length / 3) * rowHeight;
+            });
+          }
+          let y = gridTop + p.layout.height;
           if (s.percentile) {
             text(s.percentile, width / 2, y + 7, 16, wine, sans, 600, 'center');
             alt.push(s.percentile);
