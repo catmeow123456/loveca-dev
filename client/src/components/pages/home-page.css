@@ -46,6 +46,107 @@
   font-size: 0.75rem;
   white-space: nowrap;
 }
+.lobby-annual-letter {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 74px;
+  padding: 12px 22px;
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 24%, var(--border-default));
+  border-radius: 10px;
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--accent-primary) 10%, var(--bg-surface)),
+    var(--bg-surface)
+  );
+  color: var(--text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+.lobby-annual-letter::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 7.5rem 0 auto;
+  width: 10rem;
+  background: url('/annual-recap/assets/album-blossom.svg') right center / contain no-repeat;
+  opacity: 0.65;
+}
+.lobby-annual-letter:hover,
+.lobby-annual-letter:focus-visible {
+  border-color: var(--accent-primary);
+}
+.lobby-letter-envelope {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 33px;
+  transform: rotate(-7deg);
+  border: 1px solid #c797a4;
+  border-radius: 3px;
+  background: #eed0cd;
+  box-shadow: 0 2px 4px #61384622;
+}
+.lobby-letter-envelope::before,
+.lobby-letter-envelope::after {
+  content: '';
+  position: absolute;
+}
+.lobby-letter-envelope::before {
+  inset: 0;
+  background: #fff1e5;
+  clip-path: polygon(0 0, 100% 0, 50% 67%);
+}
+.lobby-letter-envelope::after {
+  top: 56%;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #d998a6;
+  border-radius: 50%;
+  background: #99415e;
+}
+.lobby-letter-title {
+  display: grid;
+  gap: 2px;
+}
+.lobby-letter-title strong {
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+.lobby-letter-title small,
+.lobby-letter-action {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+.lobby-letter-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .lobby-annual-letter {
+    min-height: 64px;
+    padding: 10px 12px;
+    gap: 12px;
+  }
+  .lobby-annual-letter::before {
+    display: none;
+  }
+  .lobby-letter-envelope {
+    width: 37px;
+    height: 26px;
+  }
+  .lobby-letter-title strong {
+    font-size: 0.9375rem;
+  }
+}
 .lobby-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 385px;

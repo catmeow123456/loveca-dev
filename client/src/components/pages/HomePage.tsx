@@ -6,7 +6,15 @@ import {
   casualPointSummary,
 } from '@/lib/casualRules';
 /** 登录后大厅：选择玩法、准备一副卡组、继续当前任务。 */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { useTextPresentation } from '@/lib/appPresentation';
 import {
   ArrowRight,
@@ -48,6 +56,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useDeckStore } from '@/store/deckStore';
 import { useGameStore } from '@/store/gameStore';
 import { apiClient, isApiConfigured } from '@/lib/apiClient';
+import { annualLetterKey, wasAnnualLetterOpened } from '@/lib/annualRecapLetter';
 import { fetchMatchRecords } from '@/lib/onlineClient';
 import { useDeckPointTableRules, useDeckPointTableDisplayReady } from '@/hooks/useDeckPointTable';
 import { buildHomeDeckProjection } from '@/lib/homeDeckProjection';
@@ -75,6 +84,17 @@ const LIFECYCLE_LABELS: Record<SiteStatusLifecycle, string> = {
 };
 
 type ModeId = 'casual' | 'ranked' | 'theme' | 'solitaire' | 'debug';
+interface RecapAvailability {
+  year: number;
+  enabled: boolean;
+  hasPersonal: boolean;
+}
+
+function subscribeToStorage(listener: () => void) {
+  window.addEventListener('storage', listener);
+  return () => window.removeEventListener('storage', listener);
+}
+
 interface LobbyMode {
   id: ModeId;
   label: string;
@@ -148,16 +168,28 @@ export function HomePage({
     currentTask?.otherParticipation?.kind === 'ONLINE_ROOM' ||
     currentTask?.otherParticipation?.kind === 'ONLINE_MATCH';
   const canUseOnline = !offlineMode && isApiConfigured;
-  const [recapOpen, setRecapOpen] = useState(false);
+  const [availability, setAvailability] = useState<(RecapAvailability & { userId: string }) | null>(
+    null
+  );
+  const recap =
+    canUseOnline && availability?.enabled && availability.userId === user?.id ? availability : null;
+  const letterKey = recap?.hasPersonal ? annualLetterKey(recap.userId, recap.year) : null;
+  const unreadLetter = useSyncExternalStore(
+    subscribeToStorage,
+    () => !!letterKey && !wasAnnualLetterOpened(letterKey)
+  );
+  const recapTitle = recap?.hasPersonal === false ? '年度打牌日历 · 全站篇' : '年度打牌日历';
   useEffect(() => {
     if (!canUseOnline || !user?.id) return;
-    let alive = true;
+    const userId = user.id;
+    let latest = 0;
     const load = async () => {
+      const request = ++latest;
       try {
-        const r = await apiClient.get<{ enabled: boolean }>('/api/annual-recap/availability');
-        if (alive) setRecapOpen(r.data?.enabled ?? false);
+        const { data } = await apiClient.get<RecapAvailability>('/api/annual-recap/availability');
+        if (request === latest) setAvailability(data ? { ...data, userId } : null);
       } catch {
-        if (alive) setRecapOpen(false);
+        if (request === latest) setAvailability(null);
       }
     };
     void load();
@@ -166,7 +198,7 @@ export function HomePage({
       if (!document.hidden) void load();
     }, 60_000);
     return () => {
-      alive = false;
+      ++latest;
       window.removeEventListener('focus', load);
       window.clearInterval(timer);
     };
@@ -326,11 +358,11 @@ export function HomePage({
     }
   }
   const entries: HomeEntryAction[] = [
-    ...(recapOpen && canUseOnline && onNavigateToAnnualRecap
+    ...(recap && !unreadLetter && onNavigateToAnnualRecap
       ? [
           {
             id: 'annual-recap' as const,
-            title: '年度打牌日历',
+            title: recapTitle,
             icon: CalendarClock,
             onClick: onNavigateToAnnualRecap,
           },
@@ -396,9 +428,6 @@ export function HomePage({
       >
         <main className="excel-entry">
           <h1>大厅 · {displayUsername}</h1>
-          {recapOpen && canUseOnline && onNavigateToAnnualRecap && (
-            <button onClick={onNavigateToAnnualRecap}>年度打牌日历</button>
-          )}
           <p>{canUseOnline ? '已联网' : '离线模式'}</p>
           {canReturnRoom && (
             <section aria-label="当前房间">
@@ -420,6 +449,11 @@ export function HomePage({
             </section>
           )}
           {roomError && <p role="alert">{roomError}</p>}
+          {recap && onNavigateToAnnualRecap && (
+            <button onClick={onNavigateToAnnualRecap}>
+              {unreadLetter ? `你有一封年度来信 · 查看 ${recap.year} 年度打牌日历` : recapTitle}
+            </button>
+          )}
           <label>
             选择玩法
             <select value={mode.id} onChange={(event) => setModeId(event.target.value as ModeId)}>
@@ -555,6 +589,18 @@ export function HomePage({
             <p className="home-inline-warning" role="alert">
               {roomError}
             </p>
+          )}
+          {recap && unreadLetter && onNavigateToAnnualRecap && (
+            <button type="button" className="lobby-annual-letter" onClick={onNavigateToAnnualRecap}>
+              <span className="lobby-letter-envelope" aria-hidden="true" />
+              <span className="lobby-letter-title">
+                <strong>你有一封年度来信</strong>
+                <small>{recap.year} 年度打牌日历</small>
+              </span>
+              <span className="lobby-letter-action">
+                查看来信 <ArrowRight size={16} aria-hidden="true" />
+              </span>
+            </button>
           )}
           <div
             className={`lobby-workspace${modes.length < 3 ? ' lobby-workspace--few-modes' : ''}`}

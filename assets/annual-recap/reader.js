@@ -2719,6 +2719,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     const envelope = main.querySelector('.envelope');
     if (!letterSealed || !envelope) return;
     letterSealed = false;
+    input.onLetterOpened?.();
     envelope.classList.add('opening');
     if (soundOn) playTrack('cue');
     const reveal = () => {

@@ -1,5 +1,5 @@
 // The authenticated host passes just the selected report after the frame has loaded.
-window.showAnnualReport = function (report) {
+window.showAnnualReport = function (report, onLetterOpened) {
   const { platform, personal, calculatedAt, excludedCardCodes } = report;
   const day = new Date(Date.parse(calculatedAt) + 8 * 3600000).toISOString().slice(0, 10);
   const profile = personal?.data ?? { logs: [], saved: [] };
@@ -8,6 +8,7 @@ window.showAnnualReport = function (report) {
     '统计至 ' + day.replaceAll('-', '.') + ' · 北京时间';
   window.openAnnualAlbum({
     ...platform,
+    onLetterOpened,
     excludedCardCodes,
     name: personal?.name ?? '',
     reportEnd: day,

@@ -78,10 +78,22 @@ it('gates both reports by publication and resolves the player from the authentic
     JSON.stringify({ logs: ['private'] }),
   ]);
   for (const path of ['/me', '/platform']) expect((await get(path, me)).status).toBe(404);
+  expect((await (await get('/availability', admin)).json()).data).toEqual({
+    year,
+    enabled: false,
+    hasPersonal: false,
+  });
   expect((await get('/admin/players/' + admin, me)).status).toBe(403);
   expect((await get('/admin/players/' + admin, admin)).status).toBe(200);
   expect((await (await get('/admin/platform', admin)).json()).data.personal).toBeNull();
   expect((await visibility(true)).status).toBe(200);
+  for (const viewer of [me, admin]) {
+    expect((await (await get('/availability', viewer)).json()).data).toEqual({
+      year,
+      enabled: true,
+      hasPersonal: viewer === admin,
+    });
+  }
   const mine = await get('/me?userId=' + admin, me);
   expect(mine.headers.get('Cache-Control')).toContain('no-store');
   const body: unknown = await mine.json();

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/common';
 import { apiClient } from '@/lib/apiClient';
+import { annualLetterKey, markAnnualLetterOpened } from '@/lib/annualRecapLetter';
+import { useAuthStore } from '@/store/authStore';
 
 interface Report {
   year: number;
@@ -20,6 +22,7 @@ export function AnnualRecapPage({
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const userId = useAuthStore((s) => s.user?.id);
   useEffect(() => {
     let alive = true;
     setReport(null);
@@ -93,10 +96,18 @@ export function AnnualRecapPage({
             src="/annual-recap/index.html"
             onLoad={(e) => {
               const frame = e.currentTarget.contentWindow as
-                (Window & { showAnnualReport?: (data: Report) => void }) | null;
+                | (Window & {
+                    showAnnualReport?: (data: Report, onLetterOpened?: () => void) => void;
+                  })
+                | null;
               try {
                 if (!frame?.showAnnualReport) throw new Error();
-                frame.showAnnualReport(report);
+                frame.showAnnualReport(
+                  report,
+                  target === 'me' && userId && report.personal?.data
+                    ? () => markAnnualLetterOpened(annualLetterKey(userId, report.year))
+                    : undefined
+                );
               } catch {
                 setError('年度报告暂时无法显示');
               }

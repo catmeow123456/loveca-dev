@@ -12,10 +12,18 @@ annualRecapRouter.use((_req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   next();
 }, requireAuth);
-annualRecapRouter.get('/availability', async (_req, res) => {
+annualRecapRouter.get('/availability', async (req, res) => {
   const year = currentYear();
-  const r = await pool.query('SELECT enabled FROM annual_recap_years WHERE year=$1', [year]);
-  res.json({ data: { year, enabled: r.rows[0]?.enabled ?? false }, error: null });
+  const r = await pool.query(
+    `SELECT enabled, enabled AND EXISTS (
+      SELECT 1 FROM annual_recap_players WHERE year=$1 AND user_id=$2
+    ) AS "hasPersonal" FROM annual_recap_years WHERE year=$1`,
+    [year, req.user!.id]
+  );
+  res.json({
+    data: { year, ...(r.rows[0] ?? { enabled: false, hasPersonal: false }) },
+    error: null,
+  });
 });
 
 async function report(res: Response, admin: boolean, userId: string | null) {
