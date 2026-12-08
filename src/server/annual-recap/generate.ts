@@ -8,7 +8,7 @@ import { annualTotals, deckObservations, type AnnualMatch } from './totals.js';
 import { classifierQuery, matchQuery, rankQuery } from './queries.js';
 import type { AnnualDeckClassification } from './archetype-ranking.js';
 import { getBaseCardCode } from '../../shared/utils/card-code.js';
-import { rankedLiveGroupCounter } from './live-group-distribution.js';
+import { annualLiveGroupCounter } from './live-group-distribution.js';
 
 export function beijingDay(date: Date) {
   return new Date(date.getTime() + 8 * 3600_000).toISOString().slice(0, 10);
@@ -258,9 +258,8 @@ export async function generateReports(db: PoolClient, year: number, cutoff: Date
       awardedDay: beijingDay(r.awarded_at),
       image: '/images/' + r.image_object_key,
     });
-  const lineups = new Map<string, { groups: string[]; byMonth: number[] }>();
   const months = Number(beijingDay(cutoff).slice(5, 7));
-  const liveGroups = rankedLiveGroupCounter(months, (code) => {
+  const liveGroups = annualLiveGroupCounter(months, (code) => {
     const groups = liveGroupsByCode.get(code);
     return groups?.size === 1 ? [...groups][0] : null;
   });
@@ -272,7 +271,7 @@ export async function generateReports(db: PoolClient, year: number, cutoff: Date
       const decks = deckObservations(m);
       const local = new Date(Date.parse(m.startedAt) + 8 * 3600_000).toISOString();
       const month = Number(local.slice(5, 7)) - 1;
-      if (m.origin === 'RANKED' && m.finished) liveGroups.addMatch(month, decks);
+      liveGroups.addMatch(month, m, decks);
       for (const { cards } of decks) {
         for (const c of cards)
           if (!catalog.has(c.cardCode)) {
@@ -363,12 +362,6 @@ export async function generateReports(db: PoolClient, year: number, cutoff: Date
             };
           }
           log.deck = id;
-          if (m.origin === 'RANKED' && decks.length === 2 && groups.length) {
-            const key = JSON.stringify(groups),
-              row = lineups.get(key) ?? { groups, byMonth: Array<number>(months).fill(0) };
-            row.byMonth[month]++;
-            lineups.set(key, row);
-          }
         }
         p.logs.push(log);
       }
@@ -386,9 +379,7 @@ export async function generateReports(db: PoolClient, year: number, cutoff: Date
     cardPartners: partners,
     annualArchetypes: archetypes,
     recapCards: Object.fromEntries([...codes].map((code) => [code, catalog.get(code)])),
-    groups: KNOWN_GROUP_IDENTITY_NAMES.map(groupLabel),
-    rankedLineups: [...lineups.values()],
-    rankedLiveGroups: liveGroups.summary(),
+    ...liveGroups.summary(),
   };
   await db.query(
     `INSERT INTO annual_recap_platforms VALUES($1,$2,$3) ON CONFLICT(year) DO UPDATE SET calculated_at=excluded.calculated_at,report=excluded.report`,

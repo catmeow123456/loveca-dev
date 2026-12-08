@@ -663,9 +663,11 @@ window.openAnnualAlbum({
   builds,
   deckSlots: demoMainDecks,
   personalPrints,
-  groups,
-  rankedLineups,
   rankedLiveGroups,
+  nonRankedLiveGroups: [
+    { group: '虹咲', byMonth: [12, 48, 48, 48, 72, 72, 96, 96, 120, 120, 144] },
+    { group: '莲之空', byMonth: [12, 24, 24, 48, 48, 72, 72, 96, 96, 120, 120] },
+  ],
   activity,
   annualArchetypes,
   cardUsage,

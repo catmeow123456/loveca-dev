@@ -5,9 +5,8 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     builds,
     deckSlots,
     personalPrints,
-    groups,
-    rankedLineups,
     rankedLiveGroups = [],
+    nonRankedLiveGroups,
     activity,
     annualArchetypes,
     cardUsage,
@@ -37,8 +36,17 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     娱乐模式: '联机对局',
     排位: '联机对局',
   };
-  const months = Array.from({ length: Number(reportEnd.slice(5, 7)) }, (_, i) => {
-    const counts = rankedLiveGroups.map((row) => row.byMonth[i] ?? 0);
+  const monthCount = Number(reportEnd.slice(5, 7));
+  const groupMonths = new Map();
+  for (const { group, byMonth } of [...rankedLiveGroups, ...(nonRankedLiveGroups ?? [])]) {
+    const counts = groupMonths.get(group) ?? Array(monthCount).fill(0);
+    counts.forEach((_, i) => {
+      counts[i] += byMonth[i] ?? 0;
+    });
+    groupMonths.set(group, counts);
+  }
+  const months = Array.from({ length: monthCount }, (_, i) => {
+    const counts = [...groupMonths.values()].map((row) => row[i]);
     return { total: counts.reduce((sum, count) => sum + count, 0), counts };
   });
   const main = document.querySelector('#main');
@@ -526,6 +534,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       ranked,
       usage,
       seasons,
+      seasonDeckKeys: seasonDeckKeys(seasons),
       bestScoreSeason,
       byDay,
       activityPeak: busiestPeriod(byDay),
@@ -1340,10 +1349,6 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     <div class="score-head"><h3>${htmlText(season.label)} · 积分走势</h3><span>${initial} → <b>${seasonScore.format(last)}</b></span></div>${graph}
     <div class="score-axis"><span>第一场前</span><span>第 ${rows.length} 场后</span></div></section>`;
   }
-  function seasonChoice(season, index, contents, label) {
-    return `<button type="button" data-season="${index}" aria-label="${htmlText(label)}" aria-pressed="${index === seasonIndex}" aria-controls="season-detail">
-    <span class="season-id">${htmlText(season.label)}</span>${contents}</button>`;
-  }
   function opponentName(player) {
     if (!hideOpponentNames) return player.name;
     const index = stats.opponents.ranked.findIndex((other) => other.id === player.id);
@@ -1415,10 +1420,6 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       controls: opponentPrivacyToggle(),
       visual: opponentPanel(),
     };
-  }
-  function seasonBanner(title) {
-    return `<header class="season-banner"><div class="season-art" aria-hidden="true"></div>
-    <div class="season-banner-copy"><h2>${title}</h2><p class="banner-season"></p></div></header>`;
   }
   const compactCover = window.matchMedia('(max-width: 719px)');
   function showSeasonCover() {
@@ -1500,50 +1501,57 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
   function deckLabel(id) {
     return builds[id]?.label ?? '缺牌表';
   }
-  function deckColor(id) {
-    if (demo || id === 'unknown') return id;
-    const colors = ['flower', 'liella', 'niji', 'muse', 'mix', 'duet', 'shiki'];
-    return colors[deckOrder().indexOf(id) % colors.length];
-  }
-  function deckOrder() {
-    return [...Object.keys(builds), 'unknown'].filter((id) =>
-      stats.seasons.some((season) => season.decks.some(([deck]) => deck === id))
-    );
+  function seasonDeckKeys(seasons) {
+    const palette = ['#146b68', '#993a60', '#504d9d', '#aa651d', '#3665a4', '#7a7330', '#87517a'];
+    const ids = new Set(seasons.flatMap((season) => season.decks.map(([id]) => id)));
+    ids.delete('unknown');
+    const keys = new Map([['unknown', { label: '缺牌表', ink: 'var(--missing-deck-ink)' }]]);
+    const byName = new Map();
+    let index = 0;
+    for (const id of ids) {
+      const label = deckLabel(id);
+      const ink = palette[index] ?? `hsl(${(index * 137.5) % 360} 45% 38%)`;
+      index++;
+      keys.set(id, { label, ink });
+      if (!byName.has(label)) byName.set(label, []);
+      byName.get(label).push(id);
+    }
+    for (const variants of byName.values()) {
+      if (variants.length > 1)
+        variants.forEach((id, i) => {
+          keys.get(id).variant = '牌表 ' + (i + 1);
+        });
+    }
+    return keys;
   }
   function deckLegend(season) {
-    const counts = new Map(season.decks);
-    return `<h3>${htmlText(season.id)} · 各卡组场数</h3><ul class="deck-legend">${deckOrder()
-      .map(
-        (id) =>
-          `<li><i class="deck-color deck-${deckColor(id)}"></i><span>${htmlText(deckLabel(id))}</span><b>${counts.has(id) ? counts.get(id) + ' 场' : '—'}</b></li>`
-      )
+    return `<ul class="deck-legend" aria-label="${htmlText(season.label)} 各卡组场数">${season.decks
+      .map(([id, count]) => {
+        const { label, variant, ink } = stats.seasonDeckKeys.get(id);
+        return `<li><i aria-hidden="true" style="--deck-ink:${ink}"></i>
+          <span>${htmlText(label)}${variant ? ' <small>' + variant + '</small>' : ''}</span><b>${count} 场</b></li>`;
+      })
       .join('')}</ul>`;
   }
   function seasonalDecks() {
-    const order = deckOrder();
     const rows = stats.seasons
       .map((season, index) => {
-        const counts = new Map(season.decks);
-        const segments = order
-          .filter((id) => counts.has(id))
+        const segments = season.decks
           .map(
-            (id) =>
-              `<i class="deck-color deck-${deckColor(id)}" style="width:${(100 * counts.get(id)) / season.rows.length}%"></i>`
+            ([id, count]) =>
+              `<i style="--deck-ink:${stats.seasonDeckKeys.get(id).ink};flex-grow:${count}"></i>`
           )
           .join('');
-        const summary = season.decks.map(([id, n]) => `${deckLabel(id)} ${n} 场`).join('，');
-        return seasonChoice(
-          season,
-          index,
-          `<span class="deck-stack" aria-hidden="true">${segments}</span>`,
-          `${season.id}，${summary}`
-        );
+        return `<button type="button" data-season="${index}" aria-label="${htmlText(season.id)}，${season.rows.length} 场" aria-pressed="${index === seasonIndex}" aria-controls="season-detail">
+          <span class="season-id">${htmlText(season.label)}</span><span class="deck-stack" aria-hidden="true">${segments}</span>
+          <span class="deck-season-count">${season.rows.length} 场</span></button>`;
       })
       .join('');
     return `<section class="personal-figure deck-seasons" aria-label="各赛季的实战主卡组分布">
-    ${seasonBanner('各赛季用牌')}
-    <div class="season-choices">${rows}</div><div id="season-detail" class="season-detail" aria-live="polite">
-    ${deckLegend(stats.seasons[seasonIndex])}</div></section>`;
+      <div><h2>各赛季用牌占比</h2><div class="deck-season-scroll"><div class="season-choices" role="group" aria-label="切换赛季">${rows}</div></div></div>
+      <section id="season-detail" aria-live="polite"><header class="season-banner"><div class="season-art" aria-hidden="true"></div>
+        <div class="season-banner-copy"><p>本季用牌</p><h2 class="banner-season"></h2></div></header>
+        <div class="deck-season-list">${deckLegend(stats.seasons[seasonIndex])}</div></section></section>`;
   }
   function bindSeasons(id) {
     const buttons = [...main.querySelectorAll('[data-season]')];
@@ -1569,7 +1577,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       applySeasonTheme();
       buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
       if (id === 'season-decks')
-        main.querySelector('#season-detail').innerHTML = deckLegend(stats.seasons[index]);
+        main.querySelector('.deck-season-list').innerHTML = deckLegend(stats.seasons[index]);
     }
     buttons.forEach((button, index) => {
       button.onclick = () => select(index);
@@ -1831,17 +1839,20 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
         const from = favorites(first),
           to = favorites(last);
         const complete = [first, last].every((s) => s.decks.every(([id]) => id !== 'unknown'));
-        const changed = complete && from.length === 1 && to.length === 1 && from[0] !== to[0];
+        const changed =
+          complete &&
+          from.length === 1 &&
+          to.length === 1 &&
+          deckLabel(from[0]) !== deckLabel(to[0]);
         return {
           theme: 'binder deck-story',
-          eyebrow: '你的排位卡组',
-          title: '这几个赛季，<br>你常用哪副牌？',
+          title: '我的排位卡组',
           lead: changed
-            ? htmlText(first.id) +
+            ? htmlText(first.label) +
               ' 最常用<b>' +
               htmlText(deckLabel(from[0])) +
               '</b>，到了 ' +
-              htmlText(last.id) +
+              htmlText(last.label) +
               '，换成了<b>' +
               htmlText(deckLabel(to[0])) +
               '</b>。'
@@ -1942,17 +1953,16 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
             communityCardUsage() +
             communityCardPartners() +
             communityChart() +
-            communityPartners() +
             communityActivity(),
         };
     }
   }
   // Keep every group's row in the same place as the reader moves between months.
   const annualLiveCount = months.reduce((total, month) => total + month.total, 0);
-  const annualGroups = rankedLiveGroups
-    .map(({ group }, index) => ({
+  const annualGroups = [...groupMonths.keys()]
+    .map((group, index) => ({
       group,
-      name: group ?? '其他 LIVE',
+      name: group ?? '其他',
       index,
       count: months.reduce((total, { counts }) => total + counts[index], 0),
     }))
@@ -1967,15 +1977,6 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     const percent = (100 * count) / annualLiveCount;
     if (percent > 0 && percent < 1) return '＜1%';
     return Math.round(percent) + '%';
-  }
-
-  function communityHighlight() {
-    const known = annualGroups.filter((row) => row.group !== null && row.count > 0);
-    if (!known.length) return '暂时还看不出各团的分布。';
-    const top = known[0];
-    const tied = known.filter((row) => row.count === top.count);
-    if (tied.length > 1) return tied.map((row) => htmlText(row.name)).join('、') + '的歌并列最多。';
-    return `今年排位卡组里，<b>${htmlText(top.name)}</b>的歌最多。`;
   }
 
   const heatLevels = [
@@ -2440,29 +2441,6 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     dialog.showModal();
   }
 
-  function communityPartners() {
-    const pairs = groups.flatMap((left, index) =>
-      groups.slice(index + 1).map((right) => {
-        const count = rankedLineups
-          .filter((deck) => deck.groups.includes(left) && deck.groups.includes(right))
-          .reduce((sum, deck) => sum + deck.byMonth.reduce((a, b) => a + b, 0), 0);
-        return { left, right, count };
-      })
-    );
-    const peak = Math.max(...pairs.map((pair) => pair.count));
-    if (!(peak > 0)) return '';
-    const top = pairs.filter((pair) => pair.count === peak);
-    const title = top.map((pair) => pair.left + ' × ' + pair.right).join('、');
-    const images = { 莲之空: art.kaho, 虹咲: art.ayumu, 'Liella!': art.kanon, 'μ’s': art.honoka };
-    const first = top[0];
-    const illustrate = top.length === 1 && images[first.left] && images[first.right];
-    return `<section class="partner" aria-labelledby="partner-title">
-    <div><p class="kicker">年度跨团搭档</p><h2 id="partner-title">${title}</h2>
-    <p>${top.length > 1 ? '这些组合各' : '两个团的卡'}一起出现在 <b>${peak.toLocaleString('zh-CN')} 份</b>排位主卡组里，全年最多。</p></div>
-    ${illustrate ? `<div class="partner-art" aria-hidden="true"><img src="${images[first.left]}" alt=""><img src="${images[first.right]}" alt=""></div>` : ''}
-  </section>`;
-  }
-
   function communityChart() {
     if (!annualLiveCount) return '';
     const calendar = Array.from({ length: 12 }, (_, i) => i);
@@ -2481,19 +2459,44 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     ${calendar.map((i) => monthCell(i, group)).join('')}
   </tr>`
     );
-    return `<section class="group-year-summary" aria-label="排位团体分布">
-    <div><h2>排位里的团体分布</h2><p>${communityHighlight()}</p></div>
-    <button type="button" id="open-group-year" aria-haspopup="dialog" aria-controls="group-year-dialog">看全年分布 <span aria-hidden="true">↗</span></button>
+    const scope = nonRankedLiveGroups ? '全部对局' : '排位对局';
+    const palette = {
+      'μ’s': '#a23e65',
+      Aqours: '#27759e',
+      虹咲: '#95551e',
+      'Liella!': '#725094',
+      莲之空: '#34745f',
+      'A-RISE': '#a94b37',
+      'Saint Snow': '#525c91',
+      'Sunny Passion': '#867722',
+    };
+    const stops = [];
+    let from = 0;
+    const legend = annualGroups
+      .filter((g) => g.count > 0)
+      .map(({ group, name, count }) => {
+        const ink = palette[group] ?? '#797276';
+        const to = from + count;
+        stops.push(`${ink} ${(100 * from) / annualLiveCount}% ${(100 * to) / annualLiveCount}%`);
+        from = to;
+        return `<li style="--mix-ink:${ink}"><i aria-hidden="true"></i><span>${htmlText(name)}</span>
+        <button type="button" class="year-rate" aria-pressed="false" aria-label="${htmlText(name)}，全年占比 ${annualRate(count)}"><span class="at-rest">${annualRateLabel(count)}</span><span class="on-preview">${annualRate(count)}</span></button></li>`;
+      })
+      .join('');
+    return `<section class="deck-mix group-year-summary" aria-labelledby="group-year-title">
+    <header><h2 id="group-year-title">年度团体分布</h2><button type="button" id="open-group-year" aria-haspopup="dialog" aria-controls="group-year-dialog">按月查看 <span aria-hidden="true">↗</span></button></header>
+    <div class="deck-mix-body"><div class="deck-mix-ring" style="--mix-segments:conic-gradient(${stops.join(',')})" aria-hidden="true"><span><b>全年</b>${scope}</span></div>
+    <ul aria-label="${scope}的全年团体占比">${legend}</ul></div>
     <dialog id="group-year-dialog" aria-labelledby="chart-title"><form method="dialog"><button class="group-dialog-close" aria-label="关闭团体分布">×</button></form>
     <div class="year-chart">
-    <div class="chart-header"><div><h2 id="chart-title">排位里的团体分布</h2></div>
+    <div class="chart-header"><div><h2 id="chart-title">各月团体分布</h2></div>
       <div class="period-summary"><button type="button" data-select-period="all" aria-pressed="true" aria-label="查看全年">全年</button><span id="period-note" role="status"></span></div>
     </div>
     <table class="heatmap" aria-labelledby="chart-title" aria-describedby="heatmap-key">
       <thead><tr><th scope="col" class="group-heading">团体</th><th scope="col" class="year-heading">全年</th>${headings.join('')}</tr></thead>
       <tbody>${rows.join('')}</tbody>
     </table>
-    <div id="heatmap-key"><span class="heat-scale" aria-label="颜色越深，LIVE 占比越高">少<span class="swatches" aria-hidden="true">${heatLevels.map((_, i) => `<i class="tone-${i + 1}"></i>`).join('')}</span>多</span><span>□ 未出现　— 无样本　· 未统计</span><span>按排位卡组携带的 LIVE 统计</span></div>
+    <div id="heatmap-key"><span class="heat-scale" aria-label="颜色越深，LIVE 占比越高">少<span class="swatches" aria-hidden="true">${heatLevels.map((_, i) => `<i class="tone-${i + 1}"></i>`).join('')}</span>多</span><span>□ 未出现　— 无样本　· 未统计</span><span>${scope} · 按标准牌表中 12 张 LIVE 的团体归属统计</span></div>
     </div></dialog></section>`;
   }
 
@@ -2507,7 +2510,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
     }
     const note = chart.querySelector('#period-note');
     if (period === 'all') {
-      note.textContent = (annualLiveCount / 12).toLocaleString('zh-CN') + ' 份排位牌表';
+      note.textContent = (annualLiveCount / 12).toLocaleString('zh-CN') + ' 份牌表';
     } else {
       const i = Number(period);
       const { total, counts } = months[i];
@@ -2887,6 +2890,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       for (const season of stats.seasons) {
         const score = season.rows.at(-1).after;
         const mark = bySeason.get(season.id) ?? { id: season.id };
+        mark.label = season.label;
         if (showScores && Number.isFinite(score)) mark.score = Math.round(score);
         if (showRanks && season.standing) mark.standing = season.standing;
         if (mark.badge || mark.standing || Number.isFinite(mark.score))
@@ -2895,6 +2899,9 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       const marks = [...bySeason.values()].sort((a, b) =>
         a.id.localeCompare(b.id, 'zh-CN', { numeric: true })
       );
+      marks.forEach((mark, i) => {
+        mark.label ??= seasonNumber(mark.id) ?? '#' + (i + 1);
+      });
       const busiest = stats.seasons.reduce(
         (best, s) => (!best || s.rows.length > best.rows.length ? s : best),
         null
@@ -2962,7 +2969,10 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
   function wrapPrintText(ctx, value, maxWidth) {
     const rows = [];
     let line = '';
-    const tokens = value.match(/[A-Za-z0-9À-ž]+(?:[’'-][A-Za-z0-9À-ž]+)*[!！?.☆]*|./gsu) ?? [];
+    const tokens =
+      value.match(
+        /（[^（）]+）|\([^()]+\)|[A-Za-z0-9À-ž]+(?:[’'-][A-Za-z0-9À-ž]+)*[!！?.☆]*|./gsu
+      ) ?? [];
     const pieces = tokens.flatMap((token) =>
       ctx.measureText(token).width <= maxWidth
         ? [token]
@@ -3077,14 +3087,20 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
           ...card,
           lines: wrap(card.name, col - 3, 15, sans, 600),
         }));
-        const face = cards[0].cardType === 'LIVE' ? 87 : 108;
-        const nameHeight = Math.max(...cards.map((card) => card.lines.length)) * 20;
+        const live = cards[0].cardType === 'LIVE';
+        const faceWidth = live ? col : col * 0.83;
+        const faceHeight = live ? (faceWidth * 5) / 7 : (faceWidth * 7) / 5;
+        const nameY = 46 + faceHeight + 18;
+        const statsY = nameY + Math.max(...cards.map((card) => card.lines.length)) * 20 + 2;
         return {
           ...group,
           cards,
-          face,
-          nameHeight,
-          height: 81 + face + nameHeight + (group.note ? 22 : 0),
+          live,
+          faceWidth,
+          faceHeight,
+          nameY,
+          statsY,
+          height: statsY + (group.note ? 45 : 22),
         };
       });
       const deckHeight = decks.length
@@ -3134,23 +3150,25 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
         alt.push(group.title);
         group.cards.forEach((card, i) => {
           const center = inset + col / 2 + i * (col + gap);
-          const side = Math.min(col - 2, card.cardType === 'LIVE' ? group.face / 0.72 : group.face);
           const face = posterImages.get(card.image);
+          const artY = y + 46;
           if (face?.naturalWidth) {
-            const crop = Math.min(face.naturalWidth, face.naturalHeight);
-            ctx.drawImage(
-              face,
-              (face.naturalWidth - crop) / 2,
-              (face.naturalHeight - crop) / 2,
-              crop,
-              crop,
-              center - side / 2,
-              y + 44 + (group.face - side) / 2,
-              side,
-              side
+            // The image service stores LIVE faces clockwise on portrait canvases.
+            const rotate = group.live && face.naturalWidth < face.naturalHeight;
+            const scale = Math.min(
+              group.faceWidth / (rotate ? face.naturalHeight : face.naturalWidth),
+              group.faceHeight / (rotate ? face.naturalWidth : face.naturalHeight)
             );
+            const w = face.naturalWidth * scale,
+              h = face.naturalHeight * scale;
+            ctx.save();
+            ctx.translate(center, artY + group.faceHeight / 2);
+            if (rotate) ctx.rotate(-Math.PI / 2);
+            ctx.drawImage(face, -w / 2, -h / 2, w, h);
+            ctx.restore();
           } else if (sheet?.naturalWidth) {
             const tile = sheet.naturalWidth / 10;
+            const side = Math.min(group.faceWidth, group.faceHeight);
             ctx.drawImage(
               sheet,
               (card.tile % 10) * tile,
@@ -3158,19 +3176,19 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
               tile,
               tile,
               center - side / 2,
-              y + 44 + (group.face - side) / 2,
+              artY + (group.faceHeight - side) / 2,
               side,
               side
             );
           }
-          const labelY = y + 55 + group.face;
+          const labelY = y + group.nameY;
           card.lines.forEach((line, j) =>
             text(line, center, labelY + j * 20, 15, ink, sans, 600, 'center')
           );
           text(
             cardValue(card) + ' · ' + card.games + ' 场',
             center,
-            labelY + group.nameHeight + 3,
+            y + group.statsY,
             13,
             '#614c50',
             sans,
@@ -3186,20 +3204,43 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
         }
       }
     }
-    function rankRowHeight(s) {
-      return (
-        47 +
-        (s.awards.length ? 29 : 0) +
-        (s.marks.some((m) => Number.isFinite(m.score)) ? 23 : 0) +
-        (s.marks.some((m) => m.standing) ? 22 : 0)
-      );
+    const badgeHeight = 54;
+    const rankNoteSize = 12;
+    const rankNoteStep = 16;
+    const rankNoteInk = '#796455';
+    function rankLayout(marks) {
+      const rows = [];
+      const rowCount = Math.ceil(marks.length / 4);
+      const pitch = rowCount ? (width - 40) / Math.ceil(marks.length / rowCount) : room;
+      ctx.font = font(rankNoteSize, serif);
+      let start = 0;
+      let height = 0;
+      for (let i = 0; i < rowCount; i++) {
+        const count = Math.ceil((marks.length - start) / (rowCount - i));
+        const row = marks.slice(start, start + count);
+        const labelY = height + (row.some((m) => m.badge) ? badgeHeight + 12 : 8);
+        const entries = row.map((mark) => {
+          const parts = [];
+          if (Number.isFinite(mark.score)) parts.push(mark.score + '分');
+          if (mark.standing) parts.push('第' + mark.standing.rank + '名');
+          const caption = parts.join(' · ');
+          const lines =
+            parts.length === 2 && ctx.measureText(caption).width <= pitch - 8 ? [caption] : parts;
+          return { mark, lines };
+        });
+        rows.push({ entries, top: height, labelY });
+        height =
+          labelY + Math.max(...entries.map((entry) => entry.lines.length)) * rankNoteStep + 23;
+        start += count;
+      }
+      return { rows, height, pitch };
     }
     function drawRankCurve(season, top) {
       const rows = season.rows;
       const values = rows.flatMap((r) => [r.before, r.after]).filter(Number.isFinite);
       const low = Math.floor(Math.min(...values) / 10) * 10,
         high = Math.max(low + 10, Math.ceil(Math.max(...values) / 10) * 10);
-      text(season.id + ' · 逐场积分', inset, top, 16, wine, sans, 600);
+      text(season.label + ' · 逐场积分', inset, top, 16, wine, sans, 600);
       text(rows.length + ' 场', width - inset, top, 14, '#685649', sans, 400, 'right');
       const left = inset + 42,
         right = width - inset - 3,
@@ -3244,7 +3285,8 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
         family = script;
         weight = 500;
       }
-      const layout = s.id === 'favorites' ? lineupLayout(s) : null;
+      const layout =
+        s.id === 'favorites' ? lineupLayout(s) : s.id === 'ranked' ? rankLayout(s.marks) : null;
       const hasCards = s.art?.length > 0;
       if (hasCards) maxWidth = 206;
       ctx.font = font(size, family, weight);
@@ -3272,11 +3314,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
           height = s.days.length > 1 ? 252 : 172;
           break;
         case 'ranked':
-          height =
-            167 +
-            Math.ceil(s.marks.length / 3) * rankRowHeight(s) +
-            (s.percentile ? 33 : 0) +
-            (s.curve ? 130 : 0);
+          height = 167 + layout.height + (s.percentile ? 33 : 0) + (s.curve ? 130 : 0);
           break;
         case 'morning':
         case 'night':
@@ -3419,58 +3457,49 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
           text(s.heading, inset, 34, 16, '#80582c', sans, 600);
           text(s.focus, inset, 87, 38, ink, serif, 600);
           text(s.caption, inset, 133, 16, '#684c3f');
-          const rowHeight = rankRowHeight(s);
-          const withScores = s.marks.some((m) => Number.isFinite(m.score));
+          const gridTop = 159;
           alt.push(s.heading, s.focus, s.caption);
-          s.marks.forEach((mark, i) => {
-            const cols = Math.min(3, s.marks.length - 3 * Math.floor(i / 3));
-            const x = inset + (((i % 3) + 0.5) * room) / cols,
-              y = 177 + Math.floor(i / 3) * rowHeight;
-            const color = ['#866339', '#6b5081', '#346b60'][i % 3];
-            if (mark.badge) {
-              ctx.beginPath();
-              ctx.arc(x, y, 17, 0, Math.PI * 2);
-              ctx.fillStyle = '#fff9ea';
-              ctx.fill();
-              oval(x, y, 17, 17, 0, color);
-              const img = mark.badge.image && posterImages.get(mark.badge.image);
-              if (img?.naturalWidth) {
-                const factor = 26 / Math.max(img.naturalWidth, img.naturalHeight);
-                ctx.drawImage(
-                  img,
-                  x - (img.naturalWidth * factor) / 2,
-                  y - (img.naturalHeight * factor) / 2,
-                  img.naturalWidth * factor,
-                  img.naturalHeight * factor
-                );
-              } else star(x, y, 9, color);
-            }
-            const labelY = s.awards.length ? y + 31 : y + 3;
-            text(mark.id, x, labelY, 17, color, serif, 650, 'center');
-            if (Number.isFinite(mark.score))
-              text(mark.score + ' 分', x, labelY + 23, 18, ink, serif, 650, 'center');
-            if (mark.standing)
-              text(
-                '第 ' + mark.standing.rank + ' 名',
-                x,
-                labelY + (withScores ? 45 : 23),
-                15,
-                '#72523b',
-                sans,
-                500,
-                'center'
+          for (const row of p.layout.rows) {
+            row.entries.forEach(({ mark, lines }, i) => {
+              const x = width / 2 + (i + 0.5 - row.entries.length / 2) * p.layout.pitch;
+              if (mark.badge) {
+                const y = gridTop + row.top + badgeHeight / 2;
+                const img = mark.badge.image && posterImages.get(mark.badge.image);
+                if (img?.naturalWidth) {
+                  const scale = Math.min(68 / img.naturalWidth, badgeHeight / img.naturalHeight);
+                  const w = img.naturalWidth * scale,
+                    h = img.naturalHeight * scale;
+                  ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
+                } else {
+                  oval(x, y, 21, 21, 0, '#ac895a');
+                  star(x, y, 14, '#957347');
+                }
+              }
+              text(mark.label, x, gridTop + row.labelY, 13, '#684c3f', sans, 650, 'center');
+              lines.forEach((line, j) =>
+                text(
+                  line,
+                  x,
+                  gridTop + row.labelY + (j + 1) * rankNoteStep,
+                  rankNoteSize,
+                  rankNoteInk,
+                  serif,
+                  400,
+                  'center'
+                )
               );
-            alt.push(
-              mark.id + (mark.badge ? ' 徽章' : ''),
-              Number.isFinite(mark.score) ? mark.score + ' 分' : '',
-              mark.standing
-                ? '赛季榜第 ' + mark.standing.rank + ' 名，共 ' + mark.standing.total + ' 人'
-                : ''
-            );
-          });
-          let y = 159 + Math.ceil(s.marks.length / 3) * rowHeight;
+              alt.push(
+                mark.id + (mark.badge ? ' 徽章' : ''),
+                Number.isFinite(mark.score) ? mark.score + ' 分' : '',
+                mark.standing
+                  ? '赛季榜第 ' + mark.standing.rank + ' 名，共 ' + mark.standing.total + ' 人'
+                  : ''
+              );
+            });
+          }
+          let y = gridTop + p.layout.height;
           if (s.percentile) {
-            text(s.percentile, width / 2, y + 7, 16, wine, sans, 600, 'center');
+            text(s.percentile, width / 2, y + 7, 14, rankNoteInk, sans, 400, 'center');
             alt.push(s.percentile);
             y += 33;
           }
