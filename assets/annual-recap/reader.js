@@ -3205,23 +3205,35 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
       }
     }
     const badgeHeight = 54;
+    const rankNoteSize = 12;
+    const rankNoteStep = 16;
+    const rankNoteInk = '#796455';
     function rankLayout(marks) {
       const rows = [];
       const rowCount = Math.ceil(marks.length / 4);
+      const pitch = rowCount ? (width - 40) / Math.ceil(marks.length / rowCount) : room;
+      ctx.font = font(rankNoteSize, serif);
       let start = 0;
       let height = 0;
       for (let i = 0; i < rowCount; i++) {
         const count = Math.ceil((marks.length - start) / (rowCount - i));
         const row = marks.slice(start, start + count);
         const labelY = height + (row.some((m) => m.badge) ? badgeHeight + 12 : 8);
-        const scoreY = labelY + 19;
-        const hasScore = row.some((m) => Number.isFinite(m.score));
-        const rankY = (hasScore ? scoreY : labelY) + 18;
-        rows.push({ marks: row, top: height, labelY, scoreY, rankY });
-        height = (row.some((m) => m.standing) ? rankY : hasScore ? scoreY : labelY) + 23;
+        const entries = row.map((mark) => {
+          const parts = [];
+          if (Number.isFinite(mark.score)) parts.push(mark.score + '分');
+          if (mark.standing) parts.push('第' + mark.standing.rank + '名');
+          const caption = parts.join(' · ');
+          const lines =
+            parts.length === 2 && ctx.measureText(caption).width <= pitch - 8 ? [caption] : parts;
+          return { mark, lines };
+        });
+        rows.push({ entries, top: height, labelY });
+        height =
+          labelY + Math.max(...entries.map((entry) => entry.lines.length)) * rankNoteStep + 23;
         start += count;
       }
-      return { rows, height };
+      return { rows, height, pitch };
     }
     function drawRankCurve(season, top) {
       const rows = season.rows;
@@ -3447,10 +3459,9 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
           text(s.caption, inset, 133, 16, '#684c3f');
           const gridTop = 159;
           alt.push(s.heading, s.focus, s.caption);
-          const pitch = room / (p.layout.rows[0]?.marks.length || 1);
           for (const row of p.layout.rows) {
-            row.marks.forEach((mark, i) => {
-              const x = width / 2 + (i + 0.5 - row.marks.length / 2) * pitch;
+            row.entries.forEach(({ mark, lines }, i) => {
+              const x = width / 2 + (i + 0.5 - row.entries.length / 2) * p.layout.pitch;
               if (mark.badge) {
                 const y = gridTop + row.top + badgeHeight / 2;
                 const img = mark.badge.image && posterImages.get(mark.badge.image);
@@ -3465,19 +3476,18 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
                 }
               }
               text(mark.label, x, gridTop + row.labelY, 13, '#684c3f', sans, 650, 'center');
-              if (Number.isFinite(mark.score))
-                text(mark.score + ' 分', x, gridTop + row.scoreY, 15, ink, sans, 600, 'center');
-              if (mark.standing)
+              lines.forEach((line, j) =>
                 text(
-                  '第 ' + mark.standing.rank + ' 名',
+                  line,
                   x,
-                  gridTop + row.rankY,
-                  13,
-                  '#725a49',
-                  sans,
+                  gridTop + row.labelY + (j + 1) * rankNoteStep,
+                  rankNoteSize,
+                  rankNoteInk,
+                  serif,
                   400,
                   'center'
-                );
+                )
+              );
               alt.push(
                 mark.id + (mark.badge ? ' 徽章' : ''),
                 Number.isFinite(mark.score) ? mark.score + ' 分' : '',
@@ -3489,7 +3499,7 @@ window.openAnnualAlbum = function openAnnualAlbum(input) {
           }
           let y = gridTop + p.layout.height;
           if (s.percentile) {
-            text(s.percentile, width / 2, y + 7, 16, wine, sans, 600, 'center');
+            text(s.percentile, width / 2, y + 7, 14, rankNoteInk, sans, 400, 'center');
             alt.push(s.percentile);
             y += 33;
           }
