@@ -2023,57 +2023,6 @@ body:has(#card-dialog[open]) {
   margin: 4px 0 2px;
   color: var(--soft);
 }
-.partner {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  gap: 10px;
-  padding: 20px clamp(16px, 3vw, 32px);
-  border-radius: var(--panel-radius);
-  margin-top: 24px;
-  color: #fff5e8;
-  background: linear-gradient(105deg, #49273c, #6e4058);
-}
-.partner .kicker {
-  color: var(--gold);
-  font-size: 12px;
-}
-.partner h2 {
-  margin: 0;
-  font-size: clamp(23px, 3vw, 38px);
-  line-height: 1.16;
-}
-.partner p:last-child {
-  font-size: 14px;
-  line-height: 1.6;
-  color: #f0dcd6;
-  margin: 8px 0 0;
-}
-.partner-art {
-  flex: 0 0 142px;
-  height: 112px;
-  position: relative;
-  margin-right: 12px;
-}
-.partner-art img {
-  position: absolute;
-  height: 100%;
-  width: auto;
-  border-radius: 4px;
-  box-shadow: 0 4px 9px #20122155;
-}
-.partner-art img:first-child {
-  left: 0;
-  transform: rotate(-10deg);
-}
-.partner-art img:last-child {
-  right: 1px;
-  top: 6px;
-  transform: rotate(11deg);
-}
 @media (max-width: 720px) {
   .activity {
     grid-template-columns: 1fr;
@@ -2137,22 +2086,6 @@ body:has(#card-dialog[open]) {
   }
   .chart-story {
     font-size: 13px;
-  }
-  .partner {
-    margin-top: 15px;
-    padding: 16px 13px;
-    gap: 6px;
-  }
-  .partner-art {
-    flex-basis: 73px;
-    height: 61px;
-    margin-right: 3px;
-  }
-  .partner p:last-child {
-    font-size: 12px;
-  }
-  .partner h2 {
-    font-size: 23px;
   }
 }
 
@@ -4600,22 +4533,11 @@ body:has(#card-dialog[open]) {
   background: none;
 }
 .group-year-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 15px 0;
-  border-block: 1px solid var(--line);
   margin: 24px 0 12px;
 }
-.group-year-summary h2 {
-  font-size: 17px;
-  margin: 0;
-}
-.group-year-summary > div > p {
-  font-size: 13px;
-  color: var(--soft);
-  margin: 4px 0 0;
+.group-year-summary .deck-mix-body {
+  max-width: 660px;
+  margin-inline: auto;
 }
 #open-group-year {
   flex: none;

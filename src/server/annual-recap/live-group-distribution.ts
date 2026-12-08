@@ -1,16 +1,26 @@
+import type { AnnualMatch } from './totals.js';
 import { normalizeDeck, type DeckCardInput } from '../services/deck-classifier-engine.js';
 
-export function rankedLiveGroupCounter(
+export function annualLiveGroupCounter(
   months: number,
   groupForLive: (baseCardCode: string) => string | null
 ) {
-  const byGroup = new Map<string | null, number[]>();
+  const ranked = new Map<string | null, number[]>();
+  const nonRanked = new Map<string | null, number[]>();
+  const rows = (counts: typeof ranked) =>
+    [...counts].map(([group, byMonth]) => ({ group, byMonth }));
 
   return {
-    addMatch(month: number, seats: readonly { cards: readonly DeckCardInput[] }[]) {
-      if (seats.length !== 2) return;
+    addMatch(
+      month: number,
+      match: Pick<AnnualMatch, 'origin' | 'finished'>,
+      seats: readonly { cards: readonly DeckCardInput[] }[]
+    ) {
+      const practice = match.origin === 'SOLITAIRE';
+      if ((!practice && !match.finished) || seats.length !== (practice ? 1 : 2)) return;
       const decks = seats.map((seat) => normalizeDeck(seat.cards));
       if (!decks.every((deck) => deck.valid)) return;
+      const byGroup = match.origin === 'RANKED' ? ranked : nonRanked;
       for (const { deck } of decks) {
         for (const { baseCardCode, count } of deck.lives) {
           const group = groupForLive(baseCardCode);
@@ -21,7 +31,7 @@ export function rankedLiveGroupCounter(
       }
     },
     summary() {
-      return [...byGroup].map(([group, byMonth]) => ({ group, byMonth }));
+      return { rankedLiveGroups: rows(ranked), nonRankedLiveGroups: rows(nonRanked) };
     },
   };
 }
