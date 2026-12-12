@@ -4,13 +4,15 @@ import {
   GENERIC_DISCARD_LOOK_TOP_ABILITY_ID,
   HS_BP6_001_LIVE_SUCCESS_CHEER_TO_TOP_ABILITY_ID,
   HS_BP6_005_LIVE_SUCCESS_DOLLCHESTRA_MEMBER_REVEALED_CHEER_TO_HAND_ABILITY_ID,
+  PB1_019_ACTIVATED_ABILITY_ID,
+  RIN_ACTIVATED_ABILITY_ID,
   S_BP6_021_ON_CHEER_SEND_NO_BLADE_AQOURS_MEMBER_ADDITIONAL_CHEER_ABILITY_ID,
 } from '../../src/application/card-effects/ability-ids';
-import type { GameState } from '../../src/domain/entities/game';
+import { getCardActiveEffect, type GameState } from '../../src/domain/entities/game';
 import { LEGACY_GAME_STATE_SCHEMA_VERSION } from '../../src/server/services/replay-constants';
 import { TriggerCondition, ZoneType } from '../../src/shared/types/enums';
 
-interface LegacyHistoryComparison {
+interface LegacyReplayInput {
   readonly isJune2026Fixture: boolean;
   readonly beforeSchemaVersion: string;
   readonly afterSchemaVersion: string;
@@ -22,7 +24,72 @@ interface LegacyHistoryComparison {
   };
   readonly command: GameCommand;
   readonly before: GameState;
+}
+
+interface LegacyHistoryComparison extends LegacyReplayInput {
   readonly expected: GameState;
+}
+
+function isJuneV1Replay(input: LegacyReplayInput): boolean {
+  return (
+    input.isJune2026Fixture &&
+    input.beforeSchemaVersion === LEGACY_GAME_STATE_SCHEMA_VERSION &&
+    input.afterSchemaVersion === LEGACY_GAME_STATE_SCHEMA_VERSION
+  );
+}
+
+const legacyRecoverySteps = new Map([
+  [PB1_019_ACTIVATED_ABILITY_ID, 'PB1_019_SELECT_WAITING_ROOM_MEMBER'],
+  [RIN_ACTIVATED_ABILITY_ID, 'RIN_SELECT_WAITING_ROOM_LIVE'],
+]);
+
+/** Restore the missing selection boundary only on the June V1 replay input copy. */
+export function withLegacyWaitingSelectionSequence(input: LegacyReplayInput): GameState {
+  const { before, command, decision } = input;
+  const effect = getCardActiveEffect(before);
+  if (
+    !isJuneV1Replay(input) ||
+    command.type !== GameCommandType.CONFIRM_EFFECT_STEP ||
+    decision.decisionType !== 'ACTIVE_EFFECT_SUBMITTED' ||
+    !effect?.metadata ||
+    'waitingSelectionSequence' in effect.metadata ||
+    legacyRecoverySteps.get(effect.abilityId) !== effect.stepId ||
+    decision.abilityId !== effect.abilityId ||
+    decision.stepId !== effect.stepId ||
+    decision.sourceCardObjectId !== effect.sourceCardId ||
+    command.effectId !== effect.id ||
+    command.playerId !== effect.controllerId ||
+    command.playerId !== effect.awaitingPlayerId
+  )
+    return before;
+
+  // The selector opened immediately after the source left the stage. A later
+  // action or event could hide a re-entry, so never infer the boundary then.
+  const payment = before.actionHistory.at(-1);
+  const leave = before.eventLog.at(-1);
+  if (
+    payment?.type !== 'RESOLVE_ABILITY' ||
+    payment.sequence !== before.actionSequence ||
+    payment.playerId !== command.playerId ||
+    payment.payload.step !== 'PAY_COST' ||
+    payment.payload.abilityId !== effect.abilityId ||
+    payment.payload.sourceCardId !== effect.sourceCardId ||
+    !isDeepStrictEqual(payment.payload.selectableCardIds, effect.selectableCardIds) ||
+    leave?.event.eventType !== TriggerCondition.ON_LEAVE_STAGE ||
+    leave.sequence !== before.eventSequence ||
+    leave.event.cardInstanceId !== effect.sourceCardId ||
+    leave.event.toZone !== ZoneType.WAITING_ROOM ||
+    leave.event.fromSlot !== payment.payload.fromSlot
+  )
+    return before;
+
+  return {
+    ...before,
+    activeEffect: {
+      ...effect,
+      metadata: { ...effect.metadata, waitingSelectionSequence: leave.sequence },
+    },
+  };
 }
 
 /**
@@ -33,12 +100,7 @@ interface LegacyHistoryComparison {
  */
 export function withLegacyReplayHistory(input: LegacyHistoryComparison): GameState {
   const { before, expected, command, decision } = input;
-  if (
-    !input.isJune2026Fixture ||
-    input.beforeSchemaVersion !== LEGACY_GAME_STATE_SCHEMA_VERSION ||
-    input.afterSchemaVersion !== LEGACY_GAME_STATE_SCHEMA_VERSION
-  )
-    return expected;
+  if (!isJuneV1Replay(input)) return expected;
 
   const cheerHistory = withLegacyRevealedCheerMovement(input);
   if (cheerHistory !== expected) return cheerHistory;
