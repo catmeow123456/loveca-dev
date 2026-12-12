@@ -11,8 +11,10 @@ import {
   HS_PB1_009_ON_HASUNOSORA_ENTER_GAIN_BLADE_ABILITY_ID,
 } from '../../ability-ids.js';
 import { startConfirmOnlyPendingAbilityEffect } from '../../runtime/active-effect.js';
+import { getPendingAbilitySourceLifecycleId } from '../../runtime/ability-source-lifecycle.js';
 import { addBladeLiveModifierForSourceMember } from '../../runtime/actions.js';
 import type { EnqueueTriggeredCardEffectsForEnterWaitingRoom } from '../../runtime/enter-waiting-room-triggers.js';
+import { isCurrentStageMemberAbilitySource } from '../../runtime/source-member.js';
 import { registerPendingAbilityStarterHandler } from '../../runtime/starter-registry.js';
 import { registerActiveEffectStepHandler } from '../../runtime/step-registry.js';
 import {
@@ -96,27 +98,30 @@ function resolveHsPb1KahoOnHasunosoraEnterGainBlade(
     ...game,
     pendingAbilities: game.pendingAbilities.filter((candidate) => candidate.id !== ability.id),
   };
+  // An entering member can trigger Kaho immediately before replacing her in the center.
+  const sourceLifecycleId = getPendingAbilitySourceLifecycleId(game, ability);
   state = recordAbilityUseForContext(state, player.id, {
     abilityId: ability.abilityId,
     sourceCardId: ability.sourceCardId,
+    sourceLifecycleId,
+    pendingAbilityId: ability.id,
   });
-  const bladeResult = addBladeLiveModifierForSourceMember(state, {
-    playerId: player.id,
-    sourceCardId: ability.sourceCardId,
-    abilityId: ability.abilityId,
-    amount: 2,
-  });
-  if (!bladeResult) {
-    return game;
-  }
+  const bladeResult = isCurrentStageMemberAbilitySource(state, { ...ability, sourceLifecycleId })
+    ? addBladeLiveModifierForSourceMember(state, {
+        playerId: player.id,
+        sourceCardId: ability.sourceCardId,
+        abilityId: ability.abilityId,
+        amount: 2,
+      })
+    : null;
 
   return options.continuePendingCardEffects(
-    addAction(bladeResult.gameState, 'RESOLVE_ABILITY', player.id, {
+    addAction(bladeResult?.gameState ?? state, 'RESOLVE_ABILITY', player.id, {
       pendingAbilityId: ability.id,
       abilityId: ability.abilityId,
       sourceCardId: ability.sourceCardId,
-      step: 'APPLY_BLADE_BONUS',
-      bladeBonus: 2,
+      step: bladeResult ? 'APPLY_BLADE_BONUS' : 'SOURCE_NO_LONGER_ON_STAGE',
+      bladeBonus: bladeResult?.bladeBonus ?? 0,
       sourceSlot: ability.sourceSlot,
     }),
     options.orderedResolution

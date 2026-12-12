@@ -1,5 +1,13 @@
 # Workflow Module Guide
 
+## 2026-12-12 PR 成员的登场和 LIVE 开始
+
+`shared/live-start-conditional-source-blade.ts` 可在条件满足时先抽一张。费用 15「小泉花阳」和费用 15「艾玛·维尔德」在结算时比较双方手牌数。玩家抽牌独立于来源是否仍在场，BLADE 只加给原舞台成员。三张费用 13 的同文 PR 共用一条新定义，复用 `shared/discard-look-top-select-to-hand.ts` 的弃手、检视和公开流程，检视五张时按成员类型筛选。
+
+`runtime/return-stage-member-to-hand.ts` 统一处理顶层成员离开舞台时的最终信息、下方成员送休息室、下方能量回能量卡组与原实例清理。回手和置底分别提供入口，只有回手派发入手事件。`shared/on-enter-fewer-than-three-return-self.ts` 按结算时己方舞台成员数判断是否回手，来源换位后仍能结算，离场重登的对象不继承原能力。
+
+`shared/mill-bottom-live-replace-self.ts` 先按实际送休记录判断是否为 LIVE，刷新后只展示仍在休息室的卡。原成员成功置底后，玩家可从手牌选择当前费用不超过 4 的成员，以待机状态登场。选择区域时重验手牌资格和本回合的区域限制。`enqueueCardEffectPlacementTriggersWithStageSnapshot` 保留真实登场事件，传入空的 `onEnterSources` 仅跳过本次成员自身的登场能力。其他成员仍能看到这次登场。被替换的费用 15「日野下花帆」在原中央位触发后若已离场，结算时只记录原实例次数并继续推进。
+
 ## 2026-12-12 水团 PB2
 
 费用 11「松浦果南」的 LIVE 成功段与费用 5「国木田花丸」的登场段共用 `shared/conditional-place-waiting-energy.ts`。两者分别在结算时检查己方舞台上的 AZALEA 异名成员数、有效绿 HEART 总数。满足条件后从己方能量卡组放置一张待机能量，只转发实际产生的放置事件。果南的登场段独立使用 `shared/waiting-room-to-hand.ts` 的费用不超过 2 的成员筛选。

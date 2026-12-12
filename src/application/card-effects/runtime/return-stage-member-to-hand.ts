@@ -10,6 +10,7 @@ import { findMemberSlot } from '../../../domain/entities/player.js';
 import {
   addCardToZone,
   addCardsToZone,
+  addToBottom,
   popMemberBelowMember,
   removeCardFromSlot,
 } from '../../../domain/entities/zone.js';
@@ -42,6 +43,25 @@ export function returnStageMemberToHandAndEnqueueTriggers(
   memberCardId: string,
   enqueue: EnqueueStageMemberReturnTriggers
 ) {
+  return returnStageMember(game, playerId, memberCardId, ZoneType.HAND, enqueue);
+}
+
+export function returnStageMemberToDeckBottomAndEnqueueTriggers(
+  game: GameState,
+  playerId: string,
+  memberCardId: string,
+  enqueue: EnqueueStageMemberReturnTriggers
+) {
+  return returnStageMember(game, playerId, memberCardId, ZoneType.MAIN_DECK, enqueue);
+}
+
+function returnStageMember(
+  game: GameState,
+  playerId: string,
+  memberCardId: string,
+  destination: ZoneType.HAND | ZoneType.MAIN_DECK,
+  enqueue: EnqueueStageMemberReturnTriggers
+) {
   const player = getPlayerById(game, playerId);
   const member = getCardById(game, memberCardId);
   if (!player || member?.ownerId !== playerId || !isMemberCardData(member.data)) return null;
@@ -55,27 +75,35 @@ export function returnStageMemberToHandAndEnqueueTriggers(
   let state = updatePlayer(game, playerId, () => ({
     ...playerState,
     memberSlots: removeCardFromSlot(memberSlots, slot),
-    hand: addCardToZone(playerState.hand, memberCardId),
+    ...(destination === ZoneType.HAND
+      ? { hand: addCardToZone(playerState.hand, memberCardId) }
+      : { mainDeck: addToBottom(playerState.mainDeck, memberCardId) }),
     waitingRoom: addCardsToZone(playerState.waitingRoom, belowCardIds),
   }));
 
   const leaveStageEvent = createLeaveStageEvent(
     memberCardId,
     slot,
-    ZoneType.HAND,
+    destination,
     member.ownerId,
     playerId,
     undefined,
     lastKnownInformation
   );
-  const enterHandEvent = createEnterHandEvent(
-    [memberCardId],
-    ZoneType.MEMBER_SLOT,
-    member.ownerId,
-    playerId
-  );
-  state = emitGameEvent(emitGameEvent(state, leaveStageEvent), enterHandEvent);
-  const triggers = [TriggerCondition.ON_LEAVE_STAGE, TriggerCondition.ON_ENTER_HAND];
+  state = emitGameEvent(state, leaveStageEvent);
+  const triggers = [TriggerCondition.ON_LEAVE_STAGE];
+  const enterHandEvents: EnterHandEvent[] = [];
+  if (destination === ZoneType.HAND) {
+    const event = createEnterHandEvent(
+      [memberCardId],
+      ZoneType.MEMBER_SLOT,
+      member.ownerId,
+      playerId
+    );
+    state = emitGameEvent(state, event);
+    triggers.push(TriggerCondition.ON_ENTER_HAND);
+    enterHandEvents.push(event);
+  }
   const enterWaitingRoomEvents: EnterWaitingRoomEvent[] = [];
   if (belowCardIds.length > 0) {
     const event = createEnterWaitingRoomEvent(
@@ -91,7 +119,7 @@ export function returnStageMemberToHandAndEnqueueTriggers(
 
   const triggered = enqueue(state, triggers, {
     leaveStageEvents: [leaveStageEvent],
-    enterHandEvents: [enterHandEvent],
+    enterHandEvents,
     enterWaitingRoomEvents,
   });
   return {

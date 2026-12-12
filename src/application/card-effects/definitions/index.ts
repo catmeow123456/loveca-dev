@@ -1,4 +1,8 @@
 import {
+  PR_LIVE_START_MILL_BOTTOM_LIVE_REPLACE_SELF_ABILITY_ID,
+  PR_ON_ENTER_FEWER_THAN_THREE_RETURN_SELF_ABILITY_ID,
+  PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_ABILITY_ID,
+  PR_LIVE_START_MORE_HAND_DRAW_GAIN_BLADE_ABILITY_ID,
   PL_PR_027_ON_ENTER_RECOVER_CARD_IF_SUCCESS_SCORE_ELEVEN_ABILITY_ID,
   S_PB2_001_AUTO_STACK_AQOURS_LIVE_ABILITY_ID,
   S_PB2_001_LIVE_START_RETURN_AQOURS_LIVES_ABILITY_ID,
@@ -3206,6 +3210,14 @@ export const PL_BP8_023_LIVE_START_LOW_COST_NO_BLADE_HEART_GAIN_ORANGE_EFFECT_TE
 export const PL_BP8_023_LIVE_SUCCESS_SIX_ORANGE_CHEER_SCORE_EFFECT_TEXT =
   '【LIVE成功时】因声援被公开的自己的卡片中存在大于等于6张持有[オレンジブレード]的卡片的场合，此卡的分数+2。';
 
+const PR_LIVE_START_MILL_BOTTOM_LIVE_REPLACE_SELF_TEXT =
+  '【LIVE开始时】将自己的卡组底的卡片放置入休息室。那张卡是LIVE卡的场合，将此成员放置入卡组底。如此做时，可以从自己的手牌将１张费用小于等于４的成员卡以待机状态登场。因此登场的成员持有的【登场】能力不会发动。';
+const PR_ON_ENTER_FEWER_THAN_THREE_RETURN_SELF_TEXT =
+  '【登场】自己的舞台上不存在大于等于３名成员的场合，将此成员放回手牌。';
+const PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_TEXT =
+  '【登场】可以将１张手牌放置入休息室：检视自己的卡组顶的５张卡片。可以将其中的１张成员卡公开并加入手牌。其余的放置入休息室。';
+const PR_LIVE_START_MORE_HAND_DRAW_GAIN_BLADE_TEXT =
+  '【LIVE开始时】自己的手牌的张数比对方多的场合，抽１张卡，LIVE结束时为止，获得[ブレード][ブレード][ブレード]。';
 const S_PB2_001_AUTO_STACK_AQOURS_LIVE_TEXT =
   '【自动】每当『Aqours』的LIVE卡从自己的LIVE卡区被放置入休息室时，可以将那张LIVE卡放置于此成员的下方。';
 const S_PB2_001_LIVE_START_RETURN_AQOURS_LIVES_TEXT =
@@ -3300,6 +3312,48 @@ const S_PB2_042_LIVE_START_WAIT_TWO_GUILTY_KISS_GAIN_SCORE_DELEGATE_ON_ENTER_TEX
   '【LIVE开始时】可以将名称不同的２名『Guilty Kiss』的成员变为待机状态：此卡的分数＋１。此后，可以发动存在于自己的舞台的１名『Guilty Kiss』的成员持有的１个【登场】能力。（【登场】能力有费用的场合，支付后发动。）';
 
 export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
+  {
+    abilityId: PR_LIVE_START_MILL_BOTTOM_LIVE_REPLACE_SELF_ABILITY_ID,
+    baseCardCodes: ['PL!HS-PR-049', 'PL!S-PR-052'],
+    category: CardAbilityCategory.LIVE_START,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_LIVE_START,
+    queued: true,
+    implemented: true,
+    effectText: PR_LIVE_START_MILL_BOTTOM_LIVE_REPLACE_SELF_TEXT,
+  },
+  {
+    abilityId: PR_ON_ENTER_FEWER_THAN_THREE_RETURN_SELF_ABILITY_ID,
+    baseCardCodes: ['PL!N-PR-044', 'PL!S-PR-051', 'PL!SP-PR-039'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    delegatedOnEnterFromWaitingRoomPolicy: { decision: 'DENY', reason: 'SOURCE_SLOT_REQUIRED' },
+    queued: true,
+    implemented: true,
+    effectText: PR_ON_ENTER_FEWER_THAN_THREE_RETURN_SELF_TEXT,
+  },
+  {
+    abilityId: PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_ABILITY_ID,
+    baseCardCodes: ['PL!HS-PR-048', 'PL!N-PR-042', 'PL!SP-PR-038'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    delegatedOnEnterFromWaitingRoomPolicy: { decision: 'ALLOW', reason: 'PLAYER_RESOURCE_COST' },
+    queued: true,
+    implemented: true,
+    effectText: PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_TEXT,
+  },
+  {
+    abilityId: PR_LIVE_START_MORE_HAND_DRAW_GAIN_BLADE_ABILITY_ID,
+    baseCardCodes: ['PL!-PR-029', 'PL!N-PR-043'],
+    category: CardAbilityCategory.LIVE_START,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_LIVE_START,
+    queued: true,
+    implemented: true,
+    effectText: PR_LIVE_START_MORE_HAND_DRAW_GAIN_BLADE_TEXT,
+  },
   {
     abilityId: PL_PR_027_ON_ENTER_RECOVER_CARD_IF_SUCCESS_SCORE_ELEVEN_ABILITY_ID,
     baseCardCodes: ['PL!-PR-027'],

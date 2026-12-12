@@ -2295,6 +2295,14 @@ export const PL_BP8_023_LIVE_START_LOW_COST_NO_BLADE_HEART_GAIN_ORANGE_ABILITY_I
 export const PL_BP8_023_LIVE_SUCCESS_SIX_ORANGE_CHEER_SCORE_ABILITY_ID =
   'PL!-bp8-023:live-success-six-orange-cheer-score';
 
+export const PR_LIVE_START_MILL_BOTTOM_LIVE_REPLACE_SELF_ABILITY_ID =
+  'PL!HS-PR-049:live-start-mill-bottom-live-replace-self';
+export const PR_ON_ENTER_FEWER_THAN_THREE_RETURN_SELF_ABILITY_ID =
+  'PL!N-PR-044:on-enter-fewer-than-three-return-self';
+export const PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_ABILITY_ID =
+  'PL!HS-PR-048:on-enter-discard-look-five-member';
+export const PR_LIVE_START_MORE_HAND_DRAW_GAIN_BLADE_ABILITY_ID =
+  'PL!-PR-029:live-start-more-hand-draw-gain-blade';
 export const S_PB2_001_AUTO_STACK_AQOURS_LIVE_ABILITY_ID =
   'PL!S-pb2-001:auto-stack-aqours-live';
 export const S_PB2_001_LIVE_START_RETURN_AQOURS_LIVES_ABILITY_ID =

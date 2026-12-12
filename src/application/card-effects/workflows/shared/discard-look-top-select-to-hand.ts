@@ -21,6 +21,7 @@ import { CardType, HeartColor, ZoneType } from '../../../../shared/types/enums.j
 import {
   BP3_010_ON_ENTER_LOOK_LIVE_EFFECT_ID,
   GENERIC_DISCARD_LOOK_TOP_ABILITY_ID,
+  PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_ABILITY_ID,
   N_BP8_006_ON_ENTER_DISCARD_LOOK_TOP_FIVE_NIJIGASAKI_MEMBER_ABILITY_ID,
   PL_PB2_032_ON_ENTER_DISCARD_LOOK_TOP_FIVE_NO_BLADE_MUSE_MEMBER_ABILITY_ID,
   N_BP7_018_ON_ENTER_DISCARD_LOOK_TOP_FIVE_NO_BLADE_NIJIGASAKI_MEMBER_ABILITY_ID,
@@ -266,6 +267,7 @@ export function registerDiscardLookTopSelectToHandWorkflowHandlers(deps: {
   for (const abilityId of [
     N_BP8_006_ON_ENTER_DISCARD_LOOK_TOP_FIVE_NIJIGASAKI_MEMBER_ABILITY_ID,
     GENERIC_DISCARD_LOOK_TOP_ABILITY_ID,
+    PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_ABILITY_ID,
     BP3_010_ON_ENTER_LOOK_LIVE_EFFECT_ID,
     PL_N_BP3_012_ON_ENTER_DISCARD_LOOK_TOP_NIJIGASAKI_CARD_ABILITY_ID,
     PL_BP5_014_ON_ENTER_DISCARD_LOOK_TOP_BLUE_OR_PURPLE_HEART_MEMBER_ABILITY_ID,
@@ -347,7 +349,9 @@ function startDiscardLookTopSelectToHandWorkflow(
   const aliasCardConfig = getDiscardLookTopAliasCardConfig(cardCode);
   const requiresGreenLive =
     ability.abilityId === S_PB2_031_ON_ENTER_DISCARD_LOOK_TOP_GREEN_LIVE_ABILITY_ID;
-  const canDiscardSourceCard = aliasCardConfig?.canDiscardSourceCard === true || requiresGreenLive;
+  const takesAnyMember = ability.abilityId === PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_ABILITY_ID;
+  const printedLookFive = requiresGreenLive || takesAnyMember;
+  const canDiscardSourceCard = aliasCardConfig?.canDiscardSourceCard === true || printedLookFive;
   const selectableCardIds = player.hand.cardIds.filter((cardId) => {
     if (cardId === ability.sourceCardId && !canDiscardSourceCard) {
       return false;
@@ -361,8 +365,9 @@ function startDiscardLookTopSelectToHandWorkflow(
   const selectableCardType = getDiscardLookTopSelectableCardType(cardCode);
   const printedHeartCountConfig = getDiscardLookTopPrintedHeartCountCardConfig(cardCode);
   const metadata: DiscardLookTopMetadata = {
-    topCount: requiresGreenLive ? 5 : getDiscardLookTopCount(cardCode),
-    memberOnly: selectableCardType === 'MEMBER' || aliasCardConfig?.memberOnly === true,
+    topCount: printedLookFive ? 5 : getDiscardLookTopCount(cardCode),
+    memberOnly:
+      takesAnyMember || selectableCardType === 'MEMBER' || aliasCardConfig?.memberOnly === true,
     liveOnly: selectableCardType === 'LIVE' || requiresGreenLive,
     cardSelectorAlias: aliasCardConfig?.alias,
     cardSelectorKind: aliasCardConfig?.selectorKind,
@@ -375,7 +380,7 @@ function startDiscardLookTopSelectToHandWorkflow(
     maxSelectCount: getDiscardLookTopMaxSelectCount(cardCode),
     selectionRequired: isDiscardLookTopSelectionRequired(cardCode),
     revealSelectedBeforeHand:
-      requiresGreenLive ||
+      printedLookFive ||
       isDiscardLookTopMemberCard(cardCode) ||
       isDiscardLookTopFiveLiveCard(cardCode) ||
       isSBp2005RedGreenBlueHeartMemberCard(cardCode) ||
@@ -385,11 +390,11 @@ function startDiscardLookTopSelectToHandWorkflow(
     orderedResolution: options.orderedResolution,
   };
 
-  const effectText = requiresGreenLive
+  const effectText = printedLookFive
     ? getAbilityEffectText(ability.abilityId)
     : getDiscardLookTopEffectText(cardCode);
   if (
-    (requiresGreenLive ||
+    (printedLookFive ||
       aliasCardConfig?.hasPrintedActivationCost ||
       [GENERIC_DISCARD_LOOK_TOP_ABILITY_ID, BP3_010_ON_ENTER_LOOK_LIVE_EFFECT_ID].includes(
         ability.abilityId
@@ -620,6 +625,16 @@ function createLookTopConfig(
       : effectText,
     revealActionStep: 'REVEAL_SELECTED',
   };
+  if (abilityId === PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_ABILITY_ID) {
+    return {
+      ...config,
+      selectStepText: '可以将其中的1张成员卡公开并加入手牌，其余放置入休息室。',
+      selectionLabel: '选择要公开并加入手牌的成员卡',
+      confirmSelectionLabel: '公开并加入手牌',
+      skipSelectionLabel: '全部放置入休息室',
+      revealStepText: '已公开所选成员卡。展示结束后加入手牌，其余检视牌放置入休息室。',
+    };
+  }
   if (metadata.cardSelectorKind === 'UNIT' && metadata.publicSelectorLabel) {
     const unit = metadata.publicSelectorLabel;
     return {
