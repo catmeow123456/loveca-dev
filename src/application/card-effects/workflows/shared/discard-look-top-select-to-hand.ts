@@ -28,6 +28,9 @@ import {
   N_SD2_014_ON_ENTER_DISCARD_LOOK_TOP_THREE_NIJIGASAKI_CARD_ABILITY_ID,
   PL_N_BP3_012_ON_ENTER_DISCARD_LOOK_TOP_NIJIGASAKI_CARD_ABILITY_ID,
   PL_BP5_014_ON_ENTER_DISCARD_LOOK_TOP_BLUE_OR_PURPLE_HEART_MEMBER_ABILITY_ID,
+  S_PB2_024_ON_ENTER_DISCARD_LOOK_TOP_GUILTY_KISS_ABILITY_ID,
+  S_PB2_025_ON_ENTER_DISCARD_LOOK_TOP_AZALEA_ABILITY_ID,
+  S_PB2_027_ON_ENTER_DISCARD_LOOK_TOP_CYARON_ABILITY_ID,
   S_PB2_031_ON_ENTER_DISCARD_LOOK_TOP_GREEN_LIVE_ABILITY_ID,
   S_PB2_032_ON_ENTER_DISCARD_LOOK_TOP_AQOURS_MEMBER_ABILITY_ID,
   SP_BP7_018_ON_ENTER_DISCARD_LIVE_LOOK_TOP_FIVE_TAKE_ONE_ABILITY_ID,
@@ -99,6 +102,7 @@ const DISCARD_LOOK_TOP_ALIAS_CARD_CONFIGS: readonly {
   readonly memberOnly?: boolean;
   readonly noBladeHeartOnly?: boolean;
   readonly canDiscardSourceCard?: boolean;
+  readonly hasPrintedActivationCost?: boolean;
   readonly publicSelectorLabel?: string;
   readonly effectTextAbilityId?: string;
 }[] = [
@@ -119,6 +123,36 @@ const DISCARD_LOOK_TOP_ALIAS_CARD_CONFIGS: readonly {
     selectorKind: 'GROUP',
     topCount: 6,
     memberOnly: true,
+  },
+  {
+    baseCardCode: 'PL!S-pb2-024',
+    alias: 'Guilty Kiss',
+    selectorKind: 'UNIT',
+    topCount: 4,
+    canDiscardSourceCard: true,
+    hasPrintedActivationCost: true,
+    publicSelectorLabel: 'Guilty Kiss',
+    effectTextAbilityId: S_PB2_024_ON_ENTER_DISCARD_LOOK_TOP_GUILTY_KISS_ABILITY_ID,
+  },
+  {
+    baseCardCode: 'PL!S-pb2-025',
+    alias: 'AZALEA',
+    selectorKind: 'UNIT',
+    topCount: 5,
+    canDiscardSourceCard: true,
+    hasPrintedActivationCost: true,
+    publicSelectorLabel: 'AZALEA',
+    effectTextAbilityId: S_PB2_025_ON_ENTER_DISCARD_LOOK_TOP_AZALEA_ABILITY_ID,
+  },
+  {
+    baseCardCode: 'PL!S-pb2-027',
+    alias: 'CYaRon！',
+    selectorKind: 'UNIT',
+    topCount: 3,
+    canDiscardSourceCard: true,
+    hasPrintedActivationCost: true,
+    publicSelectorLabel: 'CYaRon！',
+    effectTextAbilityId: S_PB2_027_ON_ENTER_DISCARD_LOOK_TOP_CYARON_ABILITY_ID,
   },
   {
     baseCardCode: 'PL!S-pb2-032',
@@ -239,6 +273,9 @@ export function registerDiscardLookTopSelectToHandWorkflowHandlers(deps: {
     N_BP7_018_ON_ENTER_DISCARD_LOOK_TOP_FIVE_NO_BLADE_NIJIGASAKI_MEMBER_ABILITY_ID,
     N_SD2_012_ON_ENTER_DISCARD_LOOK_TOP_THREE_NIJIGASAKI_CARD_ABILITY_ID,
     N_SD2_014_ON_ENTER_DISCARD_LOOK_TOP_THREE_NIJIGASAKI_CARD_ABILITY_ID,
+    S_PB2_024_ON_ENTER_DISCARD_LOOK_TOP_GUILTY_KISS_ABILITY_ID,
+    S_PB2_025_ON_ENTER_DISCARD_LOOK_TOP_AZALEA_ABILITY_ID,
+    S_PB2_027_ON_ENTER_DISCARD_LOOK_TOP_CYARON_ABILITY_ID,
     S_PB2_031_ON_ENTER_DISCARD_LOOK_TOP_GREEN_LIVE_ABILITY_ID,
     S_PB2_032_ON_ENTER_DISCARD_LOOK_TOP_AQOURS_MEMBER_ABILITY_ID,
     SP_BP7_018_ON_ENTER_DISCARD_LIVE_LOOK_TOP_FIVE_TAKE_ONE_ABILITY_ID,
@@ -353,6 +390,7 @@ function startDiscardLookTopSelectToHandWorkflow(
     : getDiscardLookTopEffectText(cardCode);
   if (
     (requiresGreenLive ||
+      aliasCardConfig?.hasPrintedActivationCost ||
       [GENERIC_DISCARD_LOOK_TOP_ABILITY_ID, BP3_010_ON_ENTER_LOOK_LIVE_EFFECT_ID].includes(
         ability.abilityId
       )) &&
@@ -582,6 +620,15 @@ function createLookTopConfig(
       : effectText,
     revealActionStep: 'REVEAL_SELECTED',
   };
+  if (metadata.cardSelectorKind === 'UNIT' && metadata.publicSelectorLabel) {
+    const unit = metadata.publicSelectorLabel;
+    return {
+      ...config,
+      selectStepText: `可以将其中的1张『${unit}』卡公开并加入手牌，其余放置入休息室。`,
+      noTargetStepText: `没有『${unit}』卡。确认后全部放置入休息室。`,
+      revealStepText: '已公开所选卡片。展示结束后加入手牌，其余检视牌放置入休息室。',
+    };
+  }
   if (abilityId !== S_PB2_031_ON_ENTER_DISCARD_LOOK_TOP_GREEN_LIVE_ABILITY_ID) return config;
 
   const target = '必要HEART包含[緑ハート]的LIVE卡';

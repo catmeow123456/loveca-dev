@@ -68,6 +68,7 @@ import {
   createLiveStartEvent,
   createLiveSuccessEvent,
   createMemberStateChangedEvent,
+  createPerformancePhaseEndEvent,
   createTurnEndEvent,
   createTurnStartEvent,
 } from '../domain/events/game-events.js';
@@ -139,6 +140,7 @@ import {
   type ActionHandlerContext,
 } from './action-handlers/index.js';
 import { enqueueTriggeredCardEffects, resolvePendingCardEffects } from './card-effect-runner.js';
+import { hasGrantedPerformanceEndAbility } from './card-effects/runtime/granted-performance-end-abilities.js';
 import {
   closeCheckTimingContextIfIdle,
   openCheckTimingContext,
@@ -439,6 +441,25 @@ export class GameService {
           // 后续通用检查时机不能再次消费同一批 eventLog。
           triggerEventLogStartIndex = preparedState.eventLog.length;
         }
+        // 跳过表演不会确认判定。实际表演结束的检查时点须早于下一位玩家翻牌或 LIVE 成功。
+        if (
+          action.type === GameActionType.CONFIRM_SUB_PHASE &&
+          action.subPhase === SubPhase.PERFORMANCE_JUDGMENT &&
+          hasGrantedPerformanceEndAbility(preparedState, getActivePlayer(game).id)
+        ) {
+          const ended = emitGameEvent(
+            preparedState,
+            createPerformancePhaseEndEvent(getActivePlayer(game).id)
+          );
+          preparedState = this.executeCheckTiming(
+            ended,
+            [TriggerCondition.ON_PERFORMANCE_PHASE_END],
+            { triggerEventLogStartIndex: preparedState.eventLog.length }
+          ).gameState;
+          if (hasPendingAbilityOrChoice(preparedState) || preparedState.isEnded) {
+            return { success: true, gameState: preparedState };
+          }
+        }
         // 收集处理器触发的事件，通过事件派发循环统一处理
         const events: (GameEventType | string)[] = [...(result.triggeredEvents ?? [])];
         // 始终追加 RUN_CHECK_TIMING
@@ -600,6 +621,35 @@ export class GameService {
     }
 
     return this.dispatchEvents(game, [GameEventType.ADVANCE_PHASE]);
+  }
+
+  /** 判定步骤已经关闭，表演结束的待机能力全部结算后恢复阶段推进。 */
+  resumeReadyPerformanceEnd(game: GameState): GameOperationResult {
+    if (
+      game.isEnded ||
+      game.currentPhase !== GamePhase.PERFORMANCE_PHASE ||
+      game.currentSubPhase !== SubPhase.NONE ||
+      hasPendingAbilityOrChoice(game)
+    ) {
+      return { success: true, gameState: game };
+    }
+    // 未开始或已跳过的表演也会使用 NONE，只恢复本次确实产生结束事件的表演。
+    for (let i = game.eventLog.length - 1; i >= 0; --i) {
+      const { event } = game.eventLog[i];
+      if (
+        event.eventType === TriggerCondition.ON_LIVE_START ||
+        event.eventType === TriggerCondition.ON_TURN_END
+      ) {
+        break;
+      }
+      if (event.eventType === TriggerCondition.ON_PERFORMANCE_PHASE_END) {
+        if (event.triggerPlayerId === game.players[game.activePlayerIndex]?.id) {
+          return this.dispatchEvents(game, [GameEventType.ADVANCE_PHASE]);
+        }
+        break;
+      }
+    }
+    return { success: true, gameState: game };
   }
 
   resolveReadyScoreConfirm(game: GameState): GameOperationResult {

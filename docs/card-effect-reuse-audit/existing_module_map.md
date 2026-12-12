@@ -3,7 +3,7 @@
 > 文档类型：专题说明
 > 适用范围：已实现卡效的基础编号登记、完成状态、同编号罕度覆盖、复用模块与测试入口
 > 当前状态：卡牌效果完成状态主登记册；新增或完成卡效时优先同步本文档
-> 最后更新：2026-12-05
+> 最后更新：2026-12-12
 
 本文件是卡效完成状态登记册，按“基础编号”记录。Loveca 中同基础编号不同罕度视为同一张卡，例如 `PL!HS-bp1-004-P` / `PL!HS-bp1-004-R+` / `PL!HS-bp1-004-SEC` 均归为 `PL!HS-bp1-004`。
 
@@ -19,14 +19,35 @@
 - 同构批量扩样本：`docs/card-effect-reuse-audit/card_effect_batch_expansions.md`
 - 缺口与下一步：`docs/card-effect-reuse-audit/module_gap_list.md`
 
+## 2026-12-12 水团 PB2
+
+按 `cards_export_2026-12-12.json` 全量核对 `PL!S-pb2-`，59 个基础编号、79 条印刷（46 条 DRAFT、33 条 PUBLISHED）。41 个有能力的基础编号共 50 段印刷能力，覆盖 60 条印刷。另有 2 个无能力成员和 16 个能量基础编号。下表 9 名成员与 1 首 LIVE 的 11 段能力已全部实现，13 条印刷均为 DRAFT。引文中的临时自动能力单独按授予实例处理。
+
+| 基础编号 | 卡牌及导出印刷 | 实现与复用 | 定向测试 |
+| --- | --- | --- | --- |
+| `PL!S-pb2-003` | 费用 13「松浦果南」，PP、R | `cards/s-pb2-003-kanan` 在 LIVE 开始时先选一个 Aqours 成员名，再将卡组底一张送入休息室。按实际移动成员的全部姓名判断。命中时回收仍在休息室的原对象，原舞台成员获得三个 BLADE 至 LIVE 结束。刷新卷走该卡时只获得 BLADE。 | `s-pb2-003-kanan.test.ts` |
+| `PL!S-pb2-012` | 费用 11「松浦果南」，P+、R | 登场用 `shared/waiting-room-to-hand` 回收一张费用不超过 2 的成员。LIVE 成功时用 `shared/conditional-place-waiting-energy` 核对己方舞台三名异名 AZALEA 成员，满足时从己方能量卡组放置一张待机能量。 | `s-pb2-012-kanan.test.ts`、`s-pb2-hanamaru.test.ts` |
+| `PL!S-pb2-017` | 费用 13「小原鞠莉」，P+、R | `cards/s-pb2-017-mari` 在登场时有其他己方 Guilty Kiss 成员即必选抽一，或获得一个蓝 HEART 和一份自动能力至 LIVE 结束。`definitions/granted` 只按 ID 登记引文。`runtime/granted-performance-end-abilities` 在对方实际完成表演判定后清除对方剩余 HEART，早于 LIVE 成功能力。 | `s-pb2-017-mari.test.ts` |
+| `PL!S-pb2-024` | 费用 7「津岛善子」，N | 登场可弃一手，用 `shared/discard-look-top-select-to-hand` 私密检视顶四，可公开一张 Guilty Kiss 卡加入手牌，其余进休息室。 | `s-pb2-discard-look-and-self-sacrifice.test.ts` |
+| `PL!S-pb2-025` | 费用 4「国木田花丸」，N | 登场可弃一手，用 `shared/discard-look-top-select-to-hand` 私密检视顶五，可公开一张 AZALEA 卡加入手牌，其余进休息室。 | `s-pb2-discard-look-and-self-sacrifice.test.ts` |
+| `PL!S-pb2-027` | 费用 5「黑泽露比」，N | 登场可弃一手，用 `shared/discard-look-top-select-to-hand` 私密检视顶三，可公开一张 CYaRon！卡加入手牌，其余进休息室。 | `s-pb2-discard-look-and-self-sacrifice.test.ts` |
+| `PL!S-pb2-028` | 费用 2「高海千歌」，N | 与费用 2「宫下爱」共用 `shared/self-sacrifice-waiting-room-to-hand` 的起动定义。先将自身送入休息室支付，再从己方休息室回收一张 LIVE，无目标时费用仍生效。 | `s-pb2-discard-look-and-self-sacrifice.test.ts`、`n-bp8-017-ai.test.ts` |
+| `PL!S-pb2-029` | 费用 2「樱内梨子」，N | 与费用 2「黑泽黛雅」、费用 2「黑泽露比」共用 `shared/self-sacrifice-waiting-room-to-hand` 的起动定义。支付自身离场费用后回收一张成员，可以回收刚支付的自身。 | `s-pb2-discard-look-and-self-sacrifice.test.ts`、`oct20-cost-recovery-effects.test.ts` |
+| `PL!S-pb2-033` | 费用 15「津岛善子」，N | `shared/on-cheer-live-count-gain-heart` 由普通声援诱发，每个来源每回合一次。结算时本次己方声援公开过己方 LIVE 即固定获得两个蓝 HEART 至 LIVE 结束。之前结算的追加声援计入公开记录。 | `s-pb2-033-yoshiko.test.ts`、`on-cheer-live-count-gain-heart.test.ts` |
+| `PL!S-pb2-037` | 分数 2「Wake up, Challenger!!」，L | `cards/s-pb2-037-wake-up-challenger` 在 LIVE 开始时按当前有效费用将己方舞台费用不超过 4 的所有成员转为活跃，只为实际转态的成员派发事件。 | `s-pb2-037-wake-up-challenger.test.ts` |
+
+与 12 月 5 日相比，其余新增印刷为 12 条旧卡新罕度、1 条无能力成员、11 条能量。旧卡罕度已更新到原登记行。费用 11「黑泽黛雅」的 PP 与 R 日文仅有「中で」后的顿号差异，均沿用已确认的强制入手一张处理。费用 13「松浦果南」保留导出中文「将那张卡将入手牌」。费用 4「国木田花丸」日文栏以「【登场】」开头，按全文登记为登场能力。
+
+`tests/fixtures/s-pb2-dec12.ts` 保留本批规则字段。`s-pb2-dec12.test.ts` 逐印刷核对日文时点、中文完整段、token、起动按钮、全罕度查询与规则模式登场费用。
+
 ## 2026-12-05 水团 PB2
 
 `cards_export_2026-12-05.json` 的 `PL!S-pb2-` 前缀共 38 个基础编号、42 条印刷。31 个有能力的基础编号共 39 段，另有一张无能力成员及六张能量。本批完成五名成员与一首 LIVE 的七段能力，均按基础编号覆盖全罕度。费用 15「黑泽露比」的 P+ 与旧 R 日中卡文相同，沿用原登记。新增 LLE 能量「Aqours」（`PL!S-pb2-E14-LLE`）的日中正文均为空。
 
 | 基础编号 | 卡牌及导出印刷 | 实现与复用 | 定向测试 |
 | --- | --- | --- | --- |
-| `PL!S-pb2-005` | 费用 10「渡边曜」，R | 普通声援诱发，每个来源实例每回合一次。结算时本次己方声援公开过 Aqours LIVE 即追加声援两张，走标准判心流程。LIVE 成功时按本次己方普通与追加声援的实际公开张数判定，达到十张则抽一。两段分别复用 `on-cheer-conditional-additional-cheer` 和 `live-draw-cards`。 | `s-pb2-005-you.test.ts` |
-| `PL!S-pb2-009` | 费用 4「黑泽露比」，PP | 对方抽两张。与费用 11「高海千歌」共用 `on-enter-opponent-draw`，支持刷新与不足额抽牌。 | `s-pb2-dec05-on-enter.test.ts`、`s-pb2-010-chika.test.ts` |
+| `PL!S-pb2-005` | 费用 10「渡边曜」，PP、R | 普通声援诱发，每个来源实例每回合一次。结算时本次己方声援公开过 Aqours LIVE 即追加声援两张，走标准判心流程。LIVE 成功时按本次己方普通与追加声援的实际公开张数判定，达到十张则抽一。两段分别复用 `on-cheer-conditional-additional-cheer` 和 `live-draw-cards`。 | `s-pb2-005-you.test.ts` |
+| `PL!S-pb2-009` | 费用 4「黑泽露比」，PP、R | 对方抽两张。与费用 11「高海千歌」共用 `on-enter-opponent-draw`，支持刷新与不足额抽牌。 | `s-pb2-dec05-on-enter.test.ts`、`s-pb2-010-chika.test.ts` |
 | `PL!S-pb2-020` | 费用 2「樱内梨子」，N | `s-pb2-020-sakurauchi-riko` 将卡组顶四张移入休息室，刷新后继续处理。按实际移动记录求结构化 UNIT 交集，展示仅含仍在休息室的牌。有共同 UNIT 时选择红、绿、蓝之一，给予原舞台成员一个该色 HEART 至 LIVE 结束。支持「New Romantic Sailors」重新发动登场能力。 | `s-pb2-dec05-on-enter.test.ts` |
 | `PL!S-pb2-023` | 费用 9「渡边曜」，N | LIVE 开始时，己方 LIVE 区有正面 CYaRon！卡则原舞台成员 BLADE 加三至 LIVE 结束。复用 UNIT 查询、来源生命周期及成员 BLADE 修正。 | `s-pb2-023-watanabe-you.test.ts` |
 | `PL!S-pb2-031` | 费用 9「黑泽黛雅」，N | 复用 `discard-look-top-select-to-hand`。可弃一手并私密检视顶五，可选一张必要 HEART 含绿的 LIVE 公开后加入手牌，其余成批进休息室；已支付时也可选择零张。 | `s-pb2-dec05-on-enter.test.ts` |
@@ -40,8 +61,8 @@
 
 | 基础编号 | 卡牌及导出印刷 | 实现与复用 | 定向测试 |
 | --- | --- | --- | --- |
-| `PL!S-pb2-008` | 费用 7「小原鞠莉」，PP | 登场时分别比较双方成功区和手牌张数，任一项落后即给予原舞台实例两个红 HEART 至 LIVE 结束，使用来源成员 HEART 修正。 | `s-pb2-008-mari.test.ts` |
-| `PL!S-pb2-010` | 费用 11「高海千歌」，P+ | 登场令对方抽一。LIVE 成功时按己方舞台上其他 CYaRon！成员数抽牌，再弃一张；零抽时仍需尽可能弃牌。复用 `shared/on-enter-opponent-draw` 与 `shared/draw-then-discard`。 | `s-pb2-010-chika.test.ts` |
+| `PL!S-pb2-008` | 费用 7「小原鞠莉」，PP、R | 登场时分别比较双方成功区和手牌张数，任一项落后即给予原舞台实例两个红 HEART 至 LIVE 结束，使用来源成员 HEART 修正。 | `s-pb2-008-mari.test.ts` |
+| `PL!S-pb2-010` | 费用 11「高海千歌」，P+、R | 登场令对方抽一。LIVE 成功时按己方舞台上其他 CYaRon！成员数抽牌，再弃一张；零抽时仍需尽可能弃牌。复用 `shared/on-enter-opponent-draw` 与 `shared/draw-then-discard`。 | `s-pb2-010-chika.test.ts` |
 | `PL!S-pb2-011` | 费用 13「樱内梨子」，P+、R | 中央常时检查己方 LIVE 区的 Guilty Kiss 身份，合计两侧待机 Aqours 成员的有效 BLADE。区内有里侧卡时条件不成立，空区暂按全称条件成立，待裁定。登场时选择 BLADE 严格较少的对方成员待机，来源离场后读取原实例最后的有效值。 | `s-pb2-011-sakurauchi-riko.test.ts`、`december-02-draft-effects.test.ts` |
 | `PL!S-pb2-013` | 费用 20「黑泽黛雅」，P+、R | 共用 `getAzaleaGreenHeartTotal`。己方舞台 AZALEA 有效绿心 ≥5 时，此卡在手牌的费用减三，随后计算换手。登场结算时重新统计，≥10 时通过公开选择回收一张休息室 AZALEA LIVE。 | `s-pb2-013-kurosawa-dia.test.ts`、`december-02-draft-effects.test.ts` |
 | `PL!S-pb2-018` | 费用 15「黑泽露比」，R、P+ | 先由自己从休息室选择至多两张 CYaRon！ LIVE，再由对手从其休息室选择至多两张任意 LIVE。两步独立公开所选卡并重验，实际入手产生对应事件。 | `s-pb2-018-ruby.test.ts` |
@@ -56,14 +77,14 @@
 | 基础编号 | 卡牌及印刷 | 实现与复用 | 定向测试 |
 | --- | --- | --- | --- |
 | `PL!HS-PR-044` | 费用4「徒町小铃」，PR | `getMemberOriginalBladeCount` 按己方舞台当前有效费用 ≥13 将原本 BLADE 设为3，供声援和原本 BLADE 目标查询使用。 | `november-27-stage-member-effects.test.ts`、`november-27-private-and-cost-effects.test.ts`、`kosuzu-original-blade-wait-targets.test.ts` |
-| `PL!S-pb2-002` | 费用7「樱内梨子」，PP | `s-pb2-002-riko.ts` 选择0至2张休息室 Aqours LIVE 有序置底，按实移张数活跃能量。支付零张也消耗本回合次数。公开展示隐藏排序，特殊能量选择在费用支付后继续。 | `november-27-private-and-cost-effects.test.ts`、`riko-zero-cost.spec.ts` |
-| `PL!S-pb2-004` | 费用11「黑泽黛雅」，PP | `s-pb2-004-dia.ts` 选己方舞台一名 Aqours 成员，按其持有的单一具体颜色有效 HEART 最大数私密检视。复用 `look-top-select-to-hand` 强制入手一张，余牌成批进休息室。 | `s-pb2-004-015-private-look.test.ts` |
-| `PL!S-pb2-006` | 费用11「津岛善子」，PP | `s-pb2-006-yoshiko.ts` 由手牌至少六张的对手选同一牌库端并私密排列两张，整组校验后一起移动。 | `november-27-private-and-cost-effects.test.ts` |
-| `PL!S-pb2-014` | 费用5「渡边曜」，P+ | `s-pb2-014-you.ts` 检查原来源以外的己方舞台 CYaRon！成员。双方各从自己的能量卡组置一张待机能量，按实际移动记录各自的事件，完成后统一入队。 | `november-27-stage-member-effects.test.ts` |
-| `PL!S-pb2-015` | 费用4「津岛善子」，P+ | `s-pb2-015-yoshiko.ts` 每名其他己方舞台 Guilty Kiss 成员贡献两张检视数，整批强制取一。与费用11黛雅共用私密检视流程，支持重新发动登场能力。 | `s-pb2-004-015-private-look.test.ts` |
+| `PL!S-pb2-002` | 费用7「樱内梨子」，PP、R | `s-pb2-002-riko.ts` 选择0至2张休息室 Aqours LIVE 有序置底，按实移张数活跃能量。支付零张也消耗本回合次数。公开展示隐藏排序，特殊能量选择在费用支付后继续。 | `november-27-private-and-cost-effects.test.ts`、`riko-zero-cost.spec.ts` |
+| `PL!S-pb2-004` | 费用11「黑泽黛雅」，PP、R | `s-pb2-004-dia.ts` 选己方舞台一名 Aqours 成员，按其持有的单一具体颜色有效 HEART 最大数私密检视。复用 `look-top-select-to-hand` 强制入手一张，余牌成批进休息室。 | `s-pb2-004-015-private-look.test.ts` |
+| `PL!S-pb2-006` | 费用11「津岛善子」，PP、R | `s-pb2-006-yoshiko.ts` 由手牌至少六张的对手选同一牌库端并私密排列两张，整组校验后一起移动。 | `november-27-private-and-cost-effects.test.ts` |
+| `PL!S-pb2-014` | 费用5「渡边曜」，P+、R | `s-pb2-014-you.ts` 检查原来源以外的己方舞台 CYaRon！成员。双方各从自己的能量卡组置一张待机能量，按实际移动记录各自的事件，完成后统一入队。 | `november-27-stage-member-effects.test.ts` |
+| `PL!S-pb2-015` | 费用4「津岛善子」，P+、R | `s-pb2-015-yoshiko.ts` 每名其他己方舞台 Guilty Kiss 成员贡献两张检视数，整批强制取一。与费用11黛雅共用私密检视流程，支持重新发动登场能力。 | `s-pb2-004-015-private-look.test.ts` |
 | `PL!S-pb2-019` | 费用17「高海千歌」，N | `s-pb2-019-chika.ts` 先让对方抽两张，支持牌库刷新，再给原登场成员三个红 HEART 至 LIVE 结束。离场后重登的同一卡片是新对象。 | `november-27-stage-member-effects.test.ts` |
 | `PL!S-pb2-021` | 费用5「松浦果南」，N | 常时按己方舞台 AZALEA 的有效绿 HEART 合计 ≥10 获得 BLADE +2。独立起动能力由 `s-pb2-021-kanan.ts` 支付弃手费用并将原本 HEART 全部改绿，额外 HEART 保留。两段按同一场面即时联动。 | `november-27-stage-member-effects.test.ts` |
-| `PL!S-pb2-022` | 费用2「黑泽黛雅」，N | 与费用2「黑泽露比」共用原有 `self-sacrifice-waiting-room-to-hand` 定义。将来源送入休息室支付后选成员，可选刚离场的来源。 | `november-27-stage-member-effects.test.ts`、`oct20-cost-recovery-effects.test.ts` |
+| `PL!S-pb2-022` | 费用2「黑泽黛雅」，N | 与费用2「黑泽露比」、费用2「樱内梨子」共用 `self-sacrifice-waiting-room-to-hand` 定义。将来源送入休息室支付后选成员，可选刚离场的来源。 | `november-27-stage-member-effects.test.ts`、`oct20-cost-recovery-effects.test.ts` |
 | `PL!S-pb2-026` | 费用4「小原鞠莉」，N | `s-pb2-026-mari.ts` 从休息室选三张异名 Guilty Kiss 成员有序置底。支付后选原本 BLADE ≤2 的对方成员待机，无合法目标时保留费用。 | `november-27-private-and-cost-effects.test.ts` |
 | `PL!S-pb2-038` | 分数3「Aqours☆HEROES」，L | `s-pb2-038-aqours-heroes.ts` 在同一次 LIVE 成功触发内，按本次声援历史独立判断抽一与本曲加一分，使用有效 BLADE HEART 查询。 | `s-pb2-038-039-live-success.test.ts` |
 | `PL!S-pb2-039` | 分数4「跳·跃·欢呼！」，L | `s-pb2-039-hop-step-wai.ts` 检查三名 Aqours 的共同 UNIT，再检查三者异名。先抽一张，再从此时的休息室回收一张任意 Aqours 卡，经过公开展示并重验所选对象。 | `s-pb2-038-039-live-success.test.ts` |
@@ -98,8 +119,8 @@
 | 基础编号 | 卡牌及本批印刷 | 实现与复用 | focused tests |
 | --- | --- | --- | --- |
 | `PL!S-pb2-001` | 费用2「高海千歌」，PP、R | `cards/s-pb2-001-chika.ts` 按实际从己方 LIVE 卡区进入休息室的每张 Aqours LIVE 分别待机。重验原宿主及该次移动的目标后可叠入。LIVE 开始将原宿主下方全部 Aqours LIVE 按玩家所选顺序置顶，按实际张数给予来源成员 BLADE。双方可看下方卡面，公开移动记录隐藏多张牌的置顶顺序。 | `s-pb2-001-chika.test.ts`、`member-below-viewer.spec.ts` |
-| `PL!S-pb2-007` | 费用13「国木田花丸」，PP | `cards/s-pb2-007-hanamaru.ts` 在己方 LIVE 成功时核对本次所有己方声援公开卡均属 Aqours。可从仍在处理区的这些卡中选费用≤2的成员，公开展示后登场至空成员区。真实登场与声援卡移动各派发一次。 | `s-pb2-hanamaru.test.ts`、`hs-bp8-018-holiday-holiday.test.ts` |
-| `PL!S-pb2-016` | 费用5「国木田花丸」，P+ | `cards/s-pb2-016-hanamaru.ts` 在结算时累计己方舞台 AZALEA 成员的有效绿 HEART。合计≥5时从能量卡组顶放置1张待机能量，并转发实际能量放置事件。支持原生和委托登场能力。 | `s-pb2-hanamaru.test.ts`、`s-bp7-005-you.test.ts` |
+| `PL!S-pb2-007` | 费用13「国木田花丸」，PP、R | `cards/s-pb2-007-hanamaru.ts` 在己方 LIVE 成功时核对本次所有己方声援公开卡均属 Aqours。可从仍在处理区的这些卡中选费用≤2的成员，公开展示后登场至空成员区。真实登场与声援卡移动各派发一次。 | `s-pb2-hanamaru.test.ts`、`hs-bp8-018-holiday-holiday.test.ts` |
+| `PL!S-pb2-016` | 费用5「国木田花丸」，P+、R | `shared/conditional-place-waiting-energy.ts` 在结算时累计己方舞台 AZALEA 成员的有效绿 HEART。合计≥5时从能量卡组顶放置1张待机能量，并转发实际能量放置事件。支持原生和委托登场能力。 | `s-pb2-hanamaru.test.ts`、`s-bp7-005-you.test.ts` |
 | `PL!S-pb2-032` | 费用4「渡边曜」，N | 复用 `shared/discard-look-top-select-to-hand.ts`。可弃1手后私密检视顶5，可公开并加入1张印刷无 BLADE HEART 的 Aqours 成员，余牌成组进休息室。已诱发的原成员回手后也可用于付费。 | `s-pb2-032-you.test.ts`、`discard-look-top-select-to-hand.test.ts` |
 | `PL!S-pb2-036` | 费用2「黑泽露比」，N | 复用 `shared/draw-one-place-hand-bottom.ts`。己方 LIVE 成功后抽1，再从当前手牌私密选择1张置于卡组底。与三个旧登场来源共用结算步骤，各自保留原触发时点。 | `s-pb2-036-ruby.test.ts`、`s-future-water-batch1.test.ts` |
 
@@ -261,7 +282,7 @@ Mira-Creation 的下方牌处理按用户2026-11-04明确约定：上方成员�
 | 基础编号 | 卡牌与覆盖 | 实现与复用边界 | 验证入口 |
 | --- | --- | --- | --- |
 | `PL!N-bp8-005` | 费用10「宫下爱」；SEC，全罕度 | 三段完整已实现。手牌费用按自己的能量卡组实体数加费；常时为己方虹咲及对方所有顶层舞台成员各加红HEART，按每个受益成员归属写TARGET_MEMBER。单卡 `cards/n-bp8-005-ai.ts` 固定支付[E]→将能量区1张叠至实际来源下方→回收1张虹咲成员；同一张能量可先待机再叠入，选择重放全部成功才提交费用/次数，付费后无目标不退款。来源与授予实例在精确能量恢复前重验，真实事件只入队不抢断。全罕度专属反馈已接入共享界面并获视觉确认：公开HEART贡献驱动非阻塞短翼爱心；原休息室选牌窗口使用红黑缎带与短翼装饰，公开选择确认后成功回手复用普通回收队列，替换为约940ms邀请飞牌。 | `ai-animation-projection.test.ts`、`n-bp8-005-ai.test.ts`、费用/有效HEART/能量恢复、LL与恋授予矩阵 |
-| `PL!N-bp8-017` | 费用2「宫下爱」；N，全罕度 | 完整已实现。追加 `shared/self-sacrifice-waiting-room-to-hand.ts` 的LIVE selector，来源自送休息室作为费用，随后有目标强制回收1张；无目标仍可合法付款，宿主离场后已付费回收继续。复用离场与进休息室wrapper、公开选卡确认和统一continuation，无每回合次数限制。 | `n-bp8-017-ai.test.ts`、旧自送family、LL与恋授予矩阵 |
+| `PL!N-bp8-017` | 费用2「宫下爱」；N，全罕度 | 完整已实现。与 `PL!S-pb2-028` 费用2「高海千歌」共用 `shared/self-sacrifice-waiting-room-to-hand.ts` 的 LIVE 定义，来源自送休息室作为费用，随后有目标强制回收1张；无目标仍可合法付款，宿主离场后已付费回收继续。复用离场与进休息室wrapper、公开选卡确认和统一continuation，无每回合次数限制。 | `n-bp8-017-ai.test.ts`、旧自送family、LL与恋授予矩阵 |
 | `PL!HS-bp8-007` | 费用13「赛拉丝·柳田·利林费尔德」；SEC，全罕度 | 两段完整已实现。常时纯query在己方存在ACTIVE桂城泉时，禁止双方有效费用≤4的顶层舞台来源开始起动；UI、权威registry与直接入口同用，授予看宿主费用；投影显式输出空起动列表以防客户端静态回退，并从同一query派生公开封锁原因，仅对拥有原生或当前授予起动能力的成员显示卡面交叉锁链，不新增结算等待。已开始的特殊能量恢复通过窄resume标识继续，仍重验来源和实例。登场扩 `shared/look-top-select-to-hand.ts`：私密检视顶5，可公开并加入手牌1张必要紫HEART的LIVE，其余成组入休息室；普通休息室委托ALLOW SOURCE_INDEPENDENT，吟子复制来源已登记。人物登场复用共享等待与双方ACK，结束后再开启原检视，不改费用或能力结算。 | `hs-bp8-007-seras.test.ts`、`seras-prohibition-projection.test.ts`、起动availability/投影、复制来源矩阵；[专属外观](../../client/src/components/game/seras-inspection/README.md) |
 | `PL!HS-bp8-008` | 费用9「桂城泉」；SEC，全罕度 | 两段完整已实现。己方舞台有赛拉丝时自身不被对手效果待机，候选与最终动作均通过保护query；卡效控制者决定对方身份。单卡 `cards/hs-bp8-008-izumi.ts` 弃1手支付并记turn1后，强制选其他EdelNote成员作为效果离场，再由exact replay helper使同一实体回原槽；下方卡不随返场，旧实例modifier清除，离场/登场事件各一次，能力完整结束后才处理新pending。保护条件由共享query派生公开`opponentWaitProtection`，全罕度舞台卡角显示白花，条件失效即移除，无额外操作等待。成功返场后接入全罕度柔白流光前奏，共用公开演出窗口与ACK/超时，再处理新pending；有既存人物素材的目标衔接原登场，9费泉自身不新增独立登场。 | `hs-bp8-008-izumi.test.ts`、`replay-exact-stage-member.test.ts`、`izumi-replay-presentation.test.ts`、`izumi-protection-projection.test.ts`、旧冬毬回归；[返场说明](../../client/src/components/game/card-entrance/izumi-replay/README.md) |
 | `PL!HS-bp8-015` | 费用4「赛拉丝·柳田·利林费尔德」；N，全罕度 | 完整已实现。有限参数化 `shared/on-enter-wait-look-top-two-arrange.ts`：可选自身待机费用，检视顶2后选择0～实际检视数任意顺序置顶，其余入休息室。费用前校验来源对象与ACTIVE状态；真实待机事件入队但不插入检视。普通休息室委托DENY SOURCE_MEMBER_COST_UNPAYABLE；吟子初次免费用不横置、不伪支付，后续正常付费。唯一正文例外见上。 | `hs-bp8-015-seras.test.ts`、旧凛/arrange、复制来源矩阵 |
@@ -326,7 +347,7 @@ Mira-Creation 的下方牌处理按用户2026-11-04明确约定：上方成员�
 | `PL!S-cl1-006` | 费用7「津岛善子」；全罕度 | LIVE开始机制实现。薄单卡可选手牌置底后给自身 BLADE +2；复用手牌置底动作，不产生弃手入休息室事件。指定导出 CL 罕度已据卡面核实无 BLADE HEART，本地旧解析警告已校正。 | `oct20-cost-recovery-effects.test.ts` |
 | `PL!S-cl1-007` | 费用5「国木田花丸」；全罕度 | LIVE开始机制实现。可选弃1手，记录实际费用与入休息室事件，再添加玩家 `CHEER_DIRECTION` 至LIVE结束；底部方向由统一查询作用于普通、追加、重做及手动声援，来源离场不撤销。指定导出 CL 罕度已据卡面核实无 BLADE HEART，本地旧解析警告已校正。 | `s-cl1-007-hanamaru.test.ts`、`cheer-direction.test.ts` |
 | `PL!S-cl1-008` | 费用4「小原鞠莉」；全罕度 | 起动机制实现。直接配置 `activated-wait-self-discard-draw`，自身待机、弃1、抽1、每回合一次；沿用状态／弃手事件、旧来源次数和 continuation。 | `oct20-cost-recovery-effects.test.ts`、原 family 回归 |
-| `PL!S-cl1-009` | 费用2「黑泽露比」，全罕度 | 与 `PL!S-pb2-022` 费用2「黑泽黛雅」使用同一段完整日中卡文与 `self-sacrifice-waiting-room-to-hand` 定义。先自身离场付费，再实时选成员，可回收刚支付的自己。 | `oct20-cost-recovery-effects.test.ts`、`november-27-stage-member-effects.test.ts` |
+| `PL!S-cl1-009` | 费用2「黑泽露比」，全罕度 | 与 `PL!S-pb2-022` 费用2「黑泽黛雅」、`PL!S-pb2-029` 费用2「樱内梨子」使用同一段完整日中卡文与 `self-sacrifice-waiting-room-to-hand` 定义。先自身离场付费，再实时选成员，可回收刚支付的自己。 | `oct20-cost-recovery-effects.test.ts`、`november-27-stage-member-effects.test.ts` |
 | `PL!SP-PR-034` | 费用9「叶月恋」；全罕度 | 换手离场机制实现。参数化 `relay-replacement-gain-blade`，沿精确换手事件检查替换成员有效费用≤11并给 BLADE +2，核对替换成员生命周期；旧琴梨／梨子≥9配置保留。family说明同步使用“有效费用”。 | `sp-pr-034-ren.test.ts`、`pr-shared-effects.test.ts` |
 | `PL!SP-PR-035` | 费用11「鬼冢冬毬」；全罕度 | LIVE成功机制实现。与栞子共用 `live-success-revealed-cheer-threshold-score`，对方本次声援历史公开≥12张时己方合计分数+1；历史公开事实不随卡片移出处理区减少。 | `live-success-revealed-cheer-threshold-score.test.ts` |
 
@@ -425,7 +446,7 @@ JSON三层审计覆盖以上4个基础编号的6条印刷、6条能力段落；�
 | 基础编号 | 覆盖与卡牌 | 实现与复用边界 | focused tests |
 | --- | --- | --- | --- |
 | `LL-bp8-001` | 当前 `R+`，DRAFT；费用15「矢泽日香（矢泽妮可）&宫下爱&赛拉丝·柳田·利林费尔德」；基础编号全罕度 | 三段完整实现。单卡 `cards/ll-bp8-001-nico-ai-seras.ts` 承载登场／LIVE成功私密检视6张、任选任意成员；点击单张成员直接提交并进入公开停留，展示结束后叠入同一宿主规则对象，余牌成组入休息室。不选保留“全部放置入休息室”，无额外选卡确认按钮。新增窄动作 `runtime/inspection-member-below.ts`，不绕经休息室。常时复用由叶月恋晋升的 `runtime/granted-member-below-abilities.ts`，仅三个姓名授予起动／LIVE开始；14种唯一能力均接通原卡与宿主的完整流程。同 abilityId 的两张下方卡分别入队、排序、计次与叠加，pending/activeEffect/SCORE 保留实例；触发后授予卡移除不取消已诱发能力，自身费用与修正绑定宿主生命周期。 | `ll-bp8-001-nico-ai-seras.test.ts`、`ll-bp8-001-granted-member-below-abilities.test.ts`、Ren授予回归、classification/token/text governance |
-| `PL!S-pb2-000` | 当前 `DUO`，DRAFT；费用15「松浦果南&小原鞠莉」；基础编号全罕度 | 三段完整实现。双换手扩展既有白名单及费用/命令入口，本身不限团体；登场抽2弃2复用 `shared/draw-then-discard.ts`，独立能力 ID 保留全角数字完整正文。单卡 `cards/s-pb2-000-kanan-mari.ts` 通过 `effects/relay-entry-provenance.ts` 核对触发事件截止时本回合最近一次登场与两名 Aqours 换手记录；至多2张 Aqours LIVE 有序置顶复用由费用10栞子晋升的 `shared/waiting-room-live-to-deck-top.ts`。非空选择先双方公开、到期整体重验再一次移动；0选不创建展示。 | `s-pb2-000-kanan-mari.test.ts`、`relay-entry-provenance.test.ts`、`n-pb1-010-shioriko.test.ts`、`draw-then-discard.test.ts`、member-cost-payment/member-play-options/cost-calculator |
+| `PL!S-pb2-000` | 当前 `DUO`、`R`；费用15「松浦果南&小原鞠莉」；基础编号全罕度 | 三段完整实现。双换手扩展既有白名单及费用/命令入口，本身不限团体；登场抽2弃2复用 `shared/draw-then-discard.ts`，独立能力 ID 保留全角数字完整正文。单卡 `cards/s-pb2-000-kanan-mari.ts` 通过 `effects/relay-entry-provenance.ts` 核对触发事件截止时本回合最近一次登场与两名 Aqours 换手记录；至多2张 Aqours LIVE 有序置顶复用由费用10栞子晋升的 `shared/waiting-room-live-to-deck-top.ts`。非空选择先双方公开、到期整体重验再一次移动；0选不创建展示。 | `s-pb2-000-kanan-mari.test.ts`、`relay-entry-provenance.test.ts`、`n-pb1-010-shioriko.test.ts`、`draw-then-discard.test.ts`、member-cost-payment/member-play-options/cost-calculator |
 | `PL!N-bp8-022` | 当前 `N`，DRAFT；费用13「三船栞子」；基础编号全罕度 | 常时完整实现。`domain/rules/live-modifiers.ts` 动态复用己方其他顶层虹咲成员计数与 SOURCE_MEMBER BLADE 构造，不计宿主、对方或下方成员，不持久化临时加成，不新增 workflow。 | `n-bp8-022-shioriko.test.ts`、`live-modifiers.test.ts`、classification/token/text governance |
 
 三层卡文审计以指定 JSON 代替 API，范围为上述4张目标卡及14种继承能力（16个来源基础编号）。新能力完整保留中文能力段落，适用的 `activatedUi.text` 直接引用同一 effectText 常量。继承链中费用15「矢泽日香」`PL!-sd1-009` 的 `＋１` 同步为导出 `+1`；费用4「宫下爱」`PL!N-bp3-017` 及同文共享来源 `PL!N-bp3-023`（米娅·泰勒）、`PL!S-bp3-012`（松浦果南）、`PL!S-bp3-017`（小原鞠莉）的 `[BLADE]` 同步为 `[ブレード]`，不拆同文定义。

@@ -88,10 +88,13 @@ import {
   isGrantedActivatedAbilityInstance,
   getGrantedLiveStartAbilityDefinitions,
 } from './card-effects/runtime/granted-member-below-abilities.js';
+import { enqueueGrantedPerformanceEndAbilities } from './card-effects/runtime/granted-performance-end-abilities.js';
 import { registerLlBp8001NicoAiSerasWorkflowHandlers } from './card-effects/workflows/cards/ll-bp8-001-nico-ai-seras.js';
 import { registerSPb2000KananMariWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-000-kanan-mari.js';
+import { registerSPb2003KananWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-003-kanan.js';
+import { registerSPb2017MariWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-017-mari.js';
 import { registerSPb2007HanamaruWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-007-hanamaru.js';
-import { registerSPb2016HanamaruWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-016-hanamaru.js';
+import { registerConditionalPlaceWaitingEnergyWorkflowHandlers } from './card-effects/workflows/shared/conditional-place-waiting-energy.js';
 import { registerSPb2011SakurauchiRikoWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-011-sakurauchi-riko.js';
 import { registerSPb2013KurosawaDiaWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-013-kurosawa-dia.js';
 import { registerSPb2021KananWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-021-kanan.js';
@@ -106,6 +109,7 @@ import { registerSPb2018RubyWorkflowHandlers } from './card-effects/workflows/ca
 import { registerSPb2030KananWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-030-kanan.js';
 import { registerSPb2004DiaWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-004-dia.js';
 import { registerSPb2015YoshikoWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-015-yoshiko.js';
+import { registerSPb2037WakeUpChallengerWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-037-wake-up-challenger.js';
 import { registerSPb2038AqoursHeroesWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-038-aqours-heroes.js';
 import { registerSPb2039HopStepWaiWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-039-hop-step-wai.js';
 import { registerSPb2040BraveheartCoasterWorkflowHandlers } from './card-effects/workflows/cards/s-pb2-040-braveheart-coaster.js';
@@ -1315,8 +1319,10 @@ registerLlBp6001KotoriDiaKosuzuWorkflowHandlers({ enqueueTriggeredCardEffects })
 registerLlBp4001EliKarinRenWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerLlBp8001NicoAiSerasWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSPb2000KananMariWorkflowHandlers();
+registerSPb2003KananWorkflowHandlers({ enqueueTriggeredCardEffects });
+registerSPb2017MariWorkflowHandlers();
 registerSPb2007HanamaruWorkflowHandlers({ enqueueTriggeredCardEffects });
-registerSPb2016HanamaruWorkflowHandlers({ enqueueTriggeredCardEffects });
+registerConditionalPlaceWaitingEnergyWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSPb2011SakurauchiRikoWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSPb2013KurosawaDiaWorkflowHandlers();
 registerSPb2021KananWorkflowHandlers({ enqueueTriggeredCardEffects });
@@ -1331,6 +1337,7 @@ registerSPb2018RubyWorkflowHandlers();
 registerSPb2030KananWorkflowHandlers();
 registerSPb2004DiaWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSPb2015YoshikoWorkflowHandlers({ enqueueTriggeredCardEffects });
+registerSPb2037WakeUpChallengerWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSPb2038AqoursHeroesWorkflowHandlers();
 registerSPb2039HopStepWaiWorkflowHandlers();
 registerSPb2040BraveheartCoasterWorkflowHandlers();
@@ -1634,6 +1641,10 @@ export function enqueueTriggeredCardEffects(
     state = enqueueDarkHextechLiveStart(state, liveStartEvents);
     state = enqueueLiveStartCardEffects(state, liveStartEvents);
     state = enqueueScheduledOpponentLiveStartEffects(state, liveStartEvents);
+  }
+
+  if (triggerConditions.includes(TriggerCondition.ON_PERFORMANCE_PHASE_END)) {
+    state = enqueueGrantedPerformanceEndAbilities(state, options.triggerEventLogStartIndex);
   }
 
   if (triggerConditions.includes(TriggerCondition.ON_LIVE_SUCCESS)) {

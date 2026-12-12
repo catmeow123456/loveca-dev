@@ -2301,6 +2301,26 @@ export const S_PB2_001_LIVE_START_RETURN_AQOURS_LIVES_ABILITY_ID =
   'PL!S-pb2-001:live-start-return-aqours-lives';
 export const S_PB2_002_ACTIVATED_BOTTOM_AQOURS_LIVES_ACTIVATE_ENERGY_ABILITY_ID =
   'PL!S-pb2-002:activated-bottom-aqours-lives-activate-energy';
+export const S_PB2_003_LIVE_START_CHOOSE_NAME_RECOVER_GAIN_BLADE_ABILITY_ID =
+  'PL!S-pb2-003:live-start-choose-name-recover-gain-blade';
+export const S_PB2_012_ON_ENTER_RECOVER_LOW_COST_MEMBER_ABILITY_ID =
+  'PL!S-pb2-012:on-enter-recover-low-cost-member';
+export const S_PB2_012_LIVE_SUCCESS_THREE_DISTINCT_AZALEA_PLACE_ENERGY_ABILITY_ID =
+  'PL!S-pb2-012:live-success-three-distinct-azalea-place-energy';
+export const S_PB2_017_ON_ENTER_DRAW_OR_GAIN_BLUE_HEART_ABILITY_ID =
+  'PL!S-pb2-017:on-enter-draw-or-gain-blue-heart';
+export const S_PB2_017_GRANTED_OPPONENT_PERFORMANCE_END_CLEAR_REMAINING_HEARTS_ABILITY_ID =
+  'PL!S-pb2-017:granted-opponent-performance-end-clear-remaining-hearts';
+export const S_PB2_024_ON_ENTER_DISCARD_LOOK_TOP_GUILTY_KISS_ABILITY_ID =
+  'PL!S-pb2-024:on-enter-discard-look-top-guilty-kiss';
+export const S_PB2_025_ON_ENTER_DISCARD_LOOK_TOP_AZALEA_ABILITY_ID =
+  'PL!S-pb2-025:on-enter-discard-look-top-azalea';
+export const S_PB2_027_ON_ENTER_DISCARD_LOOK_TOP_CYARON_ABILITY_ID =
+  'PL!S-pb2-027:on-enter-discard-look-top-cyaron';
+export const S_PB2_033_AUTO_ON_CHEER_LIVE_GAIN_TWO_BLUE_HEARTS_ABILITY_ID =
+  'PL!S-pb2-033:auto-on-cheer-live-gain-two-blue-hearts';
+export const S_PB2_037_LIVE_START_ACTIVATE_LOW_COST_MEMBERS_ABILITY_ID =
+  'PL!S-pb2-037:live-start-activate-low-cost-members';
 export const S_PB2_005_AUTO_ON_CHEER_AQOURS_LIVE_ADDITIONAL_CHEER_ABILITY_ID =
   'PL!S-pb2-005:auto-on-cheer-aqours-live-additional-cheer';
 export const S_PB2_005_LIVE_SUCCESS_TEN_REVEALED_CHEER_DRAW_ONE_ABILITY_ID =

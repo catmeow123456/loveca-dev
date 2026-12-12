@@ -411,7 +411,10 @@ describe('PL!S-pb2-022 费用2「黑泽黛雅」', () => {
     expect(restored.state?.players[0].hand.cardIds).toEqual([dia.instanceId]);
     expect(events(restored.state!, TriggerCondition.ON_ENTER_HAND)).toHaveLength(1);
     expect(getCardAbilityDefinitionsForCardCode('PL!S-pb2-022-UNSEEN')).toContainEqual(
-      expect.objectContaining({ abilityId: DIA, baseCardCodes: ['PL!S-cl1-009', 'PL!S-pb2-022'] })
+      expect.objectContaining({
+        abilityId: DIA,
+        baseCardCodes: ['PL!S-cl1-009', 'PL!S-pb2-022', 'PL!S-pb2-029'],
+      })
     );
   });
 });

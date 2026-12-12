@@ -1,5 +1,15 @@
 # Workflow Module Guide
 
+## 2026-12-12 水团 PB2
+
+费用 11「松浦果南」的 LIVE 成功段与费用 5「国木田花丸」的登场段共用 `shared/conditional-place-waiting-energy.ts`。两者分别在结算时检查己方舞台上的 AZALEA 异名成员数、有效绿 HEART 总数。满足条件后从己方能量卡组放置一张待机能量，只转发实际产生的放置事件。果南的登场段独立使用 `shared/waiting-room-to-hand.ts` 的费用不超过 2 的成员筛选。
+
+`shared/discard-look-top-select-to-hand.ts` 以结构化 UNIT 匹配 Guilty Kiss、AZALEA、CYaRon！的卡片，成员和 LIVE 都可选。放弃弃手费用和支付后选择零张分别处理。费用 2「高海千歌」、费用 2「樱内梨子」各自复用已有同文起动定义。`shared/self-sacrifice-waiting-room-to-hand.ts` 在来源离场付费后才产生候选，公开确认后检查所选对象是否离开过休息室。费用 13「松浦果南」的卡组底移动也使用这一检查，命中按实际送入记录判定，回收另看原对象是否仍在休息室。
+
+`shared/on-cheer-live-count-gain-heart.ts` 将奖励数量与统计范围分开。旧卡仍读取诱发该能力的普通声援事件，沿用各自的奖励上限与次数处理。费用 15「津岛善子」仅由普通声援诱发，每回合一次。结算时读取本次己方声援已公开的卡，含先结算的追加声援。命中至少一张己方 LIVE 固定获得两个蓝 HEART，未命中也消耗本次发动。
+
+费用 13「小原鞠莉」的印刷登场段由 `cards/s-pb2-017-mari.ts` 处理。选择获得能力时，每次分别写入绑定舞台成员生命周期的临时授予实例。引文由 `definitions/granted.ts` 按 ID 提供，不参加基础编号匹配。对方实际确认表演判定后，若存在有效授予，`GameService` 派发 `ON_PERFORMANCE_PHASE_END`，`runtime/granted-performance-end-abilities.ts` 仅消费本次事件并按实例入队。全部结算后才能继续下一场表演或 LIVE 成功处理，等待玩家操作时由 `GameSession` 在结算完毕后恢复推进。跳过表演不派发，成员离场或 LIVE 结束清除授予。
+
 ## 2026-11-07 有限family扩样本与LIVE入区事实
 
 费用13「黑泽露比」`PL!S-ad2-003` 的登场追加任意LIVE selector至既有弃手回收family，仍先支付再重扫，不预先用奖励目标阻止支付。AUTO由单卡 `s-ad2-003-ruby.ts` 统计逐卡有效判心列表是否非空，DRAW/SCORE/ALL每卡均只计1，属于门槛5/10的自身双颜色奖励；原规则对象失效不奖励重登对象。Killer的LIVE开始仍为单卡：统计己方顶层成员有效黄/紫总量（含WAITING），只减原正面LIVE自身必要无色；ALL、玩家Heart、下方卡不补指定色。二者复用现有事实查询、来源生命周期、queued确认和modifier，不新增判心DSL。
@@ -96,7 +106,7 @@ HS007 登场只扩既有 `look-top-select-to-hand` 的检视5/必要紫 HEART LI
 > 文档类型：编码标准
 > 适用范围：卡效 workflow family、特殊卡 workflow、runner dispatch 的组织方式
 > 当前状态：现行写法；旧 runner 逻辑按 `migration_roadmap.md` 分批迁移，完整卡效 fallback 不得回流
-> 最后更新：2026-08-06
+> 最后更新：2026-12-12
 
 ## ON_LEAVE_STAGE activate stage member
 
