@@ -986,7 +986,12 @@ export function isLiveModifierVisibleToViewer(
   viewerSeat: Seat,
   modifier: LiveModifierState
 ): boolean {
-  if (modifier.kind === 'ON_ENTER_ABILITY_GRANT') return false;
+  if (
+    modifier.kind === 'ON_ENTER_ABILITY_GRANT' ||
+    modifier.kind === 'OPPONENT_PERFORMANCE_END_ABILITY_GRANT'
+  ) {
+    return false;
+  }
   const dependency = modifier.visibilityDependency;
   if (!dependency) {
     return true;

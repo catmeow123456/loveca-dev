@@ -1302,7 +1302,9 @@ export class GameSession {
     const result =
       this.authorityState.currentPhase === GamePhase.LIVE_SET_PHASE
         ? this.gameService.resumeReadyLiveSet(this.authorityState)
-        : this.gameService.resolveReadyScoreConfirm(this.authorityState);
+        : this.authorityState.currentPhase === GamePhase.PERFORMANCE_PHASE
+          ? this.gameService.resumeReadyPerformanceEnd(this.authorityState)
+          : this.gameService.resolveReadyScoreConfirm(this.authorityState);
     if (!result.success) {
       console.warn('[GameSession] LIVE 阶段恢复失败:', result.error);
       return;

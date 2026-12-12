@@ -227,6 +227,17 @@ export interface MemberHeartColorSnapshotContribution {
 export type LiveModifierState =
   | TemporaryOnEnterAbilityGrant
   | {
+      readonly kind: 'OPPONENT_PERFORMANCE_END_ABILITY_GRANT';
+      readonly playerId: string;
+      readonly sourceCardId?: string;
+      /** The existing member-bound cleanup removes this copy when its host leaves. */
+      readonly memberCardId: string;
+      readonly sourceLifecycleId: string;
+      readonly abilityInstanceId: string;
+      readonly abilityId: string;
+      readonly visibilityDependency?: LiveModifierVisibilityDependency;
+    }
+  | {
       readonly kind: 'SCORE';
       readonly playerId: string;
       readonly countDelta: number;

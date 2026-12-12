@@ -6,12 +6,14 @@ import type {
   CardAbilitySourceZone,
 } from '../ability-definition-types.js';
 import { CARD_ABILITY_DEFINITIONS } from './index.js';
+import { GRANTED_ABILITY_DEFINITIONS } from './granted.js';
 
 const definitionsByAbilityId = new Map<string, CardAbilityDefinition>();
 const definitionsByBaseCardCode = new Map<string, CardAbilityDefinition[]>();
 const baseCardCodeSetsByDefinition = new Map<CardAbilityDefinition, ReadonlySet<string>>();
 
-for (const definition of CARD_ABILITY_DEFINITIONS) {
+const allDefinitions = [...CARD_ABILITY_DEFINITIONS, ...GRANTED_ABILITY_DEFINITIONS];
+for (const definition of allDefinitions) {
   if (!definitionsByAbilityId.has(definition.abilityId)) {
     definitionsByAbilityId.set(definition.abilityId, definition);
   }
@@ -24,7 +26,7 @@ for (const definition of CARD_ABILITY_DEFINITIONS) {
 }
 
 export const IMPLEMENTED_QUEUED_ABILITY_IDS: ReadonlySet<string> = new Set(
-  CARD_ABILITY_DEFINITIONS.filter((ability) => ability.implemented && ability.queued).map(
+  allDefinitions.filter((ability) => ability.implemented && ability.queued).map(
     (ability) => ability.abilityId
   )
 );

@@ -1,8 +1,23 @@
 import {
+  PR_LIVE_START_MILL_BOTTOM_LIVE_REPLACE_SELF_ABILITY_ID,
+  PR_ON_ENTER_FEWER_THAN_THREE_RETURN_SELF_ABILITY_ID,
+  PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_ABILITY_ID,
+  PR_LIVE_START_MORE_HAND_DRAW_GAIN_BLADE_ABILITY_ID,
   PL_PR_027_ON_ENTER_RECOVER_CARD_IF_SUCCESS_SCORE_ELEVEN_ABILITY_ID,
   S_PB2_001_AUTO_STACK_AQOURS_LIVE_ABILITY_ID,
   S_PB2_001_LIVE_START_RETURN_AQOURS_LIVES_ABILITY_ID,
   S_PB2_002_ACTIVATED_BOTTOM_AQOURS_LIVES_ACTIVATE_ENERGY_ABILITY_ID,
+  S_PB2_003_LIVE_START_CHOOSE_NAME_RECOVER_GAIN_BLADE_ABILITY_ID,
+  S_PB2_012_ON_ENTER_RECOVER_LOW_COST_MEMBER_ABILITY_ID,
+  S_PB2_012_LIVE_SUCCESS_THREE_DISTINCT_AZALEA_PLACE_ENERGY_ABILITY_ID,
+  S_PB2_017_ON_ENTER_DRAW_OR_GAIN_BLUE_HEART_ABILITY_ID,
+  S_PB2_024_ON_ENTER_DISCARD_LOOK_TOP_GUILTY_KISS_ABILITY_ID,
+  S_PB2_025_ON_ENTER_DISCARD_LOOK_TOP_AZALEA_ABILITY_ID,
+  S_PB2_027_ON_ENTER_DISCARD_LOOK_TOP_CYARON_ABILITY_ID,
+  S_PB2_033_AUTO_ON_CHEER_LIVE_GAIN_TWO_BLUE_HEARTS_ABILITY_ID,
+  S_PB2_037_LIVE_START_ACTIVATE_LOW_COST_MEMBERS_ABILITY_ID,
+  S_PB2_005_AUTO_ON_CHEER_AQOURS_LIVE_ADDITIONAL_CHEER_ABILITY_ID,
+  S_PB2_005_LIVE_SUCCESS_TEN_REVEALED_CHEER_DRAW_ONE_ABILITY_ID,
   S_PB2_006_ON_ENTER_OPPONENT_HAND_TWO_TO_DECK_EDGE_ABILITY_ID,
   S_PB2_026_ON_ENTER_BOTTOM_THREE_GUILTY_KISS_WAIT_OPPONENT_ABILITY_ID,
   S_PB2_007_LIVE_SUCCESS_PLAY_CHEER_MEMBER_ABILITY_ID,
@@ -14,7 +29,11 @@ import {
   HS_PR_044_CONTINUOUS_HIGH_COST_STAGE_ORIGINAL_BLADE_THREE_ABILITY_ID,
   S_PB2_021_CONTINUOUS_AZALEA_GREEN_TEN_GAIN_BLADE_ABILITY_ID,
   S_PB2_021_ACTIVATED_DISCARD_REPLACE_ORIGINAL_HEARTS_GREEN_ABILITY_ID,
+  S_PB2_023_LIVE_START_CYARON_LIVE_ZONE_GAIN_THREE_BLADE_ABILITY_ID,
   S_PB2_014_ON_ENTER_OTHER_CYARON_BOTH_PLACE_WAITING_ENERGY_ABILITY_ID,
+  S_PB2_009_ON_ENTER_OPPONENT_DRAW_TWO_ABILITY_ID,
+  S_PB2_020_ON_ENTER_MILL_FOUR_SHARED_UNIT_CHOOSE_HEART_ABILITY_ID,
+  S_PB2_031_ON_ENTER_DISCARD_LOOK_TOP_GREEN_LIVE_ABILITY_ID,
   S_PB2_019_ON_ENTER_OPPONENT_DRAW_TWO_GAIN_RED_HEARTS_ABILITY_ID,
   S_PB2_008_ON_ENTER_BEHIND_GAIN_RED_HEARTS_ABILITY_ID,
   S_PB2_010_ON_ENTER_OPPONENT_DRAW_ONE_ABILITY_ID,
@@ -27,6 +46,7 @@ import {
   S_PB2_015_ON_ENTER_LOOK_TOP_BY_OTHER_GUILTY_KISS_ABILITY_ID,
   S_PB2_038_LIVE_SUCCESS_AQOURS_CHEER_DRAW_AND_SCORE_ABILITY_ID,
   S_PB2_039_LIVE_SUCCESS_SAME_AQOURS_UNIT_DRAW_AND_RECOVER_ABILITY_ID,
+  S_PB2_040_LIVE_START_CYARON_HAND_ENERGY_SCORE_AND_RED_REQUIREMENT_ABILITY_ID,
   S_PB2_041_LIVE_START_BOTTOM_AZALEA_MEMBER_REDUCE_GREEN_REQUIREMENT_ABILITY_ID,
   S_PB2_042_LIVE_START_WAIT_TWO_GUILTY_KISS_GAIN_SCORE_DELEGATE_ON_ENTER_ABILITY_ID,
 } from '../ability-ids.js';
@@ -3190,12 +3210,42 @@ export const PL_BP8_023_LIVE_START_LOW_COST_NO_BLADE_HEART_GAIN_ORANGE_EFFECT_TE
 export const PL_BP8_023_LIVE_SUCCESS_SIX_ORANGE_CHEER_SCORE_EFFECT_TEXT =
   '【LIVE成功时】因声援被公开的自己的卡片中存在大于等于6张持有[オレンジブレード]的卡片的场合，此卡的分数+2。';
 
+const PR_LIVE_START_MILL_BOTTOM_LIVE_REPLACE_SELF_TEXT =
+  '【LIVE开始时】将自己的卡组底的卡片放置入休息室。那张卡是LIVE卡的场合，将此成员放置入卡组底。如此做时，可以从自己的手牌将１张费用小于等于４的成员卡以待机状态登场。因此登场的成员持有的【登场】能力不会发动。';
+const PR_ON_ENTER_FEWER_THAN_THREE_RETURN_SELF_TEXT =
+  '【登场】自己的舞台上不存在大于等于３名成员的场合，将此成员放回手牌。';
+const PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_TEXT =
+  '【登场】可以将１张手牌放置入休息室：检视自己的卡组顶的５张卡片。可以将其中的１张成员卡公开并加入手牌。其余的放置入休息室。';
+const PR_LIVE_START_MORE_HAND_DRAW_GAIN_BLADE_TEXT =
+  '【LIVE开始时】自己的手牌的张数比对方多的场合，抽１张卡，LIVE结束时为止，获得[ブレード][ブレード][ブレード]。';
 const S_PB2_001_AUTO_STACK_AQOURS_LIVE_TEXT =
   '【自动】每当『Aqours』的LIVE卡从自己的LIVE卡区被放置入休息室时，可以将那张LIVE卡放置于此成员的下方。';
 const S_PB2_001_LIVE_START_RETURN_AQOURS_LIVES_TEXT =
   '【LIVE开始时】将存在于此成员的下方的所有的『Aqours』的LIVE卡按任意顺序放置于卡组顶。LIVE结束时为止，每有１张因此放置于卡组的卡片，获得[ブレード]。';
 const S_PB2_002_ACTIVATED_BOTTOM_AQOURS_LIVES_ACTIVATE_ENERGY_TEXT =
   '【起动】【１回合１次】将存在于休息室的至多２张『Aqours』的LIVE卡按任意顺序放置于卡组底：每有１张因此放置于卡组的卡片，将１张能量变为活跃状态。';
+const S_PB2_003_LIVE_START_CHOOSE_NAME_RECOVER_GAIN_BLADE_TEXT =
+  '【LIVE开始时】选择１个『Aqours』的成员的名字。此后，将自己的卡组底的卡片放置入休息室。因此将持有选择的名字的成员放置入休息室的场合，将那张卡将入手牌，LIVE结束时为止，获得[ブレード][ブレード][ブレード]。';
+const S_PB2_012_ON_ENTER_RECOVER_LOW_COST_MEMBER_TEXT =
+  '【登场】从自己的休息室将１张费用小于等于２的成员卡加入手牌。';
+const S_PB2_012_LIVE_SUCCESS_THREE_DISTINCT_AZALEA_PLACE_ENERGY_TEXT =
+  '【LIVE成功时】自己的舞台上存在３名名称各不相同的『AZALEA』的成员的场合，从自己的能量卡组，将１张能量卡以待机状态放置入能量区。';
+const S_PB2_017_ON_ENTER_DRAW_OR_GAIN_BLUE_HEART_TEXT =
+  '【登场】自己的舞台上存在其他的『Guilty Kiss』的成员的场合，从以下选择１项。\n・抽１张卡。\n・LIVE结束时为止，获得[青ハート]和，「【自动】对方的表演阶段结束时，对方失去所有剩余HEART。」。';
+const S_PB2_024_ON_ENTER_DISCARD_LOOK_TOP_GUILTY_KISS_TEXT =
+  '【登场】可以将１张手牌放置入休息室：检视自己的卡组顶的４张卡片。可以将其中的１张『Guilty Kiss』的卡片公开并加入手牌。其余的放置入休息室。';
+const S_PB2_025_ON_ENTER_DISCARD_LOOK_TOP_AZALEA_TEXT =
+  '【登场】可以将１张手牌放置入休息室：检视自己的卡组顶的５张卡片。可以将其中的１张『AZALEA』的卡片公开并加入手牌。其余的放置入休息室。';
+const S_PB2_027_ON_ENTER_DISCARD_LOOK_TOP_CYARON_TEXT =
+  '【登场】可以将１张手牌放置入休息室：检视自己的卡组顶的３张卡片。可以将其中的１张『CYaRon！』的卡片公开并加入手牌。其余的放置入休息室。';
+const S_PB2_033_AUTO_ON_CHEER_LIVE_GAIN_TWO_BLUE_HEARTS_TEXT =
+  '【自动】【１回合１次】自己进行声援时，因声援被公开的自己的卡片中存在LIVE卡的场合，LIVE结束时为止，获得[青ハート][青ハート]。';
+const S_PB2_037_LIVE_START_ACTIVATE_LOW_COST_MEMBERS_TEXT =
+  '【LIVE开始时】将存在于自己的舞台的费用小于等于４的所有成员变为活跃状态。';
+const S_PB2_005_AUTO_ON_CHEER_AQOURS_LIVE_ADDITIONAL_CHEER_TEXT =
+  '【自动】【１回合１次】自己进行声援时，因声援被公开的自己的卡片中存在『Aqours』的LIVE卡的场合，追加进行２张卡片的声援。';
+const S_PB2_005_LIVE_SUCCESS_TEN_REVEALED_CHEER_DRAW_ONE_TEXT =
+  '【LIVE成功时】因声援被公开的自己的卡片大于等于１０张的场合，抽１张卡。';
 const S_PB2_006_ON_ENTER_OPPONENT_HAND_TWO_TO_DECK_EDGE_TEXT =
   '【登场】对方的手牌的张数大于等于６张的场合，对方将２张手牌按任意顺序放置于卡组顶或卡组底。（不能分开放在卡组顶和卡组底。）';
 const S_PB2_026_ON_ENTER_BOTTOM_THREE_GUILTY_KISS_WAIT_OPPONENT_TEXT =
@@ -3218,8 +3268,16 @@ const S_PB2_021_CONTINUOUS_AZALEA_GREEN_TEN_GAIN_BLADE_TEXT =
   '【常时】只要存在于自己的舞台的『AZALEA』的成员持有的HEART中，[緑ハート]合计大于等于１０个，获得[ブレード][ブレード]。';
 const S_PB2_021_ACTIVATED_DISCARD_REPLACE_ORIGINAL_HEARTS_GREEN_TEXT =
   '【起动】【１回合１次】将１张手牌放置入休息室：LIVE结束时为止，此成员原本持有的HEART全部变为[緑ハート]。';
+const S_PB2_023_LIVE_START_CYARON_LIVE_ZONE_GAIN_THREE_BLADE_TEXT =
+  '【LIVE开始时】自己的LIVE卡区存在『CYaRon！』的卡片的场合，LIVE结束时为止，获得[ブレード][ブレード][ブレード]。';
 const S_PB2_014_ON_ENTER_OTHER_CYARON_BOTH_PLACE_WAITING_ENERGY_TEXT =
   '【登场】自己的舞台上存在其他的『CYaRon！』的成员的场合，自己和对方分别，从自身的能量卡组，将１张能量卡以待机状态放置入能量区。';
+const S_PB2_009_ON_ENTER_OPPONENT_DRAW_TWO_TEXT =
+  '【登场】对方抽２张卡。';
+const S_PB2_020_ON_ENTER_MILL_FOUR_SHARED_UNIT_CHOOSE_HEART_TEXT =
+  '【登场】将自己的卡组顶的４张卡片放置入休息室。那些卡片全部持有相同UNIT名的场合，从[赤ハート]、[緑ハート]、[青ハート]中，选择１个。LIVE结束时为止，获得１个选择的HEART。';
+const S_PB2_031_ON_ENTER_DISCARD_LOOK_TOP_GREEN_LIVE_TEXT =
+  '【登场】可以将１张手牌放置入休息室：检视自己的卡组顶的５张卡片。可以将其中的１张必要HEART包含[緑ハート]的LIVE卡公开并加入手牌。其余的放置入休息室。';
 const S_PB2_019_ON_ENTER_OPPONENT_DRAW_TWO_GAIN_RED_HEARTS_TEXT =
   '【登场】对方抽２张卡。此后，LIVE结束时为止，获得[赤ハート][赤ハート][赤ハート]。';
 const S_PB2_008_ON_ENTER_BEHIND_GAIN_RED_HEARTS_TEXT =
@@ -3246,12 +3304,56 @@ const S_PB2_039_LIVE_SUCCESS_SAME_AQOURS_UNIT_DRAW_AND_RECOVER_TEXT =
 const PL_PR_027_ON_ENTER_RECOVER_CARD_IF_SUCCESS_SCORE_ELEVEN_TEXT =
   '【登场】存在于自己的成功LIVE卡区的卡片的分数合计大于等于１１的场合，从自己的休息室将１张卡片加入手牌。';
 
+const S_PB2_040_LIVE_START_CYARON_HAND_ENERGY_SCORE_AND_RED_REQUIREMENT_TEXT =
+  '【LIVE开始时】自己的舞台上存在大于等于２名『CYaRon！』的成员的场合，如果自己和对方的手牌的张数合计大于等于１２张，此卡的分数＋１且必要HEART增加[赤ハート]，如果自己和对方的能量合计大于等于１５张，此卡的分数＋１且必要HEART增加[赤ハート]。';
 const S_PB2_041_LIVE_START_BOTTOM_AZALEA_MEMBER_REDUCE_GREEN_REQUIREMENT_TEXT =
   '【LIVE开始时】存在于自己的舞台的成员，仅为『AZALEA』的场合，可以从自己的休息室将１张费用小于等于２０的『AZALEA』的成员卡放置于卡组底。如此做时，因此放置于卡组的成员卡每持有１个[緑ハート]，此卡的必要HEART减少[緑ハート]。';
 const S_PB2_042_LIVE_START_WAIT_TWO_GUILTY_KISS_GAIN_SCORE_DELEGATE_ON_ENTER_TEXT =
   '【LIVE开始时】可以将名称不同的２名『Guilty Kiss』的成员变为待机状态：此卡的分数＋１。此后，可以发动存在于自己的舞台的１名『Guilty Kiss』的成员持有的１个【登场】能力。（【登场】能力有费用的场合，支付后发动。）';
 
 export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
+  {
+    abilityId: PR_LIVE_START_MILL_BOTTOM_LIVE_REPLACE_SELF_ABILITY_ID,
+    baseCardCodes: ['PL!HS-PR-049', 'PL!S-PR-052'],
+    category: CardAbilityCategory.LIVE_START,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_LIVE_START,
+    queued: true,
+    implemented: true,
+    effectText: PR_LIVE_START_MILL_BOTTOM_LIVE_REPLACE_SELF_TEXT,
+  },
+  {
+    abilityId: PR_ON_ENTER_FEWER_THAN_THREE_RETURN_SELF_ABILITY_ID,
+    baseCardCodes: ['PL!N-PR-044', 'PL!S-PR-051', 'PL!SP-PR-039'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    delegatedOnEnterFromWaitingRoomPolicy: { decision: 'DENY', reason: 'SOURCE_SLOT_REQUIRED' },
+    queued: true,
+    implemented: true,
+    effectText: PR_ON_ENTER_FEWER_THAN_THREE_RETURN_SELF_TEXT,
+  },
+  {
+    abilityId: PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_ABILITY_ID,
+    baseCardCodes: ['PL!HS-PR-048', 'PL!N-PR-042', 'PL!SP-PR-038'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    delegatedOnEnterFromWaitingRoomPolicy: { decision: 'ALLOW', reason: 'PLAYER_RESOURCE_COST' },
+    queued: true,
+    implemented: true,
+    effectText: PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_TEXT,
+  },
+  {
+    abilityId: PR_LIVE_START_MORE_HAND_DRAW_GAIN_BLADE_ABILITY_ID,
+    baseCardCodes: ['PL!-PR-029', 'PL!N-PR-043'],
+    category: CardAbilityCategory.LIVE_START,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_LIVE_START,
+    queued: true,
+    implemented: true,
+    effectText: PR_LIVE_START_MORE_HAND_DRAW_GAIN_BLADE_TEXT,
+  },
   {
     abilityId: PL_PR_027_ON_ENTER_RECOVER_CARD_IF_SUCCESS_SCORE_ELEVEN_ABILITY_ID,
     baseCardCodes: ['PL!-PR-027'],
@@ -3299,6 +3401,125 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
       text: S_PB2_002_ACTIVATED_BOTTOM_AQOURS_LIVES_ACTIVATE_ENERGY_TEXT,
       title: '将至多2张Aqours LIVE置底并活跃能量',
     },
+  },
+  {
+    abilityId: S_PB2_003_LIVE_START_CHOOSE_NAME_RECOVER_GAIN_BLADE_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-003'],
+    category: CardAbilityCategory.LIVE_START,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_LIVE_START,
+    queued: true,
+    implemented: true,
+    effectText: S_PB2_003_LIVE_START_CHOOSE_NAME_RECOVER_GAIN_BLADE_TEXT,
+  },
+  {
+    abilityId: S_PB2_012_ON_ENTER_RECOVER_LOW_COST_MEMBER_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-012'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    delegatedOnEnterFromWaitingRoomPolicy: { decision: 'ALLOW', reason: 'SOURCE_INDEPENDENT' },
+    queued: true,
+    implemented: true,
+    effectText: S_PB2_012_ON_ENTER_RECOVER_LOW_COST_MEMBER_TEXT,
+  },
+  {
+    abilityId: S_PB2_012_LIVE_SUCCESS_THREE_DISTINCT_AZALEA_PLACE_ENERGY_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-012'],
+    category: CardAbilityCategory.LIVE_SUCCESS,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_LIVE_SUCCESS,
+    queued: true,
+    implemented: true,
+    effectText: S_PB2_012_LIVE_SUCCESS_THREE_DISTINCT_AZALEA_PLACE_ENERGY_TEXT,
+  },
+  {
+    abilityId: S_PB2_017_ON_ENTER_DRAW_OR_GAIN_BLUE_HEART_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-017'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    delegatedOnEnterFromWaitingRoomPolicy: { decision: 'ALLOW', reason: 'SOURCE_SLOT_ABSENT_NO_EFFECT' },
+    queued: true,
+    implemented: true,
+    effectText: S_PB2_017_ON_ENTER_DRAW_OR_GAIN_BLUE_HEART_TEXT,
+  },
+  {
+    abilityId: S_PB2_024_ON_ENTER_DISCARD_LOOK_TOP_GUILTY_KISS_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-024'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    delegatedOnEnterFromWaitingRoomPolicy: { decision: 'ALLOW', reason: 'PLAYER_RESOURCE_COST' },
+    queued: true,
+    implemented: true,
+    effectText: S_PB2_024_ON_ENTER_DISCARD_LOOK_TOP_GUILTY_KISS_TEXT,
+  },
+  {
+    abilityId: S_PB2_025_ON_ENTER_DISCARD_LOOK_TOP_AZALEA_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-025'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    delegatedOnEnterFromWaitingRoomPolicy: { decision: 'ALLOW', reason: 'PLAYER_RESOURCE_COST' },
+    queued: true,
+    implemented: true,
+    effectText: S_PB2_025_ON_ENTER_DISCARD_LOOK_TOP_AZALEA_TEXT,
+  },
+  {
+    abilityId: S_PB2_027_ON_ENTER_DISCARD_LOOK_TOP_CYARON_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-027'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    delegatedOnEnterFromWaitingRoomPolicy: { decision: 'ALLOW', reason: 'PLAYER_RESOURCE_COST' },
+    queued: true,
+    implemented: true,
+    effectText: S_PB2_027_ON_ENTER_DISCARD_LOOK_TOP_CYARON_TEXT,
+  },
+  {
+    abilityId: S_PB2_033_AUTO_ON_CHEER_LIVE_GAIN_TWO_BLUE_HEARTS_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-033'],
+    category: CardAbilityCategory.AUTO,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_CHEER,
+    queued: true,
+    implemented: true,
+    perTurnLimit: 1,
+    skipQueueWhenTurnLimitReached: true,
+    effectText: S_PB2_033_AUTO_ON_CHEER_LIVE_GAIN_TWO_BLUE_HEARTS_TEXT,
+  },
+  {
+    abilityId: S_PB2_037_LIVE_START_ACTIVATE_LOW_COST_MEMBERS_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-037'],
+    category: CardAbilityCategory.LIVE_START,
+    sourceZone: CardAbilitySourceZone.LIVE_CARD,
+    triggerCondition: TriggerCondition.ON_LIVE_START,
+    queued: true,
+    implemented: true,
+    effectText: S_PB2_037_LIVE_START_ACTIVATE_LOW_COST_MEMBERS_TEXT,
+  },
+  {
+    abilityId: S_PB2_005_AUTO_ON_CHEER_AQOURS_LIVE_ADDITIONAL_CHEER_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-005'],
+    category: CardAbilityCategory.AUTO,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_CHEER,
+    queued: true,
+    implemented: true,
+    perTurnLimit: 1,
+    skipQueueWhenTurnLimitReached: true,
+    effectText: S_PB2_005_AUTO_ON_CHEER_AQOURS_LIVE_ADDITIONAL_CHEER_TEXT,
+  },
+  {
+    abilityId: S_PB2_005_LIVE_SUCCESS_TEN_REVEALED_CHEER_DRAW_ONE_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-005'],
+    category: CardAbilityCategory.LIVE_SUCCESS,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_LIVE_SUCCESS,
+    queued: true,
+    implemented: true,
+    effectText: S_PB2_005_LIVE_SUCCESS_TEN_REVEALED_CHEER_DRAW_ONE_TEXT,
   },
   {
     abilityId: S_PB2_006_ON_ENTER_OPPONENT_HAND_TWO_TO_DECK_EDGE_ABILITY_ID,
@@ -3353,6 +3574,39 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
     queued: true,
     implemented: true,
     effectText: S_PB2_014_ON_ENTER_OTHER_CYARON_BOTH_PLACE_WAITING_ENERGY_TEXT,
+  },
+  {
+    abilityId: S_PB2_009_ON_ENTER_OPPONENT_DRAW_TWO_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-009'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    delegatedOnEnterFromWaitingRoomPolicy: { decision: 'ALLOW', reason: 'SOURCE_INDEPENDENT' },
+    queued: true,
+    implemented: true,
+    effectText: S_PB2_009_ON_ENTER_OPPONENT_DRAW_TWO_TEXT,
+  },
+  {
+    abilityId: S_PB2_020_ON_ENTER_MILL_FOUR_SHARED_UNIT_CHOOSE_HEART_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-020'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    delegatedOnEnterFromWaitingRoomPolicy: { decision: 'ALLOW', reason: 'SOURCE_SLOT_ABSENT_NO_EFFECT' },
+    queued: true,
+    implemented: true,
+    effectText: S_PB2_020_ON_ENTER_MILL_FOUR_SHARED_UNIT_CHOOSE_HEART_TEXT,
+  },
+  {
+    abilityId: S_PB2_031_ON_ENTER_DISCARD_LOOK_TOP_GREEN_LIVE_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-031'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    delegatedOnEnterFromWaitingRoomPolicy: { decision: 'ALLOW', reason: 'PLAYER_RESOURCE_COST' },
+    queued: true,
+    implemented: true,
+    effectText: S_PB2_031_ON_ENTER_DISCARD_LOOK_TOP_GREEN_LIVE_TEXT,
   },
   {
     abilityId: S_PB2_019_ON_ENTER_OPPONENT_DRAW_TWO_GAIN_RED_HEARTS_ABILITY_ID,
@@ -3500,6 +3754,16 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
     },
   },
   {
+    abilityId: S_PB2_023_LIVE_START_CYARON_LIVE_ZONE_GAIN_THREE_BLADE_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-023'],
+    category: CardAbilityCategory.LIVE_START,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_LIVE_START,
+    queued: true,
+    implemented: true,
+    effectText: S_PB2_023_LIVE_START_CYARON_LIVE_ZONE_GAIN_THREE_BLADE_TEXT,
+  },
+  {
     abilityId: S_PB2_032_ON_ENTER_DISCARD_LOOK_TOP_AQOURS_MEMBER_ABILITY_ID,
     baseCardCodes: ['PL!S-pb2-032'],
     category: CardAbilityCategory.ON_ENTER,
@@ -3560,6 +3824,16 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
     queued: true,
     implemented: true,
     effectText: S_PB2_039_LIVE_SUCCESS_SAME_AQOURS_UNIT_DRAW_AND_RECOVER_TEXT,
+  },
+  {
+    abilityId: S_PB2_040_LIVE_START_CYARON_HAND_ENERGY_SCORE_AND_RED_REQUIREMENT_ABILITY_ID,
+    baseCardCodes: ['PL!S-pb2-040'],
+    category: CardAbilityCategory.LIVE_START,
+    sourceZone: CardAbilitySourceZone.LIVE_CARD,
+    triggerCondition: TriggerCondition.ON_LIVE_START,
+    queued: true,
+    implemented: true,
+    effectText: S_PB2_040_LIVE_START_CYARON_HAND_ENERGY_SCORE_AND_RED_REQUIREMENT_TEXT,
   },
   {
     abilityId: S_PB2_041_LIVE_START_BOTTOM_AZALEA_MEMBER_REDUCE_GREEN_REQUIREMENT_ABILITY_ID,
@@ -4177,7 +4451,7 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
   },
   {
     abilityId: N_BP8_017_ACTIVATED_SELF_TO_WAITING_RECOVER_LIVE_ABILITY_ID,
-    baseCardCodes: ['PL!N-bp8-017'],
+    baseCardCodes: ['PL!N-bp8-017', 'PL!S-pb2-028'],
     category: CardAbilityCategory.ACTIVATED,
     sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
     queued: false,
@@ -4568,7 +4842,7 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
   },
   {
     abilityId: S_CL1_009_ACTIVATED_SELF_SACRIFICE_RECOVER_MEMBER_ABILITY_ID,
-    baseCardCodes: ['PL!S-cl1-009', 'PL!S-pb2-022'],
+    baseCardCodes: ['PL!S-cl1-009', 'PL!S-pb2-022', 'PL!S-pb2-029'],
     category: CardAbilityCategory.ACTIVATED,
     sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
     queued: false,
