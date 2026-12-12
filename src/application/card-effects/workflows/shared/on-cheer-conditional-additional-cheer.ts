@@ -10,14 +10,16 @@ import {
   doesCardAbilityDefinitionMatchCardCode,
   getCardAbilityDefinitionById,
 } from '../../definitions/lookup.js';
-import { BladeHeartEffect, HeartColor } from '../../../../shared/types/enums.js';
+import { BladeHeartEffect, CardType, HeartColor } from '../../../../shared/types/enums.js';
 import {
+  selectCurrentLiveRevealedCheerCardIds,
   selectCurrentLiveRevealedCheerCardsWithEffectiveBladeHearts,
   selectCurrentLiveRevealedCheerCardIdsWithoutBladeHearts,
 } from '../../../effects/cheer-selection.js';
 import { revealCheerCardsFromMainDeck } from '../../../effects/cheer.js';
 import {
   HS_AD2_001_AUTO_ON_CHEER_TWO_NO_BLADE_HEART_ADDITIONAL_CHEER_ABILITY_ID,
+  S_PB2_005_AUTO_ON_CHEER_AQOURS_LIVE_ADDITIONAL_CHEER_ABILITY_ID,
   SP_AD1_001_AUTO_ON_CHEER_ORANGE_ADDITIONAL_CHEER_ABILITY_ID,
   SP_AD1_003_AUTO_ON_CHEER_ALL_BLADE_HEART_ADDITIONAL_CHEER_ABILITY_ID,
 } from '../../ability-ids.js';
@@ -38,7 +40,7 @@ const CONFIGS = [
     minimum: 2,
     kind: 'NO_BLADE_HEART',
     resolutionStep: 'NO_BLADE_HEART_ADDITIONAL_CHEER',
-    label: '不持有BLADE HEART',
+    label: '不持有BLADE HEART的卡片',
   },
   {
     abilityId: SP_AD1_003_AUTO_ON_CHEER_ALL_BLADE_HEART_ADDITIONAL_CHEER_ABILITY_ID,
@@ -48,7 +50,7 @@ const CONFIGS = [
     kind: 'HEART_COLOR',
     heartColor: HeartColor.RAINBOW,
     resolutionStep: 'ALL_BLADE_HEART_ADDITIONAL_CHEER',
-    label: '持有[ALLブレード]',
+    label: '持有[ALLブレード]的卡片',
   },
   {
     abilityId: SP_AD1_001_AUTO_ON_CHEER_ORANGE_ADDITIONAL_CHEER_ABILITY_ID,
@@ -58,9 +60,42 @@ const CONFIGS = [
     kind: 'HEART_COLOR',
     heartColor: HeartColor.ORANGE,
     resolutionStep: 'ORANGE_BLADE_HEART_ADDITIONAL_CHEER',
-    label: '持有[オレンジブレード]',
+    label: '持有[オレンジブレード]的卡片',
+  },
+  {
+    abilityId: S_PB2_005_AUTO_ON_CHEER_AQOURS_LIVE_ADDITIONAL_CHEER_ABILITY_ID,
+    sourceKind: 'MEMBER',
+    additionalCount: 2,
+    minimum: 1,
+    kind: 'GROUP_LIVE',
+    groupAlias: 'Aqours',
+    resolutionStep: 'AQOURS_LIVE_ADDITIONAL_CHEER',
+    label: '『Aqours』LIVE卡',
   },
 ] as const;
+
+function selectMatchingCheerCardIds(
+  game: GameState,
+  playerId: string,
+  config: (typeof CONFIGS)[number]
+): readonly string[] {
+  if (config.kind === 'NO_BLADE_HEART') {
+    return selectCurrentLiveRevealedCheerCardIdsWithoutBladeHearts(game, playerId);
+  }
+  if (config.kind === 'GROUP_LIVE') {
+    return selectCurrentLiveRevealedCheerCardIds(game, playerId, {
+      cardTypes: CardType.LIVE,
+      groupAliases: [config.groupAlias],
+    });
+  }
+  return selectCurrentLiveRevealedCheerCardsWithEffectiveBladeHearts(game, playerId)
+    .filter(({ effectiveBladeHearts }) =>
+      effectiveBladeHearts.some(
+        (heart) => heart.effect === BladeHeartEffect.HEART && heart.heartColor === config.heartColor
+      )
+    )
+    .map(({ cardId }) => cardId);
+}
 
 export function registerOnCheerConditionalAdditionalCheerWorkflowHandlers(): void {
   for (const config of CONFIGS) {
@@ -96,23 +131,14 @@ export function registerOnCheerConditionalAdditionalCheerWorkflowHandlers(): voi
         ...pending,
         sourceLifecycleId: getPendingAbilitySourceLifecycleId(game, pending),
       };
-      const matchingCardIds =
-        config.kind === 'NO_BLADE_HEART'
-          ? selectCurrentLiveRevealedCheerCardIdsWithoutBladeHearts(game, ability.controllerId)
-          : selectCurrentLiveRevealedCheerCardsWithEffectiveBladeHearts(game, ability.controllerId)
-              .filter(({ effectiveBladeHearts }) =>
-                effectiveBladeHearts.some(
-                  (heart) =>
-                    heart.effect === BladeHeartEffect.HEART &&
-                    heart.heartColor === config.heartColor
-                )
-              )
-              .map(({ cardId }) => cardId);
+      const matchingCardIds = selectMatchingCheerCardIds(game, ability.controllerId, config);
       const conditionMet = matchingCardIds.length >= config.minimum;
-      const additionalCheerCount =
-        conditionMet && player.mainDeck.cardIds.length + player.waitingRoom.cardIds.length > 0
-          ? config.additionalCount
-          : 0;
+      const additionalCheerCount = conditionMet
+        ? Math.min(
+            config.additionalCount,
+            player.mainDeck.cardIds.length + player.waitingRoom.cardIds.length
+          )
+        : 0;
       const confirmation = maybeStartConfirmablePendingAbilityConfirmation(
         game,
         ability,
@@ -121,7 +147,7 @@ export function registerOnCheerConditionalAdditionalCheerWorkflowHandlers(): voi
           confirmBeforeResolution: options.confirmBeforeResolution === true || !ordered,
         },
         {
-          effectText: `${getAbilityEffectText(config.abilityId)}（当前自己声援公开的${config.label}的卡片有${matchingCardIds.length}张，${conditionMet ? `满足条件，实际追加进行${additionalCheerCount}张卡片的声援` : '未满足条件，本次不追加声援'}。）`,
+          effectText: `${getAbilityEffectText(config.abilityId)}（当前自己声援公开的${config.label}有${matchingCardIds.length}张，${conditionMet ? `满足条件，实际追加进行${additionalCheerCount}张卡片的声援` : '未满足条件，本次不追加声援'}。）`,
           stepText: '确认后结算此效果。',
         }
       );

@@ -17203,6 +17203,7 @@ describe('October 29 eight-card definitions and migrated A song for You! full te
   it.each([...OCTOBER_29_TARGET_BASES, 'PL!-bp5-022'])(
     '%s preserves every complete authorized paragraph for all 27 rarities', (base) => {
       const row = getOctober29DraftRow(base);
+      const expectedBases = base === 'PL!N-bp8-017' ? [base, 'PL!S-pb2-028'] : [base];
       const paragraphs = row.cardTextCn.split(/\n\n+/).map((text) => text.trim());
       if (base === 'PL!HS-bp8-015') paragraphs[0] = paragraphs[0].replace('【登场】将', '【登场】可以将');
       const native = getCardAbilityDefinitions(row.cardCode);
@@ -17212,7 +17213,7 @@ describe('October 29 eight-card definitions and migrated A song for You! full te
         const definitions = getCardAbilityDefinitions(`${base}-${rarity}`);
         expect(definitions.map((definition) => definition.abilityId)).toEqual(native.map((definition) => definition.abilityId));
         definitions.forEach((definition, index) => {
-          expect(definition.baseCardCodes).toEqual([base]);
+          expect(definition.baseCardCodes).toEqual(expectedBases);
           expect(definition.cardCodes).toBeUndefined();
           expect(definition.implemented).toBe(true);
           expect(definition.effectText).toBe(paragraphs[index]);

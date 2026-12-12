@@ -1,4 +1,5 @@
 import { getCardActiveEffect } from '../../../../domain/entities/game.js';
+import { hasWaitingRoomSelectionReenteredAfter } from '../../../effects/waiting-room-selection-lifecycle.js';
 import { queryCardSelection } from '../../runtime/selection-query.js';
 import {
   isLiveCardData,
@@ -120,7 +121,9 @@ const SELF_SACRIFICE_WAITING_ROOM_TO_HAND_WORKFLOWS: readonly SelfSacrificeWaiti
   [
     {
       abilityId: N_BP8_017_ACTIVATED_SELF_TO_WAITING_RECOVER_LIVE_ABILITY_ID,
-      expectedBaseCardCodes: ['PL!N-bp8-017'],
+      expectedBaseCardCodes: getCardAbilityBaseCardCodes(
+        N_BP8_017_ACTIVATED_SELF_TO_WAITING_RECOVER_LIVE_ABILITY_ID
+      ),
       stepId: 'N_BP8_017_SELECT_WAITING_ROOM_LIVE',
       selectablePredicate: typeIs(CardType.LIVE),
       selectionRequiredWhenHasTargets: true,
@@ -393,6 +396,7 @@ function startSelfSacrificeWaitingRoomToHandWorkflow(
       metadata: {
         sourceSlot,
         movedToWaitingRoomCardIds,
+        waitingSelectionSequence: state.eventSequence,
       },
       zoneSelection,
     }),
@@ -438,18 +442,22 @@ function finishSelfSacrificeWaitingRoomToHandWorkflow(
   const currentCandidates = config
     ? selectWaitingRoomCardIds(game, player.id, config.selectablePredicate)
     : [];
-  const recoveryResult = recoverCardsFromWaitingRoomToHandForPlayer(
-    game,
-    player.id,
-    selectedCardIdsToMove,
-    {
-      candidateCardIds: (effect.selectableCardIds ?? []).filter((cardId) =>
-        currentCandidates.includes(cardId)
-      ),
-      minCount: zoneSelection.minCount,
-      maxCount: zoneSelection.maxCount,
-    }
-  );
+  const selectionReentered =
+    selectedCardIdsToMove.length > 0 &&
+    hasWaitingRoomSelectionReenteredAfter(
+      game,
+      selectedCardIdsToMove,
+      effect.metadata?.waitingSelectionSequence
+    );
+  const recoveryResult = selectionReentered
+    ? null
+    : recoverCardsFromWaitingRoomToHandForPlayer(game, player.id, selectedCardIdsToMove, {
+        candidateCardIds: (effect.selectableCardIds ?? []).filter((cardId) =>
+          currentCandidates.includes(cardId)
+        ),
+        minCount: zoneSelection.minCount,
+        maxCount: zoneSelection.maxCount,
+      });
   if (!recoveryResult) {
     if (!wasRestoredAfterPublicCardSelectionConfirmation(effect)) return game;
     if (

@@ -24,6 +24,7 @@ import {
   PL_PR_027_ON_ENTER_RECOVER_CARD_IF_SUCCESS_SCORE_ELEVEN_ABILITY_ID,
   PL_S_PB1_001_ON_ENTER_OPPONENT_HAND_TWO_MORE_RECOVER_LIVE_ABILITY_ID,
   PR_018_ON_ENTER_RECOVER_HIGH_SCORE_LIVE_ABILITY_ID,
+  S_PB2_012_ON_ENTER_RECOVER_LOW_COST_MEMBER_ABILITY_ID,
   SP_BP1_007_ON_ENTER_ENERGY_ELEVEN_RECOVER_LIVE_ABILITY_ID,
   SP_BP7_019_ON_ENTER_THREE_FIVEYNCRISE_RECOVER_LIVE_ABILITY_ID,
 } from '../../ability-ids.js';
@@ -174,6 +175,19 @@ const WAITING_ROOM_TO_HAND_WORKFLOWS: readonly RegisteredWaitingRoomToHandWorkfl
       selectWaitingRoomCardIds(game, playerId, typeIs(CardType.MEMBER)),
     countRule: { minCount: 0, maxCount: 1 },
     optional: true,
+  },
+  {
+    abilityId: S_PB2_012_ON_ENTER_RECOVER_LOW_COST_MEMBER_ABILITY_ID,
+    stepId: SELECT_WAITING_ROOM_CARD_STEP_ID,
+    stepText: '请选择自己休息室中1张费用小于等于2的成员卡加入手牌。',
+    selectionLabel: '选择要加入手牌的成员卡',
+    confirmSelectionLabel: '加入手牌',
+    candidateBuilder: (game, playerId) =>
+      selectWaitingRoomCardIds(game, playerId, and(typeIs(CardType.MEMBER), costLte(2))),
+    countRule: { exactCount: 1 },
+    optional: false,
+    noCandidatesActionStep: 'NO_WAITING_ROOM_MEMBER_TARGET',
+    trackWaitingRoomTargetLifecycle: true,
   },
   {
     abilityId: HS_BP2_002_ON_ENTER_RECOVER_LOW_COST_MEMBER_ABILITY_ID,

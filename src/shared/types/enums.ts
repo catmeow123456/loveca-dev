@@ -316,6 +316,8 @@ export enum TriggerCondition {
   ON_LIVE_SET_PHASE_START = 'ON_LIVE_SET_PHASE_START',
   /** 表演阶段开始时 */
   ON_PERFORMANCE_PHASE_START = 'ON_PERFORMANCE_PHASE_START',
+  /** 表演判定完成、下一位玩家表演或 LIVE 成功结算之前 */
+  ON_PERFORMANCE_PHASE_END = 'ON_PERFORMANCE_PHASE_END',
   /** Live 判定阶段开始时 */
   ON_LIVE_RESULT_PHASE_START = 'ON_LIVE_RESULT_PHASE_START',
 

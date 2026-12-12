@@ -22,13 +22,13 @@ import { confirmPublicSelectionIfNeeded } from '../helpers/public-card-selection
 const TEXT = '【起动】将此成员从舞台放置入休息室：从自己的休息室将１张LIVE卡加入手牌。';
 
 describe('PL!N-bp8-017 费用2「宫下爱」', () => {
-  it.each(['N', 'SEC', 'P+'])('%s保留独立能力ID和全角１正文，覆盖全罕度', (rarity) => {
+  it.each(['N', 'SEC', 'P+'])('%s与千歌共用能力ID和全角１正文，覆盖全罕度', (rarity) => {
     const definitions = getCardAbilityDefinitionsForCardCode(`PL!N-bp8-017-${rarity}`);
     expect(definitions).toHaveLength(1);
     expect(definitions[0]).toMatchObject({
       abilityId: ID,
       effectText: TEXT,
-      baseCardCodes: ['PL!N-bp8-017'],
+      baseCardCodes: ['PL!N-bp8-017', 'PL!S-pb2-028'],
       activatedUi: { text: TEXT },
     });
     expect(definitions[0].perTurnLimit).toBeUndefined();

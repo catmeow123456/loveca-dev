@@ -209,6 +209,11 @@ export interface LiveStartEvent extends BaseGameEvent {
   readonly liveCardIds: readonly string[];
 }
 
+export interface PerformancePhaseEndEvent extends BaseGameEvent {
+  readonly eventType: TriggerCondition.ON_PERFORMANCE_PHASE_END;
+  readonly performerId: string;
+}
+
 /**
  * Live 成功事件
  */
@@ -505,6 +510,7 @@ export type GameEvent =
   | EnterSuccessZoneEvent
   | EnterWaitingRoomEvent
   | LiveStartEvent
+  | PerformancePhaseEndEvent
   | LiveSuccessEvent
   | LiveFailEvent
   | CheerEvent
@@ -560,9 +566,10 @@ export function isPhaseStartEvent(event: GameEvent): event is PhaseStartEvent {
  */
 export function isLiveEvent(
   event: GameEvent
-): event is LiveStartEvent | LiveSuccessEvent | LiveFailEvent {
+): event is LiveStartEvent | PerformancePhaseEndEvent | LiveSuccessEvent | LiveFailEvent {
   return (
     event.eventType === TriggerCondition.ON_LIVE_START ||
+    event.eventType === TriggerCondition.ON_PERFORMANCE_PHASE_END ||
     event.eventType === TriggerCondition.ON_LIVE_SUCCESS ||
     event.eventType === TriggerCondition.ON_LIVE_FAIL
   );
@@ -981,6 +988,16 @@ export function createLiveStartEvent(
     timestamp: Date.now(),
     performerId,
     liveCardIds,
+    triggerPlayerId: performerId,
+  };
+}
+
+export function createPerformancePhaseEndEvent(performerId: string): PerformancePhaseEndEvent {
+  return {
+    eventId: generateEventId(),
+    eventType: TriggerCondition.ON_PERFORMANCE_PHASE_END,
+    timestamp: Date.now(),
+    performerId,
     triggerPlayerId: performerId,
   };
 }

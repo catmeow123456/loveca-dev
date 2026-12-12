@@ -1,5 +1,23 @@
 # Workflow Module Guide
 
+## 2026-12-12 PR 成员的登场和 LIVE 开始
+
+`shared/live-start-conditional-source-blade.ts` 可在条件满足时先抽一张。费用 15「小泉花阳」和费用 15「艾玛·维尔德」在结算时比较双方手牌数。玩家抽牌独立于来源是否仍在场，BLADE 只加给原舞台成员。三张费用 13 的同文 PR 共用一条新定义，复用 `shared/discard-look-top-select-to-hand.ts` 的弃手、检视和公开流程，检视五张时按成员类型筛选。
+
+`runtime/return-stage-member-to-hand.ts` 统一处理顶层成员离开舞台时的最终信息、下方成员送休息室、下方能量回能量卡组与原实例清理。回手和置底分别提供入口，只有回手派发入手事件。`shared/on-enter-fewer-than-three-return-self.ts` 按结算时己方舞台成员数判断是否回手，来源换位后仍能结算，离场重登的对象不继承原能力。
+
+`shared/mill-bottom-live-replace-self.ts` 先按实际送休记录判断是否为 LIVE，刷新后只展示仍在休息室的卡。原成员成功置底后，玩家可从手牌选择当前费用不超过 4 的成员，以待机状态登场。选择区域时重验手牌资格和本回合的区域限制。`enqueueCardEffectPlacementTriggersWithStageSnapshot` 保留真实登场事件，传入空的 `onEnterSources` 仅跳过本次成员自身的登场能力。其他成员仍能看到这次登场。被替换的费用 15「日野下花帆」在原中央位触发后若已离场，结算时只记录原实例次数并继续推进。
+
+## 2026-12-12 水团 PB2
+
+费用 11「松浦果南」的 LIVE 成功段与费用 5「国木田花丸」的登场段共用 `shared/conditional-place-waiting-energy.ts`。两者分别在结算时检查己方舞台上的 AZALEA 异名成员数、有效绿 HEART 总数。满足条件后从己方能量卡组放置一张待机能量，只转发实际产生的放置事件。果南的登场段独立使用 `shared/waiting-room-to-hand.ts` 的费用不超过 2 的成员筛选。
+
+`shared/discard-look-top-select-to-hand.ts` 以结构化 UNIT 匹配 Guilty Kiss、AZALEA、CYaRon！的卡片，成员和 LIVE 都可选。放弃弃手费用和支付后选择零张分别处理。费用 2「高海千歌」、费用 2「樱内梨子」各自复用已有同文起动定义。`shared/self-sacrifice-waiting-room-to-hand.ts` 在来源离场付费后才产生候选，公开确认后检查所选对象是否离开过休息室。费用 13「松浦果南」的卡组底移动也使用这一检查，命中按实际送入记录判定，回收另看原对象是否仍在休息室。
+
+`shared/on-cheer-live-count-gain-heart.ts` 将奖励数量与统计范围分开。旧卡仍读取诱发该能力的普通声援事件，沿用各自的奖励上限与次数处理。费用 15「津岛善子」仅由普通声援诱发，每回合一次。结算时读取本次己方声援已公开的卡，含先结算的追加声援。命中至少一张己方 LIVE 固定获得两个蓝 HEART，未命中也消耗本次发动。
+
+费用 13「小原鞠莉」的印刷登场段由 `cards/s-pb2-017-mari.ts` 处理。选择获得能力时，每次分别写入绑定舞台成员生命周期的临时授予实例。引文由 `definitions/granted.ts` 按 ID 提供，不参加基础编号匹配。对方实际确认表演判定后，若存在有效授予，`GameService` 派发 `ON_PERFORMANCE_PHASE_END`，`runtime/granted-performance-end-abilities.ts` 仅消费本次事件并按实例入队。全部结算后才能继续下一场表演或 LIVE 成功处理，等待玩家操作时由 `GameSession` 在结算完毕后恢复推进。跳过表演不派发，成员离场或 LIVE 结束清除授予。
+
 ## 2026-11-07 有限family扩样本与LIVE入区事实
 
 费用13「黑泽露比」`PL!S-ad2-003` 的登场追加任意LIVE selector至既有弃手回收family，仍先支付再重扫，不预先用奖励目标阻止支付。AUTO由单卡 `s-ad2-003-ruby.ts` 统计逐卡有效判心列表是否非空，DRAW/SCORE/ALL每卡均只计1，属于门槛5/10的自身双颜色奖励；原规则对象失效不奖励重登对象。Killer的LIVE开始仍为单卡：统计己方顶层成员有效黄/紫总量（含WAITING），只减原正面LIVE自身必要无色；ALL、玩家Heart、下方卡不补指定色。二者复用现有事实查询、来源生命周期、queued确认和modifier，不新增判心DSL。
@@ -38,7 +56,7 @@
 
 `effects/cheer-selection.ts#selectCurrentLiveRevealedCheerCardIdsWithoutBladeHearts` 为上述歌曲与 `PL!HS-ad2-001` 费用11「乙宗梢」共用的纯查询：先排除非法非数组判心数据，再查询当前 LIVE 有效判心为空的历史公开卡，并保留调用方 selector。领域缺省值/空数组表示无判心，显式 null 等非法领域值不算；导出 null 仍经既有数据映射变成领域缺省值，不改写原始 JSON。DRAW、SCORE、ALL 均不是无判心。
 
-梢的追加声援与分数2「Killer Kyun☆」`PL!SP-ad1-003` 晋升为 `shared/on-cheer-conditional-additional-cheer.ts`。有限配置是能力ID、成员/LIVE来源类型、有效无判心/ALL条件、门槛、追加数量及计数说明。`pending.eventIds`验证自己的普通声援诱发，结算另查本次LIVE累计历史有效判心；先前追加与已移走卡参与条件。条件失败仍记录原来源生命周期的turn1，来源离台/离区或重登不取消独立追加。单个/手动选择动态确认，ordered batch连续处理；追加统一标记 `additional: true`，即时处理DRAW后再continuation，不递归诱发ON_CHEER。
+梢的追加声援与分数2「Killer Kyun☆」`PL!SP-ad1-003` 晋升为 `shared/on-cheer-conditional-additional-cheer.ts`，费用10「渡边曜」`PL!S-pb2-005` 新增团体 LIVE 条件。该流程按能力 ID、成员或 LIVE 来源、条件、门槛、追加数量和计数说明配置。条件支持无判心、指定有效判心颜色和指定团体的 LIVE 卡。`pending.eventIds` 验证自己的普通声援诱发，结算读取本次 LIVE 的累计公开历史，计入此前追加及已移出的牌。结算按原来源生命周期消耗每回合一次的次数，包括条件失败。来源离区或重登时，已经诱发的追加声援仍独立结算。单个或手动选择的效果显示动态确认，预览张数以牌库和休息室可供给的张数为上限。顺序发动连续处理。追加批次用 `additional: true` 标记，立即结算 DRAW 后继续检查时点，避免重复诱发 ON_CHEER。
 
 `PL!-bp8-014` 费用7「星空凛」保留 `cards/pl-bp8-014-rin.ts`：可选恰2张无判心 μ’s 成员按序置底费用，公开恢复后重验整批、事件安全移动并记录支付，再抽1；来源离场不阻止独立费用/抽牌，免费登场委托只豁免费用。与旧起动、自身奖励和小队分组置底的整体流程不同，仅复用选择、公开、移动和抽牌原语。
 
@@ -96,7 +114,7 @@ HS007 登场只扩既有 `look-top-select-to-hand` 的检视5/必要紫 HEART LI
 > 文档类型：编码标准
 > 适用范围：卡效 workflow family、特殊卡 workflow、runner dispatch 的组织方式
 > 当前状态：现行写法；旧 runner 逻辑按 `migration_roadmap.md` 分批迁移，完整卡效 fallback 不得回流
-> 最后更新：2026-08-06
+> 最后更新：2026-12-12
 
 ## ON_LEAVE_STAGE activate stage member
 
@@ -302,6 +320,8 @@ ON_LEAVE_STAGE workflows whose printed condition refers to how the source left t
 
 Member-on-enter draw is a shared family when the whole operation is "this played member draws N cards" with no discard, target selection, optional payment, or follow-up movement. Keep the axes narrow to ability id, base card codes, draw count, action step label, and proven finite condition fields. `PL!SP-bp1-008` adds only a named own-main-stage-member condition plus a fixed bonus draw count: resolve-time scanning is restricted to LEFT/CENTER/RIGHT top members and uses shared card identity matching. `PL!SP-sd1-001` adds the finite `energyPerDraw=6` axis: resolve-time `energyZone.cardIds.length` counts ACTIVE, WAITING, and marker-bearing energy uniformly, the requested draw count is `floor(energyCount / 6)`, and a zero request still consumes the pending ability and returns through unified continuation. This is not an arbitrary predicate/callback or formula-expression axis. Draw-only effects should not be folded into draw-then-discard unless they genuinely share the discard step semantics.
 
+`workflows/shared/on-enter-opponent-draw.ts` 处理登场时由对方抽固定张数的完整能力。费用 4「黑泽露比」（`PL!S-pb2-009`）与费用 11「高海千歌」（`PL!S-pb2-010`）分别登记自己的能力 ID 和张数。结算通过 `drawCardsForPlayer` 处理对方牌库刷新，记录实际抽牌数后返回统一调度。
+
 `workflows/shared/on-enter-gain-live-total-score.ts` is the behavior-named family promoted when `PL!SP-sd1-004` became the second real sample after `PL!-bp4-007`. Its stable axes are only `abilityId`, expected base card codes, fixed `countDelta`, condition kind (`SUCCESS_LIVE_EXISTS_SCORE_AT_MOST_ONE` or `ALWAYS`), and action/no-op step names. Both entries revalidate that the concrete source is the controller's correct member in a LEFT/CENTER/RIGHT main-stage slot, then write a target-member-bound player SCORE modifier whose source and target are that same member instance. Different instances stack, the same source/ability is idempotent, slot movement preserves the modifier, standard leave-stage/memberBelow cleanup removes only that instance, and LIVE end clears the family through the common modifier lifecycle.
 
 The 007 configuration still checks at resolution that the successful LIVE zone has at least one card and current effective score at most one; once granted, later successful-zone changes do not revoke it. The 004 `ALWAYS` configuration does not read successful-LIVE facts. This family does not absorb activated grants such as `PL!SP-bp1-003`, target-other-member grants such as `PL!S-bp3-001`, LIVE_START/continuous score families, arbitrary predicates, modifier DSL, or source-stale semantics that allow resolution after the source leaves stage.
@@ -501,7 +521,7 @@ Workflow extraction should preserve existing tests. If behavior changes are inte
 
 # LIVE draw-cards family
 
-`workflows/shared/live-draw-cards.ts` is the behavior-named family proven across eight base numbers: `PL!N-bp4-003`, `PL!S-bp3-005`, `PL!-bp4-001`, `PL!-bp4-023`, `PL!S-PR-046`, `PL!N-bp8-012`, `PL!N-bp8-025`, and `PL!HS-ad2-001`. The former draw-one family retains its fixed/conditional one-card branches and action contracts; 虹色Passions！adds a finite dynamic draw-count branch, and 乙宗梢 adds the strict-greater counterpart to the existing cheer-count comparison. It owns the shared LIVE_START/LIVE_SUCCESS and STAGE_MEMBER/LIVE_CARD pending lifecycle, source-safe resolution, confirm-only/manual bridge, ordered continuation, real-time condition/count reread, and sequential drawing through `drawCardsForPlayer`.
+`workflows/shared/live-draw-cards.ts` handles fixed and conditional one-card draws for `PL!N-bp4-003`, `PL!S-bp3-005`, `PL!-bp4-001`, `PL!-bp4-023`, `PL!S-PR-046`, `PL!N-bp8-012`, `PL!HS-ad2-001`, and `PL!S-pb2-005`. 分数4「虹色Passions！」`PL!N-bp8-025` draws a variable number of cards. The cheer count conditions compare the two players or apply a minimum to the controller's own count. They use the current LIVE's revealed cards, including additional cheers and cards moved out of the resolution zone. The workflow handles LIVE_START and LIVE_SUCCESS pending entries for STAGE_MEMBER and LIVE_CARD sources, rechecks the source and condition at resolution, and draws sequentially through `drawCardsForPlayer`. Both individual confirmation and ordered resolution use the same continuation.
 
 Its finite discriminated-union configuration has only the ability id, expected base card codes, source kind, condition type, exact action/no-op step labels, and condition-specific structured values needed for confirmation text. The proven conditions are LIVE score, event-inclusive cheer counts, stage effective-cost totals, a specified remaining-HEART color with existing rebalance semantics, `OPPONENT_REVEALED_CHEER_HAS_LIVE`, the unconditional `ALWAYS` variant, and `OWN_NIJIGASAKI_WITH_ENERGY_BELOW` for the current own-stage count. The last branch counts each top-level Nijigasaki member with an actual energy card below once, including WAITING members, draws one per member, and safely continues for zero; it is not a general condition callback or DSL.
 

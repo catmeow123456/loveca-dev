@@ -29,6 +29,7 @@ import { GameMode, type SlotPosition } from '../../src/shared/types/enums';
 import {
   getLegacyReplayHistoryLinkIssues,
   withLegacyReplayHistory,
+  withLegacyWaitingSelectionSequence,
 } from '../helpers/legacy-replay-history';
 
 const LEGACY_FIXTURE_PATH =
@@ -1959,7 +1960,16 @@ function buildEngineReplayAudit(
       continue;
     }
 
-    const session = createReplaySession(beforeCheckpoint.state);
+    const replayInput = {
+      isJune2026Fixture:
+        FIXTURE_PATH === LEGACY_FIXTURE_PATH || FIXTURE_PATH === NORMALIZED_FIXTURE_PATH,
+      beforeSchemaVersion: beforeCheckpoint.schemaVersion,
+      afterSchemaVersion: afterCheckpoint.schemaVersion,
+      decision,
+      command,
+      before: beforeCheckpoint.state,
+    };
+    const session = createReplaySession(withLegacyWaitingSelectionSequence(replayInput));
     const result = session.executeCommand(command);
     if (!result.success) {
       audit.failedExecutions.push({
@@ -1975,13 +1985,7 @@ function buildEngineReplayAudit(
     }
 
     const expectedState = withLegacyReplayHistory({
-      isJune2026Fixture:
-        FIXTURE_PATH === LEGACY_FIXTURE_PATH || FIXTURE_PATH === NORMALIZED_FIXTURE_PATH,
-      beforeSchemaVersion: beforeCheckpoint.schemaVersion,
-      afterSchemaVersion: afterCheckpoint.schemaVersion,
-      decision,
-      command,
-      before: beforeCheckpoint.state,
+      ...replayInput,
       expected: afterCheckpoint.state,
     });
     const historyLinkIssues = getLegacyReplayHistoryLinkIssues(expectedState, result.gameState);
