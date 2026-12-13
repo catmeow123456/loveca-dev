@@ -57,6 +57,8 @@ node scripts/audit-battle-log.cjs --compare output/battle-log-before.json
 
 从[结算动作到公开事件](../src/application/game-session.ts)时，只使用适合公开的结果。[公开事件类型](../src/online/types.ts)和[日志格式化](../client/src/lib/publicBattleLogFormatter.ts)是两层不同的契约。内部动作、调试日志和动画反馈都不能代替玩家实际看到的关键日志。新摘要需要同时检查公开事件和格式化后的关键日志，避免漏项、重复展示或误删相邻其他效果的移动。
 
+推进流程的玩家与实际执行动作的玩家可能不同。表演时从 LIVE 区翻牌，以该区所属玩家为主语。[检视排序](../tests/integration/arrange-inspected-deck-log.test.ts)的开始、完成摘要和检视明细以实际检视者为主语，来源区域仍标明牌堆主人。双方的「关键」视图在等待时显示进度，完成后用同次检视的结果替换进度。「全部」保留开始、完成和允许公开的明细。
+
 - [检视后整理牌顶](../tests/integration/hs-bp2-003-kozue.test.ts)区分未选择与选中但身份不可见。只向双方公开允许的数量和去向，隐藏卡的标识不得进入公开摘要。
 - [自身送休息室后回收](../tests/integration/self-sacrifice-recovery-log.test.ts)分别验证费用、回手和后续能量。没有回收卡牌时，独立的后续效果仍可能生效。
 

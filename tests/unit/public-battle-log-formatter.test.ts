@@ -277,6 +277,82 @@ describe('public battle log formatter', () => {
     ).toBe(2);
   });
 
+  it('attributes each performance reveal to the LIVE owner when the other player advances', () => {
+    const events: PublicEvent[] = [
+      {
+        ...baseEvent(57),
+        type: 'CardRevealed',
+        source: 'PLAYER',
+        actorSeat: 'SECOND',
+        card: card('PL!-sd1-019-SD'),
+        from: zone(ZoneType.LIVE_ZONE, 'FIRST'),
+        reason: 'PERFORMANCE_REVEAL',
+      },
+      {
+        ...baseEvent(58),
+        type: 'CardRevealed',
+        source: 'PLAYER',
+        actorSeat: 'FIRST',
+        card: card('PL!N-bp7-031-L'),
+        from: zone(ZoneType.LIVE_ZONE, 'SECOND'),
+        reason: 'PERFORMANCE_REVEAL',
+      },
+    ];
+    for (const viewer of ['FIRST', 'SECOND'] as const) {
+      for (const filter of ['KEY', 'ALL'] as const) {
+        const items = formatPublicBattleLogEvents(events, {
+          ...fallbackFormatterOptions(viewer),
+          filter,
+        });
+        expect(items).toMatchObject([
+          {
+            actorLabel: '先攻',
+            title: '先攻 公开 1 张卡',
+            detail: viewer === 'FIRST' ? '来源：你的LIVE 区' : '来源：对手的LIVE 区',
+          },
+          {
+            actorLabel: '后攻',
+            title: '后攻 公开 1 张卡',
+            detail: viewer === 'SECOND' ? '来源：你的LIVE 区' : '来源：对手的LIVE 区',
+          },
+        ]);
+      }
+    }
+  });
+
+  it('keeps the acting player for other reveals and cross-player deck moves', () => {
+    const reveal = {
+      ...baseEvent(1),
+      type: 'CardRevealed',
+      source: 'PLAYER',
+      actorSeat: 'SECOND',
+      card: card('PL!-sd1-019-SD'),
+      from: zone(ZoneType.LIVE_ZONE, 'FIRST'),
+    } as const;
+    const items = formatPublicBattleLogEvents(
+      [
+        reveal,
+        {
+          ...reveal,
+          ...baseEvent(2),
+          from: zone(ZoneType.MAIN_DECK, 'FIRST'),
+          reason: 'PERFORMANCE_REVEAL',
+        },
+        {
+          ...baseEvent(3),
+          type: 'CardMovedPublic',
+          source: 'PLAYER',
+          actorSeat: 'SECOND',
+          from: zone(ZoneType.MAIN_DECK, 'FIRST'),
+          to: zone(ZoneType.WAITING_ROOM, 'FIRST'),
+          card: card('PL!HS-sd1-006-SD'),
+        },
+      ],
+      fallbackFormatterOptions('FIRST')
+    );
+    expect(items.map((item) => item.actorLabel)).toEqual(['后攻', '后攻', '后攻']);
+  });
+
   it('keeps face-down live cards hidden while still showing the public count', () => {
     const items = formatPublicBattleLogEvents(
       [

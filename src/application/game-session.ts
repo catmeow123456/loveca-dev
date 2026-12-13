@@ -6132,6 +6132,18 @@ function buildDerivedPublicEvents(
       continue;
     }
 
+    // 推进窗口的玩家和牌组主人都可能不是检视者。出区时沿用上一帧的检视上下文。
+    const inspection =
+      nextLocation.ref.zone === ZoneType.INSPECTION_ZONE
+        ? nextState.inspectionContext
+        : previousLocation.ref.zone === ZoneType.INSPECTION_ZONE
+          ? previousState.inspectionContext
+          : null;
+    const actorSeat =
+      (inspection &&
+        getSeatForPlayer(nextState, inspection.viewerPlayerId ?? inspection.ownerPlayerId)) ??
+      options.actorSeat;
+
     // 洗切打断实例追踪。规则刷新仍报数量，不能由留堆清单反推抽牌或检视结果。
     if (
       untrackableCardIds.has(cardId) &&
@@ -6146,7 +6158,7 @@ function buildDerivedPublicEvents(
         events.push({
           type: 'CardMovedPublic',
           source: options.source,
-          actorSeat: options.actorSeat,
+          actorSeat,
           from: { zone: ZoneType.MAIN_DECK, ownerSeat },
           to: { zone: ZoneType.INSPECTION_ZONE, ownerSeat },
           count: 1,
@@ -6156,7 +6168,7 @@ function buildDerivedPublicEvents(
     }
 
     events.push(
-      buildCardMovedPublicEvent(previousState, nextState, options.actorSeat, cardId, {
+      buildCardMovedPublicEvent(previousState, nextState, actorSeat, cardId, {
         from: sanitizeSystemZoneRef(previousLocation),
         to:
           nextLocation.ref.zone === ZoneType.MAIN_DECK && privateDeckOrderCardIds.has(cardId)
@@ -6323,10 +6335,12 @@ function buildCardEffectSummaryPublicEvents(
       selectedCards.length === 0 &&
       hiddenSelectedCardCount === 0;
 
+    // 同一检视的开始和完成可能由不同玩家推进，摘要按实际结算动作归属。
+    const actorSeat = action.playerId ? getSeatForPlayer(nextState, action.playerId) : null;
     events.push({
       type: 'CardEffectSummary',
       source: options.source,
-      actorSeat: options.actorSeat,
+      actorSeat: actorSeat ?? options.actorSeat,
       abilityId,
       effectKind: summary.effectKind,
       summaryStatus: summary.summaryStatus,

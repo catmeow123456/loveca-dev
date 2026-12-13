@@ -1658,6 +1658,15 @@ function getMoveOwnerSeat(event: PublicEvent): Seat | undefined {
 }
 
 function getEventSubjectSeat(event: PublicEvent): Seat | undefined {
+  // 对手也可以推进表演流程，实际翻牌的是 LIVE 区所属玩家。
+  if (
+    event.type === 'CardRevealed' &&
+    event.reason === 'PERFORMANCE_REVEAL' &&
+    event.from?.zone === ZoneType.LIVE_ZONE &&
+    event.from.ownerSeat
+  ) {
+    return event.from.ownerSeat;
+  }
   if (
     isCardMoveLikeEvent(event) &&
     event.to?.zone === ZoneType.ENERGY_ZONE &&
