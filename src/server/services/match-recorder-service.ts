@@ -2,6 +2,7 @@ import type { CasualRuleMode } from '../../domain/rules/deck-construction.js';
 import { describePublicDraw } from '../../online/draw-summary.js';
 import { describeEffectMoves, isEffectMove } from '../../online/effect-moves.js';
 import { describePublicInspection } from '../../online/inspection-summary.js';
+import { describeLiveResult } from '../../online/live-result-summary.js';
 import { describePublicRecovery, isRecoverySummary } from '../../online/recovery-summary.js';
 import { createHash } from 'node:crypto';
 import type { AnyCardData } from '../../domain/entities/card.js';
@@ -1426,6 +1427,8 @@ function buildTransitionDedupeKey(
 }
 
 function summarizePublicEvent(event: PublicEvent): string {
+  const result = describeLiveResult(event);
+  if (result) return result.detail ? `${result.title}，${result.detail}` : result.title;
   switch (event.type) {
     case 'HextechSelectionStarted':
       return `海克斯选择：第 ${event.turn} 回合`;

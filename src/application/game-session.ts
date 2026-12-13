@@ -35,6 +35,11 @@ import { projectDeckReturns } from './public-deck-return.js';
 import { projectEnergyPlacementMoves } from './public-energy-placement.js';
 import { projectInspection, type InspectionProjection } from './public-inspection-summary.js';
 import {
+  getSuccessLiveCount,
+  projectPhaseMilestones,
+  projectScoreConfirmation,
+} from './public-live-result.js';
+import {
   attachPublicMovementBatch,
   projectMovementSummary,
   type MovementProjection,
@@ -5295,12 +5300,10 @@ export class GameSession {
       return { success: false, gameState: state, error: result.error };
     }
 
-    const confirmedScore = result.gameState.liveResolution.playerScores.get(command.playerId) ?? 0;
     return {
       success: true,
       gameState: result.gameState,
       declarationType: 'SCORE_SUBMITTED',
-      declarationPublicValue: confirmedScore,
     };
   }
 
@@ -5613,12 +5616,17 @@ export class GameSession {
         })
       : { summaries: [], inspections: [] };
     if (options.declarationActionType && actorSeat) {
+      const confirmsScore =
+        options.declarationActionType === 'SCORE_SUBMITTED' ||
+        options.declarationActionType === GameActionType.CONFIRM_SCORE;
       this.appendPublicEvent(nextState, {
         type: 'PlayerDeclared',
         source,
         actorSeat,
         declarationType: options.declarationActionType,
-        publicValue: options.declarationPublicValue,
+        ...(confirmsScore && previousState
+          ? projectScoreConfirmation(previousState, nextState, actorSeat)
+          : { publicValue: options.declarationPublicValue }),
       });
     }
 
@@ -5691,13 +5699,28 @@ export class GameSession {
       }
     }
 
-    if (!previousState || previousState.currentPhase !== nextState.currentPhase) {
+    const phaseChanged = previousState?.currentPhase !== nextState.currentPhase;
+    const milestones = phaseChanged ? projectPhaseMilestones(previousState, nextState) : {};
+    const appendDerivedEvents = () => {
+      for (const summary of summaries) this.appendPublicEvent(nextState, summary);
+      for (const event of derivedEvents) {
+        this.appendPublicEvent(nextState, attachMovementBatchId(event));
+      }
+    };
+    // 一次提交可能同时清理本轮应援和开启下一回合。先记结算经过，再标出回合或终局。
+    const closingLive =
+      previousState?.currentPhase === GamePhase.LIVE_RESULT_PHASE &&
+      (milestones.turnStart !== undefined || milestones.matchResult !== undefined);
+    if (closingLive) appendDerivedEvents();
+
+    if (phaseChanged) {
       this.appendPublicEvent(nextState, {
         type: 'PhaseStarted',
         source,
         actorSeat: actorSeat ?? undefined,
         phase: nextState.currentPhase,
         activeSeat: getSeatByPlayerIndex(nextState.activePlayerIndex),
+        ...milestones,
       });
     }
 
@@ -5732,12 +5755,7 @@ export class GameSession {
       });
     }
 
-    if (previousState) {
-      for (const summary of summaries) this.appendPublicEvent(nextState, summary);
-      for (const event of derivedEvents) {
-        this.appendPublicEvent(nextState, attachMovementBatchId(event));
-      }
-    }
+    if (!closingLive) appendDerivedEvents();
   }
 
   private appendPublicEvent(state: GameState, event: PublicEventDraft): void {
@@ -5916,6 +5934,7 @@ function buildCardMovedPublicEvent(
   }
 ): PublicEventDraft {
   const card = buildMovedPublicCardInfo(previousState, nextState, cardId, refs);
+  const successLiveCount = getSuccessLiveCount(previousState, nextState, cardId, refs);
   return {
     type: 'CardMovedPublic',
     source: refs.source ?? 'PLAYER',
@@ -5923,6 +5942,7 @@ function buildCardMovedPublicEvent(
     ...(card ? { card } : { count: 1 }),
     from: refs.from,
     to: refs.to,
+    ...(successLiveCount !== undefined ? { successLiveCount } : {}),
     ...(refs.movementBatchId ? { movementBatchId: refs.movementBatchId } : {}),
     ...(refs.reason ? { reason: refs.reason } : {}),
   };

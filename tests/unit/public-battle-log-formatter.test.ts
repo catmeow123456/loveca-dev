@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { AnyCardData } from '../../src/domain/entities/card';
-import { CardType, ZoneType } from '../../src/shared/types/enums';
+import { CardType, GameEndReason, ZoneType } from '../../src/shared/types/enums';
 import type { PublicEvent, PublicZoneRef, Seat } from '../../src/online/types';
-import { formatPublicBattleLogEvents } from '../../client/src/lib/publicBattleLogFormatter';
+import {
+  formatPublicBattleLogEvents,
+  isKeyPublicBattleLogEvent,
+} from '../../client/src/lib/publicBattleLogFormatter';
 
 const MATCH_ID = 'public-log-test';
 const BASE_TIMESTAMP = Date.UTC(2026, 6, 2, 18, 30, 0);
@@ -68,6 +71,185 @@ function zone(zoneType: ZoneType, ownerSeat: Seat, index?: number): PublicZoneRe
 function card(cardCode: string, publicObjectId = `obj-${cardCode}`) {
   return { cardCode, publicObjectId };
 }
+
+describe('回合与 LIVE 结算日志', () => {
+  const turn = {
+    ...baseEvent(10),
+    type: 'PhaseStarted',
+    source: 'PLAYER',
+    actorSeat: 'SECOND',
+    phase: 'ACTIVE_PHASE',
+    activeSeat: 'FIRST',
+    turnStart: 6,
+  } as const;
+  const firstScore = {
+    ...baseEvent(547),
+    type: 'PlayerDeclared',
+    source: 'PLAYER',
+    actorSeat: 'FIRST',
+    declarationType: 'SCORE_SUBMITTED',
+    publicValue: 5,
+  } as const;
+  const score = {
+    ...firstScore,
+    ...baseEvent(548),
+    actorSeat: 'SECOND',
+    publicValue: 2,
+    liveScore: { turn: 6, scores: { FIRST: 5, SECOND: 2 } },
+  } as const;
+  const placement = {
+    ...baseEvent(554),
+    type: 'CardMovedPublic',
+    source: 'PLAYER',
+    actorSeat: 'SECOND',
+    from: zone(ZoneType.LIVE_ZONE, 'FIRST'),
+    to: zone(ZoneType.SUCCESS_ZONE, 'FIRST'),
+    card: card('PL!-sd1-019-SD'),
+    successLiveCount: 3,
+  } as const;
+  const result = {
+    ...baseEvent(555),
+    type: 'PhaseStarted',
+    source: 'PLAYER',
+    actorSeat: 'SECOND',
+    phase: 'GAME_END',
+    activeSeat: 'SECOND',
+    matchResult: {
+      turn: 6,
+      winnerSeat: 'FIRST',
+      reason: GameEndReason.VICTORY_CONDITION,
+      successCounts: { FIRST: 3, SECOND: 0 },
+    },
+  } as const;
+  const lastWindow = {
+    ...baseEvent(556),
+    type: 'WindowStatusChanged',
+    source: 'PLAYER',
+    windowType: 'SIMULTANEOUS_COMMIT',
+    status: 'UPDATED',
+    actingSeat: null,
+    waitingSeats: [],
+    window: null,
+  } as const;
+
+  it('区分回合、双方确认的得分、成功区张数和本局胜负，并保留终局收尾序号', () => {
+    const events = [turn, firstScore, score, placement, result, lastWindow];
+    expect(events.filter(isKeyPublicBattleLogEvent)).toEqual([turn, score, placement, result]);
+    for (const viewer of ['FIRST', 'SECOND'] as const) {
+      for (const filter of ['KEY', 'ALL'] as const) {
+        const rows = formatPublicBattleLogEvents(events, {
+          ...fallbackFormatterOptions(viewer),
+          filter,
+        });
+        expect(rows.filter((row) => row.keyEvent).map((row) => row.seq)).toEqual([
+          10, 548, 554, 555,
+        ]);
+        expect(rows[0]?.title).toContain('第 6 回合');
+        const scores = rows.find((row) => row.seq === 548)!;
+        expect(scores.title).toContain('LIVE 得分');
+        expect(scores.detail).toBe('先攻 5 分，后攻 2 分');
+        const placed = rows.find((row) => row.seq === 554)!;
+        expect(placed.actorLabel).toBe('先攻');
+        expect(placed.title).toContain('《START:DASH!!》放入成功 LIVE 区');
+        expect(placed.detail).toContain('累计 3 张');
+        expect(placed.cards).toMatchObject([placement.card]);
+        const end = rows.at(-1)!;
+        expect(end).toMatchObject({
+          seqLabel: '555-556',
+          eventIds: ['event-555', 'event-556'],
+          actorLabel: '先攻',
+        });
+        expect(end.title).toContain('先攻赢得本局');
+        expect(end.detail).toContain('先攻 3 张，后攻 0 张');
+        if (filter === 'ALL') {
+          expect(rows.find((row) => row.seq === 547)?.title).toContain('5 分');
+          expect(placed.detail).toContain(
+            viewer === 'FIRST' ? '你的成功 LIVE 区' : '对手的成功 LIVE 区'
+          );
+        }
+      }
+    }
+  });
+
+  it('对墙打同分或零分只公布比分，补取时无需从前文推断结果', () => {
+    const tied = {
+      ...score,
+      declarationType: 'CONFIRM_SCORE',
+      publicValue: 0,
+      liveScore: { turn: 6, scores: { FIRST: 0, SECOND: 0 } },
+    };
+    const rows = formatPublicBattleLogEvents([tied], { ...formatterOptions(), filter: 'KEY' });
+    expect(rows).toMatchObject([{ detail: '测试管理员 0 分，Test Player 1 0 分' }]);
+    expect(rows[0]?.title).not.toMatch(/平局|胜/);
+    const draw = {
+      ...result,
+      matchResult: { ...result.matchResult, reason: GameEndReason.DRAW, winnerSeat: null },
+    };
+    const [end] = formatPublicBattleLogEvents([draw], { ...formatterOptions(), filter: 'KEY' });
+    expect(end?.title).toContain('平局');
+    expect(end?.actorLabel).toBe('规则处理');
+  });
+
+  it('不根据单方确认、普通阶段或移动推断回合、累计和胜负，不跨缺口吞并窗口', () => {
+    const ordinary = { ...turn, turnStart: undefined };
+    const manual = { ...placement, successLiveCount: undefined };
+    const key = formatPublicBattleLogEvents([ordinary, firstScore, manual], {
+      ...formatterOptions(),
+      filter: 'KEY',
+    });
+    expect(key.map((row) => row.seq)).toEqual([554]);
+    expect(key[0]?.title + ' ' + key[0]?.detail).not.toMatch(/累计|回合|胜/);
+    const hidden = { ...placement, card: undefined, count: 1 };
+    const paired = formatPublicBattleLogEvents(
+      [
+        manual,
+        { ...hidden, ...baseEvent(555) },
+        { ...placement, ...baseEvent(556), successLiveCount: 4 },
+      ],
+      fallbackFormatterOptions()
+    );
+    expect(paired).toHaveLength(3);
+    expect(paired[1]).toMatchObject({ cards: [], hiddenCardCount: 1 });
+    expect(paired[1]?.title).not.toMatch(/START|未收录/);
+    for (const other of [
+      { ...lastWindow, ...baseEvent(557) },
+      { ...lastWindow, matchId: 'next' },
+    ]) {
+      expect(formatPublicBattleLogEvents([result, other], formatterOptions())).toHaveLength(2);
+    }
+  });
+
+  it('投降终局按已公布的胜者展示，不按成功区张数判定，全部保留原宣言', () => {
+    const surrender = {
+      ...firstScore,
+      ...baseEvent(554),
+      declarationType: 'SURRENDER',
+      publicValue: undefined,
+    };
+    const won = {
+      ...result,
+      matchResult: {
+        ...result.matchResult,
+        reason: GameEndReason.OPPONENT_SURRENDER,
+        winnerSeat: 'SECOND',
+      },
+    } as const;
+    const events = [surrender, won, lastWindow];
+    const key = formatPublicBattleLogEvents(events, { ...formatterOptions(), filter: 'KEY' });
+    expect(key).toHaveLength(1);
+    expect(key[0]?.title).toContain('Test Player 1赢得本局');
+    expect(key[0]?.detail).toContain('提前结束（认输或判负）');
+    const all = formatPublicBattleLogEvents(events, formatterOptions());
+    expect(all.map((r) => r.seq)).toEqual([554, 555]);
+    expect(all[0]?.title).toBe('测试管理员告负');
+    expect(all[0]?.detail).toBe('认输或判负');
+    const partial = formatPublicBattleLogEvents([surrender], {
+      ...formatterOptions(),
+      filter: 'KEY',
+    });
+    expect(partial[0]?.title).toBe('测试管理员告负');
+  });
+});
 
 describe('public battle log formatter', () => {
   it('shows automatic Hextech rarity as a system event without attributing it to a player', () => {

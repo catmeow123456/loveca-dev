@@ -724,6 +724,35 @@ describe('MatchRecorderService P0a', () => {
     expect(readJsonbParam(insert?.values[8])).toEqual(event);
   });
 
+  it('records both confirmed LIVE scores without changing the declaring player or payload', async () => {
+    const { service, calls } = createRecorderHarness();
+    const event = {
+      type: 'PlayerDeclared',
+      eventId: 'score',
+      seq: 8,
+      timestamp: 4010,
+      matchId: 'match-recorder-1',
+      source: 'SYSTEM',
+      actorSeat: 'SECOND',
+      declarationType: 'CONFIRM_SCORE',
+      publicValue: 0,
+      liveScore: { turn: 3, scores: { FIRST: 2, SECOND: 0 } },
+    } as const;
+    await service.appendMatchRecordFrame({
+      matchId: event.matchId,
+      frameType: 'SYSTEM_TRANSITION',
+      writeAuthorityCheckpoint: false,
+      relatedPublicSeq: event.seq,
+      publicEvents: [event],
+    });
+    const insert = calls.find((call) =>
+      call.text.includes('INSERT INTO match_record_public_events')
+    );
+    expect(insert?.values[6]).toBe('SECOND');
+    expect(insert?.values[7]).toContain('先攻 2 分，后攻 0 分');
+    expect(readJsonbParam(insert?.values[8])).toEqual(event);
+  });
+
   it('records only the actual recipient and the public source of an energy placement', async () => {
     const { service, calls } = createRecorderHarness();
     const session = playEnergyPlacement(you, false, true);

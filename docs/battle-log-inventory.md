@@ -62,6 +62,12 @@ node scripts/audit-battle-log.cjs --compare output/battle-log-before.json
 - [检视后整理牌顶](../tests/integration/hs-bp2-003-kozue.test.ts)区分未选择与选中但身份不可见。只向双方公开允许的数量和去向，隐藏卡的标识不得进入公开摘要。
 - [自身送休息室后回收](../tests/integration/self-sacrifice-recovery-log.test.ts)分别验证费用、回手和后续能量。没有回收卡牌时，独立的后续效果仍可能生效。
 
+## 回合与 LIVE 结算
+
+[结算投影](../src/application/public-live-result.ts)在换牌结束和后续回合数增加时，给本回合的首个活跃阶段标记 `turnStart`。双方都确认得分后，最后一条确认记录才附带 `liveScore`。分数取自本次确认动作和对方已确认的分数，即使同一命令清空了本轮状态，也记录原回合的结果。
+
+从同一玩家的 LIVE 区实际移入成功区时，`successLiveCount` 记录入区后的公开张数。只有权威终局的 `matchResult` 才说明胜负、结束原因和双方最终成功 LIVE 张数。不能用分数高低、普通移牌或补取到的局部日志推断胜方。参见[双视角与结算边界测试](../tests/integration/live-result-log.test.ts)。
+
 ## 通过规则事件说明公开移动
 
 能量放置和休息室回库共用[公开移动索引](../src/application/public-movement-summary.ts)、[分组与说明](../src/online/effect-moves.ts)。新卡沿用规则动作和现有的费用、结算记录即可，无需填写日志文案或登记卡号。只有来源公开、同一次状态变化中每张实际移动的牌都能唯一匹配时，才给原来的 `CardMovedPublic` 补充原因。只说明移动本身，不推断后续奖励，不改变 `CardEffectSummary` 的覆盖统计。

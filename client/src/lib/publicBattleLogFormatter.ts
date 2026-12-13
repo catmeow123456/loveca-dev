@@ -1,6 +1,6 @@
 import type { AnyCardData } from '@game/domain/entities/card';
 import { HEXTECH_RARITY_LABELS } from '@game/domain/hextech/catalog';
-import { ZoneType } from '@game/shared/types/enums';
+import { GameEndReason, ZoneType } from '@game/shared/types/enums';
 import { describePublicDraw } from '@game/online/draw-summary';
 import {
   describeEffectMoves,
@@ -9,6 +9,7 @@ import {
   type EffectMove,
 } from '@game/online/effect-moves';
 import { describePublicInspection } from '@game/online/inspection-summary';
+import { describeLiveResult } from '@game/online/live-result-summary';
 import {
   describePublicRecovery,
   isRecoverySummary,
@@ -98,6 +99,10 @@ interface PublicBattleLogFormatterOptions {
 }
 
 export function isKeyPublicBattleLogEvent(event: PublicEvent): boolean {
+  if (event.type === 'PhaseStarted') return event.turnStart !== undefined || !!event.matchResult;
+  if (event.type === 'PlayerDeclared')
+    return !!event.liveScore || event.declarationType === 'SURRENDER';
+
   if (event.type === 'CardEffectSummary') {
     return true;
   }
@@ -136,6 +141,13 @@ export function formatPublicBattleLogEvents(
     ...(filter === 'KEY' ? findCardEffectSummaryMoveIndexes(sortedEvents) : []),
   ]);
   const items: PublicBattleLogEventView[] = [];
+  const seatName = (seat: Seat) => formatSeatName(seat, options);
+  const songName = (code: string) => {
+    const data = options.getCardData(code);
+    if (!data) return code;
+    const { nameCn, nameJp } = getCardLocalizedInfo(data);
+    return nameCn ?? nameJp ?? code;
+  };
   const effectMoves = new Map<PublicEvent, EffectMove[]>();
   if (filter === 'KEY') {
     for (const group of groupEffectMoves(sortedEvents)) {
@@ -151,8 +163,51 @@ export function formatPublicBattleLogEvents(
     const event = sortedEvents[index]!;
     let view: PublicBattleLogEventView;
 
+    const next = sortedEvents[index + 1];
+    if (
+      filter === 'KEY' &&
+      event.type === 'PlayerDeclared' &&
+      event.declarationType === 'SURRENDER' &&
+      next?.type === 'PhaseStarted' &&
+      next.matchResult?.reason === GameEndReason.OPPONENT_SURRENDER &&
+      next.matchId === event.matchId &&
+      next.seq === event.seq + 1
+    )
+      continue;
+
+    const result = describeLiveResult(event, seatName, songName);
     const moves = effectMoves.get(event);
-    if (moves) {
+    if (result) {
+      const grouped = [event];
+      if (event.type === 'PhaseStarted' && event.matchResult) {
+        // 终局仍可能伴随窗口更新。只并入紧邻的收尾事件，保留原序号和标识。
+        for (const type of ['SubPhaseStarted', 'WindowStatusChanged']) {
+          const tail = sortedEvents[index + 1];
+          if (
+            tail?.type === type &&
+            tail.matchId === event.matchId &&
+            tail.seq === event.seq + grouped.length
+          ) {
+            grouped.push(tail);
+            index++;
+          }
+        }
+      }
+      const path =
+        filter === 'ALL' && event.type === 'CardMovedPublic'
+          ? formatMovePathDetail(event, options)
+          : null;
+      view = buildView({
+        ...result,
+        events: grouped,
+        options,
+        type: event.type,
+        keyEvent: isKeyPublicBattleLogEvent(event),
+        detail: path ? `${result.detail}。${path}` : result.detail,
+        cards: formatEventCards(grouped, options),
+        hiddenCardCount: event.type === 'CardMovedPublic' && !event.card ? (event.count ?? 1) : 0,
+      });
+    } else if (moves) {
       if (moves[0] !== event) continue;
       view = buildEffectMoveView(moves, options, filter);
     } else if (event.type === 'CardsInspectedSummary') {
@@ -747,19 +802,6 @@ function buildSingleEventView(
           keyEvent: true,
           title: `${actorSeat ? formatSeatName(actorSeat, options) : '玩家'}${labels[event.declarationType]}`,
           detail: null,
-          cards,
-          hiddenCardCount: 0,
-          actorSeat,
-        });
-      }
-      if (event.declarationType === 'SURRENDER') {
-        return buildView({
-          events: [event],
-          options,
-          type: event.type,
-          keyEvent: true,
-          title: actorSeat ? `${formatSeatName(actorSeat, options)}认输` : '玩家认输',
-          detail: '本局结束',
           cards,
           hiddenCardCount: 0,
           actorSeat,
@@ -1756,6 +1798,7 @@ function canMergeMoveEvents(left: PublicEvent, right: PublicEvent): boolean {
   return (
     isCardMoveLikeEvent(left) &&
     isCardMoveLikeEvent(right) &&
+    !(right.type === 'CardMovedPublic' && right.successLiveCount !== undefined) &&
     left.matchId === right.matchId &&
     left.movementBatchId === right.movementBatchId &&
     (left.type === 'CardMovedPublic' ? left.inspectionSummaryId : undefined) ===

@@ -681,6 +681,15 @@ export interface PhaseStartedPublicEvent extends BasePublicEvent {
   readonly type: 'PhaseStarted';
   readonly phase: string;
   readonly activeSeat: Seat | null;
+  /** 仅在本回合首个活跃阶段标记。 */
+  readonly turnStart?: number;
+  /** 仅在权威终局时记录结果，成功 LIVE 张数与当轮得分相互独立。 */
+  readonly matchResult?: {
+    readonly turn: number;
+    readonly reason: GameEndReason;
+    readonly winnerSeat: Seat | null;
+    readonly successCounts: Readonly<Record<Seat, number>>;
+  };
 }
 
 export interface SubPhaseStartedPublicEvent extends BasePublicEvent {
@@ -702,6 +711,11 @@ export interface PlayerDeclaredPublicEvent extends BasePublicEvent {
   readonly type: 'PlayerDeclared';
   readonly declarationType: string;
   readonly publicValue?: string | number | boolean | null;
+  /** 本次确认使双方得分全部确定时才投影。 */
+  readonly liveScore?: {
+    readonly turn: number;
+    readonly scores: Readonly<Record<Seat, number>>;
+  };
 }
 
 export interface PublicMoveSource {
@@ -712,6 +726,8 @@ export interface PublicMoveSource {
 
 export interface CardMovedPublicEvent extends BasePublicEvent {
   readonly type: 'CardMovedPublic';
+  /** 从本方 LIVE 区实际放入成功区后的公开张数，不表示胜负。 */
+  readonly successLiveCount?: number;
   /** 关联检视效果的公开费用、检视数量与去向。不能用真实卡片标识替代。 */
   readonly inspectionSummaryId?: string;
   /** 同一次公开移动共享，不含私密顺序或内部结算编号。 */
