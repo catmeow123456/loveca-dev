@@ -632,6 +632,19 @@ describe('费用15「渡边曜」 delegating the new ON_ENTER abilities', () => 
         })
       );
       if (abilityId === YOU) {
+        const placements = session
+          .getPublicEventsSince(0)
+          .flatMap((event) =>
+            event.type === 'CardMovedPublic' && event.energyPlacement ? [event] : []
+          );
+        expect(placements).toHaveLength(2);
+        expect(new Set(placements.map((move) => move.movementBatchId)).size).toBe(1);
+        for (const move of placements) {
+          expect(move.energyPlacement).toMatchObject({
+            sourceCard: { cardCode: target.data.cardCode, publicObjectId: 'obj_target' },
+            sourceActionLabel: '登场',
+          });
+        }
         expect(events(done, TriggerCondition.ON_ENERGY_PLACED_BY_CARD_EFFECT)).toMatchObject(
           [topOwn, topOpponent].map((card) => ({
             targetPlayerId: card.ownerId,

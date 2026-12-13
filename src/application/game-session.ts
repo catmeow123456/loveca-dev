@@ -31,6 +31,7 @@ import { secureRandomInt } from '../shared/random-source.js';
  */
 
 import { captureCardEntrance } from './card-entrance.js';
+import { projectEnergyPlacementMoves } from './public-energy-placement.js';
 import { projectInspection, type InspectionProjection } from './public-inspection-summary.js';
 import {
   attachPublicMovementBatch,
@@ -5610,9 +5611,6 @@ export class GameSession {
           transitionStartPublicSeq,
         })
       : { summaries: [], inspections: [] };
-    const attachMovementBatchId = (event: PublicEventDraft) =>
-      attachPublicMovementBatch(event, summaries, nextState.gameId, transitionStartPublicSeq);
-
     if (options.declarationActionType && actorSeat) {
       this.appendPublicEvent(nextState, {
         type: 'PlayerDeclared',
@@ -5627,6 +5625,28 @@ export class GameSession {
     const explicitPublicMoveKeys = new Set(
       explicitPublicEvents.map(getPublicMoveEventKey).filter((key): key is string => Boolean(key))
     );
+    const derivedEvents = previousState
+      ? buildDerivedPublicEvents(previousState, nextState, {
+          source,
+          actorSeat: actorSeat ?? undefined,
+          inspections,
+        }).filter((event) => {
+          const key = getPublicMoveEventKey(event);
+          return !key || !explicitPublicMoveKeys.has(key);
+        })
+      : [];
+    const placements = previousState
+      ? projectEnergyPlacementMoves(
+          previousState,
+          nextState,
+          [...explicitPublicEvents, ...derivedEvents],
+          transitionStartPublicSeq,
+          (id) => buildVisiblePublicCardInfo(previousState, nextState, id)
+        )
+      : undefined;
+    const attachMovementBatchId = (event: PublicEventDraft) =>
+      placements?.get(event) ??
+      attachPublicMovementBatch(event, summaries, nextState.gameId, transitionStartPublicSeq);
 
     for (const event of explicitPublicEvents) {
       this.appendPublicEvent(nextState, attachMovementBatchId(event));
@@ -5707,15 +5727,7 @@ export class GameSession {
 
     if (previousState) {
       for (const summary of summaries) this.appendPublicEvent(nextState, summary);
-      for (const event of buildDerivedPublicEvents(previousState, nextState, {
-        source,
-        actorSeat: actorSeat ?? undefined,
-        inspections,
-      })) {
-        const moveKey = getPublicMoveEventKey(event);
-        if (moveKey && explicitPublicMoveKeys.has(moveKey)) {
-          continue;
-        }
+      for (const event of derivedEvents) {
         this.appendPublicEvent(nextState, attachMovementBatchId(event));
       }
     }

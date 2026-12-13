@@ -1,6 +1,6 @@
 # 对战公开日志的卡效台账
 
-> 文档类型为专题说明。适用于从卡效定义到玩家公开日志的覆盖盘点和回归验证。下文以牌顶移牌、抽牌、弃牌、休息室回收和检视选牌为例说明接入方式。
+> 文档类型为专题说明。适用于从卡效定义到玩家公开日志的覆盖盘点和回归验证。下文以能量放置、牌顶移牌、抽牌、弃牌、休息室回收和检视选牌为例说明接入方式。
 
 ## 如何查一张卡和一批卡
 
@@ -59,6 +59,18 @@ node scripts/audit-battle-log.cjs --compare output/battle-log-before.json
 
 - [检视后整理牌顶](../tests/integration/hs-bp2-003-kozue.test.ts)区分未选择与选中但身份不可见。只向双方公开允许的数量和去向，隐藏卡的标识不得进入公开摘要。
 - [自身送休息室后回收](../tests/integration/self-sacrifice-recovery-log.test.ts)分别验证费用、回手和后续能量。没有回收卡牌时，独立的后续效果仍可能生效。
+
+## 通过规则事件说明能量放置
+
+新卡沿用[能量卡组放置](../src/application/effects/energy.ts)或[成员下方能量放置](../src/application/effects/energy-below.ts)的规则流程即可。保留原有的卡效来源和结算动作，不需要专用日志文案、卡号清单或额外的摘要标记。
+
+[投影](../src/application/public-energy-placement.ts)只给已经公开的 `CardMovedPublic` 增加可选的 `energyPlacement`。它表示这笔放置的来源及放置时的横竖状态，不能证明后续加分、跳过活跃阶段等结果。此路径不新增 `CardEffectSummary`，也不将台账中的整段能力标为 `STRUCTURED`。
+
+- 同一次权威状态变化内，`ON_ENERGY_PLACED_BY_CARD_EFFECT` 的能力、来源实例和控制者须和 `RESOLVE_ABILITY` 一致。已入队的能力要匹配待结算编号。对于[直接起动](../tests/integration/stage-member-waiting-energy-placement.test.ts)，如果规则事件与结算动作均没有待结算编号，就必须唯一匹配实际放置清单。来源须在变化前或后公开可见。内部编号不会写入公开批次。
+- 每张实际放置的牌须唯一匹配该玩家从能量卡组或成员下方向能量区的公开移动。来源不可见、匹配不完整、有歧义、同一结算已有专用摘要时保留原记录。规则阶段放置、手动操作、单纯激活能量和零张放置都不推断卡效。
+- [关键日志](../client/src/lib/publicBattleLogFormatter.ts)按同局、同批次、同来源和放置状态归组，标题显示效果控制者，数量按各自的能量区统计。双方只有一方放置时只写该方。“全部”保留移动路径和公开的能量牌。对局记录逐笔保存，AI 只汇总己方控制的、在本次观察中收到的放置。三处复用[放置说明](../src/online/energy-placement.ts)。
+
+[放置日志测试](../tests/integration/energy-placement-log.test.ts)覆盖两方视角、单方成功、零张、截断和歧义。[LIVE 成功](../tests/integration/s-pb2-012-kanan.test.ts)、[委托登场](../tests/integration/november-27-stage-member-effects.test.ts)与[成员下方多张放置](../tests/integration/n-bp7-029-burn.test.ts)另有真实命令回归。
 
 ## 直接将牌顶送入休息室
 

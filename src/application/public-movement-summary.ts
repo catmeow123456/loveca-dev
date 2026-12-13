@@ -64,15 +64,15 @@ export function attachPublicMovementBatch(
   return batch ? { ...event, movementBatchId: batch.movementBatchId } : event;
 }
 
-function sourceLabel(
+export function publicSourceActionLabel(
   abilityId: string,
-  triggerOrientation: unknown
+  triggerOrientation?: unknown
 ): CardEffectSummarySourceActionLabel {
   const def = findCardAbilityDefinitionById(abilityId);
   if (def?.category === CardAbilityCategory.ACTIVATED) return '起动';
   switch (def?.triggerCondition) {
     case TriggerCondition.ON_ENTER_STAGE:
-      return '登场';
+      return def.onEnterStageTriggerFilter?.excludeEnteredCardAsSource ? '自动' : '登场';
     case TriggerCondition.ON_LEAVE_STAGE:
       return '离场';
     case TriggerCondition.ON_LIVE_START:
@@ -194,7 +194,7 @@ export function projectMovementSummary(
     sourceActionLabel:
       effectKind === 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM'
         ? '起动'
-        : sourceLabel(abilityId, summary.triggerOrientation),
+        : publicSourceActionLabel(abilityId, summary.triggerOrientation),
     ...(summary.sourceOrientationCost === 'WAITING' ? { sourceOrientationCost: 'WAITING' } : {}),
     recoveredCards: [],
     hiddenRecoveredCardCount: 0,

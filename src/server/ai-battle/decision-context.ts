@@ -1,5 +1,10 @@
 import type { PlayerViewState, PublicEvent, Seat, ViewFrontCardInfo } from '../../online/types.js';
 import { describePublicDraw } from '../../online/draw-summary.js';
+import {
+  describeEnergyPlacement,
+  groupEnergyPlacementMoves,
+  isEnergyPlacementMove,
+} from '../../online/energy-placement.js';
 import { describePublicInspection } from '../../online/inspection-summary.js';
 import { describePublicRecovery, isRecoverySummary } from '../../online/recovery-summary.js';
 import type { AiDecisionInput, AiSelection } from './protocol.js';
@@ -59,7 +64,8 @@ const resources = (value: AiDecisionInput['state']['selfResources']): Resources 
 function describeObservedResult(
   before: Resources,
   after: Resources,
-  events: readonly PublicEvent[]
+  events: readonly PublicEvent[],
+  seat: Seat
 ) {
   const changes = [
     `舞台成员 ${before.stageMemberCount}→${after.stageMemberCount}`,
@@ -69,6 +75,11 @@ function describeObservedResult(
     `舞台 HEART ${before.stageHeartTotal}→${after.stageHeartTotal}`,
     `活跃 BLADE ${before.activeMemberBladeTotal}→${after.activeMemberBladeTotal}`,
   ];
+  for (const group of groupEnergyPlacementMoves(events).slice(-4)) {
+    const { sourceCard, sourceActionLabel } = group[0]!.energyPlacement;
+    const detail = describeEnergyPlacement(group, (owner) => (owner === seat ? '我方' : '对方'));
+    changes.push(`${sourceCard.cardCode} ${sourceActionLabel}效果，${detail}`);
+  }
   const completed = events
     .filter(
       (event): event is Extract<PublicEvent, { type: 'CardEffectSummary' }> =>
@@ -208,7 +219,9 @@ export class AiDecisionContext {
             (event) =>
               event.seq > this.publicSeq &&
               event.seq <= observation.throughPublicSeq &&
-              event.actorSeat === this.seat
+              (isEnergyPlacementMove(event)
+                ? event.energyPlacement.controllerSeat
+                : event.actorSeat) === this.seat
           )
         : [];
     const action: AiAcceptedDecision = {
@@ -234,7 +247,12 @@ export class AiDecisionContext {
       ...(afterResources
         ? {
             resourcesAfter: afterResources,
-            resultSummary: describeObservedResult(beforeResources, afterResources, newOwnEvents),
+            resultSummary: describeObservedResult(
+              beforeResources,
+              afterResources,
+              newOwnEvents,
+              this.seat
+            ),
           }
         : {}),
     };

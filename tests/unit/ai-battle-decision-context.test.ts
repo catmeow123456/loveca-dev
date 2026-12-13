@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AiDecisionContext } from '../../src/server/ai-battle/decision-context';
+import { playEnergyPlacement, you } from '../helpers/energy-placement-log';
 import type { PublicEvent } from '../../src/online/types';
 import { createPlanningFixture } from '../helpers/ai-battle-planning-fixture';
 import { buildAiBattleDecision } from '../../src/server/ai-battle/decision';
@@ -220,6 +221,36 @@ describe('AI player knowledge boundaries', () => {
     expect(memory.input(6).lastAction).toBeUndefined();
     // A turn counter alone does not imply a draw; the real public movement invalidates the top.
     expect(memory.input(6).knownDeckTop).toBeDefined();
+  });
+
+  it('reports actual energy placement once for its controller, without declaring the whole ability complete', () => {
+    const { f, view, memory } = knownTop();
+    const q = buildAiBattleDecision(f.session.state!, 'ai', view);
+    if (q.kind !== 'DECISION') throw new Error('Expected decision');
+    const selection = {
+      kind: 'ACTION' as const,
+      actionRef: q.decision.input.space.candidates[0]!.ref,
+    };
+    const session = playEnergyPlacement(you, true, true);
+    const events = session
+      .getPublicEventsSince(0)
+      .flatMap((event) =>
+        event.type === 'CardMovedPublic' && event.energyPlacement
+          ? [{ ...event, actorSeat: 'SECOND' as const }]
+          : []
+      );
+    const observe = (droppedEventCount: number) => {
+      memory.accepted(q.decision.input, selection, 'MECHANICAL', view, {
+        events,
+        throughPublicSeq: session.getCurrentPublicEventSeq(),
+        droppedEventCount,
+      });
+      return memory.input(5).lastAction?.resultSummary;
+    };
+    const detail = observe(0);
+    expect(detail).toContain(`${you.cardCode} 登场效果，双方各放置 1 张待机能量`);
+    expect(detail).not.toMatch(/已完成卡效|hidden-|obj_/);
+    expect(observe(1)).not.toContain('放置');
   });
 
   it('only describes fresh own completed effects and does not invent results without an after-view', () => {

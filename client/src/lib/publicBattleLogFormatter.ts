@@ -2,6 +2,12 @@ import type { AnyCardData } from '@game/domain/entities/card';
 import { HEXTECH_RARITY_LABELS } from '@game/domain/hextech/catalog';
 import { ZoneType } from '@game/shared/types/enums';
 import { describePublicDraw } from '@game/online/draw-summary';
+import {
+  describeEnergyPlacement,
+  groupEnergyPlacementMoves,
+  isEnergyPlacementMove,
+  type EnergyPlacementMove,
+} from '@game/online/energy-placement';
 import { describePublicInspection } from '@game/online/inspection-summary';
 import {
   describePublicRecovery,
@@ -130,6 +136,12 @@ export function formatPublicBattleLogEvents(
     ...(filter === 'KEY' ? findCardEffectSummaryMoveIndexes(sortedEvents) : []),
   ]);
   const items: PublicBattleLogEventView[] = [];
+  const placements = new Map<PublicEvent, EnergyPlacementMove[]>();
+  if (filter === 'KEY') {
+    for (const group of groupEnergyPlacementMoves(sortedEvents)) {
+      for (const move of group) placements.set(move, group);
+    }
+  }
 
   for (let index = 0; index < sortedEvents.length; index += 1) {
     if (skippedIndexes.has(index)) {
@@ -139,7 +151,11 @@ export function formatPublicBattleLogEvents(
     const event = sortedEvents[index]!;
     let view: PublicBattleLogEventView;
 
-    if (event.type === 'CardsInspectedSummary') {
+    const placement = placements.get(event);
+    if (placement) {
+      if (placement[0] !== event) continue;
+      view = buildEnergyPlacementView(placement, options, filter);
+    } else if (event.type === 'CardsInspectedSummary') {
       const group = buildCardsInspectedGroup(sortedEvents, index, skippedIndexes, options);
       view = group.view;
       for (const consumedIndex of group.consumedIndexes) {
@@ -387,6 +403,30 @@ function buildInspectionResultGroup(
   };
 }
 
+function buildEnergyPlacementView(
+  moves: readonly EnergyPlacementMove[],
+  options: PublicBattleLogFormatterOptions,
+  filter: PublicBattleLogFilter
+): PublicBattleLogEventView {
+  const first = moves[0]!;
+  const { sourceCard, controllerSeat, sourceActionLabel } = first.energyPlacement;
+  const source = formatPublicCard(sourceCard, options.getCardData);
+  const seat = (s: Seat) => formatSeatName(s, options);
+  const description = describeEnergyPlacement(moves, seat);
+  return buildView({
+    events: moves,
+    options,
+    type: first.type,
+    keyEvent: true,
+    title: `${seat(controllerSeat)} 「${source.name}」${sourceActionLabel}效果`,
+    detail:
+      filter === 'KEY' ? description : `${description}。${formatMovePathDetail(first, options)}`,
+    cards: filter === 'KEY' ? [source] : formatEventCards(moves, options),
+    hiddenCardCount: 0,
+    actorSeat: controllerSeat,
+  });
+}
+
 function buildAdjacentMoveGroup(
   events: readonly PublicEvent[],
   index: number,
@@ -408,6 +448,9 @@ function buildAdjacentMoveGroup(
   }
 
   const groupedEvents = consumedIndexes.map((consumedIndex) => events[consumedIndex]!);
+  if (groupedEvents.every(isEnergyPlacementMove)) {
+    return { consumedIndexes, view: buildEnergyPlacementView(groupedEvents, options, 'ALL') };
+  }
   const cards = formatEventCards(groupedEvents, options);
   const hiddenCardCount = groupedEvents.reduce((total, event) => {
     return total + (getEventCards(event).length > 0 ? 0 : getPublicEventCardCount(event));
@@ -1617,6 +1660,14 @@ function getMoveOwnerSeat(event: PublicEvent): Seat | undefined {
 }
 
 function getEventSubjectSeat(event: PublicEvent): Seat | undefined {
+  if (
+    isCardMoveLikeEvent(event) &&
+    event.to?.zone === ZoneType.ENERGY_ZONE &&
+    event.from?.zone === ZoneType.ENERGY_DECK &&
+    event.to.ownerSeat
+  ) {
+    return event.to.ownerSeat;
+  }
   // 公开展示可由对手推进。回手明细的主语是获得这张卡的玩家。
   if (
     isCardMoveLikeEvent(event) &&

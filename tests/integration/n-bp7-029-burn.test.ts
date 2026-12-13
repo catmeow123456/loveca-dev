@@ -1,4 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createGameSession } from '../../src/application/game-session';
+import { createConfirmEffectStepCommand } from '../../src/application/game-commands';
+import {
+  describeEnergyPlacement,
+  groupEnergyPlacementMoves,
+} from '../../src/online/energy-placement';
 import {
   confirmActiveEffectStep,
   resolvePendingCardEffects,
@@ -9,7 +15,10 @@ import {
   CardAbilitySourceZone,
 } from '../../src/application/card-effects/ability-definition-types';
 import { getCardAbilityDefinitionsForCardCode } from '../../src/application/card-effects/definitions/lookup';
-import { moveAllEnergyBelowMemberToEnergyZoneByCardEffect } from '../../src/application/effects/energy-below';
+import {
+  moveAllEnergyBelowMemberToEnergyZoneByCardEffect,
+  type EnqueueTriggeredCardEffectsForEnergyBelowPlacement,
+} from '../../src/application/effects/energy-below';
 import {
   createCardInstance,
   createHeartIcon,
@@ -198,7 +207,9 @@ describe('PL!N-bp7-029-L 分数7「Burn!!」', () => {
       actionHistory: [],
       eventLog: [],
     };
-    const enqueue = vi.fn((gameState: GameState) => gameState);
+    const enqueue = vi.fn<EnqueueTriggeredCardEffectsForEnergyBelowPlacement>(
+      (gameState) => gameState
+    );
     const moved = moveAllEnergyBelowMemberToEnergyZoneByCardEffect(rawGame, {
       playerId: P1,
       targetMemberCardId: scenario.targets[0]!.instanceId,
@@ -317,6 +328,24 @@ describe('PL!N-bp7-029-L 分数7「Burn!!」', () => {
       energyCountAfterMove: 7,
       scoreBonus: 0,
     });
+  });
+
+  it('groups both public energies below a member without claiming a score bonus', () => {
+    const { game, targets } = setup({ energyZoneCount: 5, belowCounts: [2] });
+    const session = createGameSession();
+    session.restoreRuntimeState({
+      authorityState: { ...game, isStarted: true },
+      currentPublicSeq: 0,
+    });
+    const result = session.executeCommand(
+      createConfirmEffectStepCommand(P1, game.activeEffect!.id, targets[0]!.instanceId)
+    );
+    expect(result.success, result.error).toBe(true);
+    const groups = groupEnergyPlacementMoves(session.getPublicEventsSince(0));
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toHaveLength(2);
+    expect(describeEnergyPlacement(groups[0]!)).toBe('先攻放置 2 张待机能量');
+    expect(scoreModifiers(session.state!)).toEqual([]);
   });
 
   it('uses a confirm-only no-op when no stage member has energy below', () => {

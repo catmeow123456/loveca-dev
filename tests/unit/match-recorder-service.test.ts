@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createGameSession } from '../../src/application/game-session';
+import { playEnergyPlacement, you } from '../helpers/energy-placement-log';
 import type { DeckConfig } from '../../src/application/game-service';
 import type {
   AnyCardData,
@@ -721,6 +722,27 @@ describe('MatchRecorderService P0a', () => {
     expect(insert?.values[7]).toContain('将 1 张卡加入手牌（身份未公开）');
     expect(insert?.values[7]).not.toMatch(/弃置|符合|放弃/);
     expect(readJsonbParam(insert?.values[8])).toEqual(event);
+  });
+
+  it('records only the actual recipient and the public source of an energy placement', async () => {
+    const { service, calls } = createRecorderHarness();
+    const session = playEnergyPlacement(you, false, true);
+    const moves = session
+      .getPublicEventsSince(0)
+      .filter((event) => event.type === 'CardMovedPublic' && event.energyPlacement);
+    expect(moves).toHaveLength(1);
+    await service.appendMatchRecordFrame({
+      matchId: session.state!.gameId,
+      frameType: 'SYSTEM_TRANSITION',
+      writeAuthorityCheckpoint: false,
+      relatedPublicSeq: session.getCurrentPublicEventSeq(),
+      publicEvents: moves,
+    });
+    const insert = calls.find((call) =>
+      call.text.includes('INSERT INTO match_record_public_events')
+    );
+    expect(insert?.values[7]).toContain(`${you.cardCode} 登场效果，后攻放置 1 张待机能量`);
+    expect(readJsonbParam(insert?.values[8])).toEqual(JSON.parse(JSON.stringify(moves[0])));
   });
 
   it('records an actual draw without inventing a recovery or a discard', async () => {
