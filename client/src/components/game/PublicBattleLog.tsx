@@ -327,6 +327,9 @@ function PublicBattleLogEffectSummary({
 
   return (
     <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
+      {summary.sentSourceToWaitingRoom && (
+        <PublicBattleLogSummaryStepLabel>费用</PublicBattleLogSummaryStepLabel>
+      )}
       {sourceCard ? (
         <PublicBattleLogCardThumb
           card={sourceCard}
@@ -475,23 +478,26 @@ function PublicBattleLogEffectSummary({
       ) : (
         <>
           {(summary.recoveredCards.length > 0 || summary.hiddenRecoveredCardCount > 0) && (
-            <PublicBattleLogSummaryStepLabel>→ 回收</PublicBattleLogSummaryStepLabel>
+            <PublicBattleLogSummaryStepLabel>
+              {summary.recoveredSourceOnly ? '→ 回收自身' : '→ 回收'}
+            </PublicBattleLogSummaryStepLabel>
           )}
-          {summary.recoveredCards.map((card) => (
-            <PublicBattleLogCardThumb
-              key={card.publicObjectId}
-              card={card}
-              imagePath={getCardImagePath(card.cardCode)}
-              interaction={interaction}
-            />
-          ))}
+          {!summary.recoveredSourceOnly &&
+            summary.recoveredCards.map((card) => (
+              <PublicBattleLogCardThumb
+                key={card.publicObjectId}
+                card={card}
+                imagePath={getCardImagePath(card.cardCode)}
+                interaction={interaction}
+              />
+            ))}
           {summary.hiddenRecoveredCardCount > 0 && (
             <PublicBattleLogHiddenCardBadge count={summary.hiddenRecoveredCardCount} />
           )}
-          {summary.noRecoveredCards && summary.kind !== 'RECOVER_FROM_WAITING_ROOM' && (
-            <span className="inline-flex min-h-8 items-center rounded border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--bg-overlay)_34%,transparent)] px-2 text-[11px] font-semibold text-[var(--text-muted)]">
-              未回收
-            </span>
+          {summary.activatedEnergyCount > 0 && (
+            <PublicBattleLogSummaryStepLabel>
+              激活 {summary.activatedEnergyCount} 张能量
+            </PublicBattleLogSummaryStepLabel>
           )}
         </>
       )}

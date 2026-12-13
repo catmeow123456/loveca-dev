@@ -1,10 +1,7 @@
 import { getCardActiveEffect } from '../../../../domain/entities/game.js';
 import { hasWaitingRoomSelectionReenteredAfter } from '../../../effects/waiting-room-selection-lifecycle.js';
 import { queryCardSelection } from '../../runtime/selection-query.js';
-import {
-  completeSelectionSummary,
-  startSelectionSummary,
-} from '../../runtime/selection-summary.js';
+import { completeRecoverySummary, startSelectionSummary } from '../../runtime/selection-summary.js';
 import { type CardInstance } from '../../../../domain/entities/card.js';
 import {
   addAction,
@@ -552,9 +549,12 @@ export function finishWaitingRoomToHandWorkflow(
         abilityId: effect.abilityId,
         sourceCardId: effect.sourceCardId,
         step: 'STALE_SELECTION_NO_LONGER_ELIGIBLE',
-        ...completeSelectionSummary(effect.metadata, 'RECOVER_FROM_WAITING_ROOM', {
-          recoveryOutcome: 'TARGET_INVALID',
-        }),
+        ...completeRecoverySummary(
+          effect.metadata,
+          'RECOVER_FROM_WAITING_ROOM',
+          [],
+          'TARGET_INVALID'
+        ),
         selectedCardIds: selectedCardIdsToMove,
         currentCandidateCardIds: currentlyEligibleOriginalCandidateCardIds,
       }),
@@ -588,14 +588,12 @@ export function finishWaitingRoomToHandWorkflow(
       step: 'FINISH',
       selectedCardId: recoveryResult.movedCardIds[0] ?? null,
       selectedCardIds: recoveryResult.movedCardIds,
-      ...completeSelectionSummary(effect.metadata, 'RECOVER_FROM_WAITING_ROOM', {
-        recoveryOutcome:
-          recoveryResult.movedCardIds.length > 0
-            ? 'RECOVERED'
-            : currentlyEligibleOriginalCandidateCardIds.length > 0
-              ? 'DECLINED'
-              : 'NO_TARGET',
-      }),
+      ...completeRecoverySummary(
+        effect.metadata,
+        'RECOVER_FROM_WAITING_ROOM',
+        recoveryResult.movedCardIds,
+        currentlyEligibleOriginalCandidateCardIds.length > 0 ? 'DECLINED' : 'NO_TARGET'
+      ),
     }),
     effect.metadata?.orderedResolution === true
   );

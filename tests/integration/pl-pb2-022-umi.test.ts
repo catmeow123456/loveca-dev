@@ -181,7 +181,7 @@ describe('PL!-pb2-022 园田海未', () => {
     expect(session.state?.players[0].waitingRoom.cardIds).toEqual([]);
     const summary = session
       .getPublicEventsSince(beforeSeq)
-      .find((event) => event.type === 'CardEffectSummary');
+      .find((event) => event.type === 'CardEffectSummary' && event.summaryStatus === 'COMPLETED');
     expect(summary).toMatchObject({
       type: 'CardEffectSummary',
       abilityId: PB1_019_ACTIVATED_ABILITY_ID,

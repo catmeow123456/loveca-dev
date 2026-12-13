@@ -2,6 +2,8 @@ import type { GameAction, GameState } from '../domain/entities/game.js';
 import { getSeatForPlayer } from '../online/projector.js';
 import type {
   CardEffectSummarySourceActionLabel,
+  EnergyActivationBasis,
+  PublicEnergyActivation,
   PublicCardInfo,
   PublicDrawSummary,
   PublicEventDraft,
@@ -33,6 +35,21 @@ export function attachPublicMovementBatch(
     return { ...event, movementBatchId: discardMovementBatchId(gameId, firstSeq, to.ownerSeat) };
   }
   if (!card) return event;
+  if (
+    from?.zone === ZoneType.MEMBER_SLOT &&
+    to.zone === ZoneType.WAITING_ROOM &&
+    from.ownerSeat === to.ownerSeat
+  ) {
+    // 仅标记支付费用的来源。成员下方随之离场的卡仍是单独的公开移动。
+    const cost = summaries.find(
+      (summary) =>
+        summary.summaryStatus === 'STARTED' &&
+        summary.actorSeat === to.ownerSeat &&
+        summary.sourceCost?.kind === 'SEND_SOURCE_MEMBER_TO_WAITING_ROOM' &&
+        summary.sourceCard?.publicObjectId === card.publicObjectId
+    )?.sourceCost;
+    return cost ? { ...event, movementBatchId: cost.movementBatchId } : event;
+  }
   const mill = from?.zone === ZoneType.MAIN_DECK && to.zone === ZoneType.WAITING_ROOM;
   const recovery =
     from?.zone === ZoneType.WAITING_ROOM &&
@@ -83,6 +100,47 @@ function isVisible(card: PublicCardInfo | undefined): card is PublicCardInfo {
   return card !== undefined;
 }
 
+/** 只投影已结算的条件和数量，不复制能量实例、待选列表或内部卡效配置。 */
+function projectEnergyActivation(
+  input: unknown,
+  action: GameAction,
+  recoveredCardVisible: boolean
+): PublicEnergyActivation | undefined {
+  if (!input || typeof input !== 'object' || !('basis' in input) || !('requestedCount' in input))
+    return;
+  const { conditionMet, activatedEnergyCardIds } = action.payload;
+  const { requestedCount } = input;
+  if (
+    typeof conditionMet !== 'boolean' ||
+    !isCount(requestedCount) ||
+    !isCardIds(activatedEnergyCardIds) ||
+    activatedEnergyCardIds.length > requestedCount ||
+    (!conditionMet && requestedCount !== 0) ||
+    !input.basis ||
+    typeof input.basis !== 'object'
+  )
+    return;
+  const { kind, score, threshold, group, count, matchesGroup } = input.basis as Record<
+    string,
+    unknown
+  >;
+  let basis: EnergyActivationBasis;
+  if (kind === 'SUCCESS_SCORE' && isCount(score) && isCount(threshold)) {
+    basis = { kind, score, threshold };
+  } else if (kind === 'SUCCESS_GROUP_COUNT' && typeof group === 'string' && isCount(count)) {
+    basis = { kind, group, count };
+  } else if (
+    kind === 'RECOVERED_LIVE_SCORE' &&
+    typeof group === 'string' &&
+    typeof matchesGroup === 'boolean' &&
+    isCount(threshold) &&
+    (score === null || (recoveredCardVisible && isCount(score)))
+  ) {
+    basis = { kind, group, matchesGroup, score, threshold };
+  } else return;
+  return { basis, conditionMet, requestedCount, actualCount: activatedEnergyCardIds.length };
+}
+
 function readEnergyCost(value: unknown): PublicDrawSummary['energyCost'] {
   if (!value || typeof value !== 'object' || !('kind' in value) || !('count' in value))
     return undefined;
@@ -113,6 +171,7 @@ export function projectMovementSummary(
   if (
     effectKind !== 'DIRECT_MILL_TOP' &&
     effectKind !== 'RECOVER_FROM_WAITING_ROOM' &&
+    effectKind !== 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM' &&
     effectKind !== 'DRAW' &&
     effectKind !== 'DRAW_THEN_DISCARD'
   )
@@ -132,7 +191,10 @@ export function projectMovementSummary(
     ...(sourceCard ? { sourceCard } : { sourceHidden: true }),
     effectKind,
     summaryStatus,
-    sourceActionLabel: sourceLabel(abilityId, summary.triggerOrientation),
+    sourceActionLabel:
+      effectKind === 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM'
+        ? '起动'
+        : sourceLabel(abilityId, summary.triggerOrientation),
     ...(summary.sourceOrientationCost === 'WAITING' ? { sourceOrientationCost: 'WAITING' } : {}),
     recoveredCards: [],
     hiddenRecoveredCardCount: 0,
@@ -173,33 +235,49 @@ export function projectMovementSummary(
   }
 
   const { summaryId } = summary;
-  if (effectKind === 'RECOVER_FROM_WAITING_ROOM') {
+  if (
+    effectKind === 'RECOVER_FROM_WAITING_ROOM' ||
+    effectKind === 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM'
+  ) {
     const { recoveryOutcome } = summary;
     const id = typeof summaryId === 'string' && summaryId.trim() ? summaryId : undefined;
-    if (summaryStatus === 'STARTED') return id ? { ...common, summaryId: id } : null;
-    if (
-      recoveryOutcome === 'NO_TARGET' ||
-      recoveryOutcome === 'DECLINED' ||
-      recoveryOutcome === 'TARGET_INVALID'
-    ) {
-      // 展示后失效的动作仍含 selectedCardIds，不能将其投影为回收结果。
-      return {
-        ...common,
-        ...(id ? { summaryId: id } : {}),
-        recoveryOutcome,
-        noRecoveredCards: true,
-      };
-    }
-    const moved = action.payload.selectedCardIds;
-    if (recoveryOutcome !== 'RECOVERED' || !id || !isCardIds(moved) || !moved.length) return null;
-    const recoveredCards = moved.map(visibleCard).filter(isVisible);
-    return {
+    const cost =
+      summary.sourceCost === 'SEND_SOURCE_MEMBER_TO_WAITING_ROOM' && id
+        ? ({ kind: summary.sourceCost, movementBatchId: `${id}:cost` } as const)
+        : undefined;
+    const recovery = {
       ...common,
-      summaryId: id,
+      ...(id ? { summaryId: id } : {}),
+      ...(cost ? { sourceCost: cost } : {}),
+    };
+    if (summaryStatus === 'STARTED') return id ? recovery : null;
+    if (
+      recoveryOutcome !== 'RECOVERED' &&
+      recoveryOutcome !== 'NO_TARGET' &&
+      recoveryOutcome !== 'DECLINED' &&
+      recoveryOutcome !== 'TARGET_INVALID'
+    )
+      return null;
+    // 展示后失效的动作也可能含 selectedCardIds。仅投影实际回手的结果。
+    const moved = recoveryOutcome === 'RECOVERED' ? summary.recoveredCardIds : [];
+    if (!isCardIds(moved) || (recoveryOutcome === 'RECOVERED' && (!id || !moved.length)))
+      return null;
+    const recoveredCards = moved.map(visibleCard).filter(isVisible);
+    const energyActivation = projectEnergyActivation(
+      summary.energyActivation,
+      action,
+      recoveredCards.length > 0
+    );
+    return {
+      ...recovery,
       recoveryOutcome,
       recoveredCards,
       hiddenRecoveredCardCount: moved.length - recoveredCards.length,
-      movementBatchId: `${state.gameId}:recover:${firstSeq}:${projection.summaryIndex}`,
+      noRecoveredCards: moved.length === 0,
+      ...(energyActivation ? { energyActivation } : {}),
+      ...(moved.length
+        ? { movementBatchId: `${state.gameId}:recover:${firstSeq}:${projection.summaryIndex}` }
+        : {}),
     };
   }
 

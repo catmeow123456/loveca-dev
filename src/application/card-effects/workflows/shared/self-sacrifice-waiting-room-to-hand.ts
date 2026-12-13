@@ -2,6 +2,12 @@ import { getCardActiveEffect } from '../../../../domain/entities/game.js';
 import { hasWaitingRoomSelectionReenteredAfter } from '../../../effects/waiting-room-selection-lifecycle.js';
 import { queryCardSelection } from '../../runtime/selection-query.js';
 import {
+  completeRecoverySummary,
+  paidSourceMemberCost,
+  startSelectionSummary,
+} from '../../runtime/selection-summary.js';
+import type { EnergyActivationBasis } from '../../../../online/types.js';
+import {
   isLiveCardData,
   isMemberCardData,
   type CardInstance,
@@ -378,6 +384,10 @@ function startSelfSacrificeWaitingRoomToHandWorkflow(
     minCount: selectionRequired ? 1 : 0,
     optional: !selectionRequired,
   });
+  const publicEffectSummaryContext = {
+    ...startSelectionSummary(state, 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM'),
+    ...paidSourceMemberCost(cardId, movedToWaitingRoomCardIds),
+  } as const;
 
   state = {
     ...state,
@@ -395,6 +405,7 @@ function startSelfSacrificeWaitingRoomToHandWorkflow(
       confirmSelectionLabel: config.confirmSelectionLabel,
       metadata: {
         sourceSlot,
+        publicEffectSummaryContext,
         movedToWaitingRoomCardIds,
         waitingSelectionSequence: state.eventSequence,
       },
@@ -406,6 +417,7 @@ function startSelfSacrificeWaitingRoomToHandWorkflow(
     abilityId: config.abilityId,
     sourceCardId: cardId,
     step: 'PAY_COST',
+    publicEffectSummary: publicEffectSummaryContext,
     fromSlot: sourceSlot,
     movedToWaitingRoomCardIds,
     selectableCardIds,
@@ -464,7 +476,15 @@ function finishSelfSacrificeWaitingRoomToHandWorkflow(
       config?.postRecovery?.kind === 'OWN_SUCCESS_ZONE_OWNED_GROUP_CARD_COUNT' ||
       config?.postRecovery?.kind === 'SUCCESS_LIVE_EFFECTIVE_SCORE_AT_LEAST'
     ) {
-      return finishPostRecovery(game, player.id, effect, config, [], continuePendingCardEffects);
+      return finishPostRecovery(
+        game,
+        player.id,
+        effect,
+        config,
+        [],
+        'TARGET_INVALID',
+        continuePendingCardEffects
+      );
     }
     return continuePendingCardEffects(
       addAction({ ...game, activeEffect: null }, 'RESOLVE_ABILITY', player.id, {
@@ -472,6 +492,12 @@ function finishSelfSacrificeWaitingRoomToHandWorkflow(
         abilityId: effect.abilityId,
         sourceCardId: effect.sourceCardId,
         step: 'SELECTED_CARD_LEFT_WAITING_ROOM',
+        ...completeRecoverySummary(
+          effect.metadata,
+          'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM',
+          [],
+          'TARGET_INVALID'
+        ),
         selectedCardId: selectedCardIdsToMove[0] ?? null,
         selectedCardIds: selectedCardIdsToMove,
         movedCardIds: [],
@@ -487,6 +513,7 @@ function finishSelfSacrificeWaitingRoomToHandWorkflow(
     effect,
     config,
     recoveryResult.movedCardIds,
+    'NO_TARGET',
     continuePendingCardEffects
   );
 }
@@ -497,6 +524,7 @@ function finishPostRecovery(
   effect: NonNullable<ReturnType<typeof getCardActiveEffect>>,
   config: SelfSacrificeWaitingRoomToHandWorkflowConfig | undefined,
   recoveredCardIds: readonly string[],
+  emptyOutcome: 'NO_TARGET' | 'TARGET_INVALID',
   continuePendingCardEffects: ContinuePendingCardEffects
 ): GameState {
   const recoveredCard =
@@ -504,6 +532,7 @@ function finishPostRecovery(
   let conditionMet = false;
   let conditionValue: number | null = null;
   let requestedActivationCount = 0;
+  let basis: EnergyActivationBasis | undefined;
   if (config?.postRecovery?.kind === 'SUCCESS_LIVE_EFFECTIVE_SCORE_AT_LEAST') {
     conditionValue = sumSuccessfulLiveScoreForCardEffect(game, playerId, effect.sourceCardId, [
       playerId,
@@ -516,15 +545,27 @@ function finishPostRecovery(
       config.postRecovery.threshold
     );
     requestedActivationCount = config.postRecovery.activateCount;
+    basis = {
+      kind: 'SUCCESS_SCORE',
+      score: conditionValue,
+      threshold: config.postRecovery.threshold,
+    };
   } else if (config?.postRecovery?.kind === 'RECOVERED_AQOURS_LIVE_PRINTED_SCORE_AT_LEAST') {
     conditionValue =
       recoveredCard && isLiveCardData(recoveredCard.data) ? recoveredCard.data.score : null;
-    conditionMet =
+    const matchesGroup =
       recoveredCard !== null &&
       isLiveCardData(recoveredCard.data) &&
-      groupAliasIs('Aqours')(recoveredCard) &&
-      (recoveredCard.data.score ?? 0) >= config.postRecovery.threshold;
+      groupAliasIs('Aqours')(recoveredCard);
+    conditionMet = matchesGroup && (conditionValue ?? 0) >= config.postRecovery.threshold;
     requestedActivationCount = config.postRecovery.activateCount;
+    basis = {
+      kind: 'RECOVERED_LIVE_SCORE',
+      group: 'Aqours',
+      matchesGroup,
+      score: conditionValue,
+      threshold: config.postRecovery.threshold,
+    };
   } else if (config?.postRecovery?.kind === 'OWN_SUCCESS_ZONE_OWNED_GROUP_CARD_COUNT') {
     const groupSelector = groupAliasIs(config.postRecovery.groupAlias);
     conditionValue = countSuccessZoneCardsForCardEffect(
@@ -535,6 +576,11 @@ function finishPostRecovery(
     );
     conditionMet = conditionValue > 0;
     requestedActivationCount = conditionValue;
+    basis = {
+      kind: 'SUCCESS_GROUP_COUNT',
+      group: config.postRecovery.groupAlias,
+      count: conditionValue,
+    };
   }
   const waitingEnergyCount = getEnergyCardIdsByOrientation(
     game,
@@ -567,11 +613,13 @@ function finishPostRecovery(
       step: config?.postRecovery?.finishStep ?? 'FINISH',
       selectedCardId: recoveredCardIds[0] ?? null,
       selectedCardIds: recoveredCardIds,
-      publicEffectSummary: {
-        effectKind: 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM',
+      ...completeRecoverySummary(
+        effect.metadata,
+        'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM',
         recoveredCardIds,
-        noRecoveredCards: recoveredCardIds.length === 0,
-      },
+        emptyOutcome,
+        basis ? { basis, requestedCount: conditionMet ? requestedActivationCount : 0 } : undefined
+      ),
       conditionValue,
       ...(config?.postRecovery?.kind === 'SUCCESS_LIVE_EFFECTIVE_SCORE_AT_LEAST'
         ? { successLiveScore: conditionValue }

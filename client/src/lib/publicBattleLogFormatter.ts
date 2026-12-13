@@ -2,7 +2,11 @@ import type { AnyCardData } from '@game/domain/entities/card';
 import { HEXTECH_RARITY_LABELS } from '@game/domain/hextech/catalog';
 import { ZoneType } from '@game/shared/types/enums';
 import { describePublicDraw } from '@game/online/draw-summary';
-import { describePublicRecovery } from '@game/online/recovery-summary';
+import {
+  describePublicRecovery,
+  isRecoverySummary,
+  recoveredSourceOnly,
+} from '@game/online/recovery-summary';
 import type {
   CardEffectSummaryKind,
   CardEffectSummarySourceActionLabel,
@@ -42,6 +46,9 @@ export interface PublicBattleLogEffectSummaryView {
     readonly hiddenDiscardedCount: number;
   } | null;
   readonly sourceOrientationCost: 'WAITING' | null;
+  readonly sentSourceToWaitingRoom: boolean;
+  readonly recoveredSourceOnly: boolean;
+  readonly activatedEnergyCount: number;
   readonly recoveredCards: readonly PublicBattleLogCardView[];
   readonly hiddenRecoveredCardCount: number;
   readonly noRecoveredCards: boolean;
@@ -531,17 +538,13 @@ function buildSingleEventView(
         : null;
       let action: string = sourceActionLabel;
       let detail: string | null;
-      if (
-        event.effectKind === 'DIRECT_MILL_TOP' ||
-        draw ||
-        event.effectKind === 'RECOVER_FROM_WAITING_ROOM'
-      ) {
+      if (event.effectKind === 'DIRECT_MILL_TOP' || draw || isRecoverySummary(event)) {
         action = sourceCard
           ? `「${sourceCard.name}」${sourceActionLabel}效果`
           : `${sourceActionLabel}效果（来源未公开）`;
         detail = draw
           ? describePublicDraw(event)
-          : event.effectKind === 'RECOVER_FROM_WAITING_ROOM'
+          : isRecoverySummary(event)
             ? describePublicRecovery(event)
             : formatDirectMillTopSummaryDetail(event);
       } else if (event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND') {
@@ -597,6 +600,9 @@ function buildSingleEventView(
           sourceActionLabel,
           draw,
           sourceOrientationCost: event.sourceOrientationCost ?? null,
+          sentSourceToWaitingRoom: event.sourceCost?.kind === 'SEND_SOURCE_MEMBER_TO_WAITING_ROOM',
+          recoveredSourceOnly: recoveredSourceOnly(event),
+          activatedEnergyCount: event.energyActivation?.actualCount ?? 0,
           recoveredCards,
           hiddenRecoveredCardCount: event.hiddenRecoveredCardCount,
           noRecoveredCards: event.noRecoveredCards,
@@ -652,13 +658,20 @@ function buildSingleEventView(
         actorSeat: event.actingSeat ?? actorSeat,
       });
     case 'PlayerDeclared':
-      if (event.declarationType === 'EFFECT_STEP_CONFIRMED') {
+      if (
+        event.declarationType === 'EFFECT_STEP_CONFIRMED' ||
+        event.declarationType === 'ACTIVATE_ABILITY'
+      ) {
         return buildView({
           events: [event],
           options,
           type: event.type,
           keyEvent: false,
-          title: formatActionTitle(event, '确认卡效步骤', { subjectSeat: actorSeat, options }),
+          title: formatActionTitle(
+            event,
+            event.declarationType === 'ACTIVATE_ABILITY' ? '发动起动效果' : '确认卡效步骤',
+            { subjectSeat: actorSeat, options }
+          ),
           detail: null,
           cards,
           hiddenCardCount: 0,
@@ -848,9 +861,25 @@ function shouldHideEventForCardEffectSummary(
   summary: Extract<PublicEvent, { type: 'CardEffectSummary' }>,
   events: readonly PublicEvent[]
 ): boolean {
-  if (summary.draw || summary.effectKind === 'RECOVER_FROM_WAITING_ROOM') {
+  if (
+    summary.sourceCost &&
+    isCardMoveLikeEvent(event) &&
+    event.from?.zone === ZoneType.MEMBER_SLOT &&
+    event.to?.zone === ZoneType.WAITING_ROOM
+  ) {
+    return (
+      event.matchId === summary.matchId &&
+      !!summary.sourceCost.movementBatchId.trim() &&
+      event.movementBatchId === summary.sourceCost.movementBatchId &&
+      event.from.ownerSeat === summary.actorSeat &&
+      event.to.ownerSeat === summary.actorSeat &&
+      !!summary.sourceCard &&
+      summary.sourceCard.publicObjectId === event.card?.publicObjectId
+    );
+  }
+  if (summary.draw || isRecoverySummary(summary)) {
     // 批次相同也只合并同方向且已公示的结果牌，保留费用、相邻结算与未公开移动。
-    const recovery = summary.effectKind === 'RECOVER_FROM_WAITING_ROOM';
+    const recovery = isRecoverySummary(summary);
     const cards = recovery ? summary.recoveredCards : summary.draw?.discard?.cards;
     return (
       summary.summaryStatus === 'COMPLETED' &&
@@ -886,25 +915,6 @@ function shouldHideEventForCardEffectSummary(
 
   if (summary.effectKind === 'ARRANGE_INSPECTED_DECK_TOP') {
     return shouldHideEventForArrangeInspectedDeckTopSummary(event, summary, events);
-  }
-
-  if (event.type !== 'CardMovedPublic' || !event.card) {
-    return false;
-  }
-
-  if (
-    summary.sourceCard?.publicObjectId === event.card.publicObjectId &&
-    isSelfSacrificeSummarySourceMove(event)
-  ) {
-    return event.seq < summary.seq && summary.seq - event.seq <= 8;
-  }
-
-  if (
-    summary.recoveredCards.some((card) => card.publicObjectId === event.card?.publicObjectId) &&
-    !event.movementBatchId &&
-    isSelfSacrificeSummaryRecoveryMove(event)
-  ) {
-    return event.seq > summary.seq && event.seq - summary.seq <= 8;
   }
 
   return false;
@@ -1257,22 +1267,6 @@ function isDiscardLookTopCostMove(
       event.card &&
       summary.discardedCostCards?.some((card) => card.publicObjectId === event.card?.publicObjectId)
     )
-  );
-}
-
-function isSelfSacrificeSummarySourceMove(event: PublicEvent): boolean {
-  return (
-    event.type === 'CardMovedPublic' &&
-    event.from?.zone === ZoneType.MEMBER_SLOT &&
-    event.to?.zone === ZoneType.WAITING_ROOM
-  );
-}
-
-function isSelfSacrificeSummaryRecoveryMove(event: PublicEvent): boolean {
-  return (
-    event.type === 'CardMovedPublic' &&
-    event.from?.zone === ZoneType.WAITING_ROOM &&
-    event.to?.zone === ZoneType.HAND
   );
 }
 

@@ -30,6 +30,7 @@ import type { TriggerCondition } from '../../src/shared/types/enums.js';
 import { drawThenDiscardLogCases } from '../../tests/helpers/draw-then-discard-log-cases.js';
 import { memberOnEnterDrawLogCases } from '../../tests/helpers/member-on-enter-draw-log-cases.js';
 import { waitingRoomToHandLogCases } from '../../tests/helpers/waiting-room-to-hand-log-cases.js';
+import { selfSacrificeRecoveryLogCases } from '../../tests/helpers/self-sacrifice-recovery-log-cases.js';
 
 // 只在核对过共享流程的实际执行路径后登记。加入摘要时撤销这条判断，单独登记已验证的分支。
 export const rawOnlyWorkflows = new Set<string>();
@@ -110,6 +111,14 @@ export const summaryExamples: readonly {
     branch: `通过登场命令验证样例场面实际抽取 ${drawCount} 张，公开结果仅含抽牌数量`,
   })),
   ...directMillExamples,
+  ...selfSacrificeRecoveryLogCases.map(({ abilityId, baseCardCode, target, activated }) => ({
+    abilityId,
+    baseCardCode,
+    kind: 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM' as const,
+    testFile: 'tests/integration/self-sacrifice-recovery-log.test.ts',
+    caseList: 'selfSacrificeRecoveryLogCases',
+    branch: `起动时将自身送入休息室，公开展示后回收 1 张${target === 'MEMBER' ? '成员卡' : ' LIVE'}${activated ? '，满足条件后实际激活 ' + activated + ' 张能量' : ''}`,
+  })),
   ...waitingRoomToHandLogCases.map(({ abilityId, baseCardCode, sourceActionLabel, target }) => ({
     abilityId,
     baseCardCode,
@@ -173,7 +182,7 @@ export const summaryExamples: readonly {
     baseCardCode: 'PL!-PR-017',
     kind: 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM',
     testFile: 'tests/integration/sample-card-effect-runner.test.ts',
-    branch: '起动后分别验证回收 1 张 μ’s LIVE 和未回收的结果，摘要范围仅含回收',
+    branch: '分别验证回收 1 张 μ’s LIVE 和无目标时的回收结果及实际能量变化',
   },
   {
     abilityId: UMI_ON_ENTER_ABILITY_ID,

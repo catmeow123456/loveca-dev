@@ -254,6 +254,27 @@ describe('AI player knowledge boundaries', () => {
     expect(memory.input(5).lastAction?.resultSummary).toContain('回收结算完成：实际回手 0 张');
     memory.accepted(q.decision.input, selection, 'MECHANICAL', view, {
       ...observation,
+      events: [
+        {
+          ...event,
+          sourceCost: { kind: 'SEND_SOURCE_MEMBER_TO_WAITING_ROOM', movementBatchId: 'paid' },
+          recoveryOutcome: 'NO_TARGET',
+          energyActivation: {
+            basis: { kind: 'SUCCESS_SCORE', score: 9, threshold: 9 },
+            conditionMet: true,
+            requestedCount: 2,
+            actualCount: 1,
+          },
+        },
+      ],
+    });
+    const recovery = memory.input(5).lastAction?.resultSummary;
+    expect(recovery).toContain('回收结算完成：实际回手 0 张');
+    expect(recovery).toContain('将自身送入休息室支付费用');
+    expect(recovery).toContain('没有符合条件的卡');
+    expect(recovery).toContain('激活 1 张能量（原定 2 张）');
+    memory.accepted(q.decision.input, selection, 'MECHANICAL', view, {
+      ...observation,
       events: [{ ...event, effectKind: 'RECOVER_FROM_WAITING_ROOM', recoveryOutcome: 'DECLINED' }],
     });
     expect(memory.input(5).lastAction?.resultSummary).toContain('选择不回收卡牌');

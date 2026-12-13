@@ -10,6 +10,7 @@
 pnpm logs:audit --workflow direct-mill-top
 pnpm logs:audit --workflow draw-then-discard --status STRUCTURED
 pnpm logs:audit --workflow member-on-enter-draw
+pnpm logs:audit --workflow self-sacrifice-waiting-room-to-hand
 pnpm logs:audit --card 'PL!SP-bp2-007' --status STRUCTURED
 pnpm logs:audit --ability 'PL!-sd1:discard-one-look-top-take-one'
 ```
@@ -56,7 +57,7 @@ node scripts/audit-battle-log.cjs --compare output/battle-log-before.json
 从[结算动作到公开事件](../src/application/game-session.ts)时，只使用适合公开的结果。[公开事件类型](../src/online/types.ts)和[日志格式化](../client/src/lib/publicBattleLogFormatter.ts)是两层不同的契约。内部动作、调试日志和动画反馈都不能代替玩家实际看到的关键日志。新摘要需要同时检查公开事件和格式化后的关键日志，避免漏项、重复展示或误删相邻其他效果的移动。
 
 - [检视后整理牌顶](../tests/integration/hs-bp2-003-kozue.test.ts)区分未选择与选中但身份不可见。只向双方公开允许的数量和去向，隐藏卡的标识不得进入公开摘要。
-- [自身送休息室后回收](../tests/integration/n-self-sacrifice-waiting-room-to-hand.test.ts)分别验证回收成功和没有合法目标的结果。回收摘要本身不能证明后续加成也得到说明。
+- [自身送休息室后回收](../tests/integration/self-sacrifice-recovery-log.test.ts)分别验证费用、回手和后续能量。没有回收卡牌时，独立的后续效果仍可能生效。
 
 ## 直接将牌顶送入休息室
 
@@ -101,3 +102,19 @@ node scripts/audit-battle-log.cjs --compare output/battle-log-before.json
 「关键」只合并同局、同批次、同方休息室到手牌且公开实例匹配的移动。「全部」保留逐步确认和移动明细。对手也可以推进展示，回手明细的主语取实际收牌方。公开的 `EFFECT_STEP_CONFIRMED` 事件不再携带可能包含来源实例和卡号的内部效果 ID，封存审计仍保留该 ID。
 
 [回收日志测试](../tests/integration/waiting-room-to-hand-log.test.ts)从入队后的确认窗口开始，检查展示前后、对手推进、恢复时目标失效、隐藏来源和两个日志视图。规则层的目标资格与重新校验见[回收流程测试](../tests/integration/waiting-room-to-hand.test.ts)。
+
+## 自身退场与复合回收
+
+[自身退场回收](../src/application/card-effects/workflows/shared/self-sacrifice-waiting-room-to-hand.ts)在起动费用实际支付后生成开始摘要。费用、回收和后续效果分别记录，面板与对局记录组合成一条结算说明。AI 对战上下文还保留明确的实际回手数。
+
+1. **费用**由 `paidSourceMemberCost` 核对实际移动的来源实例。开始和完成共用 `summaryId`，费用有独立的 `sourceCost.movementBatchId`。即使来源本身被回收，支付和回手仍是两次不同的移动。下方一同离场的成员保留单独的明细。
+2. **回收**与普通回收共用 `completeRecoverySummary`。传入实际移入手牌的实例和未移入时的原因。展示期间失效的选中对象不能当作已回收的卡。需要另选能量时，保持处理中，待能量选择和回手实际完成后再发布结果。
+3. **后续效果**按本次规则判定填写 `energyActivation`，其中 `basis` 记录判定依据，`conditionMet` 记录是否成立，`requestedCount` 是满足条件后应激活的张数。`actualCount` 来自本次动作的实际激活列表，只公开数量。条件未满足和没有足够待机能量的提示不同。
+
+| 判定依据 | 采用的数据 | 回收失败时 |
+| --- | --- | --- |
+| 成功区分数 | 本次效果引用的分数合计和门槛，包含适用的分数修正 | 独立结算 |
+| 成功区团体卡数量 | 本次效果采用的团体计数，可能一张按两张计算 | 独立结算 |
+| 回收的 LIVE | 已公开且实际回收的 LIVE 所属团体是否匹配、卡面分数和门槛 | 不激活能量 |
+
+接入同类卡效时，在[参数化用例](../tests/helpers/self-sacrifice-recovery-log-cases.ts)中指定适用目标和预期结果。新判定依据需同时更新[公开字段](../src/online/types.ts)、[公开投影](../src/application/public-movement-summary.ts)和[能量说明](../src/online/energy-activation-summary.ts)。前端直接读取结算事实，不按卡号分支，也不按当前场面重算。

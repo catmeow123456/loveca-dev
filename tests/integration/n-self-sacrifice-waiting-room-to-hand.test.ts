@@ -235,7 +235,7 @@ describe('Nijigasaki self-sacrifice waiting-room recovery abilities', () => {
 
       const summary = session
         .getPublicEventsSince(beforeSeq)
-        .find((event) => event.type === 'CardEffectSummary');
+        .find((event) => event.type === 'CardEffectSummary' && event.summaryStatus === 'COMPLETED');
       expect(summary?.type).toBe('CardEffectSummary');
       if (summary?.type === 'CardEffectSummary') {
         expect(summary.abilityId).toBe(PB1_019_ACTIVATED_ABILITY_ID);
@@ -293,7 +293,7 @@ describe('Nijigasaki self-sacrifice waiting-room recovery abilities', () => {
 
     const summary = session
       .getPublicEventsSince(beforeSeq)
-      .find((event) => event.type === 'CardEffectSummary');
+      .find((event) => event.type === 'CardEffectSummary' && event.summaryStatus === 'COMPLETED');
     expect(summary?.type).toBe('CardEffectSummary');
     if (summary?.type === 'CardEffectSummary') {
       expect(summary.abilityId).toBe(RIN_ACTIVATED_ABILITY_ID);
@@ -344,7 +344,7 @@ describe('Nijigasaki self-sacrifice waiting-room recovery abilities', () => {
 
     const summary = session
       .getPublicEventsSince(beforeSeq)
-      .find((event) => event.type === 'CardEffectSummary');
+      .find((event) => event.type === 'CardEffectSummary' && event.summaryStatus === 'COMPLETED');
     expect(summary?.type).toBe('CardEffectSummary');
     if (summary?.type === 'CardEffectSummary') {
       expect(summary.abilityId).toBe(RIN_ACTIVATED_ABILITY_ID);

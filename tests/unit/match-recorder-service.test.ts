@@ -639,6 +639,50 @@ describe('MatchRecorderService P0a', () => {
     }
   );
 
+  it('keeps an independent energy effect in the recording even without a recovery target', async () => {
+    const { service, calls } = createRecorderHarness();
+    const event = {
+      type: 'CardEffectSummary',
+      eventId: 'self-recovery',
+      seq: 7,
+      timestamp: 4000,
+      matchId: 'match-recorder-1',
+      source: 'PLAYER',
+      actorSeat: 'FIRST',
+      abilityId: 'recover',
+      effectKind: 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM',
+      summaryId: 'recover-1',
+      summaryStatus: 'COMPLETED',
+      sourceActionLabel: '起动',
+      sourceCard: { cardCode: 'SOURCE', publicObjectId: 'obj_source' },
+      sourceCost: { kind: 'SEND_SOURCE_MEMBER_TO_WAITING_ROOM', movementBatchId: 'recover-1:cost' },
+      recoveryOutcome: 'NO_TARGET',
+      recoveredCards: [],
+      hiddenRecoveredCardCount: 0,
+      noRecoveredCards: true,
+      energyActivation: {
+        basis: { kind: 'SUCCESS_GROUP_COUNT', group: "μ's", count: 2 },
+        conditionMet: true,
+        requestedCount: 2,
+        actualCount: 1,
+      },
+    } as const;
+    await service.appendMatchRecordFrame({
+      matchId: event.matchId,
+      frameType: 'SYSTEM_TRANSITION',
+      writeAuthorityCheckpoint: false,
+      relatedPublicSeq: event.seq,
+      publicEvents: [event],
+    });
+    const insert = calls.find((call) =>
+      call.text.includes('INSERT INTO match_record_public_events')
+    );
+    expect(insert?.values[7]).toContain('将自身送入休息室支付费用');
+    expect(insert?.values[7]).toContain('没有符合条件的卡');
+    expect(insert?.values[7]).toContain('激活 1 张能量（原定 2 张）');
+    expect(readJsonbParam(insert?.values[8])).toEqual(event);
+  });
+
   it('records an actual draw without inventing a recovery or a discard', async () => {
     const { service, calls } = createRecorderHarness();
     await service.appendMatchRecordFrame({

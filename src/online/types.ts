@@ -771,6 +771,26 @@ export type CardEffectSummaryKind =
   | 'ARRANGE_INSPECTED_DECK_TOP';
 export type CardEffectSummaryStatus = 'STARTED' | 'COMPLETED';
 export type RecoveryOutcome = 'RECOVERED' | 'DECLINED' | 'NO_TARGET' | 'TARGET_INVALID';
+/** 记录规则实际采用的值，成功区的效果计数和分数可能与卡面合计不同。 */
+export type EnergyActivationBasis =
+  | { readonly kind: 'SUCCESS_SCORE'; readonly score: number; readonly threshold: number }
+  | {
+      readonly kind: 'RECOVERED_LIVE_SCORE';
+      readonly group: string;
+      readonly matchesGroup: boolean;
+      readonly score: number | null;
+      readonly threshold: number;
+    }
+  | { readonly kind: 'SUCCESS_GROUP_COUNT'; readonly group: string; readonly count: number };
+
+export interface PublicEnergyActivation {
+  readonly basis: EnergyActivationBasis;
+  readonly conditionMet: boolean;
+  /** 条件成立后，尚未受待机能量数量限制时的张数。 */
+  readonly requestedCount: number;
+  readonly actualCount: number;
+}
+
 export type CardEffectSummarySourceActionLabel =
   '登场' | '离场' | '起动' | 'LIVE开始' | 'LIVE成功' | '卡组刷新' | '转为待机' | '自动';
 
@@ -801,6 +821,11 @@ export interface CardEffectSummaryPublicEvent extends BasePublicEvent {
   readonly sourceHidden?: boolean;
   readonly sourceActionLabel?: CardEffectSummarySourceActionLabel;
   readonly sourceOrientationCost?: 'WAITING';
+  readonly sourceCost?: {
+    readonly kind: 'SEND_SOURCE_MEMBER_TO_WAITING_ROOM';
+    readonly movementBatchId: string;
+  };
+  readonly energyActivation?: PublicEnergyActivation;
   /** 仅在回收结算完成后提供。公开展示选中的卡尚不代表已回到手牌。 */
   readonly recoveryOutcome?: RecoveryOutcome;
   readonly recoveredCards: readonly PublicCardInfo[];

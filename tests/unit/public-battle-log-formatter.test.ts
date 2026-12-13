@@ -616,6 +616,7 @@ describe('public battle log formatter', () => {
     const events: PublicEvent[] = [
       {
         ...baseEvent(71),
+        movementBatchId: 'this-cost',
         type: 'CardMovedPublic',
         source: 'PLAYER',
         actorSeat: 'FIRST',
@@ -624,7 +625,10 @@ describe('public battle log formatter', () => {
         to: zone(ZoneType.WAITING_ROOM, 'FIRST'),
       },
       {
-        ...baseEvent(72),
+        ...baseEvent(171),
+        sourceCost: { kind: 'SEND_SOURCE_MEMBER_TO_WAITING_ROOM', movementBatchId: 'this-cost' },
+        movementBatchId: 'this-recovery',
+        recoveryOutcome: 'RECOVERED',
         type: 'CardEffectSummary',
         source: 'PLAYER',
         actorSeat: 'FIRST',
@@ -637,7 +641,8 @@ describe('public battle log formatter', () => {
         noRecoveredCards: false,
       },
       {
-        ...baseEvent(73),
+        ...baseEvent(271),
+        movementBatchId: 'this-recovery',
         type: 'CardMovedPublic',
         source: 'PLAYER',
         actorSeat: 'FIRST',
@@ -658,8 +663,8 @@ describe('public battle log formatter', () => {
 
     expect(keyItems).toHaveLength(1);
     expect(keyItems[0]?.type).toBe('CardEffectSummary');
-    expect(keyItems[0]?.title).toBe('测试管理员 起动');
-    expect(keyItems[0]?.detail).toBe('回收 1 张卡');
+    expect(keyItems[0]?.title).toBe('测试管理员 「绚濑绘里」起动效果');
+    expect(keyItems[0]?.detail).toBe('将自身送入休息室支付费用，回收 1 张卡到手牌');
     expect(keyItems[0]?.effectSummary?.sourceCard?.cardCode).toBe('PL!-sd1-002-SD');
     expect(keyItems[0]?.effectSummary?.recoveredCards[0]?.cardCode).toBe('PL!-sd1-001-SD');
 
@@ -668,6 +673,13 @@ describe('public battle log formatter', () => {
       'CardEffectSummary',
       'CardMovedPublic',
     ]);
+    // 同一来源的另一笔费用即使紧挨着摘要，也不能误合并。
+    const secondCost = { ...events[0]!, ...baseEvent(170), movementBatchId: 'other-cost' };
+    const separate = formatPublicBattleLogEvents([...events, secondCost], {
+      ...formatterOptions('FIRST'),
+      filter: 'KEY',
+    });
+    expect(separate.flatMap((item) => item.eventIds)).toEqual(['event-170', 'event-171']);
   });
 
   it('formats self-sacrifice recovery summaries with no recovered target', () => {
@@ -675,6 +687,8 @@ describe('public battle log formatter', () => {
       [
         {
           ...baseEvent(81),
+          sourceCost: { kind: 'SEND_SOURCE_MEMBER_TO_WAITING_ROOM', movementBatchId: 'paid' },
+          recoveryOutcome: 'NO_TARGET',
           type: 'CardEffectSummary',
           source: 'PLAYER',
           actorSeat: 'FIRST',
@@ -691,8 +705,8 @@ describe('public battle log formatter', () => {
     );
 
     expect(items).toHaveLength(1);
-    expect(items[0]?.title).toBe('测试管理员 起动');
-    expect(items[0]?.detail).toBe('未回收卡牌');
+    expect(items[0]?.title).toBe('测试管理员 「绚濑绘里」起动效果');
+    expect(items[0]?.detail).toBe('将自身送入休息室支付费用，休息室中没有符合条件的卡');
     expect(items[0]?.effectSummary?.noRecoveredCards).toBe(true);
     expect(items[0]?.effectSummary?.recoveredCards).toEqual([]);
   });

@@ -5180,10 +5180,42 @@ export class GameSession {
 
     const abilityResult = resolvePendingCardEffects(nextState);
 
+    // 区域差异只追踪成员下方的 LIVE 和能量。起动时若来源离场，
+    // 下方一同进入休息室的成员也要保留独立的公开移动，不能算作来源费用。
+    const sourceSlot = getMainMemberSlotForCard(state, command.playerId, command.cardId);
+    const extraPublicEvents: PublicEventDraft[] = [];
+    if (
+      sourceSlot &&
+      playerOwnsCardInWaitingRoom(abilityResult.gameState, command.playerId, command.cardId)
+    ) {
+      const actorSeat = getSeatForPlayer(state, command.playerId) ?? undefined;
+      for (const id of getMainMemberBelowIds(state, command.playerId, command.cardId, sourceSlot)) {
+        if (
+          state.cardRegistry.get(id)?.data.cardType !== CardType.MEMBER ||
+          !playerOwnsCardInWaitingRoom(abilityResult.gameState, command.playerId, id)
+        )
+          continue;
+        extraPublicEvents.push(
+          buildCardMovedPublicEvent(state, abilityResult.gameState, actorSeat, id, {
+            from: buildZoneRefForMove(state, command.playerId, id, ZoneType.MEMBER_SLOT, {
+              slot: sourceSlot,
+            }),
+            to: buildZoneRefForMove(
+              abilityResult.gameState,
+              command.playerId,
+              id,
+              ZoneType.WAITING_ROOM
+            ),
+          })
+        );
+      }
+    }
+
     return {
       success: true,
       gameState: abilityResult.gameState,
       declarationType: 'ACTIVATE_ABILITY',
+      extraPublicEvents,
       declarationPublicValue: command.abilityId,
       sealedAuditRecords: [
         {
@@ -6298,7 +6330,6 @@ function parsePublicEffectSummaryPayload(value: unknown): PublicEffectSummaryPay
 
   const payload = value as Record<string, unknown>;
   if (
-    payload.effectKind !== 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM' &&
     payload.effectKind !== 'DISCARD_LOOK_TOP_SELECT_TO_HAND' &&
     payload.effectKind !== 'ARRANGE_INSPECTED_DECK_TOP'
   ) {

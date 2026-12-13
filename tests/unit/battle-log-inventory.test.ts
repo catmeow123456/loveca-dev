@@ -15,6 +15,7 @@ import { CardAbilityCategory } from '../../src/application/card-effects/ability-
 import { drawThenDiscardLogCases } from '../helpers/draw-then-discard-log-cases';
 import { memberOnEnterDrawLogCases } from '../helpers/member-on-enter-draw-log-cases';
 import { waitingRoomToHandLogCases } from '../helpers/waiting-room-to-hand-log-cases';
+import { selfSacrificeRecoveryLogCases } from '../helpers/self-sacrifice-recovery-log-cases';
 
 function readInventory(...filters: string[]) {
   const output = execFileSync(
@@ -132,6 +133,11 @@ describe('battle log inventory', () => {
     ['shared/draw-then-discard.ts', 'DRAW_THEN_DISCARD', drawThenDiscardLogCases],
     ['shared/member-on-enter-draw.ts', 'DRAW', memberOnEnterDrawLogCases],
     ['shared/waiting-room-to-hand.ts', 'RECOVER_FROM_WAITING_ROOM', waitingRoomToHandLogCases],
+    [
+      'shared/self-sacrifice-waiting-room-to-hand.ts',
+      'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM',
+      selfSacrificeRecoveryLogCases,
+    ],
   ] as const)('matches registrations in %s to actual public log cases', (workflow, kind, cases) => {
     const registered = rows.filter((row) => row.workflow === workflow);
     const key = (row: { baseCardCode: string | null; abilityId: string }) =>
