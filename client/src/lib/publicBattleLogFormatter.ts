@@ -2,6 +2,7 @@ import type { AnyCardData } from '@game/domain/entities/card';
 import { HEXTECH_RARITY_LABELS } from '@game/domain/hextech/catalog';
 import { ZoneType } from '@game/shared/types/enums';
 import { describePublicDraw } from '@game/online/draw-summary';
+import { describePublicRecovery } from '@game/online/recovery-summary';
 import type {
   CardEffectSummaryKind,
   CardEffectSummarySourceActionLabel,
@@ -401,8 +402,9 @@ function buildAdjacentMoveGroup(
     return total + (getEventCards(event).length > 0 ? 0 : getPublicEventCardCount(event));
   }, 0);
   const count = groupedEvents.reduce((total, event) => total + getPublicEventCardCount(event), 0);
+  const subjectSeat = getEventSubjectSeat(first);
   const title = formatActionTitle(first, formatMoveAction(groupedEvents, count, options), {
-    subjectSeat: first.actorSeat ?? getMoveOwnerSeat(first),
+    subjectSeat,
     options,
   });
   const detail = formatMovePathDetail(first, options);
@@ -418,7 +420,7 @@ function buildAdjacentMoveGroup(
       detail,
       cards,
       hiddenCardCount,
-      actorSeat: first.actorSeat ?? getMoveOwnerSeat(first),
+      actorSeat: subjectSeat,
     }),
   };
 }
@@ -529,11 +531,19 @@ function buildSingleEventView(
         : null;
       let action: string = sourceActionLabel;
       let detail: string | null;
-      if (event.effectKind === 'DIRECT_MILL_TOP' || draw) {
+      if (
+        event.effectKind === 'DIRECT_MILL_TOP' ||
+        draw ||
+        event.effectKind === 'RECOVER_FROM_WAITING_ROOM'
+      ) {
         action = sourceCard
           ? `「${sourceCard.name}」${sourceActionLabel}效果`
           : `${sourceActionLabel}效果（来源未公开）`;
-        detail = draw ? describePublicDraw(event) : formatDirectMillTopSummaryDetail(event);
+        detail = draw
+          ? describePublicDraw(event)
+          : event.effectKind === 'RECOVER_FROM_WAITING_ROOM'
+            ? describePublicRecovery(event)
+            : formatDirectMillTopSummaryDetail(event);
       } else if (event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND') {
         detail = formatDiscardLookTopSelectSummaryDetail({
           summaryStatus: event.summaryStatus,
@@ -642,6 +652,19 @@ function buildSingleEventView(
         actorSeat: event.actingSeat ?? actorSeat,
       });
     case 'PlayerDeclared':
+      if (event.declarationType === 'EFFECT_STEP_CONFIRMED') {
+        return buildView({
+          events: [event],
+          options,
+          type: event.type,
+          keyEvent: false,
+          title: formatActionTitle(event, '确认卡效步骤', { subjectSeat: actorSeat, options }),
+          detail: null,
+          cards,
+          hiddenCardCount: 0,
+          actorSeat,
+        });
+      }
       if (
         ['REROLL_HEXTECH', 'SELECT_HEXTECH', 'ACTIVATE_HEXTECH', 'RESOLVE_HEXTECH_SEARCH'].includes(
           event.declarationType
@@ -825,20 +848,21 @@ function shouldHideEventForCardEffectSummary(
   summary: Extract<PublicEvent, { type: 'CardEffectSummary' }>,
   events: readonly PublicEvent[]
 ): boolean {
-  if (summary.draw) {
-    // 一次提交可以同时包含弃牌费用和弃牌效果，批次相同也只能合并已公示的结果牌。
+  if (summary.draw || summary.effectKind === 'RECOVER_FROM_WAITING_ROOM') {
+    // 批次相同也只合并同方向且已公示的结果牌，保留费用、相邻结算与未公开移动。
+    const recovery = summary.effectKind === 'RECOVER_FROM_WAITING_ROOM';
+    const cards = recovery ? summary.recoveredCards : summary.draw?.discard?.cards;
     return (
       summary.summaryStatus === 'COMPLETED' &&
       !!summary.movementBatchId?.trim() &&
       event.matchId === summary.matchId &&
       isCardMoveLikeEvent(event) &&
-      event.from?.zone === ZoneType.HAND &&
-      event.to?.zone === ZoneType.WAITING_ROOM &&
+      event.from?.zone === (recovery ? ZoneType.WAITING_ROOM : ZoneType.HAND) &&
+      (!recovery || event.from.ownerSeat === summary.actorSeat) &&
+      event.to?.zone === (recovery ? ZoneType.HAND : ZoneType.WAITING_ROOM) &&
       event.to.ownerSeat === summary.actorSeat &&
       event.movementBatchId === summary.movementBatchId &&
-      !!summary.draw.discard?.cards.some(
-        (card) => card.publicObjectId === event.card?.publicObjectId
-      )
+      !!cards?.some((card) => card.publicObjectId === event.card?.publicObjectId)
     );
   }
   // 代结算命令的操作者可能不是效果控制者。只按权威批次折叠本次牌顶移动。
@@ -877,6 +901,7 @@ function shouldHideEventForCardEffectSummary(
 
   if (
     summary.recoveredCards.some((card) => card.publicObjectId === event.card?.publicObjectId) &&
+    !event.movementBatchId &&
     isSelfSacrificeSummaryRecoveryMove(event)
   ) {
     return event.seq > summary.seq && event.seq - summary.seq <= 8;
@@ -1574,6 +1599,15 @@ function getMoveOwnerSeat(event: PublicEvent): Seat | undefined {
 }
 
 function getEventSubjectSeat(event: PublicEvent): Seat | undefined {
+  // 公开展示可由对手推进。回手明细的主语是获得这张卡的玩家。
+  if (
+    isCardMoveLikeEvent(event) &&
+    event.from?.zone === ZoneType.WAITING_ROOM &&
+    event.to?.zone === ZoneType.HAND &&
+    event.to.ownerSeat &&
+    event.from.ownerSeat === event.to.ownerSeat
+  )
+    return event.to.ownerSeat;
   if (event.actorSeat) {
     return event.actorSeat;
   }

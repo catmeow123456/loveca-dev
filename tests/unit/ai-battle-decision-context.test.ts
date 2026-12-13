@@ -254,6 +254,11 @@ describe('AI player knowledge boundaries', () => {
     expect(memory.input(5).lastAction?.resultSummary).toContain('回收结算完成：实际回手 0 张');
     memory.accepted(q.decision.input, selection, 'MECHANICAL', view, {
       ...observation,
+      events: [{ ...event, effectKind: 'RECOVER_FROM_WAITING_ROOM', recoveryOutcome: 'DECLINED' }],
+    });
+    expect(memory.input(5).lastAction?.resultSummary).toContain('选择不回收卡牌');
+    memory.accepted(q.decision.input, selection, 'MECHANICAL', view, {
+      ...observation,
       events: [
         {
           ...event,

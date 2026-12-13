@@ -1,5 +1,6 @@
 import type { GameState } from '../../../domain/entities/game.js';
 import { OrientationState } from '../../../shared/types/enums.js';
+import { completeSelectionSummary, startSelectionSummary } from './selection-summary.js';
 
 /** 只接受已支付的费用。不携带抽到的卡、候选手牌或内部能力实例 ID。 */
 export interface DrawSummaryCosts {
@@ -31,10 +32,7 @@ export function drawSummary(game: GameState, step: DrawStep) {
   }
   return {
     ...common,
-    effectKind: step.effectKind,
-    summaryStatus: 'STARTED',
-    // 同一能力可能反复选择同一分支，以本次抽牌动作区分每段结算。
-    summaryId: `${game.gameId}:draw:${game.actionSequence + 1}`,
+    ...startSelectionSummary(game, step.effectKind),
     requestedDiscardCount: step.requestedDiscardCount,
     ...(step.triggerOrientation === OrientationState.WAITING
       ? { triggerOrientation: step.triggerOrientation }
@@ -46,13 +44,5 @@ export function drawSummary(game: GameState, step: DrawStep) {
 export function completeDrawDiscardSummary(
   metadata: Readonly<Record<string, unknown>> | undefined
 ) {
-  const context = metadata?.publicEffectSummaryContext;
-  if (
-    !context ||
-    typeof context !== 'object' ||
-    !('effectKind' in context) ||
-    context.effectKind !== 'DRAW_THEN_DISCARD'
-  )
-    return {};
-  return { publicEffectSummary: { ...context, summaryStatus: 'COMPLETED' } };
+  return completeSelectionSummary(metadata, 'DRAW_THEN_DISCARD');
 }

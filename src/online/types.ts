@@ -765,10 +765,12 @@ export type CardEffectSummaryKind =
   | 'DRAW'
   | 'DRAW_THEN_DISCARD'
   | 'DIRECT_MILL_TOP'
+  | 'RECOVER_FROM_WAITING_ROOM'
   | 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM'
   | 'DISCARD_LOOK_TOP_SELECT_TO_HAND'
   | 'ARRANGE_INSPECTED_DECK_TOP';
 export type CardEffectSummaryStatus = 'STARTED' | 'COMPLETED';
+export type RecoveryOutcome = 'RECOVERED' | 'DECLINED' | 'NO_TARGET' | 'TARGET_INVALID';
 export type CardEffectSummarySourceActionLabel =
   '登场' | '离场' | '起动' | 'LIVE开始' | 'LIVE成功' | '卡组刷新' | '转为待机' | '自动';
 
@@ -799,6 +801,8 @@ export interface CardEffectSummaryPublicEvent extends BasePublicEvent {
   readonly sourceHidden?: boolean;
   readonly sourceActionLabel?: CardEffectSummarySourceActionLabel;
   readonly sourceOrientationCost?: 'WAITING';
+  /** 仅在回收结算完成后提供。公开展示选中的卡尚不代表已回到手牌。 */
+  readonly recoveryOutcome?: RecoveryOutcome;
   readonly recoveredCards: readonly PublicCardInfo[];
   readonly hiddenRecoveredCardCount: number;
   readonly noRecoveredCards: boolean;

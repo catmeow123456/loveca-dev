@@ -474,7 +474,9 @@ function PublicBattleLogEffectSummary({
         </>
       ) : (
         <>
-          <PublicBattleLogSummaryStepLabel>-&gt; 回收</PublicBattleLogSummaryStepLabel>
+          {(summary.recoveredCards.length > 0 || summary.hiddenRecoveredCardCount > 0) && (
+            <PublicBattleLogSummaryStepLabel>→ 回收</PublicBattleLogSummaryStepLabel>
+          )}
           {summary.recoveredCards.map((card) => (
             <PublicBattleLogCardThumb
               key={card.publicObjectId}
@@ -486,7 +488,7 @@ function PublicBattleLogEffectSummary({
           {summary.hiddenRecoveredCardCount > 0 && (
             <PublicBattleLogHiddenCardBadge count={summary.hiddenRecoveredCardCount} />
           )}
-          {summary.noRecoveredCards && (
+          {summary.noRecoveredCards && summary.kind !== 'RECOVER_FROM_WAITING_ROOM' && (
             <span className="inline-flex min-h-8 items-center rounded border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--bg-overlay)_34%,transparent)] px-2 text-[11px] font-semibold text-[var(--text-muted)]">
               未回收
             </span>

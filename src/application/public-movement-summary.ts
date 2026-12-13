@@ -8,15 +8,43 @@ import type {
   PublicEventSource,
   Seat,
 } from '../online/types.js';
-import { OrientationState, TriggerCondition } from '../shared/types/enums.js';
+import { OrientationState, TriggerCondition, ZoneType } from '../shared/types/enums.js';
 import { CardAbilityCategory } from './card-effects/ability-definition-types.js';
 import { findCardAbilityDefinitionById } from './card-effects/definitions/lookup.js';
 import { isPublicRevealDwellEffect } from './card-effects/runtime/public-reveal-dwell.js';
 
 export type CardEffectSummaryDraft = Extract<PublicEventDraft, { type: 'CardEffectSummary' }>;
 
-export function discardMovementBatchId(gameId: string, firstSeq: number, owner: Seat) {
+function discardMovementBatchId(gameId: string, firstSeq: number, owner: Seat) {
   return `${gameId}:movement-batch:${firstSeq}:${owner}`;
+}
+
+/** 显式移动和按区域差异得到的移动共用关联规则。推进展示的玩家可能并非效果控制者。 */
+export function attachPublicMovementBatch(
+  event: PublicEventDraft,
+  summaries: readonly CardEffectSummaryDraft[],
+  gameId: string,
+  firstSeq: number
+): PublicEventDraft {
+  if (event.type !== 'CardMovedPublic' && event.type !== 'CardRevealedAndMoved') return event;
+  const { from, to, card } = event;
+  if (!to?.ownerSeat) return event;
+  if (from?.zone === ZoneType.HAND && to.zone === ZoneType.WAITING_ROOM) {
+    return { ...event, movementBatchId: discardMovementBatchId(gameId, firstSeq, to.ownerSeat) };
+  }
+  if (!card) return event;
+  const mill = from?.zone === ZoneType.MAIN_DECK && to.zone === ZoneType.WAITING_ROOM;
+  const recovery =
+    from?.zone === ZoneType.WAITING_ROOM &&
+    to.zone === ZoneType.HAND &&
+    from.ownerSeat === to.ownerSeat;
+  if (!mill && !recovery) return event;
+  const batch = summaries.find((summary) => {
+    if (!summary.movementBatchId || summary.actorSeat !== to.ownerSeat) return false;
+    const cards = mill ? summary.milledCards : summary.recoveredCards;
+    return cards?.some((item) => item.publicObjectId === card.publicObjectId);
+  });
+  return batch ? { ...event, movementBatchId: batch.movementBatchId } : event;
 }
 
 function sourceLabel(
@@ -84,6 +112,7 @@ export function projectMovementSummary(
   const { effectKind, summaryStatus } = summary;
   if (
     effectKind !== 'DIRECT_MILL_TOP' &&
+    effectKind !== 'RECOVER_FROM_WAITING_ROOM' &&
     effectKind !== 'DRAW' &&
     effectKind !== 'DRAW_THEN_DISCARD'
   )
@@ -143,7 +172,38 @@ export function projectMovementSummary(
     };
   }
 
-  const { requestedDrawCount, requestedDiscardCount, summaryId } = summary;
+  const { summaryId } = summary;
+  if (effectKind === 'RECOVER_FROM_WAITING_ROOM') {
+    const { recoveryOutcome } = summary;
+    const id = typeof summaryId === 'string' && summaryId.trim() ? summaryId : undefined;
+    if (summaryStatus === 'STARTED') return id ? { ...common, summaryId: id } : null;
+    if (
+      recoveryOutcome === 'NO_TARGET' ||
+      recoveryOutcome === 'DECLINED' ||
+      recoveryOutcome === 'TARGET_INVALID'
+    ) {
+      // 展示后失效的动作仍含 selectedCardIds，不能将其投影为回收结果。
+      return {
+        ...common,
+        ...(id ? { summaryId: id } : {}),
+        recoveryOutcome,
+        noRecoveredCards: true,
+      };
+    }
+    const moved = action.payload.selectedCardIds;
+    if (recoveryOutcome !== 'RECOVERED' || !id || !isCardIds(moved) || !moved.length) return null;
+    const recoveredCards = moved.map(visibleCard).filter(isVisible);
+    return {
+      ...common,
+      summaryId: id,
+      recoveryOutcome,
+      recoveredCards,
+      hiddenRecoveredCardCount: moved.length - recoveredCards.length,
+      movementBatchId: `${state.gameId}:recover:${firstSeq}:${projection.summaryIndex}`,
+    };
+  }
+
+  const { requestedDrawCount, requestedDiscardCount } = summary;
   const { drawnCardIds, discardedCardIds } = action.payload;
   if (
     !isCount(requestedDrawCount) ||

@@ -1,5 +1,6 @@
 import type { CasualRuleMode } from '../../domain/rules/deck-construction.js';
 import { describePublicDraw } from '../../online/draw-summary.js';
+import { describePublicRecovery } from '../../online/recovery-summary.js';
 import { createHash } from 'node:crypto';
 import type { AnyCardData } from '../../domain/entities/card.js';
 import type { GameState } from '../../domain/entities/game.js';
@@ -1437,6 +1438,7 @@ function summarizePublicEvent(event: PublicEvent): string {
     case 'WindowStatusChanged':
       return `窗口${event.status}：${event.windowType ?? '无'}`;
     case 'PlayerDeclared':
+      if (event.declarationType === 'EFFECT_STEP_CONFIRMED') return '确认卡效步骤';
       return `玩家宣言：${event.declarationType}`;
     case 'CardMovedPublic':
       return event.card?.cardCode
@@ -1451,8 +1453,9 @@ function summarizePublicEvent(event: PublicEvent): string {
     case 'DeckRefreshed':
       return `卡组刷新：${event.ownerSeat} 移动 ${event.movedCount} 张`;
     case 'CardEffectSummary':
-      if (event.draw) {
-        return `${event.sourceCard?.cardCode ?? '来源未公开'} ${event.sourceActionLabel}效果，${describePublicDraw(event)}`;
+      if (event.draw || event.effectKind === 'RECOVER_FROM_WAITING_ROOM') {
+        const detail = event.draw ? describePublicDraw(event) : describePublicRecovery(event);
+        return `${event.sourceCard?.cardCode ?? '来源未公开'} ${event.sourceActionLabel}效果，${detail}`;
       }
       if (event.effectKind === 'DIRECT_MILL_TOP') {
         const refresh = event.refreshCount ? `，卡组刷新 ${event.refreshCount} 次` : '';

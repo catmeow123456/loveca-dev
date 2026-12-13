@@ -29,6 +29,7 @@ import type { CardEffectSummaryKind } from '../../src/online/types.js';
 import type { TriggerCondition } from '../../src/shared/types/enums.js';
 import { drawThenDiscardLogCases } from '../../tests/helpers/draw-then-discard-log-cases.js';
 import { memberOnEnterDrawLogCases } from '../../tests/helpers/member-on-enter-draw-log-cases.js';
+import { waitingRoomToHandLogCases } from '../../tests/helpers/waiting-room-to-hand-log-cases.js';
 
 // 只在核对过共享流程的实际执行路径后登记。加入摘要时撤销这条判断，单独登记已验证的分支。
 export const rawOnlyWorkflows = new Set<string>();
@@ -109,6 +110,14 @@ export const summaryExamples: readonly {
     branch: `通过登场命令验证样例场面实际抽取 ${drawCount} 张，公开结果仅含抽牌数量`,
   })),
   ...directMillExamples,
+  ...waitingRoomToHandLogCases.map(({ abilityId, baseCardCode, sourceActionLabel, target }) => ({
+    abilityId,
+    baseCardCode,
+    kind: 'RECOVER_FROM_WAITING_ROOM' as const,
+    testFile: 'tests/integration/waiting-room-to-hand-log.test.ts',
+    caseList: 'waitingRoomToHandLogCases',
+    branch: `${sourceActionLabel}，从待确认窗口选择休息室中的 ${target === 'twoMembers' ? 2 : 1} 张卡，公开展示结束后验证实际回手与关键日志合并`,
+  })),
   ...liveMillExamples,
   {
     abilityId: SP_BP1_009_ACTIVATED_PAY_ONE_ENERGY_DRAW_ONE_DISCARD_ONE_ABILITY_ID,

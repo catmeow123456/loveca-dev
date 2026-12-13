@@ -532,6 +532,84 @@ describe('public battle log formatter', () => {
     );
   });
 
+  it('folds only the recovered instance in its own batch, even if the opponent advances the reveal', () => {
+    const recovered = card('PL!-sd1-001-SD', 'returned');
+    const summary = {
+      ...baseEvent(21),
+      type: 'CardEffectSummary',
+      source: 'PLAYER',
+      actorSeat: 'FIRST',
+      abilityId: 'recover',
+      effectKind: 'RECOVER_FROM_WAITING_ROOM',
+      sourceActionLabel: '离场',
+      sourceCard: card('PL!-sd1-002-SD'),
+      summaryId: 'recovery:one',
+      summaryStatus: 'COMPLETED',
+      recoveryOutcome: 'RECOVERED',
+      movementBatchId: 'batch:one',
+      recoveredCards: [recovered],
+      hiddenRecoveredCardCount: 0,
+      noRecoveredCards: false,
+    } as const;
+    const move = {
+      ...baseEvent(22),
+      type: 'CardMovedPublic',
+      source: 'PLAYER',
+      actorSeat: 'SECOND',
+      from: zone(ZoneType.WAITING_ROOM, 'FIRST'),
+      to: zone(ZoneType.HAND, 'FIRST'),
+      card: recovered,
+      movementBatchId: 'batch:one',
+    } as const;
+    const events: PublicEvent[] = [
+      summary,
+      move,
+      { ...move, ...baseEvent(23), card: card(recovered.cardCode, 'other-copy') },
+      { ...move, ...baseEvent(24), movementBatchId: 'batch:two' },
+      { ...move, ...baseEvent(25), movementBatchId: undefined },
+    ];
+    for (const viewer of ['FIRST', 'SECOND', null] as const) {
+      const key = formatPublicBattleLogEvents(events, {
+        ...formatterOptions(viewer),
+        filter: 'KEY',
+      });
+      expect(key.flatMap((i) => i.eventIds)).toEqual([
+        'event-21',
+        'event-23',
+        'event-24',
+        'event-25',
+      ]);
+      expect(key[0]?.title).toContain('「绚濑绘里」离场效果');
+      expect(key[0]?.detail).toBe('从休息室将 1 张卡加入手牌');
+    }
+  });
+
+  it('keeps an invalidated recovery distinct from an optional skip and shows no recovered cards', () => {
+    const items = formatPublicBattleLogEvents(
+      [
+        {
+          ...baseEvent(1),
+          type: 'CardEffectSummary',
+          source: 'PLAYER',
+          actorSeat: 'FIRST',
+          abilityId: 'RECOVER_FROM_WAITING_ROOM',
+          effectKind: 'RECOVER_FROM_WAITING_ROOM',
+          summaryStatus: 'COMPLETED',
+          recoveryOutcome: 'TARGET_INVALID',
+          sourceHidden: true,
+          sourceActionLabel: '登场',
+          recoveredCards: [],
+          hiddenRecoveredCardCount: 0,
+          noRecoveredCards: true,
+        },
+      ],
+      { ...formatterOptions(), filter: 'KEY' }
+    );
+    expect(items[0]?.title).toContain('来源未公开');
+    expect(items[0]?.detail).toContain('已不符合条件');
+    expect(items[0]?.cards).toEqual([]);
+  });
+
   it('prioritizes self-sacrifice recovery summaries in key mode while all mode keeps raw moves', () => {
     const source = card('PL!-sd1-002-SD', 'obj-eli');
     const recovered = card('PL!-sd1-001-SD', 'obj-live');

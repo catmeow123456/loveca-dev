@@ -1,5 +1,6 @@
 import type { PlayerViewState, PublicEvent, Seat, ViewFrontCardInfo } from '../../online/types.js';
 import { describePublicDraw } from '../../online/draw-summary.js';
+import { describePublicRecovery } from '../../online/recovery-summary.js';
 import type { AiDecisionInput, AiSelection } from './protocol.js';
 import { summarizeAiSelfResources } from './visible-resources.js';
 
@@ -76,6 +77,8 @@ function describeObservedResult(
     .map((event) => {
       const source = event.sourceCard?.cardCode ?? '来源未公开';
       if (event.draw) return `${source} ${describePublicDraw(event)}`;
+      if (event.effectKind === 'RECOVER_FROM_WAITING_ROOM')
+        return `${source} ${describePublicRecovery(event)}`;
       if (event.effectKind === 'DIRECT_MILL_TOP') {
         const refresh = event.refreshCount ? `，卡组刷新 ${event.refreshCount} 次` : '';
         return `${source} 从卡组顶累计向休息室移动 ${event.waitingRoomCardCount} 张${refresh}`;

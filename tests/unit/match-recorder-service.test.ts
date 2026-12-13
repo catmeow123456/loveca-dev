@@ -596,6 +596,49 @@ describe('MatchRecorderService P0a', () => {
     expect(readJsonbParam(insert?.values[8])).toEqual(event);
   });
 
+  it.each([
+    ['STARTED', undefined, '等待确认'],
+    ['COMPLETED', 'NO_TARGET', '没有符合条件'],
+    ['COMPLETED', 'DECLINED', '选择不回收'],
+    ['COMPLETED', 'TARGET_INVALID', '所选卡已不符合条件'],
+  ] as const)(
+    'records a recovery as %s / %s without inventing a hand movement',
+    async (summaryStatus, recoveryOutcome, text) => {
+      const { service, calls } = createRecorderHarness();
+      await service.appendMatchRecordFrame({
+        matchId: 'match-recorder-1',
+        frameType: 'SYSTEM_TRANSITION',
+        writeAuthorityCheckpoint: false,
+        relatedPublicSeq: 7,
+        publicEvents: [
+          {
+            type: 'CardEffectSummary',
+            eventId: 'recovery',
+            seq: 7,
+            timestamp: 4000,
+            matchId: 'match-recorder-1',
+            source: 'PLAYER',
+            actorSeat: 'FIRST',
+            abilityId: 'RECOVER_FROM_WAITING_ROOM',
+            effectKind: 'RECOVER_FROM_WAITING_ROOM',
+            summaryStatus,
+            recoveryOutcome,
+            sourceActionLabel: '登场',
+            sourceHidden: true,
+            recoveredCards: [],
+            hiddenRecoveredCardCount: 0,
+            noRecoveredCards: summaryStatus === 'COMPLETED',
+          },
+        ],
+      });
+      const insert = calls.find((call) =>
+        call.text.includes('INSERT INTO match_record_public_events')
+      );
+      expect(insert?.values[7]).toContain(text);
+      expect(insert?.values[7]).not.toMatch(/RECOVER_FROM_WAITING_ROOM|回收 0 张/);
+    }
+  );
+
   it('records an actual draw without inventing a recovery or a discard', async () => {
     const { service, calls } = createRecorderHarness();
     await service.appendMatchRecordFrame({

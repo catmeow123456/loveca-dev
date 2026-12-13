@@ -1,6 +1,6 @@
 # 对战公开日志的卡效台账
 
-> 文档类型为专题说明。适用于从卡效定义到玩家公开日志的覆盖盘点和回归验证。下文以直接将牌顶送入休息室、登场抽牌和抽牌后弃牌为例说明接入方式。
+> 文档类型为专题说明。适用于从卡效定义到玩家公开日志的覆盖盘点和回归验证。下文以直接将牌顶送入休息室、登场抽牌、抽牌后弃牌和休息室回收为例说明接入方式。
 
 ## 如何查一张卡和一批卡
 
@@ -47,9 +47,9 @@ node scripts/audit-battle-log.cjs --compare output/battle-log-before.json
 
 新增卡效会随定义和注册自动进入清单，无须逐卡填写表格。为已有工作流加摘要时，先补带有 `getPublicEventsSince` 断言的集成测试，再在[证据表](../scripts/lib/battle-log-evidence.ts)登记代表卡、分支和测试文件。双触发能力应指定触发条件。已有原始日志登记的工作流要同步复核并移除过时判断。
 
-同一能力适用于多张卡时，可以让 `it.each` 和证据表读取同一份用例列表。参考[抽弃用例](../tests/helpers/draw-then-discard-log-cases.ts)和[登场抽牌用例](../tests/helpers/member-on-enter-draw-log-cases.ts)。基础卡号从能力定义展开，场面、预期数量和时机独立于被测流程填写。新增同能力的卡会随列表参加测试。若新卡的条件或分支有差异，要为它准备适用场面。
+同一能力适用于多张卡时，可以让 `it.each` 和证据表读取同一份用例列表。参考[抽弃用例](../tests/helpers/draw-then-discard-log-cases.ts)、[登场抽牌用例](../tests/helpers/member-on-enter-draw-log-cases.ts)和[回收用例](../tests/helpers/waiting-room-to-hand-log-cases.ts)。基础卡号从能力定义展开，场面、预期数量和时机独立于被测流程填写。新增同能力的卡会随列表参加测试。若新卡的条件或分支有差异，要为它准备适用场面。
 
-[台账测试](../tests/unit/battle-log-inventory.test.ts)比对这两个工作流的直接注册清单和参数化用例列表，提示缺失的卡与能力组合。审计命令只检查文件中的线索，实际验收需运行相应集成测试和[公开日志格式化测试](../tests/unit/public-battle-log-formatter.test.ts)。
+[台账测试](../tests/unit/battle-log-inventory.test.ts)比对这些工作流的直接注册清单和参数化用例列表，提示缺失的卡与能力组合。审计命令只检查文件中的线索，实际验收需运行相应集成测试和[公开日志格式化测试](../tests/unit/public-battle-log-formatter.test.ts)。
 
 ## 审查公开信息与结算结果
 
@@ -84,3 +84,20 @@ node scripts/audit-battle-log.cjs --compare output/battle-log-before.json
 抽到的卡和候选手牌均不公开。弃牌完成后只列可见的弃牌。抽牌过程中发生刷新时，公开事件保留刷新数量，过滤由区域前后差异推导出的洗回清单和直接入手移动，避免反推抽到哪张卡。
 
 [抽弃测试](../tests/integration/draw-then-discard-log.test.ts)的共享用例从排队后的确认窗口开始，验证实际命令、公开事件和展示。发动条件仍由各自的规则测试验证。另有费用分支、无效选择及等待弃牌时保存并恢复对局的用例。[登场抽牌测试](../tests/integration/member-on-enter-draw-log.test.ts)从打出成员开始，覆盖有条件抽牌、额外抽牌和刷新后的可见性。
+
+## 从休息室回收手牌
+
+[普通回收工作流](../src/application/card-effects/workflows/shared/waiting-room-to-hand.ts)直接注册的能力在进入选择时开启 `RECOVER_FROM_WAITING_ROOM` 摘要。与抽弃共用[选择步骤的关联逻辑](../src/application/card-effects/runtime/selection-summary.ts)。其他复合效果也会委托这个工作流选牌或收尾，只有明确传入 `reportRecovery` 的流程才会生成这组摘要，避免和费用、后续加成或已有的自身退场回收摘要重复。
+
+选择后双方看到的卡仍在休息室。待展示结束，工作流重新验证目标，再根据实际移动和当时是否可选给出[回收结果](../src/online/recovery-summary.ts)。条件不成立时不生成摘要。无需打开窗口且没有合法目标时只生成完成摘要。
+
+| 结果 | 公开日志说明 |
+| --- | --- |
+| `RECOVERED` | 按实际移入手牌的顺序展示原先可见的卡。不可见的卡只计数量。 |
+| `DECLINED` | 有合法目标，玩家选择不回收。 |
+| `NO_TARGET` | 没有符合条件的卡。 |
+| `TARGET_INVALID` | 展示后目标已失效，不能把曾经选中的卡当成实际回手的卡。 |
+
+「关键」只合并同局、同批次、同方休息室到手牌且公开实例匹配的移动。「全部」保留逐步确认和移动明细。对手也可以推进展示，回手明细的主语取实际收牌方。公开的 `EFFECT_STEP_CONFIRMED` 事件不再携带可能包含来源实例和卡号的内部效果 ID，封存审计仍保留该 ID。
+
+[回收日志测试](../tests/integration/waiting-room-to-hand-log.test.ts)从入队后的确认窗口开始，检查展示前后、对手推进、恢复时目标失效、隐藏来源和两个日志视图。规则层的目标资格与重新校验见[回收流程测试](../tests/integration/waiting-room-to-hand.test.ts)。

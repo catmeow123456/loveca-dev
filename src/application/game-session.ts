@@ -32,7 +32,7 @@ import { secureRandomInt } from '../shared/random-source.js';
 
 import { captureCardEntrance } from './card-entrance.js';
 import {
-  discardMovementBatchId,
+  attachPublicMovementBatch,
   projectMovementSummary,
   type CardEffectSummaryDraft,
 } from './public-movement-summary.js';
@@ -4898,7 +4898,7 @@ export class GameSession {
       success: true,
       gameState: nextState,
       declarationType: 'EFFECT_STEP_CONFIRMED',
-      declarationPublicValue: command.effectId,
+      // effectId 可能拼接能力 ID、来源实例和触发事件。只在封存审计中保留。
       sealedAuditRecords: [
         {
           type: 'EFFECT_STEP_CONFIRMED',
@@ -5576,24 +5576,8 @@ export class GameSession {
           transitionStartPublicSeq,
         })
       : [];
-    const attachMovementBatchId = (event: PublicEventDraft): PublicEventDraft => {
-      if (
-        (event.type === 'CardMovedPublic' || event.type === 'CardRevealedAndMoved') &&
-        event.from?.zone === ZoneType.MAIN_DECK &&
-        event.to?.zone === ZoneType.WAITING_ROOM &&
-        event.card
-      ) {
-        // 只关联同次状态提交中确实由该效果公开的实例。执行命令的人未必是效果控制者。
-        const batch = summaries.find(
-          (summary) =>
-            summary.effectKind === 'DIRECT_MILL_TOP' &&
-            summary.actorSeat === event.to?.ownerSeat &&
-            summary.milledCards?.some((card) => card.publicObjectId === event.card?.publicObjectId)
-        );
-        return batch ? { ...event, movementBatchId: batch.movementBatchId } : event;
-      }
-      return attachDiscardMovementBatchId(event, nextState.gameId, transitionStartPublicSeq);
-    };
+    const attachMovementBatchId = (event: PublicEventDraft) =>
+      attachPublicMovementBatch(event, summaries, nextState.gameId, transitionStartPublicSeq);
 
     if (options.declarationActionType && actorSeat) {
       this.appendPublicEvent(nextState, {
@@ -5975,31 +5959,6 @@ function buildCardRevealedAndMovedPublicEvent(
     to: options.to,
     ...(options.movementBatchId ? { movementBatchId: options.movementBatchId } : {}),
     reason: options.reason,
-  };
-}
-
-function attachDiscardMovementBatchId(
-  event: PublicEventDraft,
-  gameId: string,
-  transitionStartPublicSeq: number
-): PublicEventDraft {
-  if (
-    (event.type !== 'CardMovedPublic' && event.type !== 'CardRevealedAndMoved') ||
-    event.from?.zone !== ZoneType.HAND ||
-    event.to?.zone !== ZoneType.WAITING_ROOM ||
-    !event.to.ownerSeat
-  ) {
-    return event;
-  }
-
-  const movementBatchId = discardMovementBatchId(
-    gameId,
-    transitionStartPublicSeq,
-    event.to.ownerSeat
-  );
-  return {
-    ...event,
-    movementBatchId,
   };
 }
 
