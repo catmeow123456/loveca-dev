@@ -18,7 +18,10 @@ import {
   LEGACY_GAME_STATE_SCHEMA_VERSION,
 } from '../../src/server/services/replay-constants';
 import { CardType, SlotPosition, TriggerCondition, ZoneType } from '../../src/shared/types/enums';
-import { withLegacyReplayHistory } from '../helpers/legacy-replay-history';
+import {
+  withLegacyInspectionSummaryId,
+  withLegacyReplayHistory,
+} from '../helpers/legacy-replay-history';
 
 type Comparison = Parameters<typeof withLegacyReplayHistory>[0];
 
@@ -165,6 +168,7 @@ function sample(kind: 'success' | 'cost'): { input: Comparison; actual: GameStat
         },
       ],
       inspectionZone: { ...expected.inspectionZone, cardIds: ['top'] },
+      inspectionContext: { ownerPlayerId: 'p1', sourceZone: ZoneType.MAIN_DECK },
       activeEffect: {
         ...before.activeEffect!,
         stepId: 'DISCARD_LOOK_SELECT_TAKE',
@@ -264,6 +268,70 @@ function comparable(state: GameState) {
     ),
   };
 }
+
+describe('June V1 inspection comparison', () => {
+  const { input, actual } = sample('cost');
+  const expected = withLegacyReplayHistory(input);
+  const comparison = { ...input, expected };
+  const summary = {
+    effectKind: 'DISCARD_LOOK_TOP_SELECT_TO_HAND',
+    summaryStatus: 'STARTED',
+    summaryId: 'legacy:inspect:9',
+  };
+  const replay = (value: unknown) => ({
+    ...actual,
+    inspectionContext: { ...actual.inspectionContext!, selectionSummaryId: summary.summaryId },
+    activeEffect: { ...actual.activeEffect!, metadata: { publicEffectSummaryContext: value } },
+  });
+
+  it('uses the sequence after PAY_COST without copying replayed IDs or changing either state', () => {
+    const state = replay(summary);
+    const aligned = withLegacyInspectionSummaryId(comparison, state);
+    expect(aligned).toEqual({ ...expected, inspectionContext: state.inspectionContext });
+    expect(expected.inspectionContext).not.toHaveProperty('selectionSummaryId');
+    expect(withLegacyInspectionSummaryId(input, state)).toBe(input.expected);
+    const wrong = {
+      ...state,
+      inspectionContext: {
+        ...state.inspectionContext,
+        selectionSummaryId: 'wrong',
+        ownerPlayerId: 'p2',
+      },
+    };
+    expect(withLegacyInspectionSummaryId(comparison, wrong)).toEqual(aligned);
+    expect(wrong.inspectionContext.selectionSummaryId).toBe('wrong');
+  });
+
+  it('preserves existing IDs and leaves other fixtures, versions and zones untouched', () => {
+    for (const other of [
+      { ...comparison, isJune2026Fixture: false },
+      { ...comparison, beforeSchemaVersion: GAME_STATE_SCHEMA_VERSION },
+      { ...comparison, afterSchemaVersion: GAME_STATE_SCHEMA_VERSION },
+      ...[
+        null,
+        { ...expected.inspectionContext!, selectionSummaryId: 'recorded' },
+        { ...expected.inspectionContext!, sourceZone: ZoneType.ENERGY_DECK as const },
+      ].map((inspectionContext) => ({
+        ...comparison,
+        expected: { ...expected, inspectionContext },
+      })),
+    ]) {
+      expect(withLegacyInspectionSummaryId(other, replay(summary))).toBe(other.expected);
+    }
+  });
+
+  it('requires a matching in-progress inspection summary', () => {
+    for (const value of [
+      undefined,
+      { ...summary, effectKind: 'DRAW_THEN_DISCARD' },
+      { ...summary, summaryStatus: 'COMPLETED' },
+      { ...summary, summaryId: 'legacy:inspect:8' },
+      { ...summary, summaryId: 'other:inspect:9' },
+    ]) {
+      expect(withLegacyInspectionSummaryId(comparison, replay(value))).toBe(expected);
+    }
+  });
+});
 
 describe('June V1 replay history comparison', () => {
   it.each(['success', 'cost'] as const)(

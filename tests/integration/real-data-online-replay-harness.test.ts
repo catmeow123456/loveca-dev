@@ -28,6 +28,7 @@ import { LEGACY_GAME_STATE_SCHEMA_VERSION } from '../../src/server/services/repl
 import { GameMode, type SlotPosition } from '../../src/shared/types/enums';
 import {
   getLegacyReplayHistoryLinkIssues,
+  withLegacyInspectionSummaryId,
   withLegacyReplayHistory,
   withLegacyWaitingSelectionSequence,
 } from '../helpers/legacy-replay-history';
@@ -2001,7 +2002,9 @@ function buildEngineReplayAudit(
       });
       continue;
     }
-    const expectedNormalized = normalizeEngineState(expectedState);
+    const expectedNormalized = normalizeEngineState(
+      withLegacyInspectionSummaryId({ ...replayInput, expected: expectedState }, result.gameState)
+    );
     const actualNormalized = alignUnrecoverableLegacyBladeSourceProvenance(
       normalizeEngineState(result.gameState),
       expectedNormalized,

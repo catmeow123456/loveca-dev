@@ -38,6 +38,38 @@ function isJuneV1Replay(input: LegacyReplayInput): boolean {
   );
 }
 
+/** Only the comparison copy needs the ID. Use the recorded sequence after cost alignment. */
+export function withLegacyInspectionSummaryId(
+  input: LegacyHistoryComparison,
+  actual: GameState
+): GameState {
+  const { expected } = input;
+  const context = expected.inspectionContext;
+  if (
+    !isJuneV1Replay(input) ||
+    context?.sourceZone !== ZoneType.MAIN_DECK ||
+    'selectionSummaryId' in context
+  )
+    return expected;
+
+  // Check the live selection independently. The replayed inspectionContext is still compared in full.
+  const selectionSummaryId = `${expected.gameId}:inspect:${expected.actionSequence}`;
+  const summary = getCardActiveEffect(actual)?.metadata?.publicEffectSummaryContext;
+  if (
+    !summary ||
+    typeof summary !== 'object' ||
+    !('effectKind' in summary) ||
+    summary.effectKind !== 'DISCARD_LOOK_TOP_SELECT_TO_HAND' ||
+    !('summaryStatus' in summary) ||
+    summary.summaryStatus !== 'STARTED' ||
+    !('summaryId' in summary) ||
+    summary.summaryId !== selectionSummaryId
+  )
+    return expected;
+
+  return { ...expected, inspectionContext: { ...context, selectionSummaryId } };
+}
+
 const legacyRecoverySteps = new Map([
   [PB1_019_ACTIVATED_ABILITY_ID, 'PB1_019_SELECT_WAITING_ROOM_MEMBER'],
   [RIN_ACTIVATED_ABILITY_ID, 'RIN_SELECT_WAITING_ROOM_LIVE'],
