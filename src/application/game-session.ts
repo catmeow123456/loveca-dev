@@ -5710,7 +5710,6 @@ export class GameSession {
       for (const event of buildDerivedPublicEvents(previousState, nextState, {
         source,
         actorSeat: actorSeat ?? undefined,
-        summaries,
         inspections,
       })) {
         const moveKey = getPublicMoveEventKey(event);
@@ -6047,7 +6046,6 @@ function buildDerivedPublicEvents(
   options: {
     readonly source: PublicEventSource;
     readonly actorSeat?: Seat;
-    readonly summaries: readonly CardEffectSummaryDraft[];
     readonly inspections: readonly InspectionProjection[];
   }
 ): PublicEventDraft[] {
@@ -6073,39 +6071,20 @@ function buildDerivedPublicEvents(
     for (const id of inspection.coveredCardIds) moveEventCardIds.add(id);
   }
   const privateDeckOrderCardIds = new Set<string>();
-  const privateDeckSeats = new Set(
-    options.summaries
-      .filter(
-        (s) =>
-          s.effectKind === 'DRAW' ||
-          (s.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' && s.summaryStatus === 'STARTED') ||
-          (s.effectKind === 'DRAW_THEN_DISCARD' && s.summaryStatus === 'STARTED')
-      )
-      .map((s) => s.actorSeat)
-  );
-  const refreshedIntoPrivateDeck = new Set<string>();
-  const drawnCardIds = new Set<string>();
-  if (privateDeckSeats.size) {
-    for (const { event } of nextState.eventLog.slice(previousState.eventLog.length)) {
-      if (
-        event.eventType !== TriggerCondition.ON_WAITING_ROOM_CARDS_MOVED_TO_MAIN_DECK ||
-        !('movedCardIds' in event) ||
-        event.cause.kind !== 'RULE_ACTION' ||
-        event.cause.ruleAction !== 'REFRESH'
-      )
-        continue;
-      const seat = getSeatForPlayer(nextState, event.playerId);
-      if (seat && privateDeckSeats.has(seat)) {
-        for (const id of event.movedCardIds) refreshedIntoPrivateDeck.add(id);
-      }
+  // 刷新可能由对方效果引发，也可能发生在没有摘要的普通操作中。
+  const refreshedCardIds = new Set<string>();
+  for (const { event } of nextState.eventLog.slice(previousState.eventLog.length)) {
+    if (
+      event.eventType === TriggerCondition.ON_WAITING_ROOM_CARDS_MOVED_TO_MAIN_DECK &&
+      'movedCardIds' in event &&
+      event.cause.kind === 'RULE_ACTION' &&
+      event.cause.ruleAction === 'REFRESH'
+    ) {
+      for (const id of event.movedCardIds) refreshedCardIds.add(id);
     }
   }
   for (const action of nextState.actionHistory.slice(previousState.actionHistory.length)) {
     if (action.type !== 'RESOLVE_ABILITY' && action.type !== 'PAY_COST') continue;
-    if (refreshedIntoPrivateDeck.size && Array.isArray(action.payload.drawnCardIds)) {
-      for (const id of action.payload.drawnCardIds)
-        if (typeof id === 'string') drawnCardIds.add(id);
-    }
     const cardIds = action.payload.privateMainDeckOrderCardIds;
     if (Array.isArray(cardIds)) {
       for (const cardId of cardIds) {
@@ -6126,14 +6105,28 @@ function buildDerivedPublicEvents(
       continue;
     }
 
-    // 刷新后紧接抽牌或检视时，连列出留在主卡组的实例也会反推出被取走的牌。
-    const destination = nextLocation.ref;
+    // 洗回打断实例追踪。用 DeckRefreshed 报数量，不能由留堆清单反推抽牌或检视结果。
     if (
-      refreshedIntoPrivateDeck.has(cardId) &&
-      (destination.zone === ZoneType.MAIN_DECK ||
-        (destination.zone === ZoneType.HAND && drawnCardIds.has(cardId)))
-    )
+      refreshedCardIds.has(cardId) &&
+      !isPublicFrontCardAtRef(nextState, cardId, nextLocation.ref)
+    ) {
+      // 普通卡效检视仍需计数。洗回前的来源和检视位置都可能暴露身份。
+      if (
+        nextLocation.ref.zone === ZoneType.INSPECTION_ZONE &&
+        nextState.inspectionContext?.sourceZone === ZoneType.MAIN_DECK
+      ) {
+        const { ownerSeat } = nextLocation.ref;
+        events.push({
+          type: 'CardMovedPublic',
+          source: options.source,
+          actorSeat: options.actorSeat,
+          from: { zone: ZoneType.MAIN_DECK, ownerSeat },
+          to: { zone: ZoneType.INSPECTION_ZONE, ownerSeat },
+          count: 1,
+        });
+      }
       continue;
+    }
 
     events.push(
       buildCardMovedPublicEvent(previousState, nextState, options.actorSeat, cardId, {

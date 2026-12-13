@@ -649,6 +649,7 @@ export function projectPlayerViewState(
     projectPlayerZones(game, player, ownerSeat, viewerSeat, objects, zones);
   }
   projectResolutionAndInspectionZones(game, viewerSeat, objects, zones);
+  maskCardBacksAfterRefresh(game, objects, zones);
   projectActiveEffectRevealedCards(game, objects);
 
   const permissions = buildPermissionViewState(game, viewerPlayerId, viewerSeat, {
@@ -825,6 +826,49 @@ export function projectPlayerViewState(
     pendingSpecialMemberPlay,
     uiHints,
   };
+}
+
+/** 休息室的实例之前已经公开。刷新后同一区域的牌背统一按位置编号，
+ * 否则能还原洗牌顺序，或从哪些牌背换了编号反推本次抽牌。 */
+function maskCardBacksAfterRefresh(
+  game: GameState,
+  objects: Record<string, ViewCardObject>,
+  zones: Partial<Record<ViewZoneKey, ViewZoneState>>
+): void {
+  if (game.players.every((p) => p.lastDeckRefreshTurnCount === undefined)) return;
+  const keys: ViewZoneKey[] = ['SHARED_RESOLUTION_ZONE'];
+  for (const [index, player] of game.players.entries()) {
+    if (player.lastDeckRefreshTurnCount === undefined) continue;
+    const seat = getSeatByPlayerIndex(index);
+    keys.push(`${seat}_MAIN_DECK`, `${seat}_LIVE_ZONE`);
+    if (
+      game.inspectionContext?.sourceZone === ZoneType.MAIN_DECK &&
+      !game.inspectionContext.selectionSummaryId
+    )
+      keys.push(`${seat}_INSPECTION_ZONE`);
+  }
+  for (const key of keys) {
+    const zone = zones[key];
+    if (!zone?.objectIds?.length) continue;
+    const objectIds = zone.objectIds.map((id, index) => {
+      const card = objects[id];
+      if (card?.surface !== 'BACK') return id;
+      const owner = game.players[card.ownerSeat === 'FIRST' ? 0 : 1];
+      if (owner.lastDeckRefreshTurnCount === undefined) return id;
+      const publicObjectId = createPublicObjectId(`back:${key}:${index}`);
+      objects[publicObjectId] = {
+        publicObjectId,
+        ownerSeat: card.ownerSeat,
+        controllerSeat: card.controllerSeat,
+        surface: 'BACK',
+        orientation: card.orientation,
+        faceState: card.faceState,
+      };
+      delete objects[id];
+      return publicObjectId;
+    });
+    zones[key] = { ...zone, objectIds };
+  }
 }
 
 function projectActiveEffectRevealedCards(

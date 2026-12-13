@@ -236,6 +236,39 @@ describe('PL!S-pb2-009 费用4「黑泽露比」', () => {
     expect(pendingAbilities).toEqual([]);
   });
 
+  it('对手抽牌跨刷新时，双方的公开日志和恢复帧都不提供抽到的实例或剩余清单', () => {
+    const first = member('first-draw', 'first-draw', P2);
+    const waiting = Array.from({ length: 4 }, (_, i) =>
+      member(`RECYCLED-PRINT-${i}`, `recycled-id-${i}`, P2)
+    );
+    const { session, play } = setup(ruby, { opponentDeck: [first], opponentWaiting: waiting });
+    expect(play().success).toBe(true);
+    const opponent = session.state!.players[1];
+    expect(opponent.hand.cardIds).toHaveLength(2);
+    expect(opponent.hand.cardIds[0]).toBe(first.instanceId);
+    expect(ids(waiting)).toContain(opponent.hand.cardIds[1]);
+    expect(opponent.mainDeck.cardIds).toHaveLength(3);
+    const events = session.getPublicEventsSince(0);
+    expect(events.filter((e) => e.type === 'DeckRefreshed')).toMatchObject([
+      { ownerSeat: 'SECOND', movedCount: 4, mainDeckCountAfter: 4 },
+    ]);
+    expect(
+      events.some((e) => e.type === 'CardMovedPublic' && e.from?.zone === ZoneType.WAITING_ROOM)
+    ).toBe(false);
+    for (const player of [P1, P2]) {
+      const frame = session.getPlayerRecoveryFrame(player, 0)!;
+      expect(frame.publicEvents).toEqual(events);
+      expect(JSON.stringify(frame.publicEvents)).not.toMatch(/RECYCLED-PRINT-|recycled-id-/);
+    }
+    expect(JSON.stringify(session.getPlayerViewState(P1))).not.toMatch(
+      /RECYCLED-PRINT-|recycled-id-/
+    );
+    const own = session.getPlayerViewState(P2)!;
+    expect(own.objects[createPublicObjectId(opponent.hand.cardIds[1]!)]?.surface).toBe('FRONT');
+    for (const id of opponent.mainDeck.cardIds)
+      expect(own.objects[createPublicObjectId(id)]).toBeUndefined();
+  });
+
   it('可从休息室委托结算，对方仅能抽到一张时收束且不伪造登场', () => {
     const source = createCardInstance(ruby, P1, 'ruby-waiting');
     const available = member('only-draw', 'only-draw', P2);
@@ -345,6 +378,19 @@ describe('PL!S-pb2-020 费用2「樱内梨子」', () => {
       ordered: false,
       objectIds: undefined,
     });
+    const events = test.session.getPublicEventsSince(0);
+    expect(events.some((e) => e.type === 'DeckRefreshed')).toBe(true);
+    expect(
+      events.some((e) => e.type === 'CardMovedPublic' && e.to?.zone === ZoneType.MAIN_DECK)
+    ).toBe(false);
+    for (const id of shown.players[0].mainDeck.cardIds) {
+      expect(JSON.stringify(events)).not.toContain(createPublicObjectId(id));
+    }
+    for (const id of shown.players[0].waitingRoom.cardIds) {
+      expect(test.session.getPlayerViewState(P2)!.objects[createPublicObjectId(id)]?.surface).toBe(
+        'FRONT'
+      );
+    }
     expect(shown.actionHistory).toContainEqual(
       expect.objectContaining({
         type: 'RULE_ACTION',
@@ -375,10 +421,14 @@ describe('PL!S-pb2-020 费用2「樱内梨子」', () => {
       stepId: 'S_PB2_020_CHOOSE_HEART',
       revealedCardIds: [],
     });
+    const owner = test.session.getPlayerViewState(P1)!;
+    const other = test.session.getPlayerViewState(P2)!;
+    const backs = owner.table.zones.FIRST_MAIN_DECK.objectIds!;
+    expect(backs).toHaveLength(milled.length);
+    expect(backs.every((id) => owner.objects[id]?.surface === 'BACK')).toBe(true);
     for (const id of ids(milled)) {
-      const objectId = createPublicObjectId(id);
-      expect(test.session.getPlayerViewState(P1)!.objects[objectId]?.surface).toBe('BACK');
-      expect(test.session.getPlayerViewState(P2)!.objects[objectId]).toBeUndefined();
+      expect(owner.objects[createPublicObjectId(id)]).toBeUndefined();
+      expect(other.objects[createPublicObjectId(id)]).toBeUndefined();
     }
     expect(test.confirm(undefined, HeartColor.RED).success).toBe(true);
   });
