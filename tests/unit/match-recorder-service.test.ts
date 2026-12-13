@@ -386,7 +386,7 @@ describe('MatchRecorderService P0a', () => {
           seq: 6,
           timestamp: 3_900,
           source: 'SYSTEM',
-          phase: 'MAIN',
+          phase: 'MAIN_PHASE',
           activeSeat: 'FIRST',
         },
       ],
@@ -488,14 +488,14 @@ describe('MatchRecorderService P0a', () => {
       'PhaseStarted',
       'SYSTEM',
       null,
-      '阶段开始：MAIN',
+      expect.stringContaining('主要阶段'),
       expect.any(String),
       new Date(3_900),
     ]);
     expect(readJsonbParam(publicEventInsert?.values[8])).toMatchObject({
       type: 'PhaseStarted',
       seq: 6,
-      phase: 'MAIN',
+      phase: 'MAIN_PHASE',
     });
 
     const privateEventInserts = calls.filter((call) =>
@@ -722,6 +722,58 @@ describe('MatchRecorderService P0a', () => {
     expect(insert?.values[7]).toContain('将 1 张卡加入手牌（身份未公开）');
     expect(insert?.values[7]).not.toMatch(/弃置|符合|放弃/);
     expect(readJsonbParam(insert?.values[8])).toEqual(event);
+  });
+
+  it('分别记录各步骤和宣言，说明中不回显内部代码或实例标识', async () => {
+    const { service, calls } = createRecorderHarness();
+    const base = { matchId: 'match-recorder-1', timestamp: 4010, source: 'PLAYER' } as const;
+    const events = [
+      {
+        ...base,
+        type: 'SubPhaseStarted',
+        eventId: 'step',
+        seq: 1,
+        subPhase: 'RESULT_SCORE_CONFIRM',
+        activeSeat: 'FIRST',
+      },
+      {
+        ...base,
+        type: 'WindowStatusChanged',
+        eventId: 'window',
+        seq: 2,
+        status: 'OPENED',
+        windowType: 'SIMULTANEOUS_COMMIT',
+        actingSeat: null,
+        waitingSeats: ['FIRST', 'SECOND'],
+        window: null,
+      },
+      {
+        ...base,
+        type: 'PlayerDeclared',
+        eventId: 'energy',
+        seq: 3,
+        actorSeat: 'SECOND',
+        declarationType: 'ENERGY_STATE_TOGGLED',
+        publicValue: 'private-instance',
+      },
+    ] as const;
+    await service.appendMatchRecordFrame({
+      matchId: base.matchId,
+      frameType: 'SYSTEM_TRANSITION',
+      writeAuthorityCheckpoint: false,
+      relatedPublicSeq: 3,
+      publicEvents: events,
+    });
+    const inserts = calls.filter((call) =>
+      call.text.includes('INSERT INTO match_record_public_events')
+    );
+    expect(inserts.map((insert) => readJsonbParam(insert.values[8]))).toEqual(events);
+    const summaries = inserts.map((insert) => insert.values[7]);
+    expect(summaries[0]).toContain('分数确认');
+    expect(summaries[2]).toContain('能量');
+    expect(summaries.join(' ')).not.toMatch(
+      /RESULT_SCORE|OPENED|SIMULTANEOUS|ENERGY_STATE|private-instance/
+    );
   });
 
   it('records both confirmed LIVE scores without changing the declaring player or payload', async () => {

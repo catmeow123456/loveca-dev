@@ -1,6 +1,12 @@
 import type { AnyCardData } from '@game/domain/entities/card';
 import { HEXTECH_RARITY_LABELS } from '@game/domain/hextech/catalog';
-import { GameEndReason, ZoneType } from '@game/shared/types/enums';
+import { GameEndReason, GamePhase, SubPhase, ZoneType } from '@game/shared/types/enums';
+import {
+  describeBattleLogDeclaration,
+  describeHextechDeclaration,
+  getBattleLogZoneName,
+} from '@game/online/battle-log-declaration';
+import { describeBattleLogFlow } from '@game/online/battle-log-flow';
 import { describePublicDraw } from '@game/online/draw-summary';
 import {
   describeEffectMoves,
@@ -178,21 +184,10 @@ export function formatPublicBattleLogEvents(
     const result = describeLiveResult(event, seatName, songName);
     const moves = effectMoves.get(event);
     if (result) {
-      const grouped = [event];
-      if (event.type === 'PhaseStarted' && event.matchResult) {
-        // 终局仍可能伴随窗口更新。只并入紧邻的收尾事件，保留原序号和标识。
-        for (const type of ['SubPhaseStarted', 'WindowStatusChanged']) {
-          const tail = sortedEvents[index + 1];
-          if (
-            tail?.type === type &&
-            tail.matchId === event.matchId &&
-            tail.seq === event.seq + grouped.length
-          ) {
-            grouped.push(tail);
-            index++;
-          }
-        }
-      }
+      const length =
+        event.type === 'PhaseStarted' ? milestoneLength(sortedEvents, index, event, filter) : 1;
+      const grouped = sortedEvents.slice(index, index + length);
+      index += length - 1;
       const path =
         filter === 'ALL' && event.type === 'CardMovedPublic'
           ? formatMovePathDetail(event, options)
@@ -207,6 +202,26 @@ export function formatPublicBattleLogEvents(
         cards: formatEventCards(grouped, options),
         hiddenCardCount: event.type === 'CardMovedPublic' && !event.card ? (event.count ?? 1) : 0,
       });
+    } else if (
+      event.type === 'PhaseStarted' ||
+      event.type === 'SubPhaseStarted' ||
+      event.type === 'WindowStatusChanged'
+    ) {
+      if (filter === 'KEY') continue;
+      const flow = describeBattleLogFlow(sortedEvents, index, seatName);
+      const length = flow?.length ?? 1;
+      view = buildView({
+        events: sortedEvents.slice(index, index + length),
+        options,
+        type: event.type,
+        keyEvent: false,
+        title: flow?.title ?? '对局流程更新',
+        detail: flow?.detail ?? null,
+        actorSeat: flow?.actorSeat,
+        cards: [],
+        hiddenCardCount: 0,
+      });
+      index += length - 1;
     } else if (moves) {
       if (moves[0] !== event) continue;
       view = buildEffectMoveView(moves, options, filter);
@@ -244,6 +259,43 @@ export function formatPublicBattleLogEvents(
   }
 
   return items;
+}
+
+function milestoneLength(
+  events: readonly PublicEvent[],
+  index: number,
+  phase: Extract<PublicEvent, { type: 'PhaseStarted' }>,
+  filter: PublicBattleLogFilter
+): number {
+  const adjacent = (offset: number) => {
+    const event = events[index + offset];
+    return event?.matchId === phase.matchId && event.seq === phase.seq + offset ? event : undefined;
+  };
+  const step = adjacent(1);
+  const length = step?.type === 'SubPhaseStarted' ? 2 : 1;
+  const tail = adjacent(length);
+  if (phase.matchResult) return tail?.type === 'WindowStatusChanged' ? length + 1 : length;
+  // 回合开始时只合并完整的空步骤和关闭通知，保留新增操作与待确认窗口。
+  if (
+    filter === 'ALL' &&
+    phase.turnStart !== undefined &&
+    phase.phase === GamePhase.ACTIVE_PHASE &&
+    step?.type === 'SubPhaseStarted' &&
+    step.subPhase === SubPhase.NONE &&
+    step.activeSeat === phase.activeSeat &&
+    step.source === phase.source &&
+    step.actorSeat === phase.actorSeat &&
+    tail?.type === 'WindowStatusChanged' &&
+    tail.source === phase.source &&
+    tail.actorSeat === phase.actorSeat &&
+    tail.status === 'CLOSED' &&
+    !tail.windowType &&
+    !tail.window &&
+    !tail.actingSeat &&
+    !tail.waitingSeats.length
+  )
+    return 3;
+  return 1;
 }
 
 function getEventCards(event: PublicEvent): readonly PublicCardInfo[] {
@@ -533,7 +585,7 @@ function buildAdjacentMoveGroup(
 }
 
 function buildSingleEventView(
-  event: PublicEvent,
+  event: Exclude<PublicEvent, { type: 'PhaseStarted' | 'SubPhaseStarted' | 'WindowStatusChanged' }>,
   options: PublicBattleLogFormatterOptions
 ): PublicBattleLogEventView {
   const cards = formatEventCards([event], options);
@@ -727,103 +779,22 @@ function buildSingleEventView(
         },
       });
     }
-    case 'PhaseStarted':
+    case 'PlayerDeclared': {
+      const seatName = (seat: Seat) => formatSeatName(seat, options);
+      const hextech = describeHextechDeclaration(event, seatName);
+      const declaration = hextech ?? describeBattleLogDeclaration(event, seatName);
       return buildView({
         events: [event],
         options,
         type: event.type,
-        keyEvent: false,
-        title: `进入${event.phase}阶段`,
-        detail: event.activeSeat ? `行动玩家：${formatSeatName(event.activeSeat, options)}` : null,
+        keyEvent: !!hextech,
+        title: declaration?.title ?? '玩家操作',
+        detail: declaration?.detail ?? null,
         cards,
         hiddenCardCount: 0,
         actorSeat,
       });
-    case 'SubPhaseStarted':
-      return buildView({
-        events: [event],
-        options,
-        type: event.type,
-        keyEvent: false,
-        title: `进入${event.subPhase}`,
-        detail: event.activeSeat ? `行动玩家：${formatSeatName(event.activeSeat, options)}` : null,
-        cards,
-        hiddenCardCount: 0,
-        actorSeat,
-      });
-    case 'WindowStatusChanged':
-      return buildView({
-        events: [event],
-        options,
-        type: event.type,
-        keyEvent: false,
-        title: `窗口${event.status}`,
-        detail: event.windowType ?? '无窗口',
-        cards,
-        hiddenCardCount: 0,
-        actorSeat: event.actingSeat ?? actorSeat,
-      });
-    case 'PlayerDeclared':
-      if (
-        event.declarationType === 'EFFECT_STEP_CONFIRMED' ||
-        event.declarationType === 'ACTIVATE_ABILITY'
-      ) {
-        return buildView({
-          events: [event],
-          options,
-          type: event.type,
-          keyEvent: false,
-          title: formatActionTitle(
-            event,
-            event.declarationType === 'ACTIVATE_ABILITY' ? '发动起动效果' : '确认卡效步骤',
-            { subjectSeat: actorSeat, options }
-          ),
-          detail: null,
-          cards,
-          hiddenCardCount: 0,
-          actorSeat,
-        });
-      }
-      if (
-        ['REROLL_HEXTECH', 'SELECT_HEXTECH', 'ACTIVATE_HEXTECH', 'RESOLVE_HEXTECH_SEARCH'].includes(
-          event.declarationType
-        )
-      ) {
-        const labels: Record<string, string> = {
-          REROLL_HEXTECH: '重抽一项海克斯',
-          SELECT_HEXTECH: '确认海克斯选择',
-          ACTIVATE_HEXTECH: '发动海克斯',
-          RESOLVE_HEXTECH_SEARCH: '完成海克斯检索',
-        };
-        return buildView({
-          events: [event],
-          options,
-          type: event.type,
-          keyEvent: true,
-          title: `${actorSeat ? formatSeatName(actorSeat, options) : '玩家'}${labels[event.declarationType]}`,
-          detail: null,
-          cards,
-          hiddenCardCount: 0,
-          actorSeat,
-        });
-      }
-      return buildView({
-        events: [event],
-        options,
-        type: event.type,
-        keyEvent: false,
-        title: formatActionTitle(event, `宣言 ${event.declarationType}`, {
-          subjectSeat: actorSeat,
-          options,
-        }),
-        detail:
-          event.publicValue === undefined || event.publicValue === null
-            ? null
-            : String(event.publicValue),
-        cards,
-        hiddenCardCount: 0,
-        actorSeat,
-      });
+    }
   }
 }
 
@@ -1863,32 +1834,7 @@ function formatZoneRef(
 }
 
 function formatZoneName(zone: string): string {
-  switch (zone) {
-    case ZoneType.HAND:
-      return '手牌';
-    case ZoneType.MAIN_DECK:
-      return '主卡组';
-    case ZoneType.ENERGY_DECK:
-      return '能量卡组';
-    case ZoneType.MEMBER_SLOT:
-      return '成员区';
-    case ZoneType.ENERGY_ZONE:
-      return '能量区';
-    case ZoneType.LIVE_ZONE:
-      return 'LIVE 区';
-    case ZoneType.SUCCESS_ZONE:
-      return '成功 LIVE 区';
-    case ZoneType.WAITING_ROOM:
-      return '休息室';
-    case ZoneType.EXILE_ZONE:
-      return '移除区';
-    case ZoneType.RESOLUTION_ZONE:
-      return '解决区';
-    case ZoneType.INSPECTION_ZONE:
-      return '检视区';
-    default:
-      return zone;
-  }
+  return getBattleLogZoneName(zone) ?? '未知区域';
 }
 
 function formatZoneOwnerLabel(seat: Seat, options: PublicBattleLogFormatterOptions): string {

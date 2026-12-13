@@ -1,4 +1,9 @@
 import type { CasualRuleMode } from '../../domain/rules/deck-construction.js';
+import {
+  describeBattleLogDeclaration,
+  describeHextechDeclaration,
+} from '../../online/battle-log-declaration.js';
+import { describeBattleLogFlow } from '../../online/battle-log-flow.js';
 import { describePublicDraw } from '../../online/draw-summary.js';
 import { describeEffectMoves, isEffectMove } from '../../online/effect-moves.js';
 import { describePublicInspection } from '../../online/inspection-summary.js';
@@ -1427,7 +1432,11 @@ function buildTransitionDedupeKey(
 }
 
 function summarizePublicEvent(event: PublicEvent): string {
-  const result = describeLiveResult(event);
+  const result =
+    describeLiveResult(event) ??
+    (event.type === 'PlayerDeclared'
+      ? (describeHextechDeclaration(event) ?? describeBattleLogDeclaration(event))
+      : describeBattleLogFlow([event], 0));
   if (result) return result.detail ? `${result.title}，${result.detail}` : result.title;
   switch (event.type) {
     case 'HextechSelectionStarted':
@@ -1437,15 +1446,11 @@ function summarizePublicEvent(event: PublicEvent): string {
     case 'EffectFeedback':
       return '成员心／刀反馈';
     case 'PhaseStarted':
-      return `阶段开始：${event.phase}`;
     case 'SubPhaseStarted':
-      return `子阶段开始：${event.subPhase}`;
     case 'WindowStatusChanged':
-      return `窗口${event.status}：${event.windowType ?? '无'}`;
+      return '对局流程更新';
     case 'PlayerDeclared':
-      if (event.declarationType === 'EFFECT_STEP_CONFIRMED') return '确认卡效步骤';
-      if (event.declarationType === 'ACTIVATE_ABILITY') return '发动起动效果';
-      return `玩家宣言：${event.declarationType}`;
+      return '玩家操作';
     case 'CardMovedPublic':
       if (isEffectMove(event)) {
         const { sourceCard, label, detail } = describeEffectMoves([event]);

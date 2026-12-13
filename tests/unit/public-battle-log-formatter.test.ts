@@ -3,6 +3,7 @@ import type { AnyCardData } from '../../src/domain/entities/card';
 import { CardType, GameEndReason, ZoneType } from '../../src/shared/types/enums';
 import type { PublicEvent, PublicZoneRef, Seat } from '../../src/online/types';
 import {
+  formatPublicBattleLogEvent,
   formatPublicBattleLogEvents,
   isKeyPublicBattleLogEvent,
 } from '../../client/src/lib/publicBattleLogFormatter';
@@ -71,6 +72,117 @@ function zone(zoneType: ZoneType, ownerSeat: Seat, index?: number): PublicZoneRe
 function card(cardCode: string, publicObjectId = `obj-${cardCode}`) {
   return { cardCode, publicObjectId };
 }
+
+describe('全部日志的流程与宣言', () => {
+  const resultStep = {
+    ...baseEvent(545),
+    type: 'SubPhaseStarted',
+    source: 'PLAYER',
+    subPhase: 'RESULT_SCORE_CONFIRM',
+    activeSeat: 'FIRST',
+  } as const;
+  const scoreWindow = {
+    ...baseEvent(546),
+    type: 'WindowStatusChanged',
+    source: 'PLAYER',
+    status: 'UPDATED',
+    windowType: 'SIMULTANEOUS_COMMIT',
+    actingSeat: null,
+    waitingSeats: ['FIRST', 'SECOND'],
+    window: {
+      status: 'UPDATED',
+      windowType: 'SIMULTANEOUS_COMMIT',
+      waitingSeats: ['FIRST', 'SECOND'],
+      context: { privateCardId: 'never-show-this' },
+    },
+  } as const;
+  const confirm = {
+    ...baseEvent(547),
+    type: 'PlayerDeclared',
+    source: 'PLAYER',
+    actorSeat: 'FIRST',
+    declarationType: 'SCORE_SUBMITTED',
+    publicValue: 5,
+  } as const;
+
+  it('按序合并相邻流程，保留确认记录和完整事件范围', () => {
+    const events = [scoreWindow, confirm, resultStep];
+    for (const viewer of ['FIRST', 'SECOND'] as const) {
+      const options = formatterOptions(viewer);
+      const all = formatPublicBattleLogEvents(events, { ...options, filter: 'ALL' });
+      expect(all).toMatchObject([
+        {
+          eventIds: ['event-545', 'event-546'],
+          seqLabel: '545-546',
+          timestamp: resultStep.timestamp,
+          keyEvent: false,
+        },
+        { eventIds: ['event-547'] },
+      ]);
+      expect(all[0]?.title).toContain('分数确认');
+      expect(all[1]?.title).toContain('5 分');
+      expect(JSON.stringify(all)).not.toMatch(
+        /never-show-this|RESULT_SCORE_CONFIRM|SIMULTANEOUS_COMMIT/
+      );
+      expect(formatPublicBattleLogEvents(events, { ...options, filter: 'KEY' })).toEqual([]);
+    }
+  });
+
+  it('跨对局、序号缺口和独立操作都不拼接，单条补取不依赖前一条事件', () => {
+    const options = formatterOptions();
+    for (const other of [
+      { ...scoreWindow, ...baseEvent(547) },
+      { ...scoreWindow, matchId: 'other-match' },
+    ]) {
+      const rows = formatPublicBattleLogEvents([resultStep, other], options);
+      expect(rows).toEqual([
+        formatPublicBattleLogEvent(resultStep, options),
+        formatPublicBattleLogEvent(other, options),
+      ]);
+    }
+    const declaration = {
+      ...confirm,
+      ...baseEvent(546),
+      declarationType: 'ENERGY_STATE_TOGGLED',
+      publicValue: 'never-show-this',
+    };
+    const rows = formatPublicBattleLogEvents(
+      [resultStep, declaration, { ...scoreWindow, ...baseEvent(547) }],
+      options
+    );
+    expect(rows.map((row) => row.seqLabel)).toEqual(['545', '546', '547']);
+    expect(rows[1]?.title).toContain('测试管理员');
+    expect(JSON.stringify(rows)).not.toMatch(/never-show-this|ENERGY_STATE_TOGGLED/);
+  });
+
+  it('未知区域不会把内部标识写进移动路径', () => {
+    const view = formatPublicBattleLogEvent(
+      {
+        ...baseEvent(1),
+        type: 'CardMovedPublic',
+        source: 'PLAYER',
+        count: 1,
+        from: { zone: 'UNKNOWN_PRIVATE_VALUE', ownerSeat: 'FIRST' },
+        to: zone(ZoneType.HAND, 'FIRST'),
+      },
+      formatterOptions()
+    );
+    expect(view.detail).toContain('未知区域');
+    expect(JSON.stringify(view)).not.toContain('UNKNOWN_PRIVATE_VALUE');
+  });
+
+  it('海克斯宣言在两档日志保留原有主语和可见性，未知宣言不回显原始值', () => {
+    const hextech = { ...confirm, declarationType: 'SELECT_HEXTECH', publicValue: 'private-id' };
+    const unknown = { ...hextech, ...baseEvent(548), declarationType: 'FUTURE_COMMAND' };
+    const all = formatPublicBattleLogEvents([hextech, unknown], formatterOptions());
+    expect(all).toHaveLength(2);
+    expect(all[0]).toMatchObject({ title: '测试管理员确认海克斯选择', keyEvent: true });
+    expect(JSON.stringify(all)).not.toMatch(/FUTURE_COMMAND|private-id/);
+    expect(
+      formatPublicBattleLogEvents([hextech, unknown], { ...formatterOptions(), filter: 'KEY' })
+    ).toEqual([all[0]]);
+  });
+});
 
 describe('回合与 LIVE 结算日志', () => {
   const turn = {
@@ -188,6 +300,51 @@ describe('回合与 LIVE 结算日志', () => {
     const [end] = formatPublicBattleLogEvents([draw], { ...formatterOptions(), filter: 'KEY' });
     expect(end?.title).toContain('平局');
     expect(end?.actorLabel).toBe('规则处理');
+  });
+
+  it('全部视图仅将紧邻的空步骤和已关闭窗口并入回合开始，关键视图保留原始序号', () => {
+    const none = {
+      ...baseEvent(11),
+      type: 'SubPhaseStarted',
+      source: 'PLAYER',
+      actorSeat: turn.actorSeat,
+      subPhase: 'NONE',
+      activeSeat: 'FIRST',
+    } as const;
+    const closed = {
+      ...lastWindow,
+      ...baseEvent(12),
+      actorSeat: turn.actorSeat,
+      status: 'CLOSED',
+      windowType: null,
+    } as const;
+    const events = [turn, none, closed];
+    const options = formatterOptions();
+    const [start] = formatPublicBattleLogEvents([turn], options);
+    expect(formatPublicBattleLogEvents(events, options)).toMatchObject([
+      {
+        ...start,
+        id: 'event-10|event-11|event-12',
+        eventIds: ['event-10', 'event-11', 'event-12'],
+        endSeq: 12,
+        seqLabel: '10-12',
+      },
+    ]);
+    expect(formatPublicBattleLogEvents(events, { ...options, filter: 'KEY' })).toEqual([start]);
+    const separate: PublicEvent[][] = [
+      [turn, none, { ...closed, ...baseEvent(13) }],
+      [turn, none, { ...closed, matchId: 'another-match' }],
+      [turn, { ...none, source: 'SYSTEM' }, closed],
+      [turn, { ...none, actorSeat: 'FIRST' }, closed],
+      [turn, none, { ...closed, source: 'SYSTEM' }],
+      [turn, none, { ...closed, actorSeat: 'FIRST' }],
+      [turn, none, { ...closed, status: 'OPENED', windowType: 'INSPECTION' }],
+      [turn, none, { ...closed, waitingSeats: ['SECOND'] }],
+      [turn, { ...none, subPhase: 'CHECK_TIMING' }, closed],
+    ];
+    for (const batch of separate) {
+      expect(formatPublicBattleLogEvents(batch, options)[0]).toEqual(start);
+    }
   });
 
   it('不根据单方确认、普通阶段或移动推断回合、累计和胜负，不跨缺口吞并窗口', () => {

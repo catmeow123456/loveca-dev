@@ -62,6 +62,10 @@ node scripts/audit-battle-log.cjs --compare output/battle-log-before.json
 - [检视后整理牌顶](../tests/integration/hs-bp2-003-kozue.test.ts)区分未选择与选中但身份不可见。只向双方公开允许的数量和去向，隐藏卡的标识不得进入公开摘要。
 - [自身送休息室后回收](../tests/integration/self-sacrifice-recovery-log.test.ts)分别验证费用、回手和后续能量。没有回收卡牌时，独立的后续效果仍可能生效。
 
+## 「全部」日志的流程与宣言
+
+[阶段与窗口](../src/online/battle-log-flow.ts)和[玩家宣言](../src/online/battle-log-declaration.ts)共用中文说明。「全部」只将同一对局、序号连续且语义相连的阶段、步骤和窗口合成一行，保留各自的事件标识与序号范围。玩家宣言单列，展示时只解释已知的公开值，不回显实例编号或窗口上下文。[对局记录器](../src/server/services/match-recorder-service.ts)逐条生成说明，原始事件保持独立。
+
 ## 回合与 LIVE 结算
 
 [结算投影](../src/application/public-live-result.ts)在换牌结束和后续回合数增加时，给本回合的首个活跃阶段标记 `turnStart`。双方都确认得分后，最后一条确认记录才附带 `liveScore`。分数取自本次确认动作和对方已确认的分数，即使同一命令清空了本轮状态，也记录原回合的结果。
