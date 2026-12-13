@@ -41,6 +41,10 @@ import {
   startPendingActiveEffect,
 } from '../../runtime/active-effect.js';
 import { withPublicRevealDwell } from '../../runtime/public-reveal-dwell.js';
+import {
+  completeInspectionSummary,
+  startSelectionSummary,
+} from '../../runtime/selection-summary.js';
 import { registerPendingAbilityStarterHandler } from '../../runtime/starter-registry.js';
 import { registerActiveEffectStepHandler } from '../../runtime/step-registry.js';
 import { getAbilityEffectText, recordPayCostAction } from '../../runtime/workflow-helpers.js';
@@ -88,7 +92,8 @@ export type LookTopSelectCountRule =
 
 export interface LookTopSelectToHandPublicSummaryContext {
   readonly effectKind: 'DISCARD_LOOK_TOP_SELECT_TO_HAND';
-  readonly sourceActionLabel?: '登场' | '离场' | '起动' | 'LIVE成功';
+  readonly activationCostWaived?: boolean;
+  readonly sourceActionLabel?: '登场' | '离场' | '起动' | 'LIVE开始' | 'LIVE成功';
   readonly discardedCostCardIds?: readonly string[];
   readonly inspectSourceZone?: ZoneType;
   readonly requestedInspectCount?: number;
@@ -948,6 +953,12 @@ export function startLookTopSelectToHandWorkflow(
     }
   }
 
+  const summary = config.publicEffectSummaryContext && {
+    ...config.publicEffectSummaryContext,
+    ...startSelectionSummary(game, config.publicEffectSummaryContext.effectKind),
+    inspectSourceZone: ZoneType.MAIN_DECK,
+    requestedInspectCount: config.topCount,
+  };
   if (
     player.mainDeck.cardIds.length === 0 &&
     player.waitingRoom.cardIds.length === 0 &&
@@ -964,6 +975,15 @@ export function startLookTopSelectToHandWorkflow(
         sourceCardId: ability.sourceCardId,
         step: config.finishActionStep ?? 'FINISH',
         inspectedCardIds: [],
+        ...(summary
+          ? {
+              publicEffectSummary: {
+                ...summary,
+                summaryStatus: 'COMPLETED',
+                actualInspectedCount: 0,
+              },
+            }
+          : {}),
       }),
       options.orderedResolution === true
     );
@@ -977,6 +997,20 @@ export function startLookTopSelectToHandWorkflow(
     return game;
   }
   const { gameState, inspectedCardIds, selectableCardIds } = inspection;
+  // 同次结算若将费用洗回，整笔费用只公开数量。结束时也不能用后来的去向反查其身份。
+  const waitingAfterInspection = getPlayerById(gameState, player.id)?.waitingRoom.cardIds ?? [];
+  const context = summary && {
+    ...summary,
+    // 离场来源可能在检视时被洗回，完成摘要沿用已公开的来源。
+    ...(player.waitingRoom.cardIds.includes(ability.sourceCardId) &&
+    !summary.discardedCostCardIds?.includes(ability.sourceCardId)
+      ? { sourceWasInWaitingRoom: true }
+      : {}),
+    actualInspectedCount: inspectedCardIds.length,
+    ...(summary.discardedCostCardIds?.some((id) => !waitingAfterInspection.includes(id))
+      ? { hideDiscardedCost: true }
+      : {}),
+  };
   const configuredCountRule =
     config.selectionRequiredWhenHasTargets === true && selectableCardIds.length > 0
       ? { minCount: 1, maxCount: getMaxSelectableCount(config.countRule) }
@@ -1002,6 +1036,14 @@ export function startLookTopSelectToHandWorkflow(
   return addAction(
     {
       ...gameState,
+      ...(context && gameState.inspectionContext
+        ? {
+            inspectionContext: {
+              ...gameState.inspectionContext,
+              selectionSummaryId: context.summaryId,
+            },
+          }
+        : {}),
       pendingAbilities: gameState.pendingAbilities.filter(
         (candidate) => candidate.id !== ability.id
       ),
@@ -1041,9 +1083,7 @@ export function startLookTopSelectToHandWorkflow(
           countRule,
           candidateCardIds: selectableCardIds,
           includeInspectedCardIdsInFinishAction: config.includeInspectedCardIdsInFinishAction,
-          ...(config.publicEffectSummaryContext
-            ? { publicEffectSummaryContext: config.publicEffectSummaryContext }
-            : {}),
+          ...(context ? { publicEffectSummaryContext: context } : {}),
         } satisfies LookTopSelectToHandMetadata,
       },
     },
@@ -1056,15 +1096,7 @@ export function startLookTopSelectToHandWorkflow(
       step: config.startActionStep ?? 'START_INSPECTION',
       inspectedCardIds,
       selectableCardIds,
-      ...(config.publicEffectSummaryContext
-        ? {
-            publicEffectSummary: {
-              ...config.publicEffectSummaryContext,
-              summaryStatus: 'STARTED',
-              actualInspectedCount: inspectedCardIds.length,
-            },
-          }
-        : {}),
+      ...(context ? { publicEffectSummary: context } : {}),
       ...config.startActionPayload,
     }
   );
@@ -1235,19 +1267,10 @@ function finishLookTopSelectToHandWorkflow(
     selectedCardId: moveResult.selectedCardIds[0] ?? null,
     selectedCardIds: moveResult.selectedCardIds,
     waitingRoomCardIds: moveResult.waitingRoomCardIds,
+    ...completeInspectionSummary(effect.metadata, moveResult),
   };
   if (metadata.includeInspectedCardIdsInFinishAction === true) {
     finishPayload.inspectedCardIds = inspectedCardIds;
-  }
-  if (metadata.publicEffectSummaryContext) {
-    finishPayload.publicEffectSummary = {
-      ...metadata.publicEffectSummaryContext,
-      summaryStatus: 'COMPLETED',
-      actualInspectedCount: inspectedCardIds.length,
-      selectedCardIds: moveResult.selectedCardIds,
-      noSelectedCards: moveResult.selectedCardIds.length === 0,
-      waitingRoomCardIds: moveResult.waitingRoomCardIds,
-    };
   }
 
   return options.continuePendingCardEffects(
@@ -1312,7 +1335,7 @@ function getLookTopSelectToHandMetadata(
     return null;
   }
 
-  const parsedMetadata: LookTopSelectToHandMetadata = {
+  return {
     orderedResolution: metadata?.orderedResolution === true,
     revealSelectedBeforeHand: metadata?.revealSelectedBeforeHand === true,
     revealStepId: typeof metadata?.revealStepId === 'string' ? metadata.revealStepId : undefined,
@@ -1330,49 +1353,6 @@ function getLookTopSelectToHandMetadata(
     selectedCardIds: Array.isArray(metadata?.selectedCardIds)
       ? metadata.selectedCardIds.filter((value): value is string => typeof value === 'string')
       : undefined,
-  };
-  const publicEffectSummaryContext = getLookTopSelectToHandPublicSummaryContext(
-    metadata?.publicEffectSummaryContext
-  );
-  return publicEffectSummaryContext
-    ? { ...parsedMetadata, publicEffectSummaryContext }
-    : parsedMetadata;
-}
-
-function getLookTopSelectToHandPublicSummaryContext(
-  value: unknown
-): LookTopSelectToHandPublicSummaryContext | undefined {
-  if (!value || typeof value !== 'object') {
-    return undefined;
-  }
-  const candidate = value as Record<string, unknown>;
-  if (candidate.effectKind !== 'DISCARD_LOOK_TOP_SELECT_TO_HAND') {
-    return undefined;
-  }
-  return {
-    effectKind: candidate.effectKind,
-    ...(Array.isArray(candidate.discardedCostCardIds)
-      ? {
-          discardedCostCardIds: candidate.discardedCostCardIds.filter(
-            (cardId): cardId is string => typeof cardId === 'string'
-          ),
-        }
-      : {}),
-    ...(typeof candidate.inspectSourceZone === 'string'
-      ? { inspectSourceZone: candidate.inspectSourceZone as ZoneType }
-      : {}),
-    ...(typeof candidate.requestedInspectCount === 'number'
-      ? { requestedInspectCount: candidate.requestedInspectCount }
-      : {}),
-    ...(candidate.sourceOrientationCost === 'WAITING'
-      ? { sourceOrientationCost: candidate.sourceOrientationCost }
-      : {}),
-    ...(candidate.sourceActionLabel === '登场' ||
-    candidate.sourceActionLabel === '离场' ||
-    candidate.sourceActionLabel === '起动' ||
-    candidate.sourceActionLabel === 'LIVE成功'
-      ? { sourceActionLabel: candidate.sourceActionLabel }
-      : {}),
   };
 }
 

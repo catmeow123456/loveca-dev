@@ -13,6 +13,7 @@ import { getSourceMemberSlot } from '../../runtime/source-member.js';
 import { registerPendingAbilityStarterHandler } from '../../runtime/starter-registry.js';
 import { registerActiveEffectStepHandler } from '../../runtime/step-registry.js';
 import { getAbilityEffectText } from '../../runtime/workflow-helpers.js';
+import { completeDrawDiscardSummary, drawSummary } from '../../runtime/draw-summary.js';
 import { finishDrawThenDiscardCardsWorkflow, startDrawThenDiscardCardsWorkflow } from '../shared/draw-then-discard.js';
 
 const WAIT_SELF_STEP_ID = 'PL_PB1_017_WAIT_SELF_COST';
@@ -78,15 +79,15 @@ function finishWaitSelf(game: GameState, selectedOptionId: string | null, contin
   if (relayedFromPrintemps) {
     const drawResult = drawCardsForPlayer(afterCost.gameState, player.id, 1);
     const finalState = drawResult?.gameState ?? afterCost.gameState;
-    return continuePendingCardEffects(addAction({ ...finalState, activeEffect: null }, 'RESOLVE_ABILITY', player.id, { pendingAbilityId: effect.id, abilityId: effect.abilityId, sourceCardId: effect.sourceCardId, sourceSlot, step: 'WAIT_SELF_DRAW_PRINTEMPS_RELAY', waitedMemberCardId: effect.sourceCardId, memberStateChangedEventIds, relayReplacementCardIds, relayedFromPrintemps: true, drawnCardIds: drawResult?.drawnCardIds ?? [], discardedCardIds: [] }), orderedResolution);
+    return continuePendingCardEffects(addAction({ ...finalState, activeEffect: null }, 'RESOLVE_ABILITY', player.id, { pendingAbilityId: effect.id, abilityId: effect.abilityId, sourceCardId: effect.sourceCardId, sourceSlot, step: 'WAIT_SELF_DRAW_PRINTEMPS_RELAY', publicEffectSummary: drawSummary(finalState, { effectKind: 'DRAW', requestedDrawCount: 1, sourceOrientationCost: 'WAITING' }), waitedMemberCardId: effect.sourceCardId, memberStateChangedEventIds, relayReplacementCardIds, relayedFromPrintemps: true, drawnCardIds: drawResult?.drawnCardIds ?? [], discardedCardIds: [] }), orderedResolution);
   }
   const started = startDrawThenDiscardCardsWorkflow(afterCost.gameState, {
     ability: { id: effect.id, abilityId: effect.abilityId, sourceCardId: effect.sourceCardId, controllerId: player.id, sourceSlot, metadata: { relayReplacements: effect.metadata?.relayReplacements } },
-    effectText: effect.effectText, drawCount: 1, discardCount: 1, stepId: SELECT_DISCARD_STEP_ID, orderedResolution,
+    effectText: effect.effectText, sourceOrientationCost: 'WAITING', drawCount: 1, discardCount: 1, stepId: SELECT_DISCARD_STEP_ID, orderedResolution,
     continuePendingCardEffects,
   });
   if (started.activeEffect?.id === effect.id && (started.activeEffect.selectableCardIds?.length ?? 0) === 0) {
-    return continuePendingCardEffects(addAction({ ...started, activeEffect: null }, 'RESOLVE_ABILITY', player.id, { pendingAbilityId: effect.id, abilityId: effect.abilityId, sourceCardId: effect.sourceCardId, sourceSlot, step: 'DRAWN_NO_HAND_TO_DISCARD', waitedMemberCardId: effect.sourceCardId, memberStateChangedEventIds, relayReplacementCardIds, relayedFromPrintemps: false, drawnCardIds: started.activeEffect.metadata?.drawnCardIds ?? [], discardedCardIds: [] }), orderedResolution);
+    return continuePendingCardEffects(addAction({ ...started, activeEffect: null }, 'RESOLVE_ABILITY', player.id, { pendingAbilityId: effect.id, abilityId: effect.abilityId, sourceCardId: effect.sourceCardId, sourceSlot, step: 'DRAWN_NO_HAND_TO_DISCARD', ...completeDrawDiscardSummary(started.activeEffect.metadata), waitedMemberCardId: effect.sourceCardId, memberStateChangedEventIds, relayReplacementCardIds, relayedFromPrintemps: false, drawnCardIds: started.activeEffect.metadata?.drawnCardIds ?? [], discardedCardIds: [] }), orderedResolution);
   }
   return started.activeEffect ? { ...started, activeEffect: { ...started.activeEffect, metadata: { ...started.activeEffect.metadata, memberStateChangedEventIds, relayReplacementCardIds, relayedFromPrintemps: false } } } : started;
 }
@@ -98,7 +99,7 @@ function finishDiscard(game: GameState, selectedCardId: string | null, selectedC
   if (!player) return game;
   const selected = selectedCardIds && selectedCardIds.length > 0 ? selectedCardIds : selectedCardId ? [selectedCardId] : [];
   if (selected.length === 1 && effect.selectableCardIds?.includes(selected[0]) === true && !player.hand.cardIds.includes(selected[0])) {
-    return continuePendingCardEffects(addAction({ ...game, activeEffect: null }, 'RESOLVE_ABILITY', player.id, { pendingAbilityId: effect.id, abilityId: effect.abilityId, sourceCardId: effect.sourceCardId, sourceSlot: effect.metadata?.sourceSlot, step: 'STALE_TARGET', selectedDiscardCardId: selected[0], drawnCardIds: effect.metadata?.drawnCardIds ?? [], memberStateChangedEventIds: effect.metadata?.memberStateChangedEventIds ?? [], discardedCardIds: [] }), effect.metadata?.orderedResolution === true);
+    return continuePendingCardEffects(addAction({ ...game, activeEffect: null }, 'RESOLVE_ABILITY', player.id, { pendingAbilityId: effect.id, abilityId: effect.abilityId, sourceCardId: effect.sourceCardId, sourceSlot: effect.metadata?.sourceSlot, step: 'STALE_TARGET', ...completeDrawDiscardSummary(effect.metadata), selectedDiscardCardId: selected[0], drawnCardIds: effect.metadata?.drawnCardIds ?? [], memberStateChangedEventIds: effect.metadata?.memberStateChangedEventIds ?? [], discardedCardIds: [] }), effect.metadata?.orderedResolution === true);
   }
   return finishDrawThenDiscardCardsWorkflow(game, selectedCardId, selectedCardIds, continuePendingCardEffects, enqueueTriggeredCardEffects);
 }

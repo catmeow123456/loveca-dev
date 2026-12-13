@@ -1,8 +1,10 @@
+import { expectInspectionView } from '../helpers/inspection-view';
 import { describe, expect, it } from 'vitest';
 import {
   createCardInstance,
   createHeartRequirement,
   type CardInstance,
+  type LiveCardData,
   type MemberCardData,
 } from '../../src/domain/entities/card';
 import {
@@ -31,7 +33,6 @@ import {
   createConfirmEffectStepCommand,
 } from '../../src/application/game-commands';
 import { createGameSession } from '../../src/application/game-session';
-import { createPublicObjectId } from '../../src/online/projector';
 import {
   CardType,
   FaceState,
@@ -82,18 +83,15 @@ function setup(
   const discard = member('discard', 'test-discard', { unitName: 'BiBi' });
   const target = member('target', 'test-printemps-member', { cost: 1 });
   const otherUnit = member('other-unit', 'test-bibi-member', { unitName: 'BiBi' });
-  const live = createCardInstance(
-    {
-      cardCode: 'test-printemps-live',
-      name: 'test-live',
-      cardType: CardType.LIVE,
-      score: 1,
-      requirements: createHeartRequirement({}),
-      unitName: 'Printemps',
-    },
-    P1,
-    'live'
-  );
+  const liveData: LiveCardData = {
+    cardCode: 'test-printemps-live',
+    name: 'test-live',
+    cardType: CardType.LIVE,
+    score: 1,
+    requirements: createHeartRequirement({}),
+    unitName: 'Printemps',
+  };
+  const live = createCardInstance(liveData, P1, 'live');
   const bottom = member('bottom');
   const observer = member('observer', 'PL!-PR-023-PR', { name: '绚濑绘里', cost: 11 });
   const deck = options.deck ?? [target, otherUnit, live, bottom];
@@ -337,11 +335,7 @@ describe('wait-discard look-top shared family: PL!-pb2-026 费用5「小泉花�
       ).toHaveLength(1);
       for (const playerId of [P1, P2]) {
         const view = s.session.getPlayerViewState(playerId)!;
-        for (const cardId of ['target', 'other-unit', 'live']) {
-          expect(view.objects[createPublicObjectId(cardId)]?.surface).toBe(
-            playerId === P1 ? 'FRONT' : 'BACK'
-          );
-        }
+        expectInspectionView(view, ['target', 'other-unit', 'live']);
       }
       expect(
         s.session.executeCommand(createConfirmEffectStepCommand(P1, paid.activeEffect!.id, 'live'))
@@ -367,10 +361,7 @@ describe('wait-discard look-top shared family: PL!-pb2-026 费用5「小泉花�
           publicRevealAutoAdvanceAt: deadline,
           publicRevealGeneration: generation,
         });
-        expect(view.objects[createPublicObjectId('target')]?.surface).toBe('FRONT');
-        expect(view.objects[createPublicObjectId('other-unit')]?.surface).toBe(
-          playerId === P1 ? 'FRONT' : 'BACK'
-        );
+        expectInspectionView(view, ['target', 'other-unit', 'live'], ['target']);
       }
       const advance = createAutoAdvancePublicRevealCommand(
         advancer,

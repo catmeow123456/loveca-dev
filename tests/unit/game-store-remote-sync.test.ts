@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameMode } from '../../src/shared/types/enums';
+import type { PlayerViewState, PublicEvent } from '../../src/online/types';
 import type {
-  PlayerViewState,
-  PublicEvent,
   PublicEventsResponse,
   RuntimeRecoveryInfo,
-} from '../../src/online/types';
+} from '../../src/online/remote-match-types';
 import type { MatchRecordReplayView } from '../../src/online/replay-types';
 import type { RemoteSnapshot } from '@/lib/remoteMatchClient';
 import { consumeEffectFeedback, type EffectFeedbackCursor } from '@/lib/effectFeedback';
@@ -44,6 +43,8 @@ const EMPTY_PUBLIC_BATTLE_LOG = {
   lastReadSeq: 0,
   unreadCount: 0,
   isPanelOpen: false,
+  following: true,
+  historyIncomplete: false,
   loadState: 'idle' as const,
   error: null,
 };
@@ -52,6 +53,9 @@ function createViewState(matchId: string, seq: number): PlayerViewState {
   return {
     match: {
       matchId,
+      rulesetId: 'STANDARD',
+      firstSeat: 'FIRST',
+      endInfo: null,
       viewerSeat: 'FIRST',
       participants: {
         FIRST: { id: 'player-1', name: 'Player 1' },
@@ -71,7 +75,9 @@ function createViewState(matchId: string, seq: number): PlayerViewState {
       },
       seq,
     },
-    table: { zones: {} },
+    table: {
+      zones: { SHARED_RESOLUTION_ZONE: { zone: 'RESOLUTION_ZONE', count: 0, ordered: true } },
+    },
     objects: {},
     permissions: { availableCommands: [] },
     activeEffect: null,
@@ -805,6 +811,120 @@ describe('gameStore remote snapshot sync', () => {
     expect(settled).toBe(true);
   });
 
+  it('回看时新增事件计为未读，重复投递和动画反馈不重复计数，贴底后才清零', async () => {
+    const id = 'log-read';
+    setRemoteSession(id);
+    const {
+      applyRemoteSnapshot: apply,
+      setPublicBattleLogPanelOpen: open,
+      setPublicBattleLogFollowing: follow,
+    } = useGameStore.getState();
+    const log = () => useGameStore.getState().publicBattleLog;
+    const first = createPublicEvent(id, 1);
+    const next = createPublicEvent(id, 3);
+    const feedback: PublicEvent = {
+      ...createPublicEvent(id, 2),
+      type: 'EffectFeedback',
+      mode: 'APPLIED',
+      targets: [],
+    };
+    await apply(createSnapshot(id, 1, 1, { publicEvents: [first] }));
+    expect(log().unreadCount).toBe(1);
+    open(true);
+    expect(log()).toMatchObject({ lastReadSeq: 1, unreadCount: 0, following: true });
+    follow(false);
+    await apply(createSnapshot(id, 2, 3, { publicEvents: [feedback, next] }));
+    await apply(createSnapshot(id, 3, 3, { publicEvents: [next] }));
+    expect(log()).toMatchObject({ lastReadSeq: 1, unreadCount: 1, following: false });
+    follow(true);
+    expect(log()).toMatchObject({ lastReadSeq: 3, unreadCount: 0 });
+    await apply(createSnapshot(id, 4, 4, { publicEvents: [createPublicEvent(id, 4)] }));
+    expect(log()).toMatchObject({ lastReadSeq: 4, unreadCount: 0 });
+    follow(false);
+    await apply(createSnapshot(id, 5, 5, { publicEvents: [createPublicEvent(id, 5)] }));
+    open(false);
+    follow(true);
+    await apply(createSnapshot(id, 6, 6, { publicEvents: [createPublicEvent(id, 6)] }));
+    expect(log()).toMatchObject({ lastReadSeq: 4, unreadCount: 2 });
+    open(true);
+    expect(log()).toMatchObject({ lastReadSeq: 6, unreadCount: 0, following: true });
+  });
+
+  it('只收到快照公告水位时不推断缺失历史，也不提前把未到达的记录标为已读', async () => {
+    const id = 'log-pending';
+    setRemoteSession(id);
+    const { applyRemoteSnapshot: apply, setPublicBattleLogPanelOpen: open } =
+      useGameStore.getState();
+    const log = () => useGameStore.getState().publicBattleLog;
+    await apply(createSnapshot(id, 1, 3, { publicEvents: [createPublicEvent(id, 1)] }));
+    open(true);
+    expect(log()).toMatchObject({
+      currentPublicSeq: 3,
+      cursorSeq: 1,
+      lastReadSeq: 1,
+      historyIncomplete: false,
+    });
+    open(false);
+    await apply(
+      createSnapshot(id, 2, 3, {
+        publicEvents: [createPublicEvent(id, 2), createPublicEvent(id, 3)],
+      })
+    );
+    expect(log()).toMatchObject({ unreadCount: 2, historyIncomplete: false });
+  });
+
+  it('空截断和增量中的缺口保留提示，补全或回退到完整区间后清除', async () => {
+    const id = 'log-gap';
+    setRemoteSession(id);
+    const { applyRemoteSnapshot: apply } = useGameStore.getState();
+    const log = () => useGameStore.getState().publicBattleLog;
+    const event = (seq: number) => createPublicEvent(id, seq);
+    await apply(createSnapshot(id, 1, 2, { publicEvents: [], truncated: true }));
+    expect(log().historyIncomplete).toBe(true);
+    await apply(createSnapshot(id, 2, 3, { publicEvents: [event(3)] }));
+    expect(log().historyIncomplete).toBe(true);
+    await apply(createSnapshot(id, 3, 3, { publicEvents: [event(1), event(2)] }));
+    expect(log().historyIncomplete).toBe(false);
+    await apply(createSnapshot(id, 4, 5, { publicEvents: [event(5)] }));
+    expect(log().historyIncomplete).toBe(true);
+    await apply(createSnapshot(id, 5, 3));
+    expect(log().historyIncomplete).toBe(false);
+    await apply(createSnapshot(id, 6, 4, { droppedEventCount: 1 }));
+    expect(log().historyIncomplete).toBe(true);
+  });
+
+  it('恢复同局时保留回看和已读位置，撤销后按回退的序号重新计数', async () => {
+    const id = 'log-recover';
+    setRemoteSession(id);
+    const {
+      applyRemoteSnapshot: apply,
+      setPublicBattleLogPanelOpen: open,
+      setPublicBattleLogFollowing: follow,
+    } = useGameStore.getState();
+    const log = () => useGameStore.getState().publicBattleLog;
+    const first = createPublicEvent(id, 1);
+    const second = createPublicEvent(id, 2);
+    await apply(createSnapshot(id, 1, 2, { publicEvents: [first, second] }));
+    open(true);
+    follow(false);
+    await apply(
+      createSnapshot(id, 2, 3, {
+        publicEvents: [first, second, createPublicEvent(id, 3)],
+        recovery: createRecoveryInfo(3),
+      })
+    );
+    expect(log()).toMatchObject({
+      following: false,
+      lastReadSeq: 2,
+      unreadCount: 1,
+      historyIncomplete: false,
+    });
+    await apply(createSnapshot(id, 3, 1));
+    expect(log()).toMatchObject({ lastReadSeq: 1, unreadCount: 0 });
+    await apply(createSnapshot(id, 4, 2, { publicEvents: [second] }));
+    expect(log().unreadCount).toBe(1);
+  });
+
   it('resets retained public events when the server truncates an old cursor', async () => {
     const staleEvent = createPublicEvent('match-1', 1);
     const latestEvent = createPublicEvent('match-1', 20);
@@ -842,6 +962,14 @@ describe('gameStore remote snapshot sync', () => {
     expect(log.cursorSeq).toBe(20);
     expect(log.currentPublicSeq).toBe(20);
     expect(log.presentationEpoch).toBe(1);
+    expect(log.historyIncomplete).toBe(true);
+    vi.mocked(fetchRemotePublicEvents).mockResolvedValueOnce(
+      createPublicEventsResponse('match-1', 21, [createPublicEvent('match-1', 21)])
+    );
+    await useGameStore.getState().syncPublicBattleLog();
+    expect(useGameStore.getState().publicBattleLog.historyIncomplete).toBe(true);
+    useGameStore.getState().disconnectRemoteSession();
+    expect(useGameStore.getState().publicBattleLog.historyIncomplete).toBe(false);
   });
 
   it('resets local public log from a recovery snapshot before merging restored events', async () => {

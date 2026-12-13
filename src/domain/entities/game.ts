@@ -519,6 +519,8 @@ export function createEmptyLiveResolutionState(): LiveResolutionState {
 }
 
 export interface InspectionContextState {
+  /** 公开展示会替换选牌步骤。检视批次留在检视区上下文中，供双方视图持续隔离未公开的牌。 */
+  readonly selectionSummaryId?: string;
   /** 当前检视流程的拥有者 */
   readonly ownerPlayerId: string;
   /** 当前检视流程中实际查看/操作检视牌的玩家；默认等同 ownerPlayerId */

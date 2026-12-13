@@ -1,4 +1,14 @@
 import type { CasualRuleMode } from '../../domain/rules/deck-construction.js';
+import {
+  describeBattleLogDeclaration,
+  describeHextechDeclaration,
+} from '../../online/battle-log-declaration.js';
+import { describeBattleLogFlow } from '../../online/battle-log-flow.js';
+import { describePublicDraw } from '../../online/draw-summary.js';
+import { describeEffectMoves, isEffectMove } from '../../online/effect-moves.js';
+import { describePublicInspection } from '../../online/inspection-summary.js';
+import { describeLiveResult } from '../../online/live-result-summary.js';
+import { describePublicRecovery, isRecoverySummary } from '../../online/recovery-summary.js';
 import { createHash } from 'node:crypto';
 import type { AnyCardData } from '../../domain/entities/card.js';
 import type { GameState } from '../../domain/entities/game.js';
@@ -1422,6 +1432,12 @@ function buildTransitionDedupeKey(
 }
 
 function summarizePublicEvent(event: PublicEvent): string {
+  const result =
+    describeLiveResult(event) ??
+    (event.type === 'PlayerDeclared'
+      ? (describeHextechDeclaration(event) ?? describeBattleLogDeclaration(event))
+      : describeBattleLogFlow([event], 0));
+  if (result) return result.detail ? `${result.title}，${result.detail}` : result.title;
   switch (event.type) {
     case 'HextechSelectionStarted':
       return `海克斯选择：第 ${event.turn} 回合`;
@@ -1430,14 +1446,16 @@ function summarizePublicEvent(event: PublicEvent): string {
     case 'EffectFeedback':
       return '成员心／刀反馈';
     case 'PhaseStarted':
-      return `阶段开始：${event.phase}`;
     case 'SubPhaseStarted':
-      return `子阶段开始：${event.subPhase}`;
     case 'WindowStatusChanged':
-      return `窗口${event.status}：${event.windowType ?? '无'}`;
+      return '对局流程更新';
     case 'PlayerDeclared':
-      return `玩家宣言：${event.declarationType}`;
+      return '玩家操作';
     case 'CardMovedPublic':
+      if (isEffectMove(event)) {
+        const { sourceCard, label, detail } = describeEffectMoves([event]);
+        return `${sourceCard.cardCode} ${label}，${detail}（${event.card.cardCode}）`;
+      }
       return event.card?.cardCode
         ? `公开移动：${event.card.cardCode}`
         : `公开移动：${event.count ?? 1} 张卡`;
@@ -1450,7 +1468,17 @@ function summarizePublicEvent(event: PublicEvent): string {
     case 'DeckRefreshed':
       return `卡组刷新：${event.ownerSeat} 移动 ${event.movedCount} 张`;
     case 'CardEffectSummary':
+      if (event.draw || isRecoverySummary(event)) {
+        const detail = event.draw ? describePublicDraw(event) : describePublicRecovery(event);
+        return `${event.sourceCard?.cardCode ?? '来源未公开'} ${event.sourceActionLabel ?? '起动'}效果，${detail}`;
+      }
+      if (event.effectKind === 'DIRECT_MILL_TOP') {
+        const refresh = event.refreshCount ? `，卡组刷新 ${event.refreshCount} 次` : '';
+        return `${event.sourceCard?.cardCode ?? '来源未公开'} ${event.sourceActionLabel}效果，从卡组顶累计向休息室移动 ${event.waitingRoomCardCount} 张${refresh}`;
+      }
       if (event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND') {
+        if (event.summaryId)
+          return `${event.sourceCard?.cardCode ?? '来源未公开'} ${event.sourceActionLabel ?? '登场'}效果，${describePublicInspection(event)}`;
         const selectedCount =
           (event.selectedCards?.length ?? 0) + (event.hiddenSelectedCardCount ?? 0);
         if (event.summaryStatus === 'STARTED') {

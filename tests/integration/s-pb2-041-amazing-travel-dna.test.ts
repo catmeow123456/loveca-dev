@@ -92,7 +92,24 @@ describe('PL!S-pb2-041 分数2「Amazing Travel DNA」', () => {
       []
     );
 
+    const beforePlacement = session.getCurrentPublicEventSeq();
+    expect(
+      session.getPublicEventsSince(0).some((e) => e.type === 'CardMovedPublic' && e.deckReturn)
+    ).toBe(false);
     confirmPublicSelectionIfNeeded(session);
+    const moves = session
+      .getPublicEventsSince(beforePlacement)
+      .filter((e) => e.type === 'CardMovedPublic' && e.deckReturn);
+    expect(moves).toMatchObject([
+      {
+        deckReturn: {
+          role: 'EFFECT',
+          sourceCard: { cardCode: song.data.cardCode },
+          sourceActionLabel: 'LIVE开始',
+          destination: 'BOTTOM',
+        },
+      },
+    ]);
     expect(session.state!.players[0].mainDeck.cardIds.at(-1)).toBe(dia.instanceId);
     expect(session.state!.players[0].waitingRoom.cardIds).not.toContain(dia.instanceId);
     expect(getLiveCardRequirementModifiers(session.state!.liveResolution, song.instanceId)).toEqual(

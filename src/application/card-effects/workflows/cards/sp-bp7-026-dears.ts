@@ -170,6 +170,7 @@ function finishEnergyReturnStep(
 
   return startDrawThenDiscardCardsWorkflow(payment.gameState, {
     ability,
+    energyCost: { kind: 'RETURN_ENERGY', count: payment.movedEnergyCardIds.length },
     effectText: getAbilityEffectText(ability.abilityId),
     drawCount: 2,
     discardCount: 1,

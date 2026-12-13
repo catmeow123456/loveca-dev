@@ -141,6 +141,7 @@ describe('PL!S-pb2-012 费用11「松浦果南」', () => {
       expect(session.state!.liveResolution.liveResults.get('song')).toBe(true);
       execute(createConfirmStepCommand(P1, SubPhase.PERFORMANCE_JUDGMENT));
       const success = session.state!.activeEffect!;
+      const beforePlacement = session.getCurrentPublicEventSeq();
       expect(success.abilityId).toBe(SUCCESS);
       expect(success.effectText).toContain(places ? '放置1张待机能量' : '不放置能量');
       expect(session.state!.players[0].energyZone.cardIds).not.toContain('e11');
@@ -153,6 +154,23 @@ describe('PL!S-pb2-012 费用11「松浦果南」', () => {
       );
       const events = done.eventLog.filter(
         ({ event }) => event.eventType === TriggerCondition.ON_ENERGY_PLACED_BY_CARD_EFFECT
+      );
+      const placements = session
+        .getPublicEventsSince(beforePlacement)
+        .flatMap((event) =>
+          event.type === 'CardMovedPublic' && event.energyPlacement ? [event.energyPlacement] : []
+        );
+      expect(placements).toEqual(
+        places
+          ? [
+              {
+                sourceCard: { publicObjectId: 'obj_kanan', cardCode: kanan.data.cardCode },
+                sourceActionLabel: 'LIVE成功',
+                controllerSeat: 'FIRST',
+                orientation: OrientationState.WAITING,
+              },
+            ]
+          : []
       );
       if (places) {
         expect(done.players[0].energyZone.cardStates.get('e11')?.orientation).toBe(

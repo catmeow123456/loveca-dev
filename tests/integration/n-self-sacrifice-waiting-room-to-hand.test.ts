@@ -137,7 +137,8 @@ function setupScenario(options: {
     ...game,
     currentPhase: options.phase ?? GamePhase.MAIN_PHASE,
     currentSubPhase: SubPhase.NONE,
-    currentTurnType: TurnType.NORMAL,
+    currentTurnType:
+      options.phase === GamePhase.LIVE_SET_PHASE ? TurnType.LIVE_PHASE : TurnType.FIRST_PLAYER_TURN,
     activePlayerIndex: options.activePlayerIndex ?? 0,
     waitingPlayerId: null,
   };
@@ -234,7 +235,7 @@ describe('Nijigasaki self-sacrifice waiting-room recovery abilities', () => {
 
       const summary = session
         .getPublicEventsSince(beforeSeq)
-        .find((event) => event.type === 'CardEffectSummary');
+        .find((event) => event.type === 'CardEffectSummary' && event.summaryStatus === 'COMPLETED');
       expect(summary?.type).toBe('CardEffectSummary');
       if (summary?.type === 'CardEffectSummary') {
         expect(summary.abilityId).toBe(PB1_019_ACTIVATED_ABILITY_ID);
@@ -292,10 +293,11 @@ describe('Nijigasaki self-sacrifice waiting-room recovery abilities', () => {
 
     const summary = session
       .getPublicEventsSince(beforeSeq)
-      .find((event) => event.type === 'CardEffectSummary');
+      .find((event) => event.type === 'CardEffectSummary' && event.summaryStatus === 'COMPLETED');
     expect(summary?.type).toBe('CardEffectSummary');
     if (summary?.type === 'CardEffectSummary') {
       expect(summary.abilityId).toBe(RIN_ACTIVATED_ABILITY_ID);
+      expect(summary.effectKind).toBe('SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM');
       expect(summary.sourceCard?.publicObjectId).toBe(`obj_${sourceId}`);
       expect(summary.recoveredCards.map((card) => card.publicObjectId)).toEqual([
         `obj_${waitingLiveId}`,
@@ -342,10 +344,11 @@ describe('Nijigasaki self-sacrifice waiting-room recovery abilities', () => {
 
     const summary = session
       .getPublicEventsSince(beforeSeq)
-      .find((event) => event.type === 'CardEffectSummary');
+      .find((event) => event.type === 'CardEffectSummary' && event.summaryStatus === 'COMPLETED');
     expect(summary?.type).toBe('CardEffectSummary');
     if (summary?.type === 'CardEffectSummary') {
       expect(summary.abilityId).toBe(RIN_ACTIVATED_ABILITY_ID);
+      expect(summary.effectKind).toBe('SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM');
       expect(summary.sourceCard?.publicObjectId).toBe(`obj_${sourceId}`);
       expect(summary.recoveredCards).toEqual([]);
       expect(summary.hiddenRecoveredCardCount).toBe(0);
@@ -425,7 +428,7 @@ describe('Nijigasaki self-sacrifice waiting-room recovery abilities', () => {
       confirmPublicSelectionIfNeeded(session);
 
       expect(session.state?.activeEffect).toBeNull();
-      expect(session.state?.pendingCardEffects ?? []).toEqual([]);
+      expect(session.state?.pendingAbilities).toEqual([]);
       expect(session.state?.players[0].hand.cardIds).toContain(targetId);
       expect(
         session.state?.actionHistory.some(

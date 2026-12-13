@@ -1,6 +1,7 @@
 import { getCardActiveEffect } from '../../../../domain/entities/game.js';
 import { hasWaitingRoomSelectionReenteredAfter } from '../../../effects/waiting-room-selection-lifecycle.js';
 import { queryCardSelection } from '../../runtime/selection-query.js';
+import { completeRecoverySummary, startSelectionSummary } from '../../runtime/selection-summary.js';
 import { type CardInstance } from '../../../../domain/entities/card.js';
 import {
   addAction,
@@ -82,6 +83,7 @@ export interface WaitingRoomToHandAbilityContext {
 }
 
 export interface WaitingRoomToHandWorkflowConfig {
+  readonly reportRecovery?: boolean;
   readonly ability: WaitingRoomToHandAbilityContext;
   readonly effectText: string;
   readonly stepId: string;
@@ -102,9 +104,11 @@ export interface WaitingRoomToHandWorkflowConfig {
 
 interface RegisteredWaitingRoomToHandWorkflowConfig extends Omit<
   WaitingRoomToHandWorkflowConfig,
-  'ability' | 'effectText' | 'orderedResolution'
+  'ability' | 'effectText' | 'orderedResolution' | 'reportRecovery' | 'candidateBuilder'
 > {
   readonly abilityId: string;
+  /** null 表示条件未满足但仍保留原有的可跳过窗口，区别于满足条件却没有目标。 */
+  readonly candidateBuilder: (game: GameState, playerId: string) => readonly string[] | null;
 }
 
 const WAITING_ROOM_TO_HAND_WORKFLOWS: readonly RegisteredWaitingRoomToHandWorkflowConfig[] = [
@@ -152,7 +156,7 @@ const WAITING_ROOM_TO_HAND_WORKFLOWS: readonly RegisteredWaitingRoomToHandWorkfl
     candidateBuilder: (game, playerId) =>
       countSuccessfulLiveCards(game, playerId) >= 2
         ? selectWaitingRoomCardIds(game, playerId, typeIs(CardType.LIVE))
-        : [],
+        : null,
     countRule: { minCount: 0, maxCount: 1 },
     optional: true,
   },
@@ -327,7 +331,8 @@ export function registerWaitingRoomToHandWorkflowHandlers(): void {
           config.conditionNotMetActionStep ?? 'SKIP_CONDITION_NOT_MET'
         );
       }
-      const selectableCardIds = config.candidateBuilder(game, player.id);
+      const candidates = config.candidateBuilder(game, player.id);
+      const selectableCardIds = candidates ?? [];
       if (selectableCardIds.length === 0 && config.noCandidatesActionStep) {
         if (config.confirmNoCandidates) {
           const confirmation = maybeStartConfirmablePendingAbilityConfirmation(
@@ -347,11 +352,19 @@ export function registerWaitingRoomToHandWorkflowHandlers(): void {
           orderedResolution,
           context.continuePendingCardEffects,
           config.noCandidatesActionStep,
-          { selectableCardIds }
+          {
+            selectableCardIds,
+            publicEffectSummary: {
+              effectKind: 'RECOVER_FROM_WAITING_ROOM',
+              summaryStatus: 'COMPLETED',
+              recoveryOutcome: 'NO_TARGET',
+            },
+          }
         );
       }
 
       return startWaitingRoomToHandWorkflow(game, {
+        reportRecovery: candidates !== null,
         ability,
         effectText: getAbilityEffectText(config.abilityId),
         stepId: config.stepId,
@@ -372,7 +385,7 @@ export function registerWaitingRoomToHandWorkflowHandlers(): void {
       (game, input, context) => {
         const effect = getCardActiveEffect(game);
         const currentCandidateCardIds = effect
-          ? config.candidateBuilder(game, effect.controllerId)
+          ? (config.candidateBuilder(game, effect.controllerId) ?? [])
           : [];
         return finishWaitingRoomToHandWorkflow(
           game,
@@ -409,6 +422,9 @@ export function startWaitingRoomToHandWorkflow(
     config.countRule,
     config.selectionRequiredWhenHasTargets === true && selectableCardIds.length > 0
   );
+  const summary = config.reportRecovery
+    ? startSelectionSummary(game, 'RECOVER_FROM_WAITING_ROOM')
+    : undefined;
 
   return addAction(
     {
@@ -430,6 +446,7 @@ export function startWaitingRoomToHandWorkflow(
         selectableCardIds,
         metadata: {
           orderedResolution: config.orderedResolution,
+          ...(summary ? { publicEffectSummaryContext: summary } : {}),
           ...(config.trackWaitingRoomTargetLifecycle
             ? { waitingSelectionSequence: game.eventSequence }
             : {}),
@@ -448,6 +465,7 @@ export function startWaitingRoomToHandWorkflow(
       abilityId: config.ability.abilityId,
       sourceCardId: config.ability.sourceCardId,
       step: 'START_SELECT_WAITING_ROOM_CARD',
+      ...(summary ? { publicEffectSummary: summary } : {}),
       selectableCardIds,
     }
   );
@@ -531,6 +549,12 @@ export function finishWaitingRoomToHandWorkflow(
         abilityId: effect.abilityId,
         sourceCardId: effect.sourceCardId,
         step: 'STALE_SELECTION_NO_LONGER_ELIGIBLE',
+        ...completeRecoverySummary(
+          effect.metadata,
+          'RECOVER_FROM_WAITING_ROOM',
+          [],
+          'TARGET_INVALID'
+        ),
         selectedCardIds: selectedCardIdsToMove,
         currentCandidateCardIds: currentlyEligibleOriginalCandidateCardIds,
       }),
@@ -564,6 +588,12 @@ export function finishWaitingRoomToHandWorkflow(
       step: 'FINISH',
       selectedCardId: recoveryResult.movedCardIds[0] ?? null,
       selectedCardIds: recoveryResult.movedCardIds,
+      ...completeRecoverySummary(
+        effect.metadata,
+        'RECOVER_FROM_WAITING_ROOM',
+        recoveryResult.movedCardIds,
+        currentlyEligibleOriginalCandidateCardIds.length > 0 ? 'DECLINED' : 'NO_TARGET'
+      ),
     }),
     effect.metadata?.orderedResolution === true
   );

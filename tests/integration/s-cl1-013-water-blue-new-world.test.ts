@@ -187,6 +187,21 @@ describe('PL!S-cl1-013 分数10「WATER BLUE NEW WORLD」', () => {
     now = effect.publicCardSelectionAutoAdvanceAt!;
     expect(session.executeCommand(command).success).toBe(true);
     expect(session.state!.players[0].mainDeck.cardIds).toHaveLength(3);
+    const moves = session
+      .getPublicEventsSince(0)
+      .filter((e) => e.type === 'CardMovedPublic' && e.deckReturn);
+    expect(moves).toHaveLength(2);
+    for (const move of moves) {
+      expect(move).toMatchObject({
+        deckReturn: { destination: 'SHUFFLED_BOTTOM', role: 'EFFECT', controllerSeat: 'FIRST' },
+      });
+      expect(move).not.toHaveProperty('to.index');
+    }
+    const own = session.getPlayerRecoveryFrame(
+      P1,
+      session.getCurrentPublicEventSeq()
+    )!.playerViewState;
+    for (const id of ids) expect(own.objects[createPublicObjectId(id)]).toBeUndefined();
     expect(session.executeCommand(command).success).toBe(false);
     expect(hearts(session.state!)).toEqual([]);
     expect(

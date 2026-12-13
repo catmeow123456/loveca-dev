@@ -19,6 +19,7 @@ import {
   type EnqueueTriggeredCardEffectsForEnterWaitingRoom,
 } from '../../runtime/enter-waiting-room-triggers.js';
 import { moveInspectedSelectionToHandRestToWaitingRoomAndEnqueueTriggers } from '../../runtime/inspection-waiting-room-triggers.js';
+import { completeInspectionSummary } from '../../runtime/selection-summary.js';
 import { registerPendingAbilityStarterHandler } from '../../runtime/starter-registry.js';
 import { registerActiveEffectStepHandler } from '../../runtime/step-registry.js';
 import { getAbilityEffectText } from '../../runtime/workflow-helpers.js';
@@ -230,6 +231,7 @@ function finishHsSd1002Discard(
       includeInspectedCardIdsInFinishAction: true,
       publicEffectSummaryContext: {
         effectKind: 'DISCARD_LOOK_TOP_SELECT_TO_HAND',
+        sourceActionLabel: 'LIVE开始',
         discardedCostCardIds: discardResult.discardedCardIds,
         requestedInspectCount: LOOK_TOP_COUNT,
       },
@@ -326,6 +328,7 @@ function finishHsSd1002RevealedMemberSelection(
       inspectedCardIds,
       waitingRoomCardIds: moveResult.waitingRoomCardIds,
       gainedHeartBlade: selectedIsHasunosora,
+      ...completeInspectionSummary(effect.metadata, moveResult),
     }),
     effect.metadata?.orderedResolution === true
   );

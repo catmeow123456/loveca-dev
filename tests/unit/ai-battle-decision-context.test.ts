@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AiDecisionContext } from '../../src/server/ai-battle/decision-context';
+import { playEnergyPlacement, you } from '../helpers/energy-placement-log';
 import type { PublicEvent } from '../../src/online/types';
 import { createPlanningFixture } from '../helpers/ai-battle-planning-fixture';
 import { buildAiBattleDecision } from '../../src/server/ai-battle/decision';
@@ -222,6 +223,36 @@ describe('AI player knowledge boundaries', () => {
     expect(memory.input(6).knownDeckTop).toBeDefined();
   });
 
+  it('reports actual energy placement once for its controller, without declaring the whole ability complete', () => {
+    const { f, view, memory } = knownTop();
+    const q = buildAiBattleDecision(f.session.state!, 'ai', view);
+    if (q.kind !== 'DECISION') throw new Error('Expected decision');
+    const selection = {
+      kind: 'ACTION' as const,
+      actionRef: q.decision.input.space.candidates[0]!.ref,
+    };
+    const session = playEnergyPlacement(you, true, true);
+    const events = session
+      .getPublicEventsSince(0)
+      .flatMap((event) =>
+        event.type === 'CardMovedPublic' && event.energyPlacement
+          ? [{ ...event, actorSeat: 'SECOND' as const }]
+          : []
+      );
+    const observe = (droppedEventCount: number) => {
+      memory.accepted(q.decision.input, selection, 'MECHANICAL', view, {
+        events,
+        throughPublicSeq: session.getCurrentPublicEventSeq(),
+        droppedEventCount,
+      });
+      return memory.input(5).lastAction?.resultSummary;
+    };
+    const detail = observe(0);
+    expect(detail).toContain(`${you.cardCode} 登场效果，双方各放置 1 张待机能量`);
+    expect(detail).not.toMatch(/已完成卡效|hidden-|obj_/);
+    expect(observe(1)).not.toContain('放置');
+  });
+
   it('only describes fresh own completed effects and does not invent results without an after-view', () => {
     const { f, view, memory } = knownTop();
     const q = buildAiBattleDecision(f.session.state!, 'ai', view);
@@ -252,6 +283,92 @@ describe('AI player knowledge boundaries', () => {
     };
     memory.accepted(q.decision.input, selection, 'MECHANICAL', view, observation);
     expect(memory.input(5).lastAction?.resultSummary).toContain('回收结算完成：实际回手 0 张');
+    memory.accepted(q.decision.input, selection, 'MECHANICAL', view, {
+      ...observation,
+      events: [
+        {
+          ...event,
+          sourceCost: { kind: 'SEND_SOURCE_MEMBER_TO_WAITING_ROOM', movementBatchId: 'paid' },
+          recoveryOutcome: 'NO_TARGET',
+          energyActivation: {
+            basis: { kind: 'SUCCESS_SCORE', score: 9, threshold: 9 },
+            conditionMet: true,
+            requestedCount: 2,
+            actualCount: 1,
+          },
+        },
+      ],
+    });
+    const recovery = memory.input(5).lastAction?.resultSummary;
+    expect(recovery).toContain('回收结算完成：实际回手 0 张');
+    expect(recovery).toContain('将自身送入休息室支付费用');
+    expect(recovery).toContain('没有符合条件的卡');
+    expect(recovery).toContain('激活 1 张能量（原定 2 张）');
+    memory.accepted(q.decision.input, selection, 'MECHANICAL', view, {
+      ...observation,
+      events: [{ ...event, effectKind: 'RECOVER_FROM_WAITING_ROOM', recoveryOutcome: 'DECLINED' }],
+    });
+    expect(memory.input(5).lastAction?.resultSummary).toContain('选择不回收卡牌');
+    memory.accepted(q.decision.input, selection, 'MECHANICAL', view, {
+      ...observation,
+      events: [
+        {
+          ...event,
+          abilityId: 'mill',
+          effectKind: 'DIRECT_MILL_TOP',
+          sourceActionLabel: '登场',
+          noRecoveredCards: false,
+          requestedMillCount: 5,
+          waitingRoomCardCount: 5,
+          milledCards: [{ publicObjectId: 'obj_one', cardCode: 'ONE' }],
+          refreshCount: 5,
+          movementBatchId: 'batch-mill',
+        },
+      ],
+    });
+    const mill = memory.input(5).lastAction?.resultSummary;
+    expect(mill).toContain('休息室移动 5 张');
+    expect(mill).toContain('卡组刷新 5 次');
+    expect(mill).not.toMatch(/检视选牌|回收结算/);
+    memory.accepted(q.decision.input, selection, 'MECHANICAL', view, {
+      ...observation,
+      events: [
+        {
+          ...event,
+          abilityId: 'inspect',
+          effectKind: 'DISCARD_LOOK_TOP_SELECT_TO_HAND',
+          summaryId: 'inspection-1',
+          requestedInspectCount: 5,
+          actualInspectedCount: 3,
+          hiddenSelectedCardCount: 1,
+          waitingRoomCardCount: 2,
+        },
+      ],
+    });
+    const inspection = memory.input(5).lastAction?.resultSummary;
+    expect(inspection).toContain('检视卡组顶 3 张（原定 5 张）');
+    expect(inspection).toContain('将 1 张卡加入手牌（身份未公开）');
+    expect(inspection).toContain('余下 2 张送入休息室');
+    memory.accepted(q.decision.input, selection, 'MECHANICAL', view, {
+      ...observation,
+      events: [
+        {
+          ...event,
+          abilityId: 'draw',
+          effectKind: 'DRAW_THEN_DISCARD',
+          noRecoveredCards: false,
+          draw: {
+            requestedCount: 2,
+            actualCount: 1,
+            discard: { requestedCount: 1, actualCount: 1, cards: [] },
+          },
+        },
+      ],
+    });
+    const draw = memory.input(5).lastAction?.resultSummary;
+    expect(draw).toContain('抽取 1 张卡');
+    expect(draw).toContain('弃置 1 张手牌');
+    expect(draw).not.toMatch(/检视选牌|回收结算/);
     for (const ignored of [
       { ...event, actorSeat: 'SECOND' as const },
       { ...event, summaryStatus: 'STARTED' as const },

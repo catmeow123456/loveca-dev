@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatPublicBattleLogEvents } from '../../client/src/lib/publicBattleLogFormatter';
 import type { LiveCardData, MemberCardData } from '../../src/domain/entities/card';
 import {
   createCardInstance,
@@ -338,6 +339,25 @@ describe('choose-player bottom waiting members shared workflow', () => {
     });
 
     moveSelectedCards(session, [ids.oppB, ids.oppA]);
+    const events = session.getPublicEventsSince(0);
+    for (const viewerSeat of ['FIRST', 'SECOND'] as const) {
+      const rows = formatPublicBattleLogEvents(events, {
+        filter: 'KEY',
+        viewerSeat,
+        getCardData: () => createMember('PL!N-bp3-010-R', '三船栞子'),
+        getSeatLabel: (s) => (s === viewerSeat ? '我方' : '对方'),
+      });
+      expect(rows.filter((row) => row.type === 'CardMovedPublic')).toMatchObject([
+        {
+          actorLabel: viewerSeat === 'FIRST' ? '我方' : '对方',
+          title: expect.stringContaining('LIVE开始效果'),
+          detail:
+            viewerSeat === 'FIRST'
+              ? '将对方休息室的 2 张卡放到其主卡组底'
+              : '将我方休息室的 2 张卡放到其主卡组底',
+        },
+      ]);
+    }
 
     expect(session.state?.players[1].mainDeck.cardIds).toEqual([
       ids.oppDeckTop,

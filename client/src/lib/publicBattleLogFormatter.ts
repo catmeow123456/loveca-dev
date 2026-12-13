@@ -1,7 +1,34 @@
 import type { AnyCardData } from '@game/domain/entities/card';
 import { HEXTECH_RARITY_LABELS } from '@game/domain/hextech/catalog';
-import { ZoneType } from '@game/shared/types/enums';
-import type { PublicCardInfo, PublicEvent, PublicZoneRef, Seat } from '@game/online';
+import { CardType, GameEndReason, GamePhase, SubPhase, ZoneType } from '@game/shared/types/enums';
+import {
+  describeBattleLogDeclaration,
+  describeHextechDeclaration,
+  getBattleLogZoneName,
+} from '@game/online/battle-log-declaration';
+import { describeBattleLogFlow } from '@game/online/battle-log-flow';
+import { describePublicDraw } from '@game/online/draw-summary';
+import {
+  describeEffectMoves,
+  groupEffectMoves,
+  isEffectMove,
+  type EffectMove,
+} from '@game/online/effect-moves';
+import { describePublicInspection } from '@game/online/inspection-summary';
+import { describeLiveResult } from '@game/online/live-result-summary';
+import {
+  describePublicRecovery,
+  isRecoverySummary,
+  recoveredSourceOnly,
+} from '@game/online/recovery-summary';
+import type {
+  CardEffectSummaryKind,
+  CardEffectSummarySourceActionLabel,
+  PublicCardInfo,
+  PublicEvent,
+  PublicZoneRef,
+  Seat,
+} from '@game/online';
 import { getCardLocalizedInfo } from './cardLocalization';
 
 export type PublicBattleLogFilter = 'KEY' | 'ALL';
@@ -23,14 +50,19 @@ export interface PublicBattleLogCardGroupView {
 }
 
 export interface PublicBattleLogEffectSummaryView {
-  readonly kind:
-    | 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM'
-    | 'DISCARD_LOOK_TOP_SELECT_TO_HAND'
-    | 'ARRANGE_INSPECTED_DECK_TOP';
+  readonly kind: CardEffectSummaryKind;
   readonly summaryStatus: 'STARTED' | 'COMPLETED';
   readonly sourceCard: PublicBattleLogCardView | null;
-  readonly sourceActionLabel: '登场' | '离场' | '起动' | 'LIVE开始' | 'LIVE成功';
+  readonly sourceActionLabel: CardEffectSummarySourceActionLabel;
+  readonly draw: {
+    readonly count: number;
+    readonly discardedCards: readonly PublicBattleLogCardView[];
+    readonly hiddenDiscardedCount: number;
+  } | null;
   readonly sourceOrientationCost: 'WAITING' | null;
+  readonly sentSourceToWaitingRoom: boolean;
+  readonly recoveredSourceOnly: boolean;
+  readonly activatedEnergyCount: number;
   readonly recoveredCards: readonly PublicBattleLogCardView[];
   readonly hiddenRecoveredCardCount: number;
   readonly noRecoveredCards: boolean;
@@ -43,6 +75,9 @@ export interface PublicBattleLogEffectSummaryView {
   readonly hiddenSelectedCardCount: number;
   readonly noSelectedCards: boolean;
   readonly waitingRoomCardCount: number | null;
+  readonly milledCards: readonly PublicBattleLogCardView[];
+  readonly requestedMillCount: number | null;
+  readonly refreshCount: number;
 }
 
 export interface PublicBattleLogEventView {
@@ -70,6 +105,10 @@ interface PublicBattleLogFormatterOptions {
 }
 
 export function isKeyPublicBattleLogEvent(event: PublicEvent): boolean {
+  if (event.type === 'PhaseStarted') return event.turnStart !== undefined || !!event.matchResult;
+  if (event.type === 'PlayerDeclared')
+    return !!event.liveScore || event.declarationType === 'SURRENDER';
+
   if (event.type === 'CardEffectSummary') {
     return true;
   }
@@ -108,6 +147,15 @@ export function formatPublicBattleLogEvents(
     ...(filter === 'KEY' ? findCardEffectSummaryMoveIndexes(sortedEvents) : []),
   ]);
   const items: PublicBattleLogEventView[] = [];
+  const seatName = (seat: Seat) => formatSeatName(seat, options);
+  const songName = (code: string) =>
+    getPublicCardName(options.getCardData(code), code) ?? '未收录卡牌';
+  const effectMoves = new Map<PublicEvent, EffectMove[]>();
+  if (filter === 'KEY') {
+    for (const group of groupEffectMoves(sortedEvents)) {
+      for (const move of group) effectMoves.set(move, group);
+    }
+  }
 
   for (let index = 0; index < sortedEvents.length; index += 1) {
     if (skippedIndexes.has(index)) {
@@ -117,7 +165,63 @@ export function formatPublicBattleLogEvents(
     const event = sortedEvents[index]!;
     let view: PublicBattleLogEventView;
 
-    if (event.type === 'CardsInspectedSummary') {
+    const next = sortedEvents[index + 1];
+    if (
+      filter === 'KEY' &&
+      event.type === 'PlayerDeclared' &&
+      event.declarationType === 'SURRENDER' &&
+      next?.type === 'PhaseStarted' &&
+      next.matchResult?.reason === GameEndReason.OPPONENT_SURRENDER &&
+      next.matchId === event.matchId &&
+      next.seq === event.seq + 1
+    )
+      continue;
+
+    const result = describeLiveResult(event, seatName, songName);
+    const moves = effectMoves.get(event);
+    if (result) {
+      const length =
+        event.type === 'PhaseStarted' ? milestoneLength(sortedEvents, index, event, filter) : 1;
+      const grouped = sortedEvents.slice(index, index + length);
+      index += length - 1;
+      const path =
+        filter === 'ALL' && event.type === 'CardMovedPublic'
+          ? formatMovePathDetail(event, options)
+          : null;
+      view = buildView({
+        ...result,
+        events: grouped,
+        options,
+        type: event.type,
+        keyEvent: isKeyPublicBattleLogEvent(event),
+        detail: path ? `${result.detail}。${path}` : result.detail,
+        cards: formatEventCards(grouped, options),
+        hiddenCardCount: event.type === 'CardMovedPublic' && !event.card ? (event.count ?? 1) : 0,
+      });
+    } else if (
+      event.type === 'PhaseStarted' ||
+      event.type === 'SubPhaseStarted' ||
+      event.type === 'WindowStatusChanged'
+    ) {
+      if (filter === 'KEY') continue;
+      const flow = describeBattleLogFlow(sortedEvents, index, seatName);
+      const length = flow?.length ?? 1;
+      view = buildView({
+        events: sortedEvents.slice(index, index + length),
+        options,
+        type: event.type,
+        keyEvent: false,
+        title: flow?.title ?? '对局流程更新',
+        detail: flow?.detail ?? null,
+        actorSeat: flow?.actorSeat,
+        cards: [],
+        hiddenCardCount: 0,
+      });
+      index += length - 1;
+    } else if (moves) {
+      if (moves[0] !== event) continue;
+      view = buildEffectMoveView(moves, options, filter);
+    } else if (event.type === 'CardsInspectedSummary') {
       const group = buildCardsInspectedGroup(sortedEvents, index, skippedIndexes, options);
       view = group.view;
       for (const consumedIndex of group.consumedIndexes) {
@@ -153,6 +257,43 @@ export function formatPublicBattleLogEvents(
   return items;
 }
 
+function milestoneLength(
+  events: readonly PublicEvent[],
+  index: number,
+  phase: Extract<PublicEvent, { type: 'PhaseStarted' }>,
+  filter: PublicBattleLogFilter
+): number {
+  const adjacent = (offset: number) => {
+    const event = events[index + offset];
+    return event?.matchId === phase.matchId && event.seq === phase.seq + offset ? event : undefined;
+  };
+  const step = adjacent(1);
+  const length = step?.type === 'SubPhaseStarted' ? 2 : 1;
+  const tail = adjacent(length);
+  if (phase.matchResult) return tail?.type === 'WindowStatusChanged' ? length + 1 : length;
+  // 回合开始时只合并完整的空步骤和关闭通知，保留新增操作与待确认窗口。
+  if (
+    filter === 'ALL' &&
+    phase.turnStart !== undefined &&
+    phase.phase === GamePhase.ACTIVE_PHASE &&
+    step?.type === 'SubPhaseStarted' &&
+    step.subPhase === SubPhase.NONE &&
+    step.activeSeat === phase.activeSeat &&
+    step.source === phase.source &&
+    step.actorSeat === phase.actorSeat &&
+    tail?.type === 'WindowStatusChanged' &&
+    tail.source === phase.source &&
+    tail.actorSeat === phase.actorSeat &&
+    tail.status === 'CLOSED' &&
+    !tail.windowType &&
+    !tail.window &&
+    !tail.actingSeat &&
+    !tail.waitingSeats.length
+  )
+    return 3;
+  return 1;
+}
+
 function getEventCards(event: PublicEvent): readonly PublicCardInfo[] {
   if (event.type === 'CardMovedPublic') {
     return event.card ? [event.card] : [];
@@ -166,22 +307,36 @@ function getEventCards(event: PublicEvent): readonly PublicCardInfo[] {
       ...event.recoveredCards,
       ...(event.discardedCostCards ?? []),
       ...(event.selectedCards ?? []),
+      ...(event.milledCards ?? []),
+      ...(event.draw?.discard?.cards ?? []),
     ].filter((card): card is PublicCardInfo => Boolean(card));
   }
   return [];
+}
+
+function getPublicCardName(
+  data: AnyCardData | undefined,
+  cardCode: string,
+  publicObjectId?: string
+): string | undefined {
+  if (!data) return undefined;
+  const { nameCn, nameJp } = getCardLocalizedInfo(data);
+  return [nameCn, nameJp].find(
+    (name): name is string => !!name && name !== cardCode && name !== publicObjectId
+  );
 }
 
 function formatPublicCard(
   card: PublicCardInfo,
   getCardData: (cardCode: string) => AnyCardData | undefined
 ): PublicBattleLogCardView {
-  const data = getCardData(card.cardCode);
-  const name = data ? getCardLocalizedInfo(data).displayNameCn : '未收录卡牌';
+  const { cardCode, publicObjectId } = card;
+  const name = getPublicCardName(getCardData(cardCode), cardCode, publicObjectId) ?? '未收录卡牌';
   return {
-    publicObjectId: card.publicObjectId,
-    cardCode: card.cardCode,
+    publicObjectId,
+    cardCode,
     name,
-    label: `${card.cardCode}「${name}」`,
+    label: `${cardCode}「${name}」`,
   };
 }
 
@@ -205,7 +360,10 @@ function buildCardsInspectedGroup(
     cursor += 1
   ) {
     const candidate = events[cursor]!;
-    if (isHardGroupingBoundary(candidate)) {
+    if (
+      isHardGroupingBoundary(candidate) ||
+      (candidate.type === 'CardMovedPublic' && candidate.inspectionSummaryId)
+    ) {
       break;
     }
     if (skippedIndexes.has(cursor)) {
@@ -360,6 +518,28 @@ function buildInspectionResultGroup(
   };
 }
 
+function buildEffectMoveView(
+  moves: readonly EffectMove[],
+  options: PublicBattleLogFormatterOptions,
+  filter: PublicBattleLogFilter
+): PublicBattleLogEventView {
+  const first = moves[0]!;
+  const seat = (s: Seat) => formatSeatName(s, options);
+  const { sourceCard, controllerSeat, label, detail } = describeEffectMoves(moves, seat);
+  const source = formatPublicCard(sourceCard, options.getCardData);
+  return buildView({
+    events: moves,
+    options,
+    type: first.type,
+    keyEvent: true,
+    title: `${seat(controllerSeat)} 「${source.name}」${label}`,
+    detail: filter === 'KEY' ? detail : `${detail}。${formatMovePathDetail(first, options)}`,
+    cards: filter === 'KEY' ? [source] : formatEventCards(moves, options),
+    hiddenCardCount: 0,
+    actorSeat: controllerSeat,
+  });
+}
+
 function buildAdjacentMoveGroup(
   events: readonly PublicEvent[],
   index: number,
@@ -381,13 +561,18 @@ function buildAdjacentMoveGroup(
   }
 
   const groupedEvents = consumedIndexes.map((consumedIndex) => events[consumedIndex]!);
+  if (groupedEvents.every(isEffectMove)) {
+    return { consumedIndexes, view: buildEffectMoveView(groupedEvents, options, 'ALL') };
+  }
   const cards = formatEventCards(groupedEvents, options);
   const hiddenCardCount = groupedEvents.reduce((total, event) => {
     return total + (getEventCards(event).length > 0 ? 0 : getPublicEventCardCount(event));
   }, 0);
   const count = groupedEvents.reduce((total, event) => total + getPublicEventCardCount(event), 0);
-  const title = formatActionTitle(first, formatMoveAction(groupedEvents, count, options), {
-    subjectSeat: first.actorSeat ?? getMoveOwnerSeat(first),
+  const subjectSeat = getEventSubjectSeat(first);
+  const action = formatMoveAction(groupedEvents, count, hiddenCardCount, options);
+  const title = formatActionTitle(first, action, {
+    subjectSeat,
     options,
   });
   const detail = formatMovePathDetail(first, options);
@@ -403,13 +588,13 @@ function buildAdjacentMoveGroup(
       detail,
       cards,
       hiddenCardCount,
-      actorSeat: first.actorSeat ?? getMoveOwnerSeat(first),
+      actorSeat: subjectSeat,
     }),
   };
 }
 
 function buildSingleEventView(
-  event: PublicEvent,
+  event: Exclude<PublicEvent, { type: 'PhaseStarted' | 'SubPhaseStarted' | 'WindowStatusChanged' }>,
   options: PublicBattleLogFormatterOptions
 ): PublicBattleLogEventView {
   const cards = formatEventCards([event], options);
@@ -428,18 +613,30 @@ function buildSingleEventView(
         hiddenCardCount: 0,
         actorSeat,
       });
-    case 'CardRevealed':
+    case 'CardRevealed': {
+      // 对手也可以推进表演流程，实际翻牌的是 LIVE 区所属玩家。
+      const liveOwner =
+        event.reason === 'PERFORMANCE_REVEAL' && event.from?.zone === ZoneType.LIVE_ZONE
+          ? event.from.ownerSeat
+          : undefined;
+      const subjectSeat = liveOwner ?? actorSeat;
+      const { cardCode, publicObjectId } = event.card;
+      const data = liveOwner ? options.getCardData(cardCode) : undefined;
+      const song =
+        data?.cardType === CardType.LIVE && getPublicCardName(data, cardCode, publicObjectId);
+      const action = song ? `翻开 LIVE《${song}》` : '公开 1 张卡';
       return buildView({
         events: [event],
         options,
         type: event.type,
         keyEvent: true,
-        title: formatActionTitle(event, '公开 1 张卡', { subjectSeat: actorSeat, options }),
+        title: formatActionTitle(event, action, { subjectSeat, options }),
         detail: event.from ? `来源：${formatZoneRef(event.from, options)}` : null,
         cards,
         hiddenCardCount: 0,
-        actorSeat,
+        actorSeat: subjectSeat,
       });
+    }
     case 'CardsInspectedSummary':
     case 'CardMovedPublic':
     case 'CardRevealedAndMoved':
@@ -492,41 +689,75 @@ function buildSingleEventView(
       const selectedCards = (event.selectedCards ?? []).map((card) =>
         formatPublicCard(card, options.getCardData)
       );
+      const milledCards = (event.milledCards ?? []).map((card) =>
+        formatPublicCard(card, options.getCardData)
+      );
       const hiddenDiscardedCostCardCount = event.hiddenDiscardedCostCardCount ?? 0;
       const hiddenSelectedCardCount = event.hiddenSelectedCardCount ?? 0;
       const recoveredCount = recoveredCards.length + event.hiddenRecoveredCardCount;
       const selectedCount = selectedCards.length + hiddenSelectedCardCount;
-      const detail =
-        event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND'
-          ? formatDiscardLookTopSelectSummaryDetail({
-              summaryStatus: event.summaryStatus,
-              actualInspectedCount: event.actualInspectedCount ?? null,
-              requestedInspectCount: event.requestedInspectCount ?? null,
-              selectedCount,
-              noSelectedCards: event.noSelectedCards === true,
-              waitingRoomCardCount: event.waitingRoomCardCount ?? null,
-            })
-          : event.effectKind === 'ARRANGE_INSPECTED_DECK_TOP'
-            ? formatArrangeInspectedDeckTopSummaryDetail({
-                summaryStatus: event.summaryStatus,
-                actualInspectedCount: event.actualInspectedCount ?? null,
-                requestedInspectCount: event.requestedInspectCount ?? null,
-                topDeckCount: selectedCount,
-                noTopDeckCards: event.noSelectedCards === true,
-                waitingRoomCardCount: event.waitingRoomCardCount ?? null,
-              })
-            : event.noRecoveredCards
-              ? '未回收卡牌'
-              : recoveredCount > 0
-                ? `回收 ${recoveredCount} 张卡`
-                : null;
+      const sourceActionLabel = getCardEffectSummarySourceActionLabel(event);
+      const discard = event.draw?.discard;
+      const draw = event.draw
+        ? {
+            count: event.draw.actualCount,
+            discardedCards: (discard?.cards ?? []).map((card) =>
+              formatPublicCard(card, options.getCardData)
+            ),
+            hiddenDiscardedCount: discard
+              ? Math.max(0, discard.actualCount - discard.cards.length)
+              : 0,
+          }
+        : null;
+      let action: string = sourceActionLabel;
+      let detail: string | null;
+      const inspection =
+        event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' && !!event.summaryId;
+      if (
+        inspection ||
+        event.effectKind === 'DIRECT_MILL_TOP' ||
+        draw ||
+        isRecoverySummary(event)
+      ) {
+        action = sourceCard
+          ? `「${sourceCard.name}」${sourceActionLabel}效果`
+          : `${sourceActionLabel}效果（来源未公开）`;
+        if (inspection) detail = describePublicInspection(event);
+        else if (draw) detail = describePublicDraw(event);
+        else if (isRecoverySummary(event)) detail = describePublicRecovery(event);
+        else detail = formatDirectMillTopSummaryDetail(event);
+      } else if (event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND') {
+        detail = formatDiscardLookTopSelectSummaryDetail({
+          summaryStatus: event.summaryStatus,
+          actualInspectedCount: event.actualInspectedCount ?? null,
+          requestedInspectCount: event.requestedInspectCount ?? null,
+          selectedCount,
+          noSelectedCards: event.noSelectedCards === true,
+          waitingRoomCardCount: event.waitingRoomCardCount ?? null,
+        });
+      } else if (event.effectKind === 'ARRANGE_INSPECTED_DECK_TOP') {
+        detail = formatArrangeInspectedDeckTopSummaryDetail({
+          summaryStatus: event.summaryStatus,
+          actualInspectedCount: event.actualInspectedCount ?? null,
+          requestedInspectCount: event.requestedInspectCount ?? null,
+          topDeckCount: selectedCount,
+          noTopDeckCards: event.noSelectedCards === true,
+          waitingRoomCardCount: event.waitingRoomCardCount ?? null,
+        });
+      } else {
+        detail = event.noRecoveredCards
+          ? '未回收卡牌'
+          : recoveredCount > 0
+            ? `回收 ${recoveredCount} 张卡`
+            : null;
+      }
 
       return buildView({
         events: [event],
         options,
         type: event.type,
         keyEvent: true,
-        title: formatActionTitle(event, getCardEffectSummarySourceActionLabel(event), {
+        title: formatActionTitle(event, action, {
           subjectSeat: actorSeat,
           options,
         }),
@@ -534,6 +765,7 @@ function buildSingleEventView(
         cards,
         hiddenCardCount:
           event.hiddenRecoveredCardCount +
+          (draw?.hiddenDiscardedCount ?? 0) +
           hiddenDiscardedCostCardCount +
           (event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' ||
           event.effectKind === 'ARRANGE_INSPECTED_DECK_TOP'
@@ -544,8 +776,12 @@ function buildSingleEventView(
           kind: event.effectKind,
           summaryStatus: event.summaryStatus,
           sourceCard,
-          sourceActionLabel: getCardEffectSummarySourceActionLabel(event),
+          sourceActionLabel,
+          draw,
           sourceOrientationCost: event.sourceOrientationCost ?? null,
+          sentSourceToWaitingRoom: event.sourceCost?.kind === 'SEND_SOURCE_MEMBER_TO_WAITING_ROOM',
+          recoveredSourceOnly: recoveredSourceOnly(event),
+          activatedEnergyCount: event.energyActivation?.actualCount ?? 0,
           recoveredCards,
           hiddenRecoveredCardCount: event.hiddenRecoveredCardCount,
           noRecoveredCards: event.noRecoveredCards,
@@ -558,105 +794,34 @@ function buildSingleEventView(
           hiddenSelectedCardCount,
           noSelectedCards: event.noSelectedCards === true,
           waitingRoomCardCount: event.waitingRoomCardCount ?? null,
+          milledCards,
+          requestedMillCount: event.requestedMillCount ?? null,
+          refreshCount: event.refreshCount ?? 0,
         },
       });
     }
-    case 'PhaseStarted':
+    case 'PlayerDeclared': {
+      const seatName = (seat: Seat) => formatSeatName(seat, options);
+      const hextech = describeHextechDeclaration(event, seatName);
+      const declaration = hextech ?? describeBattleLogDeclaration(event, seatName);
       return buildView({
         events: [event],
         options,
         type: event.type,
-        keyEvent: false,
-        title: `进入${event.phase}阶段`,
-        detail: event.activeSeat ? `行动玩家：${formatSeatName(event.activeSeat, options)}` : null,
+        keyEvent: !!hextech,
+        title: declaration?.title ?? '玩家操作',
+        detail: declaration?.detail ?? null,
         cards,
         hiddenCardCount: 0,
         actorSeat,
       });
-    case 'SubPhaseStarted':
-      return buildView({
-        events: [event],
-        options,
-        type: event.type,
-        keyEvent: false,
-        title: `进入${event.subPhase}`,
-        detail: event.activeSeat ? `行动玩家：${formatSeatName(event.activeSeat, options)}` : null,
-        cards,
-        hiddenCardCount: 0,
-        actorSeat,
-      });
-    case 'WindowStatusChanged':
-      return buildView({
-        events: [event],
-        options,
-        type: event.type,
-        keyEvent: false,
-        title: `窗口${event.status}`,
-        detail: event.windowType ?? '无窗口',
-        cards,
-        hiddenCardCount: 0,
-        actorSeat: event.actingSeat ?? actorSeat,
-      });
-    case 'PlayerDeclared':
-      if (
-        ['REROLL_HEXTECH', 'SELECT_HEXTECH', 'ACTIVATE_HEXTECH', 'RESOLVE_HEXTECH_SEARCH'].includes(
-          event.declarationType
-        )
-      ) {
-        const labels: Record<string, string> = {
-          REROLL_HEXTECH: '重抽一项海克斯',
-          SELECT_HEXTECH: '确认海克斯选择',
-          ACTIVATE_HEXTECH: '发动海克斯',
-          RESOLVE_HEXTECH_SEARCH: '完成海克斯检索',
-        };
-        return buildView({
-          events: [event],
-          options,
-          type: event.type,
-          keyEvent: true,
-          title: `${actorSeat ? formatSeatName(actorSeat, options) : '玩家'}${labels[event.declarationType]}`,
-          detail: null,
-          cards,
-          hiddenCardCount: 0,
-          actorSeat,
-        });
-      }
-      if (event.declarationType === 'SURRENDER') {
-        return buildView({
-          events: [event],
-          options,
-          type: event.type,
-          keyEvent: true,
-          title: actorSeat ? `${formatSeatName(actorSeat, options)}认输` : '玩家认输',
-          detail: '本局结束',
-          cards,
-          hiddenCardCount: 0,
-          actorSeat,
-        });
-      }
-      return buildView({
-        events: [event],
-        options,
-        type: event.type,
-        keyEvent: false,
-        title: formatActionTitle(event, `宣言 ${event.declarationType}`, {
-          subjectSeat: actorSeat,
-          options,
-        }),
-        detail:
-          event.publicValue === undefined || event.publicValue === null
-            ? null
-            : String(event.publicValue),
-        cards,
-        hiddenCardCount: 0,
-        actorSeat,
-      });
+    }
   }
 }
 
 function getCardEffectSummarySourceActionLabel(
   event: Extract<PublicEvent, { type: 'CardEffectSummary' }>
-): '登场' | '离场' | '起动' | 'LIVE开始' | 'LIVE成功' {
+): CardEffectSummarySourceActionLabel {
   if (event.sourceActionLabel) {
     return event.sourceActionLabel;
   }
@@ -705,13 +870,14 @@ function findDuplicateRevealMoveIndexes(events: readonly PublicEvent[]): Set<num
 
   for (let index = 0; index < events.length; index += 1) {
     const event = events[index]!;
-    if (event.type !== 'CardMovedPublic' || !event.card) {
+    if (event.type !== 'CardMovedPublic' || !event.card || event.inspectionSummaryId) {
       continue;
     }
 
     const previous = events[index - 1];
     if (
       previous?.type === 'CardRevealedAndMoved' &&
+      previous.movementBatchId === event.movementBatchId &&
       previous.card.publicObjectId === event.card.publicObjectId &&
       sameZoneRef(previous.from, event.from) &&
       sameZoneRef(previous.to, event.to)
@@ -728,25 +894,28 @@ function findSupersededStartedSummaryIndexes(events: readonly PublicEvent[]): Se
   const completedSummaries = events.filter(
     (event): event is Extract<PublicEvent, { type: 'CardEffectSummary' }> =>
       event.type === 'CardEffectSummary' &&
-      isInspectionEffectSummary(event) &&
+      (Boolean(event.summaryId) || isInspectionEffectSummary(event)) &&
       event.summaryStatus === 'COMPLETED'
   );
 
   for (let index = 0; index < events.length; index += 1) {
     const event = events[index]!;
-    if (
-      event.type !== 'CardEffectSummary' ||
-      !isInspectionEffectSummary(event) ||
-      event.summaryStatus !== 'STARTED'
-    ) {
+    if (event.type !== 'CardEffectSummary' || event.summaryStatus !== 'STARTED') {
       continue;
     }
     if (
       completedSummaries.some(
         (summary) =>
           summary.seq > event.seq &&
-          summary.seq - event.seq <= 96 &&
-          isSameInspectionSummaryThread(event, summary)
+          summary.matchId === event.matchId &&
+          summary.effectKind === event.effectKind &&
+          summary.actorSeat === event.actorSeat &&
+          (event.summaryId?.trim()
+            ? summary.summaryId === event.summaryId
+            : !summary.summaryId &&
+              isInspectionEffectSummary(event) &&
+              summary.seq - event.seq <= 96 &&
+              isSameInspectionSummaryThread(event, summary))
       )
     ) {
       skippedIndexes.add(index);
@@ -760,7 +929,7 @@ function findCardEffectSummaryMoveIndexes(events: readonly PublicEvent[]): Set<n
   const skippedIndexes = new Set<number>();
   const summaries = events.filter(
     (event): event is Extract<PublicEvent, { type: 'CardEffectSummary' }> =>
-      event.type === 'CardEffectSummary'
+      event.type === 'CardEffectSummary' && (!event.draw || !!event.draw.discard?.cards.length)
   );
 
   for (let index = 0; index < events.length; index += 1) {
@@ -778,6 +947,63 @@ function shouldHideEventForCardEffectSummary(
   summary: Extract<PublicEvent, { type: 'CardEffectSummary' }>,
   events: readonly PublicEvent[]
 ): boolean {
+  // 只合并同一次检视明确标记的费用及去向。相邻效果、普通手动检视和其他玩家的移动均保留。
+  if (event.type === 'CardMovedPublic' && event.inspectionSummaryId) {
+    return (
+      summary.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' &&
+      event.inspectionSummaryId === summary.summaryId &&
+      event.matchId === summary.matchId &&
+      event.actorSeat === summary.actorSeat &&
+      event.from?.ownerSeat === summary.actorSeat &&
+      event.to?.ownerSeat === summary.actorSeat &&
+      (event.from?.zone !== ZoneType.INSPECTION_ZONE || summary.summaryStatus === 'COMPLETED')
+    );
+  }
+  if (summary.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' && summary.summaryId) return false;
+  if (
+    summary.sourceCost &&
+    isCardMoveLikeEvent(event) &&
+    event.from?.zone === ZoneType.MEMBER_SLOT &&
+    event.to?.zone === ZoneType.WAITING_ROOM
+  ) {
+    return (
+      event.matchId === summary.matchId &&
+      !!summary.sourceCost.movementBatchId.trim() &&
+      event.movementBatchId === summary.sourceCost.movementBatchId &&
+      event.from.ownerSeat === summary.actorSeat &&
+      event.to.ownerSeat === summary.actorSeat &&
+      !!summary.sourceCard &&
+      summary.sourceCard.publicObjectId === event.card?.publicObjectId
+    );
+  }
+  if (summary.draw || isRecoverySummary(summary)) {
+    // 批次相同也只合并同方向且已公示的结果牌，保留费用、相邻结算与未公开移动。
+    const recovery = isRecoverySummary(summary);
+    const cards = recovery ? summary.recoveredCards : summary.draw?.discard?.cards;
+    return (
+      summary.summaryStatus === 'COMPLETED' &&
+      !!summary.movementBatchId?.trim() &&
+      event.matchId === summary.matchId &&
+      isCardMoveLikeEvent(event) &&
+      event.from?.zone === (recovery ? ZoneType.WAITING_ROOM : ZoneType.HAND) &&
+      (!recovery || event.from.ownerSeat === summary.actorSeat) &&
+      event.to?.zone === (recovery ? ZoneType.HAND : ZoneType.WAITING_ROOM) &&
+      event.to.ownerSeat === summary.actorSeat &&
+      event.movementBatchId === summary.movementBatchId &&
+      !!cards?.some((card) => card.publicObjectId === event.card?.publicObjectId)
+    );
+  }
+  // 代结算命令的操作者可能不是效果控制者。只按权威批次折叠本次牌顶移动。
+  if (summary.effectKind === 'DIRECT_MILL_TOP') {
+    return (
+      summary.summaryStatus === 'COMPLETED' &&
+      !!summary.movementBatchId?.trim() &&
+      isCardMoveLikeEvent(event) &&
+      isDeckToWaitingRoomMove(event) &&
+      event.movementBatchId === summary.movementBatchId
+    );
+  }
+
   if (event.actorSeat !== summary.actorSeat) {
     return false;
   }
@@ -788,24 +1014,6 @@ function shouldHideEventForCardEffectSummary(
 
   if (summary.effectKind === 'ARRANGE_INSPECTED_DECK_TOP') {
     return shouldHideEventForArrangeInspectedDeckTopSummary(event, summary, events);
-  }
-
-  if (event.type !== 'CardMovedPublic' || !event.card) {
-    return false;
-  }
-
-  if (
-    summary.sourceCard?.publicObjectId === event.card.publicObjectId &&
-    isSelfSacrificeSummarySourceMove(event)
-  ) {
-    return event.seq < summary.seq && summary.seq - event.seq <= 8;
-  }
-
-  if (
-    summary.recoveredCards.some((card) => card.publicObjectId === event.card?.publicObjectId) &&
-    isSelfSacrificeSummaryRecoveryMove(event)
-  ) {
-    return event.seq > summary.seq && event.seq - summary.seq <= 8;
   }
 
   return false;
@@ -1161,22 +1369,6 @@ function isDiscardLookTopCostMove(
   );
 }
 
-function isSelfSacrificeSummarySourceMove(event: PublicEvent): boolean {
-  return (
-    event.type === 'CardMovedPublic' &&
-    event.from?.zone === ZoneType.MEMBER_SLOT &&
-    event.to?.zone === ZoneType.WAITING_ROOM
-  );
-}
-
-function isSelfSacrificeSummaryRecoveryMove(event: PublicEvent): boolean {
-  return (
-    event.type === 'CardMovedPublic' &&
-    event.from?.zone === ZoneType.WAITING_ROOM &&
-    event.to?.zone === ZoneType.HAND
-  );
-}
-
 function formatEventCards(
   events: readonly PublicEvent[],
   options: PublicBattleLogFormatterOptions
@@ -1247,6 +1439,7 @@ function getPublicEventCardCount(event: PublicEvent): number {
 function formatMoveAction(
   events: readonly PublicEvent[],
   count: number,
+  hiddenCardCount: number,
   options: PublicBattleLogFormatterOptions
 ): string {
   const first = events[0]!;
@@ -1254,7 +1447,9 @@ function formatMoveAction(
   const firstCardName = firstCard ? formatPublicCard(firstCard, options.getCardData).name : null;
   const fromZone = getMoveFrom(first)?.zone;
   const toZone = getMoveTo(first)?.zone;
-  const hasPublicCards = events.some((event) => getEventCards(event).length > 0);
+  // 同批可能混有仅公开数量的移动，不能把整批都描述为公开。
+  const hasPublicCards = hiddenCardCount < count;
+  const allPublic = hiddenCardCount === 0;
 
   if (fromZone === ZoneType.HAND && toZone === ZoneType.MEMBER_SLOT) {
     return count === 1 && firstCardName ? `登场「${firstCardName}」` : `登场 ${count} 张成员`;
@@ -1266,7 +1461,8 @@ function formatMoveAction(
     return `放置 ${count} 张能量`;
   }
   if (fromZone === ZoneType.HAND && toZone === ZoneType.LIVE_ZONE) {
-    return hasPublicCards ? `明置 ${count} 张 LIVE` : `盖放 ${count} 张 LIVE`;
+    if (allPublic) return `明置 ${count} 张 LIVE`;
+    if (!hasPublicCards) return `盖放 ${count} 张 LIVE`;
   }
   if (fromZone === ZoneType.LIVE_ZONE && toZone === ZoneType.HAND && !hasPublicCards) {
     return `收回 ${count} 张盖放 LIVE`;
@@ -1309,12 +1505,30 @@ function formatMoveAction(
     }
     return `将 ${count} 张卡放置入休息室`;
   }
-  if (toZone === ZoneType.RESOLUTION_ZONE && hasPublicCards) {
-    return `公开 ${count} 张卡`;
+  const revealed = events.every((event) => event.type === 'CardRevealedAndMoved');
+  const actor = getEventSubjectSeat(first);
+  const zoneLabel = (ref?: PublicZoneRef) => {
+    const name = ref && getBattleLogZoneName(ref.zone);
+    if (!name) return undefined;
+    const owner =
+      ref?.ownerSeat && ref.ownerSeat !== actor
+        ? `${formatSeatName(ref.ownerSeat, options)}的`
+        : '';
+    return owner + (ref?.zone === ZoneType.LIVE_ZONE ? ` ${name}` : name);
+  };
+  const from = zoneLabel(getMoveFrom(first));
+  const to = zoneLabel(getMoveTo(first));
+  if (from && to && fromZone !== toZone) {
+    if (
+      revealed ||
+      (allPublic && fromZone === ZoneType.MAIN_DECK && toZone === ZoneType.RESOLUTION_ZONE)
+    ) {
+      return `从${from}公开 ${count} 张卡并移至${to}`;
+    }
+    return `将 ${count} 张卡从${from}移至${to}`;
   }
-  if (first.type === 'CardRevealedAndMoved') {
-    return `公开并移动 ${count} 张卡`;
-  }
+  if (toZone === ZoneType.RESOLUTION_ZONE && allPublic) return `公开 ${count} 张卡`;
+  if (revealed) return `公开并移动 ${count} 张卡`;
   return `移动 ${count} 张卡`;
 }
 
@@ -1326,6 +1540,25 @@ function formatInspectionAction(sourceZone: string | undefined, count: number): 
     return `检视卡组顶 ${count} 张`;
   }
   return `检视${formatZoneName(sourceZone)} ${count} 张`;
+}
+
+function formatDirectMillTopSummaryDetail(
+  event: Extract<PublicEvent, { type: 'CardEffectSummary' }>
+): string {
+  // 刷新后同一张卡可能再次移动，公开卡片只展示一次，张数按结算结果计算。
+  const count = event.waitingRoomCardCount ?? 0;
+  const parts = [
+    count === 0
+      ? '没有卡从卡组顶送入休息室'
+      : event.refreshCount
+        ? `从卡组顶累计送入休息室 ${count} 张卡`
+        : `将卡组顶 ${count} 张卡送入休息室`,
+  ];
+  if (count > 0 && event.requestedMillCount !== undefined && count < event.requestedMillCount) {
+    parts.push(`原定 ${event.requestedMillCount} 张`);
+  }
+  if (event.refreshCount) parts.push(`期间卡组刷新 ${event.refreshCount} 次`);
+  return parts.join('，');
 }
 
 function formatDiscardLookTopSelectSummaryDetail(input: {
@@ -1481,6 +1714,23 @@ function getMoveOwnerSeat(event: PublicEvent): Seat | undefined {
 }
 
 function getEventSubjectSeat(event: PublicEvent): Seat | undefined {
+  if (
+    isCardMoveLikeEvent(event) &&
+    event.to?.zone === ZoneType.ENERGY_ZONE &&
+    event.from?.zone === ZoneType.ENERGY_DECK &&
+    event.to.ownerSeat
+  ) {
+    return event.to.ownerSeat;
+  }
+  // 公开展示可由对手推进。回手明细的主语是获得这张卡的玩家。
+  if (
+    isCardMoveLikeEvent(event) &&
+    event.from?.zone === ZoneType.WAITING_ROOM &&
+    event.to?.zone === ZoneType.HAND &&
+    event.to.ownerSeat &&
+    event.from.ownerSeat === event.to.ownerSeat
+  )
+    return event.to.ownerSeat;
   if (event.actorSeat) {
     return event.actorSeat;
   }
@@ -1496,8 +1746,16 @@ function getEventSubjectSeat(event: PublicEvent): Seat | undefined {
   return getMoveOwnerSeat(event);
 }
 
-function isCardMoveLikeEvent(event: PublicEvent): boolean {
+function isCardMoveLikeEvent(
+  event: PublicEvent
+): event is Extract<PublicEvent, { type: 'CardMovedPublic' | 'CardRevealedAndMoved' }> {
   return event.type === 'CardMovedPublic' || event.type === 'CardRevealedAndMoved';
+}
+
+function isDeckToWaitingRoomMove(
+  event: Extract<PublicEvent, { type: 'CardMovedPublic' | 'CardRevealedAndMoved' }>
+): boolean {
+  return event.from?.zone === ZoneType.MAIN_DECK && event.to?.zone === ZoneType.WAITING_ROOM;
 }
 
 function isHiddenDeckToInspectionMove(
@@ -1519,6 +1777,8 @@ function isSameHiddenInspectionMove(left: PublicEvent, right: PublicEvent): bool
   return (
     isHiddenDeckToInspectionMove(left) &&
     isHiddenDeckToInspectionMove(right) &&
+    left.matchId === right.matchId &&
+    left.inspectionSummaryId === right.inspectionSummaryId &&
     left.source === right.source &&
     left.actorSeat === right.actorSeat &&
     sameZoneRef(left.from, right.from) &&
@@ -1530,6 +1790,9 @@ function isSameInspectionResultContext(left: PublicEvent, right: PublicEvent): b
   return (
     isInspectionResultMove(left) &&
     isInspectionResultMove(right) &&
+    left.matchId === right.matchId &&
+    (left.type === 'CardMovedPublic' ? left.inspectionSummaryId : undefined) ===
+      (right.type === 'CardMovedPublic' ? right.inspectionSummaryId : undefined) &&
     left.source === right.source &&
     left.actorSeat === right.actorSeat &&
     getMoveFrom(left)?.ownerSeat === getMoveFrom(right)?.ownerSeat
@@ -1540,6 +1803,11 @@ function canMergeMoveEvents(left: PublicEvent, right: PublicEvent): boolean {
   return (
     isCardMoveLikeEvent(left) &&
     isCardMoveLikeEvent(right) &&
+    !(right.type === 'CardMovedPublic' && right.successLiveCount !== undefined) &&
+    left.matchId === right.matchId &&
+    left.movementBatchId === right.movementBatchId &&
+    (left.type === 'CardMovedPublic' ? left.inspectionSummaryId : undefined) ===
+      (right.type === 'CardMovedPublic' ? right.inspectionSummaryId : undefined) &&
     !isInspectionResultMove(left) &&
     !isInspectionResultMove(right) &&
     !isHiddenDeckToInspectionMove(left) &&
@@ -1600,32 +1868,7 @@ function formatZoneRef(
 }
 
 function formatZoneName(zone: string): string {
-  switch (zone) {
-    case ZoneType.HAND:
-      return '手牌';
-    case ZoneType.MAIN_DECK:
-      return '主卡组';
-    case ZoneType.ENERGY_DECK:
-      return '能量卡组';
-    case ZoneType.MEMBER_SLOT:
-      return '成员区';
-    case ZoneType.ENERGY_ZONE:
-      return '能量区';
-    case ZoneType.LIVE_ZONE:
-      return 'LIVE 区';
-    case ZoneType.SUCCESS_ZONE:
-      return '成功 LIVE 区';
-    case ZoneType.WAITING_ROOM:
-      return '休息室';
-    case ZoneType.EXILE_ZONE:
-      return '移除区';
-    case ZoneType.RESOLUTION_ZONE:
-      return '解决区';
-    case ZoneType.INSPECTION_ZONE:
-      return '检视区';
-    default:
-      return zone;
-  }
+  return getBattleLogZoneName(zone) ?? '未知区域';
 }
 
 function formatZoneOwnerLabel(seat: Seat, options: PublicBattleLogFormatterOptions): string {

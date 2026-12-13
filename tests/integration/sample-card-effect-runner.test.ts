@@ -2304,7 +2304,7 @@ describe('sample card effect runner', () => {
     });
     const summary = session
       .getPublicEventsSince(beforeSeq)
-      .find((event) => event.type === 'CardEffectSummary');
+      .find((event) => event.type === 'CardEffectSummary' && event.summaryStatus === 'COMPLETED');
     expect(summary?.type).toBe('CardEffectSummary');
     if (summary?.type === 'CardEffectSummary') {
       expect(summary.abilityId).toBe(PR_017_ACTIVATED_RECOVER_MUSE_LIVE_ACTIVATE_ENERGY_ABILITY_ID);
@@ -2457,7 +2457,7 @@ describe('sample card effect runner', () => {
     });
     const summary = session
       .getPublicEventsSince(beforeSeq)
-      .find((event) => event.type === 'CardEffectSummary');
+      .find((event) => event.type === 'CardEffectSummary' && event.summaryStatus === 'COMPLETED');
     expect(summary?.type).toBe('CardEffectSummary');
     if (summary?.type === 'CardEffectSummary') {
       expect(summary.abilityId).toBe(PR_017_ACTIVATED_RECOVER_MUSE_LIVE_ACTIVATE_ENERGY_ABILITY_ID);

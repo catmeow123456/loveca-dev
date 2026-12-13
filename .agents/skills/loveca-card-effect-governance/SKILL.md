@@ -22,6 +22,7 @@ description: Implement, review, or fix Loveca Battle card effects; audit card te
 - `definition.effectText` 保留完整中文能力段落与 token，`activatedUi.text` 直接复用同一常量；标题可以概括。只规范化换行和段落首尾空白。token 缺映射时补前端映射与测试，不擅自改导出正文。
 - 按真实能力时点登记 definition；常时由计算层收集，诱发能力进统一 pending 调度，起动能力走合法时点/费用/次数校验。共享流程优先复用，单卡逻辑留在 workflow，runner 只做薄调度与注册。
 - 使用事件安全的动作 helper、统一 continuation 和玩家视图投影。不能在多步骤效果中插入新能力，不能用旧 pending 快照隔离新触发，也不能泄漏未公开卡牌。
+- [公开日志](../../../docs/battle-log-inventory.md)复用规则事件，保留效果来源、实付费用和实际结算结果。独有效果默认无需单卡日志文案或专属摘要。多步流程已开启摘要时，传递 `publicEffectSummaryContext` 并按实际结果收尾一次，不能把选中或展示当作移动成功。
 
 ## 按需读取
 
@@ -46,6 +47,7 @@ description: Implement, review, or fix Loveca Battle card effects; audit card te
 ## 验证与文档
 
 - 对本次行为变化运行 focused tests，覆盖适用的正常结算、可选不发动/跳过、无目标、非法或 stale 输入及 continuation。条件参考中的回归仅在触及对应契约时适用；普通卡效复用不要求重跑全部底座测试。
+- 涉及检视、选牌、刷新、混洗或跨玩家操作时，核对双方投影与公开日志的动作归属和可见性，避免从标识、顺序或提示反推隐藏信息。新能力直接注册到[台账测试](../../../tests/unit/battle-log-inventory.test.ts)覆盖的共享流程时，按需补充参数化用例。
 - 涉及卡文或操作字段时，保留完整卡文/关键规则动作的精确契约断言，并运行 `tests/unit/card-effect-tokens.test.ts`、`tests/unit/card-effect-text-governance.test.ts`。不要为普通装饰文案添加重复测试。
 - 使用 `pnpm test:run <相关测试>`；必要时做根或 client TypeScript 检查，最后检查 `git diff --check`。不固定要求全量 build/E2E，检查通过后只因新变更、失败或未解决风险扩大验证。
 - 每张卡/效果段落地后更新唯一主登记册：基础编号、费用/分数、卡名、全罕度覆盖、完整/部分实现、复用模块与测试。新增 helper、family 或事件边界只更新受影响的设计/覆盖/gap 章节；同构追加不触发全套文档刷新。[项目待办](../../../PROJECT_PROGRESS_TODO.md)只维护任务、完成条件与阻塞，产品级能力摘要见[项目现状](../../../docs/current-state.md)。

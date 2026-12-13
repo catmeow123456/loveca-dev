@@ -178,6 +178,15 @@ describe('shared on-enter waiting-room card to deck-top workflow', () => {
       expect(session.state?.activeEffect).toBeNull();
       expect(session.state?.players[0].waitingRoom.cardIds).toEqual([]);
       expect(session.state?.players[0].mainDeck.cardIds).toEqual([targetIds[0], deckTopId]);
+      const returns = session
+        .getPublicEventsSince(0)
+        .filter((e) => e.type === 'CardMovedPublic' && e.deckReturn);
+      expect(returns).toMatchObject([
+        {
+          deckReturn: { role: 'EFFECT', destination: 'TOP', sourceActionLabel: '登场' },
+          to: { index: 0 },
+        },
+      ]);
       expect(
         session.executeCommand(createAutoAdvancePublicCardSelectionCommand(PLAYER1, effectId, 0))
           .success

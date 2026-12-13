@@ -31,6 +31,20 @@ import { secureRandomInt } from '../shared/random-source.js';
  */
 
 import { captureCardEntrance } from './card-entrance.js';
+import { projectDeckReturns } from './public-deck-return.js';
+import { projectEnergyPlacementMoves } from './public-energy-placement.js';
+import { projectInspection, type InspectionProjection } from './public-inspection-summary.js';
+import {
+  getSuccessLiveCount,
+  projectPhaseMilestones,
+  projectScoreConfirmation,
+} from './public-live-result.js';
+import {
+  attachPublicMovementBatch,
+  projectMovementSummary,
+  type MovementProjection,
+  type CardEffectSummaryDraft,
+} from './public-movement-summary.js';
 import { buildEffectFeedbackEvents } from '../online/effect-feedback.js';
 import {
   ENTRANCE_WAIT_LIMIT_MS,
@@ -4893,7 +4907,7 @@ export class GameSession {
       success: true,
       gameState: nextState,
       declarationType: 'EFFECT_STEP_CONFIRMED',
-      declarationPublicValue: command.effectId,
+      // effectId 可能拼接能力 ID、来源实例和触发事件。只在封存审计中保留。
       sealedAuditRecords: [
         {
           type: 'EFFECT_STEP_CONFIRMED',
@@ -5175,10 +5189,42 @@ export class GameSession {
 
     const abilityResult = resolvePendingCardEffects(nextState);
 
+    // 区域差异只追踪成员下方的 LIVE 和能量。起动时若来源离场，
+    // 下方一同进入休息室的成员也要保留独立的公开移动，不能算作来源费用。
+    const sourceSlot = getMainMemberSlotForCard(state, command.playerId, command.cardId);
+    const extraPublicEvents: PublicEventDraft[] = [];
+    if (
+      sourceSlot &&
+      playerOwnsCardInWaitingRoom(abilityResult.gameState, command.playerId, command.cardId)
+    ) {
+      const actorSeat = getSeatForPlayer(state, command.playerId) ?? undefined;
+      for (const id of getMainMemberBelowIds(state, command.playerId, command.cardId, sourceSlot)) {
+        if (
+          state.cardRegistry.get(id)?.data.cardType !== CardType.MEMBER ||
+          !playerOwnsCardInWaitingRoom(abilityResult.gameState, command.playerId, id)
+        )
+          continue;
+        extraPublicEvents.push(
+          buildCardMovedPublicEvent(state, abilityResult.gameState, actorSeat, id, {
+            from: buildZoneRefForMove(state, command.playerId, id, ZoneType.MEMBER_SLOT, {
+              slot: sourceSlot,
+            }),
+            to: buildZoneRefForMove(
+              abilityResult.gameState,
+              command.playerId,
+              id,
+              ZoneType.WAITING_ROOM
+            ),
+          })
+        );
+      }
+    }
+
     return {
       success: true,
       gameState: abilityResult.gameState,
       declarationType: 'ACTIVATE_ABILITY',
+      extraPublicEvents,
       declarationPublicValue: command.abilityId,
       sealedAuditRecords: [
         {
@@ -5254,12 +5300,10 @@ export class GameSession {
       return { success: false, gameState: state, error: result.error };
     }
 
-    const confirmedScore = result.gameState.liveResolution.playerScores.get(command.playerId) ?? 0;
     return {
       success: true,
       gameState: result.gameState,
       declarationType: 'SCORE_SUBMITTED',
-      declarationPublicValue: confirmedScore,
     };
   }
 
@@ -5560,26 +5604,29 @@ export class GameSession {
   ): void {
     const source = options.source ?? 'SYSTEM';
     const transitionStartPublicSeq = this.publicEventSeq + 1;
-    const movementBatchIdByOwnerSeat = new Map<Seat, string>();
-    const attachMovementBatchId = (event: PublicEventDraft): PublicEventDraft =>
-      attachDiscardMovementBatchId(
-        event,
-        nextState.gameId,
-        transitionStartPublicSeq,
-        movementBatchIdByOwnerSeat
-      );
     const actorSeat =
       options.actorPlayerId !== undefined
         ? getSeatForPlayer(nextState, options.actorPlayerId)
         : null;
-
+    const { summaries, inspections } = previousState
+      ? buildCardEffectSummaryPublicEvents(previousState, nextState, {
+          source,
+          actorSeat: actorSeat ?? undefined,
+          transitionStartPublicSeq,
+        })
+      : { summaries: [], inspections: [] };
     if (options.declarationActionType && actorSeat) {
+      const confirmsScore =
+        options.declarationActionType === 'SCORE_SUBMITTED' ||
+        options.declarationActionType === GameActionType.CONFIRM_SCORE;
       this.appendPublicEvent(nextState, {
         type: 'PlayerDeclared',
         source,
         actorSeat,
         declarationType: options.declarationActionType,
-        publicValue: options.declarationPublicValue,
+        ...(confirmsScore && previousState
+          ? projectScoreConfirmation(previousState, nextState, actorSeat)
+          : { publicValue: options.declarationPublicValue }),
       });
     }
 
@@ -5587,6 +5634,34 @@ export class GameSession {
     const explicitPublicMoveKeys = new Set(
       explicitPublicEvents.map(getPublicMoveEventKey).filter((key): key is string => Boolean(key))
     );
+    const derivedEvents = previousState
+      ? buildDerivedPublicEvents(previousState, nextState, {
+          source,
+          actorSeat: actorSeat ?? undefined,
+          inspections,
+        }).filter((event) => {
+          const key = getPublicMoveEventKey(event);
+          return !key || !explicitPublicMoveKeys.has(key);
+        })
+      : [];
+    const projectedMoves = new Map<PublicEventDraft, PublicEventDraft>();
+    if (previousState) {
+      const moves = [...explicitPublicEvents, ...derivedEvents];
+      const visibleCard = (id: string) => buildVisiblePublicCardInfo(previousState, nextState, id);
+      for (const project of [projectEnergyPlacementMoves, projectDeckReturns]) {
+        const annotations = project(
+          previousState,
+          nextState,
+          moves,
+          transitionStartPublicSeq,
+          visibleCard
+        );
+        for (const [event, projected] of annotations) projectedMoves.set(event, projected);
+      }
+    }
+    const attachMovementBatchId = (event: PublicEventDraft) =>
+      projectedMoves.get(event) ??
+      attachPublicMovementBatch(event, summaries, nextState.gameId, transitionStartPublicSeq);
 
     for (const event of explicitPublicEvents) {
       this.appendPublicEvent(nextState, attachMovementBatchId(event));
@@ -5624,13 +5699,28 @@ export class GameSession {
       }
     }
 
-    if (!previousState || previousState.currentPhase !== nextState.currentPhase) {
+    const phaseChanged = previousState?.currentPhase !== nextState.currentPhase;
+    const milestones = phaseChanged ? projectPhaseMilestones(previousState, nextState) : {};
+    const appendDerivedEvents = () => {
+      for (const summary of summaries) this.appendPublicEvent(nextState, summary);
+      for (const event of derivedEvents) {
+        this.appendPublicEvent(nextState, attachMovementBatchId(event));
+      }
+    };
+    // 一次提交可能同时清理本轮应援和开启下一回合。先记结算经过，再标出回合或终局。
+    const closingLive =
+      previousState?.currentPhase === GamePhase.LIVE_RESULT_PHASE &&
+      (milestones.turnStart !== undefined || milestones.matchResult !== undefined);
+    if (closingLive) appendDerivedEvents();
+
+    if (phaseChanged) {
       this.appendPublicEvent(nextState, {
         type: 'PhaseStarted',
         source,
         actorSeat: actorSeat ?? undefined,
         phase: nextState.currentPhase,
         activeSeat: getSeatByPlayerIndex(nextState.activePlayerIndex),
+        ...milestones,
       });
     }
 
@@ -5665,18 +5755,7 @@ export class GameSession {
       });
     }
 
-    if (previousState) {
-      for (const event of buildDerivedPublicEvents(previousState, nextState, {
-        source,
-        actorSeat: actorSeat ?? undefined,
-      })) {
-        const moveKey = getPublicMoveEventKey(event);
-        if (moveKey && explicitPublicMoveKeys.has(moveKey)) {
-          continue;
-        }
-        this.appendPublicEvent(nextState, attachMovementBatchId(event));
-      }
-    }
+    if (!closingLive) appendDerivedEvents();
   }
 
   private appendPublicEvent(state: GameState, event: PublicEventDraft): void {
@@ -5855,6 +5934,7 @@ function buildCardMovedPublicEvent(
   }
 ): PublicEventDraft {
   const card = buildMovedPublicCardInfo(previousState, nextState, cardId, refs);
+  const successLiveCount = getSuccessLiveCount(previousState, nextState, cardId, refs);
   return {
     type: 'CardMovedPublic',
     source: refs.source ?? 'PLAYER',
@@ -5862,6 +5942,7 @@ function buildCardMovedPublicEvent(
     ...(card ? { card } : { count: 1 }),
     from: refs.from,
     to: refs.to,
+    ...(successLiveCount !== undefined ? { successLiveCount } : {}),
     ...(refs.movementBatchId ? { movementBatchId: refs.movementBatchId } : {}),
     ...(refs.reason ? { reason: refs.reason } : {}),
   };
@@ -5954,33 +6035,6 @@ function buildCardRevealedAndMovedPublicEvent(
   };
 }
 
-function attachDiscardMovementBatchId(
-  event: PublicEventDraft,
-  gameId: string,
-  transitionStartPublicSeq: number,
-  movementBatchIdByOwnerSeat: Map<Seat, string>
-): PublicEventDraft {
-  if (
-    (event.type !== 'CardMovedPublic' && event.type !== 'CardRevealedAndMoved') ||
-    event.from?.zone !== ZoneType.HAND ||
-    event.to?.zone !== ZoneType.WAITING_ROOM ||
-    !event.to.ownerSeat
-  ) {
-    return event;
-  }
-
-  const ownerSeat = event.to.ownerSeat;
-  const movementBatchId =
-    movementBatchIdByOwnerSeat.get(ownerSeat) ??
-    `${gameId}:movement-batch:${transitionStartPublicSeq}:${ownerSeat}`;
-  movementBatchIdByOwnerSeat.set(ownerSeat, movementBatchId);
-
-  return {
-    ...event,
-    movementBatchId,
-  };
-}
-
 function buildDeckRefreshPublicEvents(
   previousState: GameState,
   nextState: GameState
@@ -6031,13 +6085,14 @@ function buildDerivedPublicEvents(
   options: {
     readonly source: PublicEventSource;
     readonly actorSeat?: Seat;
+    readonly inspections: readonly InspectionProjection[];
   }
 ): PublicEventDraft[] {
   const events: PublicEventDraft[] = [];
-  events.push(...buildCardEffectSummaryPublicEvents(previousState, nextState, options));
   events.push(
     ...buildEffectFeedbackEvents(previousState, nextState, {
-      ...options,
+      source: options.source,
+      actorSeat: options.actorSeat,
       isPublicCard: (state, cardId) => {
         const location = locateCardForSystemEvent(state, cardId);
         return !!location && isPublicFrontCardAtRef(state, cardId, location.ref);
@@ -6050,7 +6105,31 @@ function buildDerivedPublicEvents(
     ...nextState.cardRegistry.keys(),
   ]);
   const moveEventCardIds = new Set<string>();
+  for (const inspection of options.inspections) {
+    events.push(...inspection.moves);
+    for (const id of inspection.coveredCardIds) moveEventCardIds.add(id);
+  }
   const privateDeckOrderCardIds = new Set<string>();
+  // 刷新可能由对方效果引发，也可能发生在没有摘要的普通操作中。
+  const untrackableCardIds = new Set<string>();
+  for (const { event } of nextState.eventLog.slice(previousState.eventLog.length)) {
+    if (
+      event.eventType !== TriggerCondition.ON_WAITING_ROOM_CARDS_MOVED_TO_MAIN_DECK ||
+      !('movedCardIds' in event)
+    )
+      continue;
+    if (event.cause.kind === 'RULE_ACTION' && event.cause.ruleAction === 'REFRESH') {
+      for (const id of event.movedCardIds) untrackableCardIds.add(id);
+    } else if (event.destination.kind === 'SHUFFLED_BOTTOM') {
+      // 空库洗切置底时也不公开哪一张变成牌顶。若同一步已抽走部分牌，不列剩余清单。
+      const deck = getPlayerById(nextState, event.playerId)?.mainDeck.cardIds;
+      const complete = event.movedCardIds.every((id) => deck?.includes(id));
+      for (const id of event.movedCardIds) {
+        privateDeckOrderCardIds.add(id);
+        if (!complete) untrackableCardIds.add(id);
+      }
+    }
+  }
   for (const action of nextState.actionHistory.slice(previousState.actionHistory.length)) {
     if (action.type !== 'RESOLVE_ABILITY' && action.type !== 'PAY_COST') continue;
     const cardIds = action.payload.privateMainDeckOrderCardIds;
@@ -6062,6 +6141,7 @@ function buildDerivedPublicEvents(
   }
 
   for (const cardId of candidateCardIds) {
+    if (moveEventCardIds.has(cardId)) continue;
     const previousLocation = locateCardForSystemEvent(previousState, cardId);
     const nextLocation = locateCardForSystemEvent(nextState, cardId);
     if (!previousLocation || !nextLocation) {
@@ -6072,8 +6152,43 @@ function buildDerivedPublicEvents(
       continue;
     }
 
+    // 推进窗口的玩家和牌组主人都可能不是检视者。出区时沿用上一帧的检视上下文。
+    const inspection =
+      nextLocation.ref.zone === ZoneType.INSPECTION_ZONE
+        ? nextState.inspectionContext
+        : previousLocation.ref.zone === ZoneType.INSPECTION_ZONE
+          ? previousState.inspectionContext
+          : null;
+    const actorSeat =
+      (inspection &&
+        getSeatForPlayer(nextState, inspection.viewerPlayerId ?? inspection.ownerPlayerId)) ??
+      options.actorSeat;
+
+    // 洗切打断实例追踪。规则刷新仍报数量，不能由留堆清单反推抽牌或检视结果。
+    if (
+      untrackableCardIds.has(cardId) &&
+      !isPublicFrontCardAtRef(nextState, cardId, nextLocation.ref)
+    ) {
+      // 普通卡效检视仍需计数。洗回前的来源和检视位置都可能暴露身份。
+      if (
+        nextLocation.ref.zone === ZoneType.INSPECTION_ZONE &&
+        nextState.inspectionContext?.sourceZone === ZoneType.MAIN_DECK
+      ) {
+        const { ownerSeat } = nextLocation.ref;
+        events.push({
+          type: 'CardMovedPublic',
+          source: options.source,
+          actorSeat,
+          from: { zone: ZoneType.MAIN_DECK, ownerSeat },
+          to: { zone: ZoneType.INSPECTION_ZONE, ownerSeat },
+          count: 1,
+        });
+      }
+      continue;
+    }
+
     events.push(
-      buildCardMovedPublicEvent(previousState, nextState, options.actorSeat, cardId, {
+      buildCardMovedPublicEvent(previousState, nextState, actorSeat, cardId, {
         from: sanitizeSystemZoneRef(previousLocation),
         to:
           nextLocation.ref.zone === ZoneType.MAIN_DECK && privateDeckOrderCardIds.has(cardId)
@@ -6152,13 +6267,36 @@ function buildCardEffectSummaryPublicEvents(
   options: {
     readonly source: PublicEventSource;
     readonly actorSeat?: Seat;
+    readonly transitionStartPublicSeq: number;
   }
-): PublicEventDraft[] {
-  const events: PublicEventDraft[] = [];
+): { summaries: CardEffectSummaryDraft[]; inspections: InspectionProjection[] } {
+  const events: CardEffectSummaryDraft[] = [];
+  const inspections: InspectionProjection[] = [];
   const newActions = nextState.actionHistory.slice(previousState.actionHistory.length);
 
   for (const action of newActions) {
     if (action.type !== 'RESOLVE_ABILITY') {
+      continue;
+    }
+
+    if (!action.payload.publicEffectSummary) continue;
+    const projection: MovementProjection = {
+      state: nextState,
+      source: options.source,
+      firstSeq: options.transitionStartPublicSeq,
+      summaryIndex: events.length,
+      visibleCard: (id) => buildVisiblePublicCardInfo(previousState, nextState, id),
+      revealedCard: (id) => buildDetailedPublicCardInfo(nextState, id),
+    };
+    const inspection = projectInspection(action, previousState, projection);
+    if (inspection) {
+      inspections.push(inspection);
+      events.push(inspection.summary);
+      continue;
+    }
+    const movement = projectMovementSummary(action, projection);
+    if (movement) {
+      events.push(movement);
       continue;
     }
 
@@ -6217,10 +6355,12 @@ function buildCardEffectSummaryPublicEvents(
       selectedCards.length === 0 &&
       hiddenSelectedCardCount === 0;
 
+    // 同一检视的开始和完成可能由不同玩家推进，摘要按实际结算动作归属。
+    const actorSeat = action.playerId ? getSeatForPlayer(nextState, action.playerId) : null;
     events.push({
       type: 'CardEffectSummary',
       source: options.source,
-      actorSeat: options.actorSeat,
+      actorSeat: actorSeat ?? options.actorSeat,
       abilityId,
       effectKind: summary.effectKind,
       summaryStatus: summary.summaryStatus,
@@ -6251,7 +6391,7 @@ function buildCardEffectSummaryPublicEvents(
     });
   }
 
-  return events;
+  return { summaries: events, inspections };
 }
 
 function parsePublicEffectSummaryPayload(value: unknown): PublicEffectSummaryPayload | null {
@@ -6260,8 +6400,10 @@ function parsePublicEffectSummaryPayload(value: unknown): PublicEffectSummaryPay
   }
 
   const payload = value as Record<string, unknown>;
+  // 有批次的检视由 projectInspection 单独处理，不能回退到按区域推断身份。
+  if (payload.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' && 'summaryId' in payload)
+    return null;
   if (
-    payload.effectKind !== 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM' &&
     payload.effectKind !== 'DISCARD_LOOK_TOP_SELECT_TO_HAND' &&
     payload.effectKind !== 'ARRANGE_INSPECTED_DECK_TOP'
   ) {

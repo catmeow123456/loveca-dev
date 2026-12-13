@@ -1,3 +1,4 @@
+import { expectInspectionView } from '../helpers/inspection-view';
 import { describe, expect, it } from 'vitest';
 import { createPlayMemberToSlotCommand } from '../../src/application/game-commands';
 import { createGameSession } from '../../src/application/game-session';
@@ -12,7 +13,6 @@ import {
 } from '../../src/domain/entities/game';
 import {
   addCardToStatefulZone,
-  addCardToZone,
   placeCardInSlot,
   removeCardFromSlot,
 } from '../../src/domain/entities/zone';
@@ -25,7 +25,7 @@ import {
   SP_BP5_005_AUTO_MAIN_PHASE_CARD_ENTER_WAITING_ROOM_PAY_ENERGY_RECOVER_ABILITY_ID,
   SP_SD1_009_ON_ENTER_PAY_ONE_ENERGY_NINE_LOOK_TOP_FIVE_ABILITY_ID,
 } from '../../src/application/card-effects/ability-ids';
-import { createPublicObjectId, projectPlayerViewState } from '../../src/online/projector';
+import { projectPlayerViewState } from '../../src/online/projector';
 import {
   CardType,
   FaceState,
@@ -91,15 +91,9 @@ function setup(
   ]);
   game = updatePlayer(game, P1, (player) => ({
     ...player,
-    mainDeck: mainCards.reduce((zone, card) => addCardToZone(zone, card.instanceId), {
-      ...player.mainDeck,
-      cardIds: [],
-    }),
-    waitingRoom: waitingCards.reduce((zone, card) => addCardToZone(zone, card.instanceId), {
-      ...player.waitingRoom,
-      cardIds: [],
-    }),
-    energyZone: [...activeEnergies, ...waitingEnergies].reduce(
+    mainDeck: { ...player.mainDeck, cardIds: mainCards.map((card) => card.instanceId) },
+    waitingRoom: { ...player.waitingRoom, cardIds: waitingCards.map((card) => card.instanceId) },
+    energyZone: [...activeEnergies, ...waitingEnergies].reduce<typeof player.energyZone>(
       (zone, card, index) =>
         addCardToStatefulZone(zone, card.instanceId, {
           orientation:
@@ -325,7 +319,7 @@ describe('optional pay-energy look-top-select-to-hand shared family', () => {
     const selectedCardId = scenario.mainCards[0]!.instanceId;
     const opponentView = projectPlayerViewState(selecting, P2);
     expect(opponentView.activeEffect?.selectableObjectIds).toBeUndefined();
-    expect(opponentView.objects[createPublicObjectId(selectedCardId)]?.surface).toBe('BACK');
+    expectInspectionView(opponentView, selecting.inspectionZone.cardIds);
     expect(selecting.activeEffect?.metadata?.publicCardSelectionConfirmation).toBeUndefined();
 
     const done = confirmActiveEffectStep(selecting, P1, selecting.activeEffect!.id, selectedCardId);
@@ -384,7 +378,7 @@ describe('optional pay-energy look-top-select-to-hand shared family', () => {
     game = {
       ...game,
       currentPhase: GamePhase.MAIN_PHASE,
-      currentSubPhase: SubPhase.MAIN_FREE,
+      currentSubPhase: SubPhase.NONE,
     };
     const selecting = pay(start(game));
     expect(
@@ -667,11 +661,7 @@ describe('PL!SP-sd1-009-SD 费用13「鬼塚夏美」', () => {
     let selecting = pay(start(scenario.game));
     expect(selecting.activeEffect?.inspectionCardIds).toHaveLength(5);
     expect(projectPlayerViewState(selecting, P2).activeEffect?.selectableObjectIds).toBeUndefined();
-    expect(
-      projectPlayerViewState(selecting, P2).objects[
-        createPublicObjectId(selecting.activeEffect!.inspectionCardIds![0]!)
-      ]?.surface
-    ).toBe('BACK');
+    expectInspectionView(projectPlayerViewState(selecting, P2), selecting.inspectionZone.cardIds);
     const effectId = selecting.activeEffect!.id;
     const inspected = selecting.activeEffect!.inspectionCardIds!;
     for (const invalidIds of [
@@ -750,7 +740,7 @@ describe('PL!SP-sd1-009-SD 费用13「鬼塚夏美」', () => {
         face: FaceState.FACE_UP,
       }),
     }));
-    game = { ...game, currentPhase: GamePhase.MAIN_PHASE, currentSubPhase: SubPhase.MAIN_FREE };
+    game = { ...game, currentPhase: GamePhase.MAIN_PHASE, currentSubPhase: SubPhase.NONE };
     const selecting = pay(start(game));
     expect(
       selecting.pendingAbilities.some(

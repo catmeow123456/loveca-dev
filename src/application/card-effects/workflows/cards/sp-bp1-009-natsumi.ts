@@ -100,6 +100,7 @@ function startSpBp1009NatsumiActivated(
       SP_BP1_009_ACTIVATED_PAY_ONE_ENERGY_DRAW_ONE_DISCARD_ONE_ABILITY_ID
     ),
     drawCount: 1,
+    energyCost: { kind: 'TAP_ACTIVE_ENERGY', count: costPayment.paidEnergyCardIds.length },
     discardCount: 1,
     stepId: SELECT_DISCARD_AFTER_DRAW_STEP_ID,
     orderedResolution: false,

@@ -3012,13 +3012,11 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
     : canShowDebugLog
       ? 'log'
       : null;
-  const primaryMobileLogCount = canShowPublicBattleLog
-    ? publicLogUnreadCount > 0
-      ? publicLogUnreadCount
-      : publicLogCount
-    : logCount;
+  const primaryMobileLogCount = canShowPublicBattleLog ? publicLogUnreadCount : logCount;
   const primaryMobileLogBadge =
     primaryMobileLogCount > 99 ? '99+' : primaryMobileLogCount.toString();
+  const mobilePanelTitle =
+    mobilePanel === 'opponent' ? '对手战场' : mobilePanel === 'publicLog' ? '对局日志' : '调试日志';
   const mobileActionCount =
     2 + (primaryMobileLogPanel ? 1 : 0) + (showMobileFreePlay ? 1 : 0) + (canShowUndo ? 1 : 0);
   const mobileActionGridClass =
@@ -5067,11 +5065,7 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
                         <div className="flex items-center justify-between gap-3">
                           <div className="min-w-0">
                             <div className="truncate text-sm font-bold text-[var(--text-primary)]">
-                              {mobilePanel === 'opponent'
-                                ? '对手战场'
-                                : mobilePanel === 'publicLog'
-                                  ? '对局日志'
-                                  : '调试日志'}
+                              {mobilePanelTitle}
                             </div>
                             <div className="mt-0.5 text-xs text-[var(--text-muted)]">
                               {mobilePanel === 'opponent'
@@ -5083,6 +5077,7 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
                           </div>
                           <button
                             type="button"
+                            aria-label={`关闭${mobilePanelTitle}`}
                             onClick={() => setMobilePanel(null)}
                             className="button-icon h-9 w-9 shrink-0"
                           >

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createGameSession } from '../../src/application/game-session';
+import { playEnergyPlacement, you } from '../helpers/energy-placement-log';
 import type { DeckConfig } from '../../src/application/game-service';
 import type {
   AnyCardData,
@@ -8,6 +9,7 @@ import type {
   MemberCardData,
 } from '../../src/domain/entities/card';
 import { createHeartIcon, createHeartRequirement } from '../../src/domain/entities/card';
+import type { ReplaySerializedPayloadEnvelope } from '../../src/online/replay-types';
 import { CardType, HeartColor } from '../../src/shared/types/enums';
 
 const TEST_POINT_VALIDATION = {
@@ -333,7 +335,9 @@ describe('MatchRecorderService P0a', () => {
       call.text.includes('INSERT INTO match_checkpoints')
     );
     expect(checkpointInsert).toBeTruthy();
-    const payloadEnvelope = readJsonbParam(checkpointInsert!.values[10]);
+    const payloadEnvelope = readJsonbParam<ReplaySerializedPayloadEnvelope>(
+      checkpointInsert!.values[10]
+    );
     expect(payloadEnvelope).toMatchObject({
       serializer: 'TRANSPORT_V1',
       payloadKind: 'AUTHORITY_GAME_STATE',
@@ -344,7 +348,7 @@ describe('MatchRecorderService P0a', () => {
     });
     expect(typeof payloadEnvelope.payload).toBe('string');
     expect(checkpointInsert!.values[11]).toBe('GZIP');
-    const rehydrated = rehydrateAuthorityGameState(payloadEnvelope as never);
+    const rehydrated = rehydrateAuthorityGameState(payloadEnvelope);
     expect(rehydrated.cardRegistry).toBeInstanceOf(Map);
     expect(rehydrated.gameId).toBe('match-recorder-1');
     expect(readJsonbParam(checkpointInsert!.values[13])).toEqual([
@@ -382,7 +386,7 @@ describe('MatchRecorderService P0a', () => {
           seq: 6,
           timestamp: 3_900,
           source: 'SYSTEM',
-          phase: 'MAIN',
+          phase: 'MAIN_PHASE',
           activeSeat: 'FIRST',
         },
       ],
@@ -484,14 +488,14 @@ describe('MatchRecorderService P0a', () => {
       'PhaseStarted',
       'SYSTEM',
       null,
-      '阶段开始：MAIN',
+      expect.stringContaining('主要阶段'),
       expect.any(String),
       new Date(3_900),
     ]);
     expect(readJsonbParam(publicEventInsert?.values[8])).toMatchObject({
       type: 'PhaseStarted',
       seq: 6,
-      phase: 'MAIN',
+      phase: 'MAIN_PHASE',
     });
 
     const privateEventInserts = calls.filter((call) =>
@@ -552,6 +556,309 @@ describe('MatchRecorderService P0a', () => {
       5,
       authorityState!.turnCount,
     ]);
+  });
+
+  it('records the actual mill count separately from the distinct public cards', async () => {
+    const { service, calls } = createRecorderHarness();
+    const event = {
+      type: 'CardEffectSummary',
+      eventId: 'mill-event',
+      matchId: 'match-recorder-1',
+      seq: 6,
+      timestamp: 3_900,
+      source: 'SYSTEM',
+      actorSeat: 'SECOND',
+      abilityId: 'mill',
+      effectKind: 'DIRECT_MILL_TOP',
+      summaryStatus: 'COMPLETED',
+      sourceCard: { publicObjectId: 'obj_source', cardCode: 'LIVE' },
+      sourceActionLabel: 'LIVE成功',
+      requestedMillCount: 5,
+      waitingRoomCardCount: 5,
+      refreshCount: 5,
+      movementBatchId: 'mill-batch',
+      milledCards: [{ publicObjectId: 'obj_one', cardCode: 'ONE' }],
+      recoveredCards: [],
+      hiddenRecoveredCardCount: 0,
+      noRecoveredCards: false,
+    } as const;
+    await service.appendMatchRecordFrame({
+      matchId: event.matchId,
+      frameType: 'SYSTEM_TRANSITION',
+      writeAuthorityCheckpoint: false,
+      relatedPublicSeq: event.seq,
+      publicEvents: [event],
+    });
+    const insert = calls.find((call) =>
+      call.text.includes('INSERT INTO match_record_public_events')
+    );
+    expect(insert?.values[7]).toContain('休息室移动 5 张');
+    expect(insert?.values[7]).toContain('卡组刷新 5 次');
+    expect(readJsonbParam(insert?.values[8])).toEqual(event);
+  });
+
+  it.each([
+    ['STARTED', undefined, '等待确认'],
+    ['COMPLETED', 'NO_TARGET', '没有符合条件'],
+    ['COMPLETED', 'DECLINED', '选择不回收'],
+    ['COMPLETED', 'TARGET_INVALID', '所选卡已不符合条件'],
+  ] as const)(
+    'records a recovery as %s / %s without inventing a hand movement',
+    async (summaryStatus, recoveryOutcome, text) => {
+      const { service, calls } = createRecorderHarness();
+      await service.appendMatchRecordFrame({
+        matchId: 'match-recorder-1',
+        frameType: 'SYSTEM_TRANSITION',
+        writeAuthorityCheckpoint: false,
+        relatedPublicSeq: 7,
+        publicEvents: [
+          {
+            type: 'CardEffectSummary',
+            eventId: 'recovery',
+            seq: 7,
+            timestamp: 4000,
+            matchId: 'match-recorder-1',
+            source: 'PLAYER',
+            actorSeat: 'FIRST',
+            abilityId: 'RECOVER_FROM_WAITING_ROOM',
+            effectKind: 'RECOVER_FROM_WAITING_ROOM',
+            summaryStatus,
+            recoveryOutcome,
+            sourceActionLabel: '登场',
+            sourceHidden: true,
+            recoveredCards: [],
+            hiddenRecoveredCardCount: 0,
+            noRecoveredCards: summaryStatus === 'COMPLETED',
+          },
+        ],
+      });
+      const insert = calls.find((call) =>
+        call.text.includes('INSERT INTO match_record_public_events')
+      );
+      expect(insert?.values[7]).toContain(text);
+      expect(insert?.values[7]).not.toMatch(/RECOVER_FROM_WAITING_ROOM|回收 0 张/);
+    }
+  );
+
+  it('keeps an independent energy effect in the recording even without a recovery target', async () => {
+    const { service, calls } = createRecorderHarness();
+    const event = {
+      type: 'CardEffectSummary',
+      eventId: 'self-recovery',
+      seq: 7,
+      timestamp: 4000,
+      matchId: 'match-recorder-1',
+      source: 'PLAYER',
+      actorSeat: 'FIRST',
+      abilityId: 'recover',
+      effectKind: 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM',
+      summaryId: 'recover-1',
+      summaryStatus: 'COMPLETED',
+      sourceActionLabel: '起动',
+      sourceCard: { cardCode: 'SOURCE', publicObjectId: 'obj_source' },
+      sourceCost: { kind: 'SEND_SOURCE_MEMBER_TO_WAITING_ROOM', movementBatchId: 'recover-1:cost' },
+      recoveryOutcome: 'NO_TARGET',
+      recoveredCards: [],
+      hiddenRecoveredCardCount: 0,
+      noRecoveredCards: true,
+      energyActivation: {
+        basis: { kind: 'SUCCESS_GROUP_COUNT', group: "μ's", count: 2 },
+        conditionMet: true,
+        requestedCount: 2,
+        actualCount: 1,
+      },
+    } as const;
+    await service.appendMatchRecordFrame({
+      matchId: event.matchId,
+      frameType: 'SYSTEM_TRANSITION',
+      writeAuthorityCheckpoint: false,
+      relatedPublicSeq: event.seq,
+      publicEvents: [event],
+    });
+    const insert = calls.find((call) =>
+      call.text.includes('INSERT INTO match_record_public_events')
+    );
+    expect(insert?.values[7]).toContain('将自身送入休息室支付费用');
+    expect(insert?.values[7]).toContain('没有符合条件的卡');
+    expect(insert?.values[7]).toContain('激活 1 张能量（原定 2 张）');
+    expect(readJsonbParam(insert?.values[8])).toEqual(event);
+  });
+
+  it('records a private selection without inferring the chosen card or an unpaid cost', async () => {
+    const { service, calls } = createRecorderHarness();
+    const event = {
+      type: 'CardEffectSummary',
+      eventId: 'inspection',
+      seq: 8,
+      timestamp: 4010,
+      matchId: 'match-recorder-1',
+      source: 'PLAYER',
+      actorSeat: 'SECOND',
+      abilityId: 'inspect',
+      effectKind: 'DISCARD_LOOK_TOP_SELECT_TO_HAND',
+      summaryId: 'inspection-1',
+      summaryStatus: 'COMPLETED',
+      sourceActionLabel: '登场',
+      sourceCard: { cardCode: 'SOURCE', publicObjectId: 'obj_source' },
+      recoveredCards: [],
+      hiddenRecoveredCardCount: 0,
+      noRecoveredCards: false,
+      activationCostWaived: true,
+      actualInspectedCount: 3,
+      hiddenSelectedCardCount: 1,
+      waitingRoomCardCount: 2,
+    } as const;
+    await service.appendMatchRecordFrame({
+      matchId: event.matchId,
+      frameType: 'SYSTEM_TRANSITION',
+      writeAuthorityCheckpoint: false,
+      relatedPublicSeq: event.seq,
+      publicEvents: [event],
+    });
+    const insert = calls.find((call) =>
+      call.text.includes('INSERT INTO match_record_public_events')
+    );
+    expect(insert?.values[7]).toContain('免付发动费用');
+    expect(insert?.values[7]).toContain('将 1 张卡加入手牌（身份未公开）');
+    expect(insert?.values[7]).not.toMatch(/弃置|符合|放弃/);
+    expect(readJsonbParam(insert?.values[8])).toEqual(event);
+  });
+
+  it('分别记录各步骤和宣言，说明中不回显内部代码或实例标识', async () => {
+    const { service, calls } = createRecorderHarness();
+    const base = { matchId: 'match-recorder-1', timestamp: 4010, source: 'PLAYER' } as const;
+    const events = [
+      {
+        ...base,
+        type: 'SubPhaseStarted',
+        eventId: 'step',
+        seq: 1,
+        subPhase: 'RESULT_SCORE_CONFIRM',
+        activeSeat: 'FIRST',
+      },
+      {
+        ...base,
+        type: 'WindowStatusChanged',
+        eventId: 'window',
+        seq: 2,
+        status: 'OPENED',
+        windowType: 'SIMULTANEOUS_COMMIT',
+        actingSeat: null,
+        waitingSeats: ['FIRST', 'SECOND'],
+        window: null,
+      },
+      {
+        ...base,
+        type: 'PlayerDeclared',
+        eventId: 'energy',
+        seq: 3,
+        actorSeat: 'SECOND',
+        declarationType: 'ENERGY_STATE_TOGGLED',
+        publicValue: 'private-instance',
+      },
+    ] as const;
+    await service.appendMatchRecordFrame({
+      matchId: base.matchId,
+      frameType: 'SYSTEM_TRANSITION',
+      writeAuthorityCheckpoint: false,
+      relatedPublicSeq: 3,
+      publicEvents: events,
+    });
+    const inserts = calls.filter((call) =>
+      call.text.includes('INSERT INTO match_record_public_events')
+    );
+    expect(inserts.map((insert) => readJsonbParam(insert.values[8]))).toEqual(events);
+    const summaries = inserts.map((insert) => insert.values[7]);
+    expect(summaries[0]).toContain('分数确认');
+    expect(summaries[2]).toContain('能量');
+    expect(summaries.join(' ')).not.toMatch(
+      /RESULT_SCORE|OPENED|SIMULTANEOUS|ENERGY_STATE|private-instance/
+    );
+  });
+
+  it('records both confirmed LIVE scores without changing the declaring player or payload', async () => {
+    const { service, calls } = createRecorderHarness();
+    const event = {
+      type: 'PlayerDeclared',
+      eventId: 'score',
+      seq: 8,
+      timestamp: 4010,
+      matchId: 'match-recorder-1',
+      source: 'SYSTEM',
+      actorSeat: 'SECOND',
+      declarationType: 'CONFIRM_SCORE',
+      publicValue: 0,
+      liveScore: { turn: 3, scores: { FIRST: 2, SECOND: 0 } },
+    } as const;
+    await service.appendMatchRecordFrame({
+      matchId: event.matchId,
+      frameType: 'SYSTEM_TRANSITION',
+      writeAuthorityCheckpoint: false,
+      relatedPublicSeq: event.seq,
+      publicEvents: [event],
+    });
+    const insert = calls.find((call) =>
+      call.text.includes('INSERT INTO match_record_public_events')
+    );
+    expect(insert?.values[6]).toBe('SECOND');
+    expect(insert?.values[7]).toContain('先攻 2 分，后攻 0 分');
+    expect(readJsonbParam(insert?.values[8])).toEqual(event);
+  });
+
+  it('records only the actual recipient and the public source of an energy placement', async () => {
+    const { service, calls } = createRecorderHarness();
+    const session = playEnergyPlacement(you, false, true);
+    const moves = session
+      .getPublicEventsSince(0)
+      .filter((event) => event.type === 'CardMovedPublic' && event.energyPlacement);
+    expect(moves).toHaveLength(1);
+    await service.appendMatchRecordFrame({
+      matchId: session.state!.gameId,
+      frameType: 'SYSTEM_TRANSITION',
+      writeAuthorityCheckpoint: false,
+      relatedPublicSeq: session.getCurrentPublicEventSeq(),
+      publicEvents: moves,
+    });
+    const insert = calls.find((call) =>
+      call.text.includes('INSERT INTO match_record_public_events')
+    );
+    expect(insert?.values[7]).toContain(`${you.cardCode} 登场效果，后攻放置 1 张待机能量`);
+    expect(readJsonbParam(insert?.values[8])).toEqual(JSON.parse(JSON.stringify(moves[0])));
+  });
+
+  it('records an actual draw without inventing a recovery or a discard', async () => {
+    const { service, calls } = createRecorderHarness();
+    await service.appendMatchRecordFrame({
+      matchId: 'match-recorder-1',
+      frameType: 'SYSTEM_TRANSITION',
+      writeAuthorityCheckpoint: false,
+      relatedPublicSeq: 6,
+      publicEvents: [
+        {
+          type: 'CardEffectSummary',
+          eventId: 'draw',
+          seq: 6,
+          timestamp: 3900,
+          matchId: 'match-recorder-1',
+          source: 'SYSTEM',
+          actorSeat: 'FIRST',
+          abilityId: 'draw',
+          effectKind: 'DRAW',
+          summaryStatus: 'COMPLETED',
+          sourceActionLabel: '登场',
+          sourceHidden: true,
+          draw: { requestedCount: 2, actualCount: 1 },
+          recoveredCards: [],
+          hiddenRecoveredCardCount: 0,
+          noRecoveredCards: false,
+        },
+      ],
+    });
+    const insert = calls.find((call) =>
+      call.text.includes('INSERT INTO match_record_public_events')
+    );
+    expect(insert?.values[7]).toContain('抽取 1 张卡');
+    expect(insert?.values[7]).not.toMatch(/回收|弃置/);
   });
 
   it('appendMatchRecordFrame 为 UNDO_APPLIED 追加撤销 frame、checkpoint 与 timeline 事件身份', async () => {

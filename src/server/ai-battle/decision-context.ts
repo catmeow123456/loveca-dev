@@ -1,4 +1,13 @@
 import type { PlayerViewState, PublicEvent, Seat, ViewFrontCardInfo } from '../../online/types.js';
+import { describePublicDraw } from '../../online/draw-summary.js';
+import {
+  describeEffectMoves,
+  effectMoveSource,
+  groupEffectMoves,
+  isEffectMove,
+} from '../../online/effect-moves.js';
+import { describePublicInspection } from '../../online/inspection-summary.js';
+import { describePublicRecovery, isRecoverySummary } from '../../online/recovery-summary.js';
 import type { AiDecisionInput, AiSelection } from './protocol.js';
 import { summarizeAiSelfResources } from './visible-resources.js';
 
@@ -56,7 +65,8 @@ const resources = (value: AiDecisionInput['state']['selfResources']): Resources 
 function describeObservedResult(
   before: Resources,
   after: Resources,
-  events: readonly PublicEvent[]
+  events: readonly PublicEvent[],
+  seat: Seat
 ) {
   const changes = [
     `舞台成员 ${before.stageMemberCount}→${after.stageMemberCount}`,
@@ -66,6 +76,12 @@ function describeObservedResult(
     `舞台 HEART ${before.stageHeartTotal}→${after.stageHeartTotal}`,
     `活跃 BLADE ${before.activeMemberBladeTotal}→${after.activeMemberBladeTotal}`,
   ];
+  for (const group of groupEffectMoves(events).slice(-4)) {
+    const { sourceCard, label, detail } = describeEffectMoves(group, (owner) =>
+      owner === seat ? '我方' : '对方'
+    );
+    changes.push(`${sourceCard.cardCode} ${label}，${detail}`);
+  }
   const completed = events
     .filter(
       (event): event is Extract<PublicEvent, { type: 'CardEffectSummary' }> =>
@@ -74,8 +90,19 @@ function describeObservedResult(
     .slice(-4)
     .map((event) => {
       const source = event.sourceCard?.cardCode ?? '来源未公开';
-      if (event.effectKind === 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM')
-        return `${source} 回收结算完成：实际回手 ${event.recoveredCards.length + event.hiddenRecoveredCardCount} 张`;
+      if (event.draw) return `${source} ${describePublicDraw(event)}`;
+      if (event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' && event.summaryId) {
+        return `${source} ${describePublicInspection(event)}`;
+      }
+      if (isRecoverySummary(event)) {
+        // 保留明确的实际回手数，避免将支付费用或独立的能量效果误读为获得手牌。
+        const count = event.recoveredCards.length + event.hiddenRecoveredCardCount;
+        return `${source} 回收结算完成：实际回手 ${count} 张。${describePublicRecovery(event)}`;
+      }
+      if (event.effectKind === 'DIRECT_MILL_TOP') {
+        const refresh = event.refreshCount ? `，卡组刷新 ${event.refreshCount} 次` : '';
+        return `${source} 从卡组顶累计向休息室移动 ${event.waitingRoomCardCount} 张${refresh}`;
+      }
       const selected =
         event.selectedCards !== undefined || event.hiddenSelectedCardCount !== undefined
           ? `：实际选牌 ${(event.selectedCards?.length ?? 0) + (event.hiddenSelectedCardCount ?? 0)} 张`
@@ -194,7 +221,8 @@ export class AiDecisionContext {
             (event) =>
               event.seq > this.publicSeq &&
               event.seq <= observation.throughPublicSeq &&
-              event.actorSeat === this.seat
+              (isEffectMove(event) ? effectMoveSource(event).controllerSeat : event.actorSeat) ===
+                this.seat
           )
         : [];
     const action: AiAcceptedDecision = {
@@ -220,7 +248,12 @@ export class AiDecisionContext {
       ...(afterResources
         ? {
             resourcesAfter: afterResources,
-            resultSummary: describeObservedResult(beforeResources, afterResources, newOwnEvents),
+            resultSummary: describeObservedResult(
+              beforeResources,
+              afterResources,
+              newOwnEvents,
+              this.seat
+            ),
           }
         : {}),
     };

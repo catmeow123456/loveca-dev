@@ -1,3 +1,4 @@
+import { expectInspectionView } from '../helpers/inspection-view';
 import { careAnimationEvents } from '../helpers/care-animation-events';
 import {
   getCareWindowGate,
@@ -398,10 +399,7 @@ describe('PL!-bp8-003 费用4「南小鸟」', () => {
       ).toBe(true);
       for (const playerId of [P1, P2]) {
         const view = s.session.getPlayerViewState(playerId)!;
-        for (const id of ['target', 'live'])
-          expect(view.objects[createPublicObjectId(id)]?.surface).toBe(
-            playerId === P1 ? 'FRONT' : 'BACK'
-          );
+        expectInspectionView(view, ['target', 'live']);
       }
       expect(
         s.session.executeCommand(createConfirmEffectStepCommand(P1, paid.activeEffect!.id, null))

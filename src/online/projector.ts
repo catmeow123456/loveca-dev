@@ -59,6 +59,7 @@ import {
   HeartColor,
   SlotPosition,
   SubPhase,
+  TriggerCondition,
   ZoneType,
 } from '../shared/types/enums.js';
 import { isPlayerActive } from '../shared/phase-config/index.js';
@@ -649,6 +650,7 @@ export function projectPlayerViewState(
     projectPlayerZones(game, player, ownerSeat, viewerSeat, objects, zones);
   }
   projectResolutionAndInspectionZones(game, viewerSeat, objects, zones);
+  maskCardBacksAfterShuffle(game, objects, zones);
   projectActiveEffectRevealedCards(game, objects);
 
   const permissions = buildPermissionViewState(game, viewerPlayerId, viewerSeat, {
@@ -705,7 +707,14 @@ export function projectPlayerViewState(
         controllerSeat: getSeatForPlayer(game, game.activeEffect.controllerId),
         effectText: game.activeEffect.effectText,
         stepId: game.activeEffect.stepId,
-        stepText: game.activeEffect.stepText,
+        // 无目标提示本身也会泄露检视结果，只有实际检视方能看到。
+        stepText:
+          game.inspectionContext?.selectionSummaryId &&
+          (game.inspectionContext.viewerPlayerId ?? game.inspectionContext.ownerPlayerId) !==
+            viewerPlayerId &&
+          game.activeEffect.selectableCardVisibility === 'AWAITING_PLAYER_ONLY'
+            ? '对方正在检视卡组顶。'
+            : game.activeEffect.stepText,
         waitingSeat: game.activeEffect.awaitingPlayerId
           ? getSeatForPlayer(game, game.activeEffect.awaitingPlayerId)
           : null,
@@ -818,6 +827,62 @@ export function projectPlayerViewState(
     pendingSpecialMemberPlay,
     uiHints,
   };
+}
+
+/** 休息室的实例之前已经公开。刷新或洗切置底后同一区域的牌背统一按位置编号，
+ * 否则能还原洗牌顺序，或从哪些牌背换了编号反推本次抽牌。 */
+function maskCardBacksAfterShuffle(
+  game: GameState,
+  objects: Record<string, ViewCardObject>,
+  zones: Partial<Record<ViewZoneKey, ViewZoneState>>
+): void {
+  const shuffled = new Set(
+    game.players.filter((p) => p.lastDeckRefreshTurnCount !== undefined).map((p) => p.id)
+  );
+  for (const { event } of game.eventLog) {
+    if (shuffled.size === game.players.length) break;
+    if (
+      event.eventType === TriggerCondition.ON_WAITING_ROOM_CARDS_MOVED_TO_MAIN_DECK &&
+      'movedCardIds' in event &&
+      event.destination.kind === 'SHUFFLED_BOTTOM'
+    ) {
+      shuffled.add(event.playerId);
+    }
+  }
+  if (!shuffled.size) return;
+  const keys: ViewZoneKey[] = ['SHARED_RESOLUTION_ZONE'];
+  for (const [index, player] of game.players.entries()) {
+    if (!shuffled.has(player.id)) continue;
+    const seat = getSeatByPlayerIndex(index);
+    keys.push(`${seat}_MAIN_DECK`, `${seat}_LIVE_ZONE`);
+    if (
+      game.inspectionContext?.sourceZone === ZoneType.MAIN_DECK &&
+      !game.inspectionContext.selectionSummaryId
+    )
+      keys.push(`${seat}_INSPECTION_ZONE`);
+  }
+  for (const key of keys) {
+    const zone = zones[key];
+    if (!zone?.objectIds?.length) continue;
+    const objectIds = zone.objectIds.map((id, index) => {
+      const card = objects[id];
+      if (card?.surface !== 'BACK') return id;
+      const owner = game.players[card.ownerSeat === 'FIRST' ? 0 : 1];
+      if (!shuffled.has(owner.id)) return id;
+      const publicObjectId = createPublicObjectId(`back:${key}:${index}`);
+      objects[publicObjectId] = {
+        publicObjectId,
+        ownerSeat: card.ownerSeat,
+        controllerSeat: card.controllerSeat,
+        surface: 'BACK',
+        orientation: card.orientation,
+        faceState: card.faceState,
+      };
+      delete objects[id];
+      return publicObjectId;
+    });
+    zones[key] = { ...zone, objectIds };
+  }
 }
 
 function projectActiveEffectRevealedCards(
@@ -1291,6 +1356,7 @@ function projectInspectionZones(
   const inspectionViewerSeat = inspectionViewerId
     ? getSeatForPlayer(game, inspectionViewerId)
     : null;
+  const selectionId = game.inspectionContext?.selectionSummaryId;
   for (const seat of ['FIRST', 'SECOND'] as const) {
     const ownerPlayerId = getPlayerIdForSeat(game, seat);
     const ownedCardIds =
@@ -1300,6 +1366,39 @@ function projectInspectionZones(
           )
         : [];
     const zoneKey = `${seat}_INSPECTION_ZONE` as ViewZoneKey;
+
+    if (selectionId && inspectionViewerSeat !== viewerSeat && ownedCardIds.length) {
+      // 真实实例标识可与洗回前的休息室记录关联。仅投影已公开的正面，其余用本次检视的匿名牌背。
+      const revealed = game.inspectionZone.revealedCardIds.filter((id) =>
+        ownedCardIds.includes(id)
+      );
+      const objectIds = revealed.map(createPublicObjectId);
+      for (const id of revealed) {
+        const card = game.cardRegistry.get(id);
+        if (card)
+          upsertViewObject(objects, card, seat, 'FRONT', undefined, undefined, {
+            publiclyRevealed: true,
+          });
+      }
+      for (let i = 0; i < ownedCardIds.length - revealed.length; i++) {
+        const publicObjectId = `inspection-back:${selectionId}:${i}`;
+        objectIds.push(publicObjectId);
+        objects[publicObjectId] = {
+          publicObjectId,
+          ownerSeat: seat,
+          controllerSeat: seat,
+          surface: 'BACK',
+        };
+      }
+      zones[zoneKey] = {
+        zone: ZoneType.INSPECTION_ZONE,
+        ownerSeat: seat,
+        count: ownedCardIds.length,
+        ordered: false,
+        objectIds,
+      };
+      continue;
+    }
 
     zones[zoneKey] = {
       zone: ZoneType.INSPECTION_ZONE,

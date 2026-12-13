@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { expectInspectionView } from '../helpers/inspection-view';
 import { prepareSixEntranceScenario, sixEntranceCards } from '../helpers/six-entrance-fixture';
 import { getCardEntranceProfile } from '../../client/src/lib/cardEntranceProfiles';
 import { collectEntranceAssetIds, isEntranceCard } from '../../src/shared/card-entrance';
@@ -166,11 +167,8 @@ describe('2026-10-28 six entrances use the shared authority and assets', () => {
     finish(session);
     const effect = session.state!.activeEffect!;
     expect(effect.inspectionCardIds).toHaveLength(6);
-    const other = session.getPlayerViewState('p2')!;
-    for (const id of effect.inspectionCardIds!) {
-      expect(other.objects[`obj_${id}`]?.surface).toBe('BACK');
-      expect(other.objects[`obj_${id}`]?.frontInfo).toBeUndefined();
-    }
+    expectInspectionView(session.getPlayerViewState('p1')!, effect.inspectionCardIds!);
+    expectInspectionView(session.getPlayerViewState('p2')!, effect.inspectionCardIds!);
     const result = session.executeCommand(
       createConfirmEffectStepCommand(
         'p1',

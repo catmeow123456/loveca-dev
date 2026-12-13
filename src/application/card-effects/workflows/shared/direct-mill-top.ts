@@ -307,6 +307,12 @@ function executeDirectMillTopWorkflow(
       step: 'MILL_TOP_CARDS',
       milledCardIds,
       refreshCount: millResult.refreshCount,
+      // 牌已经移动。稍后结束公开展示时只推进结算，不再生成第二份摘要。
+      publicEffectSummary: {
+        effectKind: 'DIRECT_MILL_TOP',
+        summaryStatus: 'COMPLETED',
+        requestedMillCount: config.topCount,
+      },
     },
   });
 }

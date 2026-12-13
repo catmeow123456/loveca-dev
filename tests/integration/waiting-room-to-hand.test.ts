@@ -66,6 +66,7 @@ function energy(cardCode: string): EnergyCardData {
 function pending(sourceCardId: string): PendingAbilityState {
   return {
     id: 'sp-bp1-007-pending',
+    mandatory: true,
     abilityId: SP_BP1_007_ON_ENTER_ENERGY_ELEVEN_RECOVER_LIVE_ABILITY_ID,
     sourceCardId,
     controllerId: P1,
@@ -127,7 +128,6 @@ function setup(options: {
               energyCardId: energyCards[0]!.instanceId,
               sourceCardId: 'special-energy-marker-source',
               abilityId: 'special-energy-marker-ability',
-              createdTurnCount: game.turnCount,
             },
           ]
         : [],
@@ -238,6 +238,7 @@ describe('PL!SP-bp1-007 waiting-room-to-hand shared workflow', () => {
       pendingAbilities: [
         {
           id: 'continuation-pending',
+          mandatory: true,
           abilityId: MEMBER_ON_ENTER_DRAW_ONE_ABILITY_ID,
           sourceCardId: context.source.instanceId,
           controllerId: P1,
@@ -312,6 +313,19 @@ describe('PL!SP-bp1-007 waiting-room-to-hand shared workflow', () => {
     );
     expect(context.session.state?.players[0].hand.cardIds).not.toContain(liveId);
     expect(context.session.state?.players[0].mainDeck.cardIds).toContain(liveId);
+    const summaries = context.session
+      .getPublicEventsSince(0)
+      .filter((event) => event.type === 'CardEffectSummary');
+    expect(summaries).toMatchObject([
+      {
+        effectKind: 'RECOVER_FROM_WAITING_ROOM',
+        summaryStatus: 'COMPLETED',
+        recoveryOutcome: 'TARGET_INVALID',
+        recoveredCards: [],
+        noRecoveredCards: true,
+      },
+    ]);
+    expect(JSON.stringify(summaries)).not.toContain(liveId);
   });
 
   it.each(['OWNER', 'TYPE'] as const)(

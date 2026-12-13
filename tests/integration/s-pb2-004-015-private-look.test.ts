@@ -1,3 +1,4 @@
+import { expectInspectionView } from '../helpers/inspection-view';
 import { describe, expect, it } from 'vitest';
 import {
   enqueueTriggeredCardEffects,
@@ -24,7 +25,6 @@ import {
   type EnterWaitingRoomEvent,
 } from '../../src/domain/events/game-events';
 import { addLiveModifier } from '../../src/domain/rules/live-modifiers';
-import { createPublicObjectId } from '../../src/online/projector';
 import {
   CardType,
   FaceState,
@@ -95,10 +95,8 @@ function expectPrivateTakeOne(session: ReturnType<typeof sessionFor>, expected: 
   const own = session.getPlayerViewState(P1)!;
   const opponent = session.getPlayerViewState(P2)!;
   expect(opponent.activeEffect?.selectableObjectIds).toBeUndefined();
-  for (const id of expected) {
-    expect(own.objects[createPublicObjectId(id)]?.surface).toBe('FRONT');
-    expect(opponent.objects[createPublicObjectId(id)]?.surface).toBe('BACK');
-  }
+  expectInspectionView(own, expected);
+  expectInspectionView(opponent, expected);
   expect(choose(session, null).success).toBe(false);
 }
 

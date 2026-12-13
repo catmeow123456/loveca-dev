@@ -1,3 +1,4 @@
+import { expectInspectionView } from '../helpers/inspection-view';
 import { describe, expect, it } from 'vitest';
 import type { LiveCardData, MemberCardData } from '../../src/domain/entities/card';
 import {
@@ -79,7 +80,7 @@ function createMember(
     cost: options.cost ?? 4,
     blade: 1,
     hearts: [createHeartIcon(HeartColor.PINK, 1)],
-    ...(options.bladeHeart ? { bladeHearts: [{ effect: BladeHeartEffect.DRAW, value: 1 }] } : {}),
+    ...(options.bladeHeart ? { bladeHearts: [{ effect: BladeHeartEffect.DRAW }] } : {}),
   };
 }
 
@@ -238,9 +239,7 @@ describe('new Nijigasaki discard/look-top family extensions', () => {
     });
     const opponentSelectingView = projectPlayerViewState(session.state!, PLAYER2);
     expect(opponentSelectingView.activeEffect?.selectableObjectIds).toBeUndefined();
-    expect(opponentSelectingView.objects[createPublicObjectId(valid.instanceId)]?.surface).toBe(
-      'BACK'
-    );
+    expectInspectionView(opponentSelectingView, session.state!.inspectionZone.cardIds);
     expect(confirmCard(session, bladeHeart.instanceId).success).toBe(false);
     expect(confirmCard(session, valid.instanceId).success).toBe(true);
     expect(session.state?.activeEffect?.stepId).toBe(PUBLIC_REVEAL_DWELL_STEP_ID);

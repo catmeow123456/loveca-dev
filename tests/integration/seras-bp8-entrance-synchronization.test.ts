@@ -1,3 +1,4 @@
+import { expectInspectionView } from '../helpers/inspection-view';
 import { describe, expect, it } from 'vitest';
 import { createGameSession, type GameSession } from '../../src/application/game-session';
 import {
@@ -76,7 +77,7 @@ function setup(owner: 'p1' | 'p2', rare = 'SEC', energyCount = 18, now = () => 1
       isStarted: true,
       currentPhase: GamePhase.MAIN_PHASE,
       currentSubPhase: SubPhase.NONE,
-      currentTurnType: TurnType.NORMAL,
+      currentTurnType: owner === 'p1' ? TurnType.FIRST_PLAYER_TURN : TurnType.SECOND_PLAYER_TURN,
       activePlayerIndex: owner === 'p1' ? 0 : 1,
       waitingForInput: false,
       waitingPlayerId: null,
@@ -125,12 +126,9 @@ describe('13费赛拉丝：人物登场先于私密检视，全罕度共用', ()
     expect(ack(session, other, pending.id).success).toBe(true);
     const effect = session.state!.activeEffect!;
     expect(effect.inspectionCardIds).toHaveLength(5);
-    for (const id of effect.inspectionCardIds!) {
-      expect(session.getPlayerViewState(owner)!.objects[`obj_${id}`]?.surface).toBe('FRONT');
-      const hidden = session.getPlayerViewState(other)!.objects[`obj_${id}`];
-      expect(hidden?.surface).toBe('BACK');
-      expect(hidden?.frontInfo).toBeUndefined();
-    }
+    const seat = session.getPlayerViewState(owner)!.match.viewerSeat;
+    expectInspectionView(session.getPlayerViewState(owner)!, effect.inspectionCardIds!, [], seat);
+    expectInspectionView(session.getPlayerViewState(other)!, effect.inspectionCardIds!, [], seat);
     expect(ack(session, other, pending.id).success).toBe(false);
     expect(
       session.executeCommand(createConfirmEffectStepCommand(owner, effect.id, 'purple')).success
