@@ -24,6 +24,11 @@ import {
   S_PB2_000_ON_ENTER_DRAW_TWO_DISCARD_TWO_ABILITY_ID,
   N_BP8_011_DECK_REFRESH_DRAW_TWO_DISCARD_ONE_ABILITY_ID,
 } from '../../ability-ids.js';
+import {
+  drawSummary,
+  completeDrawDiscardSummary,
+  type DrawSummaryCosts,
+} from '../../runtime/draw-summary.js';
 import { drawCardsForPlayer } from '../../runtime/actions.js';
 import { groupAliasIs } from '../../../effects/card-selectors.js';
 import { hasStageMemberMatching } from '../../../effects/conditions.js';
@@ -45,7 +50,7 @@ const N_BP4_018_SELECT_DISCARD_STEP_ID = 'N_BP4_018_SELECT_DISCARD';
 
 type ContinuePendingCardEffects = (game: GameState, orderedResolution: boolean) => GameState;
 
-export interface DrawThenDiscardCardsWorkflowConfig {
+export interface DrawThenDiscardCardsWorkflowConfig extends DrawSummaryCosts {
   readonly ability: DrawThenDiscardAbilityContext;
   readonly effectText: string;
   readonly drawCount: number;
@@ -364,6 +369,14 @@ export function startDrawThenDiscardCardsWorkflow(
   const selectableCardIds = [...playerAfterDraw.hand.cardIds];
   const requiredSelectableCount = Math.min(config.discardCount, selectableCardIds.length);
   const discardCountText = requiredSelectableCount === 1 ? '1张' : `${requiredSelectableCount}张`;
+  const publicEffectSummaryContext = drawSummary(drawResult.gameState, {
+    effectKind: 'DRAW_THEN_DISCARD',
+    requestedDrawCount: config.drawCount,
+    requestedDiscardCount: config.discardCount,
+    triggerOrientation: config.ability.metadata?.nextOrientation,
+    sourceOrientationCost: config.sourceOrientationCost,
+    energyCost: config.energyCost,
+  });
   return addAction(
     {
       ...drawResult.gameState,
@@ -392,6 +405,7 @@ export function startDrawThenDiscardCardsWorkflow(
         canSkipSelection: selectableCardIds.length === 0,
         skipSelectionLabel: '确认',
         metadata: {
+          publicEffectSummaryContext,
           orderedResolution: config.orderedResolution,
           sourceSlot,
           requiredSourceSlot: config.requiredSourceSlot,
@@ -410,6 +424,7 @@ export function startDrawThenDiscardCardsWorkflow(
       abilityId: config.ability.abilityId,
       sourceCardId: config.ability.sourceCardId,
       step: 'DRAW_CARDS_START_DISCARD',
+      publicEffectSummary: publicEffectSummaryContext,
       sourceSlot,
       requiredSourceSlot: config.requiredSourceSlot,
       requiredSourceSlots: config.requiredSourceSlots,
@@ -466,6 +481,7 @@ export function finishDrawThenDiscardCardsWorkflow(
         drawnCardIds: effect.metadata?.drawnCardIds,
         discardedCardId: null,
         discardedCardIds: [],
+        ...completeDrawDiscardSummary(effect.metadata),
       }),
       effect.metadata?.orderedResolution === true
     );
@@ -511,6 +527,7 @@ export function finishDrawThenDiscardCardsWorkflow(
       drawnCardIds: effect.metadata?.drawnCardIds,
       discardedCardId: discardResult.discardedCardIds[0],
       discardedCardIds: discardResult.discardedCardIds,
+      ...completeDrawDiscardSummary(effect.metadata),
     }),
     effect.metadata?.orderedResolution === true
   );

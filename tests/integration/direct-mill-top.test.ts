@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatPublicBattleLogEvents } from '../../client/src/lib/publicBattleLogFormatter';
 import type { AnyCardData, EnergyCardData, MemberCardData } from '../../src/domain/entities/card';
 import { createCardInstance, createHeartIcon } from '../../src/domain/entities/card';
 import { registerCards, type GameState } from '../../src/domain/entities/game';
@@ -19,6 +20,7 @@ import {
   SP_BP5_005_AUTO_MAIN_PHASE_CARD_ENTER_WAITING_ROOM_PAY_ENERGY_RECOVER_ABILITY_ID,
 } from '../../src/application/card-effects/ability-ids';
 import { PUBLIC_REVEAL_DWELL_STEP_ID } from '../../src/application/card-effects/runtime/public-reveal-dwell';
+import { createPublicObjectId } from '../../src/online/projector';
 import {
   CardType,
   FaceState,
@@ -72,8 +74,8 @@ function forceMainPhaseForPlayer(session: ReturnType<typeof createGameSession>):
     waitingPlayerId: string | null;
   };
   state.currentPhase = GamePhase.MAIN_PHASE;
-  state.currentSubPhase = SubPhase.MAIN_FREE;
-  state.currentTurnType = TurnType.NORMAL;
+  state.currentSubPhase = SubPhase.NONE;
+  state.currentTurnType = TurnType.FIRST_PLAYER_TURN;
   state.activePlayerIndex = 0;
   state.waitingPlayerId = null;
 }
@@ -167,6 +169,7 @@ function prepareDirectMillSession(params: {
 function advancePublicRevealDwell(session: ReturnType<typeof createGameSession>) {
   const effect = session.state!.activeEffect!;
   expect(effect.stepId).toBe(PUBLIC_REVEAL_DWELL_STEP_ID);
+  if (!effect.awaitingPlayerId) throw new Error('公开展示缺少等待玩家');
   const generation = effect.publicRevealGeneration ?? `test-public-reveal:${effect.id}`;
   (session as unknown as { authorityState: GameState }).authorityState = {
     ...session.state!,
@@ -193,6 +196,68 @@ function getStartedMillCardIds(session: ReturnType<typeof createGameSession>): r
     : [];
 }
 
+function getPublicMillMoves(session: ReturnType<typeof createGameSession>) {
+  return session
+    .getPublicEventsSince(0)
+    .flatMap((event) =>
+      (event.type === 'CardMovedPublic' || event.type === 'CardRevealedAndMoved') &&
+      event.from?.zone === ZoneType.MAIN_DECK &&
+      event.to?.zone === ZoneType.WAITING_ROOM
+        ? [event]
+        : []
+    );
+}
+
+function getDirectMillSummaries(session: ReturnType<typeof createGameSession>) {
+  return session
+    .getPublicEventsSince(0)
+    .flatMap((event) =>
+      event.type === 'CardEffectSummary' && event.effectKind === 'DIRECT_MILL_TOP' ? [event] : []
+    );
+}
+
+function expectDirectMillSummary(
+  session: ReturnType<typeof createGameSession>,
+  abilityId: string,
+  movedIds: readonly string[],
+  refreshCount: number,
+  requestedMillCount = 5
+) {
+  const game = session.state!;
+  const publicCard = (id: string) => ({
+    publicObjectId: createPublicObjectId(id),
+    cardCode: game.cardRegistry.get(id)!.data.cardCode,
+  });
+  const summaries = getDirectMillSummaries(session);
+  expect(summaries).toHaveLength(1);
+  const summary = summaries[0]!;
+  expect(summary).toMatchObject({
+    abilityId,
+    summaryStatus: 'COMPLETED',
+    sourceActionLabel: '登场',
+    actorSeat: 'FIRST',
+    sourceCard: publicCard(game.players[0].memberSlots.slots[SlotPosition.CENTER]!),
+    requestedMillCount,
+    waitingRoomCardCount: movedIds.length,
+    refreshCount,
+    movementBatchId: expect.stringMatching(/\S/),
+  });
+  expect(summary.milledCards).toEqual([...new Set(movedIds)].map(publicCard));
+  return summary;
+}
+
+function expectPublicMillReveal(
+  session: ReturnType<typeof createGameSession>,
+  movedIds: readonly string[]
+) {
+  const revealedIds = [...new Set(movedIds)].map(createPublicObjectId);
+  for (const playerId of [PLAYER1, PLAYER2]) {
+    expect(session.getPlayerViewState(playerId)?.activeEffect?.revealedObjectIds).toEqual(
+      revealedIds
+    );
+  }
+}
+
 describe('direct mill top shared workflow', () => {
   it.each(['CL', 'SEC'])(
     'mills top five for 2-cost Chika in rarity %s and defers new triggers',
@@ -214,6 +279,18 @@ describe('direct mill top shared workflow', () => {
         stageObserver: observer,
       });
       const movedIds = topCards.slice(0, 5).map((card) => card.instanceId);
+      const summary = expectDirectMillSummary(
+        session,
+        S_CL1_001_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID,
+        movedIds,
+        0
+      );
+      const moves = getPublicMillMoves(session);
+      expect(moves.map((event) => event.card?.publicObjectId).sort()).toEqual(
+        movedIds.map(createPublicObjectId).sort()
+      );
+      for (const move of moves) expect(move.movementBatchId).toBe(summary.movementBatchId);
+      expectPublicMillReveal(session, movedIds);
       expect(session.state?.activeEffect).toMatchObject({
         abilityId: S_CL1_001_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID,
         stepId: PUBLIC_REVEAL_DWELL_STEP_ID,
@@ -247,6 +324,7 @@ describe('direct mill top shared workflow', () => {
         )
       ).toHaveLength(1);
       expect(advancePublicRevealDwell(session).success).toBe(true);
+      expect(getDirectMillSummaries(session)).toEqual([summary]);
       expect(session.state?.actionHistory).toContainEqual(
         expect.objectContaining({
           type: 'RESOLVE_ABILITY',
@@ -262,6 +340,46 @@ describe('direct mill top shared workflow', () => {
       );
     }
   );
+
+  it('keeps the direct mill summary in KEY and its underlying moves in ALL', () => {
+    const topCards = Array.from({ length: 6 }, (_, index) =>
+      createCardInstance(createMemberCard('same-printing'), PLAYER1, `copy-${index}`)
+    );
+    const session = prepareDirectMillSession({
+      testId: 's-cl1-001-log',
+      sourceCardCode: 'PL!S-cl1-001-CL',
+      sourceName: '高海千歌',
+      sourceCost: 2,
+      topCards,
+    });
+    const movedIds = topCards.slice(0, 5).map((card) => card.instanceId);
+    const summary = expectDirectMillSummary(
+      session,
+      S_CL1_001_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID,
+      movedIds,
+      0
+    );
+    const events = session.getPublicEventsSince(0);
+    const rawIds = getPublicMillMoves(session)
+      .map((move) => move.eventId)
+      .sort();
+    expect(rawIds).toHaveLength(movedIds.length);
+    for (const filter of ['KEY', 'ALL'] as const) {
+      const items = formatPublicBattleLogEvents(events, {
+        filter,
+        viewerSeat: 'SECOND',
+        getSeatLabel: (seat) => seat,
+        getCardData: () => undefined,
+      });
+      const summaries = items.filter((item) => item.effectSummary?.kind === 'DIRECT_MILL_TOP');
+      expect(summaries).toMatchObject([{ eventIds: expect.arrayContaining([summary.eventId]) }]);
+      const moveIds = items
+        .filter((item) => !item.effectSummary)
+        .flatMap((item) => item.eventIds)
+        .filter((id) => rawIds.includes(id));
+      expect(moveIds.sort()).toEqual(filter === 'KEY' ? [] : rawIds);
+    }
+  });
 
   it('preserves only actual top-five movement facts across a Chika deck refresh', () => {
     const topCards = [0, 1].map((index) =>
@@ -280,6 +398,11 @@ describe('direct mill top shared workflow', () => {
     });
     const movedIds = getStartedMillCardIds(session);
     expect(movedIds).toHaveLength(5);
+    expectDirectMillSummary(session, S_CL1_001_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID, movedIds, 1);
+    expect(session.getPublicEventsSince(0)).toContainEqual(
+      expect.objectContaining({ type: 'DeckRefreshed', ownerSeat: 'FIRST' })
+    );
+    expectPublicMillReveal(session, movedIds);
     expect(movedIds.slice(0, 2)).toEqual(topCards.map((card) => card.instanceId));
     expect(movedIds).not.toEqual(
       expect.arrayContaining(waitingRoomCards.map((card) => card.instanceId))
@@ -305,6 +428,28 @@ describe('direct mill top shared workflow', () => {
     );
   });
 
+  it('counts all five movements of one card across refreshes but lists it only once', () => {
+    const card = createCardInstance(createMemberCard('only-printing'), PLAYER1, 'only-card');
+    const session = prepareDirectMillSession({
+      testId: 's-cl1-001-single',
+      sourceCardCode: 'PL!S-cl1-001-CL',
+      sourceName: '高海千歌',
+      sourceCost: 2,
+      topCards: [card],
+    });
+    const movedIds = Array.from({ length: 5 }, () => card.instanceId);
+    expect(getStartedMillCardIds(session)).toEqual(movedIds);
+    expectPublicMillReveal(session, movedIds);
+    const summary = expectDirectMillSummary(
+      session,
+      S_CL1_001_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID,
+      movedIds,
+      5
+    );
+    expect(advancePublicRevealDwell(session).success).toBe(true);
+    expect(getDirectMillSummaries(session)).toEqual([summary]);
+  });
+
   it('emits no enter-waiting event when Chika has no cards to mill', () => {
     const session = prepareDirectMillSession({
       testId: 's-cl1-001-empty',
@@ -314,6 +459,12 @@ describe('direct mill top shared workflow', () => {
       topCards: [],
     });
     expect(getStartedMillCardIds(session)).toEqual([]);
+    const summary = expectDirectMillSummary(
+      session,
+      S_CL1_001_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID,
+      [],
+      0
+    );
     expect(
       session.state?.eventLog.filter(
         ({ event }) => event.eventType === TriggerCondition.ON_ENTER_WAITING_ROOM
@@ -328,6 +479,8 @@ describe('direct mill top shared workflow', () => {
     }
     expect(session.state?.activeEffect).toBeNull();
     expect(session.state?.pendingAbilities).toEqual([]);
+    expect(getPublicMillMoves(session)).toEqual([]);
+    expect(getDirectMillSummaries(session)).toEqual([summary]);
   });
 
   it('mills top ten for PL!S-bp5-015-N through the shared refresh-aware direct-mill workflow', () => {
@@ -355,6 +508,7 @@ describe('direct mill top shared workflow', () => {
     const topCardIds = topCards.map((card) => card.instanceId);
 
     expect(session.state?.activeEffect?.abilityId).toBe(S_BP5_015_ON_ENTER_MILL_TOP_TEN_ABILITY_ID);
+    expectDirectMillSummary(session, S_BP5_015_ON_ENTER_MILL_TOP_TEN_ABILITY_ID, topCardIds, 1, 10);
     expect(session.state?.activeEffect?.stepId).toBe(PUBLIC_REVEAL_DWELL_STEP_ID);
     expect(session.state?.activeEffect?.revealedCardIds).toEqual(topCardIds);
     expect(
@@ -364,6 +518,7 @@ describe('direct mill top shared workflow', () => {
           event.eventType === TriggerCondition.ON_ENTER_WAITING_ROOM &&
           event.fromZone === ZoneType.MAIN_DECK &&
           event.toZone === ZoneType.WAITING_ROOM &&
+          'cardInstanceIds' in event &&
           event.cardInstanceIds?.join(',') === topCardIds.join(',')
         );
       })
@@ -419,6 +574,7 @@ describe('direct mill top shared workflow', () => {
     expect(session.state?.activeEffect?.abilityId).toBe(
       S_BP6_012_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID
     );
+    expectDirectMillSummary(session, S_BP6_012_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID, topCardIds, 1);
     expect(session.state?.activeEffect?.stepId).toBe(PUBLIC_REVEAL_DWELL_STEP_ID);
     expect(session.state?.activeEffect?.revealedCardIds).toEqual(topCardIds);
     expect(session.state?.players[0].waitingRoom.cardIds).toEqual([]);
@@ -440,6 +596,7 @@ describe('direct mill top shared workflow', () => {
           event.eventType === TriggerCondition.ON_ENTER_WAITING_ROOM &&
           event.fromZone === ZoneType.MAIN_DECK &&
           event.toZone === ZoneType.WAITING_ROOM &&
+          'cardInstanceIds' in event &&
           event.cardInstanceIds?.join(',') === topCardIds.join(',')
         );
       })
@@ -492,6 +649,7 @@ describe('direct mill top shared workflow', () => {
     expect(session.state?.activeEffect?.abilityId).toBe(
       S_BP6_017_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID
     );
+    expectDirectMillSummary(session, S_BP6_017_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID, topCardIds, 1);
     expect(session.state?.activeEffect?.stepId).toBe(PUBLIC_REVEAL_DWELL_STEP_ID);
     expect(session.state?.activeEffect?.revealedCardIds).toEqual(topCardIds);
     expect(session.state?.players[0].waitingRoom.cardIds).toEqual([]);
@@ -541,6 +699,7 @@ describe('direct mill top shared workflow', () => {
       stepId: PUBLIC_REVEAL_DWELL_STEP_ID,
       revealedCardIds: topCardIds,
     });
+    expectDirectMillSummary(session, HS_BP2_011_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID, topCardIds, 1);
     expect(
       session.state?.eventLog.some((entry) => {
         const event = entry.event;
@@ -548,6 +707,7 @@ describe('direct mill top shared workflow', () => {
           event.eventType === TriggerCondition.ON_ENTER_WAITING_ROOM &&
           event.fromZone === ZoneType.MAIN_DECK &&
           event.toZone === ZoneType.WAITING_ROOM &&
+          'cardInstanceIds' in event &&
           event.cardInstanceIds?.join(',') === topCardIds.join(',')
         );
       })
@@ -621,6 +781,7 @@ describe('direct mill top shared workflow', () => {
           event.eventType === TriggerCondition.ON_ENTER_WAITING_ROOM &&
           event.fromZone === ZoneType.MAIN_DECK &&
           event.toZone === ZoneType.WAITING_ROOM &&
+          'cardInstanceIds' in event &&
           event.cardInstanceIds?.join(',') === milledCardIds.join(',')
         );
       })
@@ -664,6 +825,7 @@ describe('direct mill top shared workflow', () => {
     expect(session.state?.activeEffect?.abilityId).toBe(
       S_SD1_013_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID
     );
+    expectDirectMillSummary(session, S_SD1_013_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID, milledCardIds, 1);
     expect(session.state?.activeEffect?.stepId).toBe(PUBLIC_REVEAL_DWELL_STEP_ID);
     expect(milledCardIds).toHaveLength(5);
     expect(milledCardIds.slice(0, 2)).toEqual(topCardIds);
@@ -675,6 +837,7 @@ describe('direct mill top shared workflow', () => {
           event.eventType === TriggerCondition.ON_ENTER_WAITING_ROOM &&
           event.fromZone === ZoneType.MAIN_DECK &&
           event.toZone === ZoneType.WAITING_ROOM &&
+          'cardInstanceIds' in event &&
           event.cardInstanceIds?.join(',') === milledCardIds.join(',')
         );
       })

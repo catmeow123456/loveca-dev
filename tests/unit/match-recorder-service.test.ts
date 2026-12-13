@@ -8,6 +8,7 @@ import type {
   MemberCardData,
 } from '../../src/domain/entities/card';
 import { createHeartIcon, createHeartRequirement } from '../../src/domain/entities/card';
+import type { ReplaySerializedPayloadEnvelope } from '../../src/online/replay-types';
 import { CardType, HeartColor } from '../../src/shared/types/enums';
 
 const TEST_POINT_VALIDATION = {
@@ -333,7 +334,9 @@ describe('MatchRecorderService P0a', () => {
       call.text.includes('INSERT INTO match_checkpoints')
     );
     expect(checkpointInsert).toBeTruthy();
-    const payloadEnvelope = readJsonbParam(checkpointInsert!.values[10]);
+    const payloadEnvelope = readJsonbParam<ReplaySerializedPayloadEnvelope>(
+      checkpointInsert!.values[10]
+    );
     expect(payloadEnvelope).toMatchObject({
       serializer: 'TRANSPORT_V1',
       payloadKind: 'AUTHORITY_GAME_STATE',
@@ -344,7 +347,7 @@ describe('MatchRecorderService P0a', () => {
     });
     expect(typeof payloadEnvelope.payload).toBe('string');
     expect(checkpointInsert!.values[11]).toBe('GZIP');
-    const rehydrated = rehydrateAuthorityGameState(payloadEnvelope as never);
+    const rehydrated = rehydrateAuthorityGameState(payloadEnvelope);
     expect(rehydrated.cardRegistry).toBeInstanceOf(Map);
     expect(rehydrated.gameId).toBe('match-recorder-1');
     expect(readJsonbParam(checkpointInsert!.values[13])).toEqual([
@@ -552,6 +555,80 @@ describe('MatchRecorderService P0a', () => {
       5,
       authorityState!.turnCount,
     ]);
+  });
+
+  it('records the actual mill count separately from the distinct public cards', async () => {
+    const { service, calls } = createRecorderHarness();
+    const event = {
+      type: 'CardEffectSummary',
+      eventId: 'mill-event',
+      matchId: 'match-recorder-1',
+      seq: 6,
+      timestamp: 3_900,
+      source: 'SYSTEM',
+      actorSeat: 'SECOND',
+      abilityId: 'mill',
+      effectKind: 'DIRECT_MILL_TOP',
+      summaryStatus: 'COMPLETED',
+      sourceCard: { publicObjectId: 'obj_source', cardCode: 'LIVE' },
+      sourceActionLabel: 'LIVE成功',
+      requestedMillCount: 5,
+      waitingRoomCardCount: 5,
+      refreshCount: 5,
+      movementBatchId: 'mill-batch',
+      milledCards: [{ publicObjectId: 'obj_one', cardCode: 'ONE' }],
+      recoveredCards: [],
+      hiddenRecoveredCardCount: 0,
+      noRecoveredCards: false,
+    } as const;
+    await service.appendMatchRecordFrame({
+      matchId: event.matchId,
+      frameType: 'SYSTEM_TRANSITION',
+      writeAuthorityCheckpoint: false,
+      relatedPublicSeq: event.seq,
+      publicEvents: [event],
+    });
+    const insert = calls.find((call) =>
+      call.text.includes('INSERT INTO match_record_public_events')
+    );
+    expect(insert?.values[7]).toContain('休息室移动 5 张');
+    expect(insert?.values[7]).toContain('卡组刷新 5 次');
+    expect(readJsonbParam(insert?.values[8])).toEqual(event);
+  });
+
+  it('records an actual draw without inventing a recovery or a discard', async () => {
+    const { service, calls } = createRecorderHarness();
+    await service.appendMatchRecordFrame({
+      matchId: 'match-recorder-1',
+      frameType: 'SYSTEM_TRANSITION',
+      writeAuthorityCheckpoint: false,
+      relatedPublicSeq: 6,
+      publicEvents: [
+        {
+          type: 'CardEffectSummary',
+          eventId: 'draw',
+          seq: 6,
+          timestamp: 3900,
+          matchId: 'match-recorder-1',
+          source: 'SYSTEM',
+          actorSeat: 'FIRST',
+          abilityId: 'draw',
+          effectKind: 'DRAW',
+          summaryStatus: 'COMPLETED',
+          sourceActionLabel: '登场',
+          sourceHidden: true,
+          draw: { requestedCount: 2, actualCount: 1 },
+          recoveredCards: [],
+          hiddenRecoveredCardCount: 0,
+          noRecoveredCards: false,
+        },
+      ],
+    });
+    const insert = calls.find((call) =>
+      call.text.includes('INSERT INTO match_record_public_events')
+    );
+    expect(insert?.values[7]).toContain('抽取 1 张卡');
+    expect(insert?.values[7]).not.toMatch(/回收|弃置/);
   });
 
   it('appendMatchRecordFrame 为 UNDO_APPLIED 追加撤销 frame、checkpoint 与 timeline 事件身份', async () => {

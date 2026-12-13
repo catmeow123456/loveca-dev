@@ -125,6 +125,7 @@ export function startActivatedWaitSelfDrawDiscard(
     },
     effectText: getAbilityEffectText(config.abilityId),
     drawCount: config.drawCount,
+    sourceOrientationCost: 'WAITING',
     discardCount: config.discardCount,
     stepId: config.stepId,
     orderedResolution: false,

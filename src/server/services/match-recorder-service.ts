@@ -1,4 +1,5 @@
 import type { CasualRuleMode } from '../../domain/rules/deck-construction.js';
+import { describePublicDraw } from '../../online/draw-summary.js';
 import { createHash } from 'node:crypto';
 import type { AnyCardData } from '../../domain/entities/card.js';
 import type { GameState } from '../../domain/entities/game.js';
@@ -1450,6 +1451,13 @@ function summarizePublicEvent(event: PublicEvent): string {
     case 'DeckRefreshed':
       return `卡组刷新：${event.ownerSeat} 移动 ${event.movedCount} 张`;
     case 'CardEffectSummary':
+      if (event.draw) {
+        return `${event.sourceCard?.cardCode ?? '来源未公开'} ${event.sourceActionLabel}效果，${describePublicDraw(event)}`;
+      }
+      if (event.effectKind === 'DIRECT_MILL_TOP') {
+        const refresh = event.refreshCount ? `，卡组刷新 ${event.refreshCount} 次` : '';
+        return `${event.sourceCard?.cardCode ?? '来源未公开'} ${event.sourceActionLabel}效果，从卡组顶累计向休息室移动 ${event.waitingRoomCardCount} 张${refresh}`;
+      }
       if (event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND') {
         const selectedCount =
           (event.selectedCards?.length ?? 0) + (event.hiddenSelectedCardCount ?? 0);

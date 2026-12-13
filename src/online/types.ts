@@ -706,7 +706,7 @@ export interface PlayerDeclaredPublicEvent extends BasePublicEvent {
 
 export interface CardMovedPublicEvent extends BasePublicEvent {
   readonly type: 'CardMovedPublic';
-  /** 同一权威状态提交内，同归属玩家的手牌进休息室移动共享。 */
+  /** 同次弃牌或同次直接堆顶的公开移动共享，各批次相互独立。 */
   readonly movementBatchId?: string;
   readonly card?: PublicCardInfo;
   readonly from?: PublicZoneRef;
@@ -731,7 +731,7 @@ export interface CardRevealedPublicEvent extends BasePublicEvent {
 
 export interface CardRevealedAndMovedPublicEvent extends BasePublicEvent {
   readonly type: 'CardRevealedAndMoved';
-  /** 同一权威状态提交内，同归属玩家的手牌进休息室移动共享。 */
+  /** 同次弃牌或同次直接堆顶的公开移动共享，各批次相互独立。 */
   readonly movementBatchId?: string;
   readonly card: PublicCardInfo;
   readonly from?: PublicZoneRef;
@@ -762,17 +762,39 @@ export interface HextechAcquiredPublicEvent extends BasePublicEvent {
 }
 
 export type CardEffectSummaryKind =
+  | 'DRAW'
+  | 'DRAW_THEN_DISCARD'
+  | 'DIRECT_MILL_TOP'
   | 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM'
   | 'DISCARD_LOOK_TOP_SELECT_TO_HAND'
   | 'ARRANGE_INSPECTED_DECK_TOP';
 export type CardEffectSummaryStatus = 'STARTED' | 'COMPLETED';
-export type CardEffectSummarySourceActionLabel = '登场' | '离场' | '起动' | 'LIVE开始' | 'LIVE成功';
+export type CardEffectSummarySourceActionLabel =
+  '登场' | '离场' | '起动' | 'LIVE开始' | 'LIVE成功' | '卡组刷新' | '转为待机' | '自动';
+
+/** 抽牌本身只公开数量。后续弃牌是效果结果，和发动费用分别记录。 */
+export interface PublicDrawSummary {
+  readonly requestedCount: number;
+  readonly actualCount: number;
+  readonly energyCost?: {
+    readonly kind: 'TAP_ACTIVE_ENERGY' | 'RETURN_ENERGY';
+    readonly count: number;
+  };
+  readonly discard?: {
+    readonly requestedCount: number;
+    readonly actualCount: number;
+    readonly cards: readonly PublicCardInfo[];
+  };
+}
 
 export interface CardEffectSummaryPublicEvent extends BasePublicEvent {
   readonly type: 'CardEffectSummary';
   readonly abilityId: string;
   readonly effectKind: CardEffectSummaryKind;
   readonly summaryStatus: CardEffectSummaryStatus;
+  /** 同一次多步骤结算的开始和完成共用，不含来源实例、候选或手牌标识。 */
+  readonly summaryId?: string;
+  readonly draw?: PublicDrawSummary;
   readonly sourceCard?: PublicCardInfo;
   readonly sourceHidden?: boolean;
   readonly sourceActionLabel?: CardEffectSummarySourceActionLabel;
@@ -789,6 +811,12 @@ export interface CardEffectSummaryPublicEvent extends BasePublicEvent {
   readonly hiddenSelectedCardCount?: number;
   readonly noSelectedCards?: boolean;
   readonly waitingRoomCardCount?: number;
+  /** 关联原始移动。批次内仅折叠摘要所覆盖的方向和对象。 */
+  readonly movementBatchId?: string;
+  readonly requestedMillCount?: number;
+  readonly refreshCount?: number;
+  /** 按首次移动顺序列出已公开的不同实例。实际移动次数见 waitingRoomCardCount。 */
+  readonly milledCards?: readonly PublicCardInfo[];
 }
 
 /** Public member/LIVE numerical changes for non-blocking presentation. */

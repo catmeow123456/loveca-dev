@@ -31,6 +31,11 @@ import { secureRandomInt } from '../shared/random-source.js';
  */
 
 import { captureCardEntrance } from './card-entrance.js';
+import {
+  discardMovementBatchId,
+  projectMovementSummary,
+  type CardEffectSummaryDraft,
+} from './public-movement-summary.js';
 import { buildEffectFeedbackEvents } from '../online/effect-feedback.js';
 import {
   ENTRANCE_WAIT_LIMIT_MS,
@@ -5560,18 +5565,35 @@ export class GameSession {
   ): void {
     const source = options.source ?? 'SYSTEM';
     const transitionStartPublicSeq = this.publicEventSeq + 1;
-    const movementBatchIdByOwnerSeat = new Map<Seat, string>();
-    const attachMovementBatchId = (event: PublicEventDraft): PublicEventDraft =>
-      attachDiscardMovementBatchId(
-        event,
-        nextState.gameId,
-        transitionStartPublicSeq,
-        movementBatchIdByOwnerSeat
-      );
     const actorSeat =
       options.actorPlayerId !== undefined
         ? getSeatForPlayer(nextState, options.actorPlayerId)
         : null;
+    const summaries = previousState
+      ? buildCardEffectSummaryPublicEvents(previousState, nextState, {
+          source,
+          actorSeat: actorSeat ?? undefined,
+          transitionStartPublicSeq,
+        })
+      : [];
+    const attachMovementBatchId = (event: PublicEventDraft): PublicEventDraft => {
+      if (
+        (event.type === 'CardMovedPublic' || event.type === 'CardRevealedAndMoved') &&
+        event.from?.zone === ZoneType.MAIN_DECK &&
+        event.to?.zone === ZoneType.WAITING_ROOM &&
+        event.card
+      ) {
+        // 只关联同次状态提交中确实由该效果公开的实例。执行命令的人未必是效果控制者。
+        const batch = summaries.find(
+          (summary) =>
+            summary.effectKind === 'DIRECT_MILL_TOP' &&
+            summary.actorSeat === event.to?.ownerSeat &&
+            summary.milledCards?.some((card) => card.publicObjectId === event.card?.publicObjectId)
+        );
+        return batch ? { ...event, movementBatchId: batch.movementBatchId } : event;
+      }
+      return attachDiscardMovementBatchId(event, nextState.gameId, transitionStartPublicSeq);
+    };
 
     if (options.declarationActionType && actorSeat) {
       this.appendPublicEvent(nextState, {
@@ -5666,9 +5688,11 @@ export class GameSession {
     }
 
     if (previousState) {
+      for (const summary of summaries) this.appendPublicEvent(nextState, summary);
       for (const event of buildDerivedPublicEvents(previousState, nextState, {
         source,
         actorSeat: actorSeat ?? undefined,
+        summaries,
       })) {
         const moveKey = getPublicMoveEventKey(event);
         if (moveKey && explicitPublicMoveKeys.has(moveKey)) {
@@ -5957,8 +5981,7 @@ function buildCardRevealedAndMovedPublicEvent(
 function attachDiscardMovementBatchId(
   event: PublicEventDraft,
   gameId: string,
-  transitionStartPublicSeq: number,
-  movementBatchIdByOwnerSeat: Map<Seat, string>
+  transitionStartPublicSeq: number
 ): PublicEventDraft {
   if (
     (event.type !== 'CardMovedPublic' && event.type !== 'CardRevealedAndMoved') ||
@@ -5969,12 +5992,11 @@ function attachDiscardMovementBatchId(
     return event;
   }
 
-  const ownerSeat = event.to.ownerSeat;
-  const movementBatchId =
-    movementBatchIdByOwnerSeat.get(ownerSeat) ??
-    `${gameId}:movement-batch:${transitionStartPublicSeq}:${ownerSeat}`;
-  movementBatchIdByOwnerSeat.set(ownerSeat, movementBatchId);
-
+  const movementBatchId = discardMovementBatchId(
+    gameId,
+    transitionStartPublicSeq,
+    event.to.ownerSeat
+  );
   return {
     ...event,
     movementBatchId,
@@ -6031,13 +6053,14 @@ function buildDerivedPublicEvents(
   options: {
     readonly source: PublicEventSource;
     readonly actorSeat?: Seat;
+    readonly summaries: readonly CardEffectSummaryDraft[];
   }
 ): PublicEventDraft[] {
   const events: PublicEventDraft[] = [];
-  events.push(...buildCardEffectSummaryPublicEvents(previousState, nextState, options));
   events.push(
     ...buildEffectFeedbackEvents(previousState, nextState, {
-      ...options,
+      source: options.source,
+      actorSeat: options.actorSeat,
       isPublicCard: (state, cardId) => {
         const location = locateCardForSystemEvent(state, cardId);
         return !!location && isPublicFrontCardAtRef(state, cardId, location.ref);
@@ -6051,8 +6074,38 @@ function buildDerivedPublicEvents(
   ]);
   const moveEventCardIds = new Set<string>();
   const privateDeckOrderCardIds = new Set<string>();
+  const drawingSeats = new Set(
+    options.summaries
+      .filter(
+        (s) =>
+          s.effectKind === 'DRAW' ||
+          (s.effectKind === 'DRAW_THEN_DISCARD' && s.summaryStatus === 'STARTED')
+      )
+      .map((s) => s.actorSeat)
+  );
+  const refreshedWhileDrawing = new Set<string>();
+  const drawnCardIds = new Set<string>();
+  if (drawingSeats.size) {
+    for (const { event } of nextState.eventLog.slice(previousState.eventLog.length)) {
+      if (
+        event.eventType !== TriggerCondition.ON_WAITING_ROOM_CARDS_MOVED_TO_MAIN_DECK ||
+        !('movedCardIds' in event) ||
+        event.cause.kind !== 'RULE_ACTION' ||
+        event.cause.ruleAction !== 'REFRESH'
+      )
+        continue;
+      const seat = getSeatForPlayer(nextState, event.playerId);
+      if (seat && drawingSeats.has(seat)) {
+        for (const id of event.movedCardIds) refreshedWhileDrawing.add(id);
+      }
+    }
+  }
   for (const action of nextState.actionHistory.slice(previousState.actionHistory.length)) {
     if (action.type !== 'RESOLVE_ABILITY' && action.type !== 'PAY_COST') continue;
+    if (refreshedWhileDrawing.size && Array.isArray(action.payload.drawnCardIds)) {
+      for (const id of action.payload.drawnCardIds)
+        if (typeof id === 'string') drawnCardIds.add(id);
+    }
     const cardIds = action.payload.privateMainDeckOrderCardIds;
     if (Array.isArray(cardIds)) {
       for (const cardId of cardIds) {
@@ -6071,6 +6124,16 @@ function buildDerivedPublicEvents(
     if (!shouldEmitSystemMoveEvent(previousLocation, nextLocation)) {
       continue;
     }
+
+    // 同一次提交先刷新再抽牌时，前后差异会把休息室中的公开卡直接连到手牌。
+    // 洗回和抽走的卡都只通过刷新事件与抽牌数量说明，防止由剩余清单反推出抽牌。
+    const destination = nextLocation.ref;
+    if (
+      refreshedWhileDrawing.has(cardId) &&
+      (destination.zone === ZoneType.MAIN_DECK ||
+        (destination.zone === ZoneType.HAND && drawnCardIds.has(cardId)))
+    )
+      continue;
 
     events.push(
       buildCardMovedPublicEvent(previousState, nextState, options.actorSeat, cardId, {
@@ -6152,13 +6215,28 @@ function buildCardEffectSummaryPublicEvents(
   options: {
     readonly source: PublicEventSource;
     readonly actorSeat?: Seat;
+    readonly transitionStartPublicSeq: number;
   }
-): PublicEventDraft[] {
-  const events: PublicEventDraft[] = [];
+): CardEffectSummaryDraft[] {
+  const events: CardEffectSummaryDraft[] = [];
   const newActions = nextState.actionHistory.slice(previousState.actionHistory.length);
 
   for (const action of newActions) {
     if (action.type !== 'RESOLVE_ABILITY') {
+      continue;
+    }
+
+    if (!action.payload.publicEffectSummary) continue;
+    const movement = projectMovementSummary(action, {
+      state: nextState,
+      source: options.source,
+      firstSeq: options.transitionStartPublicSeq,
+      summaryIndex: events.length,
+      visibleCard: (id) => buildVisiblePublicCardInfo(previousState, nextState, id),
+      revealedCard: (id) => buildDetailedPublicCardInfo(nextState, id),
+    });
+    if (movement) {
+      events.push(movement);
       continue;
     }
 

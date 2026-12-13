@@ -16,6 +16,7 @@
     "dev:online-service2": "pnpm --dir client dev:debug-service2",
     "test": "vitest",
     "test:run": "vitest run",
+    "logs:audit": "node scripts/audit-battle-log.cjs",
     "test:client": "vitest run --config client/vitest.config.ts",
     "test:real-data:online": "RUN_REAL_DATA_ONLINE=1 vitest run tests/integration/real-data-online-replay-harness.test.ts",
     "test:real-data:online:strict": "RUN_REAL_DATA_ONLINE=1 REAL_DATA_STRICT_STAGE_CARD_STATES=1 vitest run tests/integration/real-data-online-replay-harness.test.ts",

@@ -147,6 +147,7 @@ export function startPlPr022MakiActivated(
       PL_PR_022_ACTIVATED_WAIT_SELF_RIN_HANAYO_DRAW_DISCARD_ABILITY_ID
     ),
     drawCount: 2,
+    sourceOrientationCost: 'WAITING',
     discardCount: 1,
     stepId: SELECT_DISCARD_STEP_ID,
     orderedResolution: false,

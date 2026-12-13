@@ -1,7 +1,15 @@
 import type { AnyCardData } from '@game/domain/entities/card';
 import { HEXTECH_RARITY_LABELS } from '@game/domain/hextech/catalog';
 import { ZoneType } from '@game/shared/types/enums';
-import type { PublicCardInfo, PublicEvent, PublicZoneRef, Seat } from '@game/online';
+import { describePublicDraw } from '@game/online/draw-summary';
+import type {
+  CardEffectSummaryKind,
+  CardEffectSummarySourceActionLabel,
+  PublicCardInfo,
+  PublicEvent,
+  PublicZoneRef,
+  Seat,
+} from '@game/online';
 import { getCardLocalizedInfo } from './cardLocalization';
 
 export type PublicBattleLogFilter = 'KEY' | 'ALL';
@@ -23,13 +31,15 @@ export interface PublicBattleLogCardGroupView {
 }
 
 export interface PublicBattleLogEffectSummaryView {
-  readonly kind:
-    | 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM'
-    | 'DISCARD_LOOK_TOP_SELECT_TO_HAND'
-    | 'ARRANGE_INSPECTED_DECK_TOP';
+  readonly kind: CardEffectSummaryKind;
   readonly summaryStatus: 'STARTED' | 'COMPLETED';
   readonly sourceCard: PublicBattleLogCardView | null;
-  readonly sourceActionLabel: '登场' | '离场' | '起动' | 'LIVE开始' | 'LIVE成功';
+  readonly sourceActionLabel: CardEffectSummarySourceActionLabel;
+  readonly draw: {
+    readonly count: number;
+    readonly discardedCards: readonly PublicBattleLogCardView[];
+    readonly hiddenDiscardedCount: number;
+  } | null;
   readonly sourceOrientationCost: 'WAITING' | null;
   readonly recoveredCards: readonly PublicBattleLogCardView[];
   readonly hiddenRecoveredCardCount: number;
@@ -43,6 +53,9 @@ export interface PublicBattleLogEffectSummaryView {
   readonly hiddenSelectedCardCount: number;
   readonly noSelectedCards: boolean;
   readonly waitingRoomCardCount: number | null;
+  readonly milledCards: readonly PublicBattleLogCardView[];
+  readonly requestedMillCount: number | null;
+  readonly refreshCount: number;
 }
 
 export interface PublicBattleLogEventView {
@@ -166,6 +179,8 @@ function getEventCards(event: PublicEvent): readonly PublicCardInfo[] {
       ...event.recoveredCards,
       ...(event.discardedCostCards ?? []),
       ...(event.selectedCards ?? []),
+      ...(event.milledCards ?? []),
+      ...(event.draw?.discard?.cards ?? []),
     ].filter((card): card is PublicCardInfo => Boolean(card));
   }
   return [];
@@ -492,41 +507,65 @@ function buildSingleEventView(
       const selectedCards = (event.selectedCards ?? []).map((card) =>
         formatPublicCard(card, options.getCardData)
       );
+      const milledCards = (event.milledCards ?? []).map((card) =>
+        formatPublicCard(card, options.getCardData)
+      );
       const hiddenDiscardedCostCardCount = event.hiddenDiscardedCostCardCount ?? 0;
       const hiddenSelectedCardCount = event.hiddenSelectedCardCount ?? 0;
       const recoveredCount = recoveredCards.length + event.hiddenRecoveredCardCount;
       const selectedCount = selectedCards.length + hiddenSelectedCardCount;
-      const detail =
-        event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND'
-          ? formatDiscardLookTopSelectSummaryDetail({
-              summaryStatus: event.summaryStatus,
-              actualInspectedCount: event.actualInspectedCount ?? null,
-              requestedInspectCount: event.requestedInspectCount ?? null,
-              selectedCount,
-              noSelectedCards: event.noSelectedCards === true,
-              waitingRoomCardCount: event.waitingRoomCardCount ?? null,
-            })
-          : event.effectKind === 'ARRANGE_INSPECTED_DECK_TOP'
-            ? formatArrangeInspectedDeckTopSummaryDetail({
-                summaryStatus: event.summaryStatus,
-                actualInspectedCount: event.actualInspectedCount ?? null,
-                requestedInspectCount: event.requestedInspectCount ?? null,
-                topDeckCount: selectedCount,
-                noTopDeckCards: event.noSelectedCards === true,
-                waitingRoomCardCount: event.waitingRoomCardCount ?? null,
-              })
-            : event.noRecoveredCards
-              ? '未回收卡牌'
-              : recoveredCount > 0
-                ? `回收 ${recoveredCount} 张卡`
-                : null;
+      const sourceActionLabel = getCardEffectSummarySourceActionLabel(event);
+      const discard = event.draw?.discard;
+      const draw = event.draw
+        ? {
+            count: event.draw.actualCount,
+            discardedCards: (discard?.cards ?? []).map((card) =>
+              formatPublicCard(card, options.getCardData)
+            ),
+            hiddenDiscardedCount: discard
+              ? Math.max(0, discard.actualCount - discard.cards.length)
+              : 0,
+          }
+        : null;
+      let action: string = sourceActionLabel;
+      let detail: string | null;
+      if (event.effectKind === 'DIRECT_MILL_TOP' || draw) {
+        action = sourceCard
+          ? `「${sourceCard.name}」${sourceActionLabel}效果`
+          : `${sourceActionLabel}效果（来源未公开）`;
+        detail = draw ? describePublicDraw(event) : formatDirectMillTopSummaryDetail(event);
+      } else if (event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND') {
+        detail = formatDiscardLookTopSelectSummaryDetail({
+          summaryStatus: event.summaryStatus,
+          actualInspectedCount: event.actualInspectedCount ?? null,
+          requestedInspectCount: event.requestedInspectCount ?? null,
+          selectedCount,
+          noSelectedCards: event.noSelectedCards === true,
+          waitingRoomCardCount: event.waitingRoomCardCount ?? null,
+        });
+      } else if (event.effectKind === 'ARRANGE_INSPECTED_DECK_TOP') {
+        detail = formatArrangeInspectedDeckTopSummaryDetail({
+          summaryStatus: event.summaryStatus,
+          actualInspectedCount: event.actualInspectedCount ?? null,
+          requestedInspectCount: event.requestedInspectCount ?? null,
+          topDeckCount: selectedCount,
+          noTopDeckCards: event.noSelectedCards === true,
+          waitingRoomCardCount: event.waitingRoomCardCount ?? null,
+        });
+      } else {
+        detail = event.noRecoveredCards
+          ? '未回收卡牌'
+          : recoveredCount > 0
+            ? `回收 ${recoveredCount} 张卡`
+            : null;
+      }
 
       return buildView({
         events: [event],
         options,
         type: event.type,
         keyEvent: true,
-        title: formatActionTitle(event, getCardEffectSummarySourceActionLabel(event), {
+        title: formatActionTitle(event, action, {
           subjectSeat: actorSeat,
           options,
         }),
@@ -534,6 +573,7 @@ function buildSingleEventView(
         cards,
         hiddenCardCount:
           event.hiddenRecoveredCardCount +
+          (draw?.hiddenDiscardedCount ?? 0) +
           hiddenDiscardedCostCardCount +
           (event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' ||
           event.effectKind === 'ARRANGE_INSPECTED_DECK_TOP'
@@ -544,7 +584,8 @@ function buildSingleEventView(
           kind: event.effectKind,
           summaryStatus: event.summaryStatus,
           sourceCard,
-          sourceActionLabel: getCardEffectSummarySourceActionLabel(event),
+          sourceActionLabel,
+          draw,
           sourceOrientationCost: event.sourceOrientationCost ?? null,
           recoveredCards,
           hiddenRecoveredCardCount: event.hiddenRecoveredCardCount,
@@ -558,6 +599,9 @@ function buildSingleEventView(
           hiddenSelectedCardCount,
           noSelectedCards: event.noSelectedCards === true,
           waitingRoomCardCount: event.waitingRoomCardCount ?? null,
+          milledCards,
+          requestedMillCount: event.requestedMillCount ?? null,
+          refreshCount: event.refreshCount ?? 0,
         },
       });
     }
@@ -656,7 +700,7 @@ function buildSingleEventView(
 
 function getCardEffectSummarySourceActionLabel(
   event: Extract<PublicEvent, { type: 'CardEffectSummary' }>
-): '登场' | '离场' | '起动' | 'LIVE开始' | 'LIVE成功' {
+): CardEffectSummarySourceActionLabel {
   if (event.sourceActionLabel) {
     return event.sourceActionLabel;
   }
@@ -712,6 +756,7 @@ function findDuplicateRevealMoveIndexes(events: readonly PublicEvent[]): Set<num
     const previous = events[index - 1];
     if (
       previous?.type === 'CardRevealedAndMoved' &&
+      previous.movementBatchId === event.movementBatchId &&
       previous.card.publicObjectId === event.card.publicObjectId &&
       sameZoneRef(previous.from, event.from) &&
       sameZoneRef(previous.to, event.to)
@@ -728,25 +773,27 @@ function findSupersededStartedSummaryIndexes(events: readonly PublicEvent[]): Se
   const completedSummaries = events.filter(
     (event): event is Extract<PublicEvent, { type: 'CardEffectSummary' }> =>
       event.type === 'CardEffectSummary' &&
-      isInspectionEffectSummary(event) &&
+      (Boolean(event.summaryId) || isInspectionEffectSummary(event)) &&
       event.summaryStatus === 'COMPLETED'
   );
 
   for (let index = 0; index < events.length; index += 1) {
     const event = events[index]!;
-    if (
-      event.type !== 'CardEffectSummary' ||
-      !isInspectionEffectSummary(event) ||
-      event.summaryStatus !== 'STARTED'
-    ) {
+    if (event.type !== 'CardEffectSummary' || event.summaryStatus !== 'STARTED') {
       continue;
     }
     if (
       completedSummaries.some(
         (summary) =>
           summary.seq > event.seq &&
-          summary.seq - event.seq <= 96 &&
-          isSameInspectionSummaryThread(event, summary)
+          summary.matchId === event.matchId &&
+          summary.effectKind === event.effectKind &&
+          summary.actorSeat === event.actorSeat &&
+          (event.summaryId?.trim()
+            ? summary.summaryId === event.summaryId
+            : isInspectionEffectSummary(event) &&
+              summary.seq - event.seq <= 96 &&
+              isSameInspectionSummaryThread(event, summary))
       )
     ) {
       skippedIndexes.add(index);
@@ -760,7 +807,7 @@ function findCardEffectSummaryMoveIndexes(events: readonly PublicEvent[]): Set<n
   const skippedIndexes = new Set<number>();
   const summaries = events.filter(
     (event): event is Extract<PublicEvent, { type: 'CardEffectSummary' }> =>
-      event.type === 'CardEffectSummary'
+      event.type === 'CardEffectSummary' && (!event.draw || !!event.draw.discard?.cards.length)
   );
 
   for (let index = 0; index < events.length; index += 1) {
@@ -778,6 +825,33 @@ function shouldHideEventForCardEffectSummary(
   summary: Extract<PublicEvent, { type: 'CardEffectSummary' }>,
   events: readonly PublicEvent[]
 ): boolean {
+  if (summary.draw) {
+    // 一次提交可以同时包含弃牌费用和弃牌效果，批次相同也只能合并已公示的结果牌。
+    return (
+      summary.summaryStatus === 'COMPLETED' &&
+      !!summary.movementBatchId?.trim() &&
+      event.matchId === summary.matchId &&
+      isCardMoveLikeEvent(event) &&
+      event.from?.zone === ZoneType.HAND &&
+      event.to?.zone === ZoneType.WAITING_ROOM &&
+      event.to.ownerSeat === summary.actorSeat &&
+      event.movementBatchId === summary.movementBatchId &&
+      !!summary.draw.discard?.cards.some(
+        (card) => card.publicObjectId === event.card?.publicObjectId
+      )
+    );
+  }
+  // 代结算命令的操作者可能不是效果控制者。只按权威批次折叠本次牌顶移动。
+  if (summary.effectKind === 'DIRECT_MILL_TOP') {
+    return (
+      summary.summaryStatus === 'COMPLETED' &&
+      !!summary.movementBatchId?.trim() &&
+      isCardMoveLikeEvent(event) &&
+      isDeckToWaitingRoomMove(event) &&
+      event.movementBatchId === summary.movementBatchId
+    );
+  }
+
   if (event.actorSeat !== summary.actorSeat) {
     return false;
   }
@@ -1328,6 +1402,25 @@ function formatInspectionAction(sourceZone: string | undefined, count: number): 
   return `检视${formatZoneName(sourceZone)} ${count} 张`;
 }
 
+function formatDirectMillTopSummaryDetail(
+  event: Extract<PublicEvent, { type: 'CardEffectSummary' }>
+): string {
+  // 刷新后同一张卡可能再次移动，公开卡片只展示一次，张数按结算结果计算。
+  const count = event.waitingRoomCardCount ?? 0;
+  const parts = [
+    count === 0
+      ? '没有卡从卡组顶送入休息室'
+      : event.refreshCount
+        ? `从卡组顶累计送入休息室 ${count} 张卡`
+        : `将卡组顶 ${count} 张卡送入休息室`,
+  ];
+  if (count > 0 && event.requestedMillCount !== undefined && count < event.requestedMillCount) {
+    parts.push(`原定 ${event.requestedMillCount} 张`);
+  }
+  if (event.refreshCount) parts.push(`期间卡组刷新 ${event.refreshCount} 次`);
+  return parts.join('，');
+}
+
 function formatDiscardLookTopSelectSummaryDetail(input: {
   readonly summaryStatus: 'STARTED' | 'COMPLETED';
   readonly requestedInspectCount: number | null;
@@ -1496,8 +1589,16 @@ function getEventSubjectSeat(event: PublicEvent): Seat | undefined {
   return getMoveOwnerSeat(event);
 }
 
-function isCardMoveLikeEvent(event: PublicEvent): boolean {
+function isCardMoveLikeEvent(
+  event: PublicEvent
+): event is Extract<PublicEvent, { type: 'CardMovedPublic' | 'CardRevealedAndMoved' }> {
   return event.type === 'CardMovedPublic' || event.type === 'CardRevealedAndMoved';
+}
+
+function isDeckToWaitingRoomMove(
+  event: Extract<PublicEvent, { type: 'CardMovedPublic' | 'CardRevealedAndMoved' }>
+): boolean {
+  return event.from?.zone === ZoneType.MAIN_DECK && event.to?.zone === ZoneType.WAITING_ROOM;
 }
 
 function isHiddenDeckToInspectionMove(
@@ -1540,6 +1641,7 @@ function canMergeMoveEvents(left: PublicEvent, right: PublicEvent): boolean {
   return (
     isCardMoveLikeEvent(left) &&
     isCardMoveLikeEvent(right) &&
+    left.movementBatchId === right.movementBatchId &&
     !isInspectionResultMove(left) &&
     !isInspectionResultMove(right) &&
     !isHiddenDeckToInspectionMove(left) &&

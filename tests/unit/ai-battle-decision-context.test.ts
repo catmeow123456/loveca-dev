@@ -252,6 +252,47 @@ describe('AI player knowledge boundaries', () => {
     };
     memory.accepted(q.decision.input, selection, 'MECHANICAL', view, observation);
     expect(memory.input(5).lastAction?.resultSummary).toContain('回收结算完成：实际回手 0 张');
+    memory.accepted(q.decision.input, selection, 'MECHANICAL', view, {
+      ...observation,
+      events: [
+        {
+          ...event,
+          abilityId: 'mill',
+          effectKind: 'DIRECT_MILL_TOP',
+          sourceActionLabel: '登场',
+          noRecoveredCards: false,
+          requestedMillCount: 5,
+          waitingRoomCardCount: 5,
+          milledCards: [{ publicObjectId: 'obj_one', cardCode: 'ONE' }],
+          refreshCount: 5,
+          movementBatchId: 'batch-mill',
+        },
+      ],
+    });
+    const mill = memory.input(5).lastAction?.resultSummary;
+    expect(mill).toContain('休息室移动 5 张');
+    expect(mill).toContain('卡组刷新 5 次');
+    expect(mill).not.toMatch(/检视选牌|回收结算/);
+    memory.accepted(q.decision.input, selection, 'MECHANICAL', view, {
+      ...observation,
+      events: [
+        {
+          ...event,
+          abilityId: 'draw',
+          effectKind: 'DRAW_THEN_DISCARD',
+          noRecoveredCards: false,
+          draw: {
+            requestedCount: 2,
+            actualCount: 1,
+            discard: { requestedCount: 1, actualCount: 1, cards: [] },
+          },
+        },
+      ],
+    });
+    const draw = memory.input(5).lastAction?.resultSummary;
+    expect(draw).toContain('抽取 1 张卡');
+    expect(draw).toContain('弃置 1 张手牌');
+    expect(draw).not.toMatch(/检视选牌|回收结算/);
     for (const ignored of [
       { ...event, actorSeat: 'SECOND' as const },
       { ...event, summaryStatus: 'STARTED' as const },

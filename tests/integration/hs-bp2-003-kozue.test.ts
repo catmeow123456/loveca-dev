@@ -218,6 +218,7 @@ describe('PL!HS-bp2-003 乙宗梢 LIVE-start discard and arrange', () => {
         );
       expect(startedPublicSummary?.type).toBe('CardEffectSummary');
       if (startedPublicSummary?.type === 'CardEffectSummary') {
+        expect(startedPublicSummary.effectKind).toBe('ARRANGE_INSPECTED_DECK_TOP');
         expect(
           (startedPublicSummary.discardedCostCards?.length ?? 0) +
             (startedPublicSummary.hiddenDiscardedCostCardCount ?? 0)
@@ -256,6 +257,16 @@ describe('PL!HS-bp2-003 乙宗梢 LIVE-start discard and arrange', () => {
         );
       expect(completedPublicSummary?.type).toBe('CardEffectSummary');
       if (completedPublicSummary?.type === 'CardEffectSummary') {
+        expect(completedPublicSummary).toMatchObject({
+          effectKind: 'ARRANGE_INSPECTED_DECK_TOP',
+          selectedCards: [],
+          hiddenSelectedCardCount: 2,
+          noSelectedCards: false,
+          waitingRoomCardCount: 1,
+        });
+        for (const id of [deckCardIds[2], deckCardIds[0]]) {
+          expect(JSON.stringify(completedPublicSummary)).not.toContain(createPublicObjectId(id));
+        }
         expect(
           (completedPublicSummary.discardedCostCards?.length ?? 0) +
             (completedPublicSummary.hiddenDiscardedCostCardCount ?? 0)
@@ -266,6 +277,7 @@ describe('PL!HS-bp2-003 乙宗梢 LIVE-start discard and arrange', () => {
           (entry) =>
             entry.event.eventType === TriggerCondition.ON_ENTER_WAITING_ROOM &&
             entry.event.fromZone === ZoneType.MAIN_DECK &&
+            'cardInstanceIds' in entry.event &&
             entry.event.cardInstanceIds?.join(',') === deckCardIds[1]
         )
       ).toBe(true);
@@ -284,6 +296,7 @@ describe('PL!HS-bp2-003 乙宗梢 LIVE-start discard and arrange', () => {
         (entry) =>
           entry.event.eventType === TriggerCondition.ON_ENTER_WAITING_ROOM &&
           entry.event.fromZone === ZoneType.HAND &&
+          'cardInstanceIds' in entry.event &&
           entry.event.cardInstanceIds?.includes(handCardIds[0]!)
       )
     ).toBe(true);

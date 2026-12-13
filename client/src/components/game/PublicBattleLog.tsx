@@ -338,8 +338,47 @@ function PublicBattleLogEffectSummary({
           来源
         </span>
       )}
-      {summary.kind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' ||
-      summary.kind === 'ARRANGE_INSPECTED_DECK_TOP' ? (
+      {summary.draw ? (
+        <>
+          {summary.sourceOrientationCost === 'WAITING' && (
+            <PublicBattleLogSummaryStepLabel>费用 · 待机</PublicBattleLogSummaryStepLabel>
+          )}
+          {summary.draw.count > 0 && (
+            <PublicBattleLogSummaryStepLabel>
+              → 抽 {summary.draw.count} 张
+            </PublicBattleLogSummaryStepLabel>
+          )}
+          {(summary.draw.discardedCards.length > 0 || summary.draw.hiddenDiscardedCount > 0) && (
+            <PublicBattleLogSummaryStepLabel>→ 弃置</PublicBattleLogSummaryStepLabel>
+          )}
+          {summary.draw.discardedCards.map((card) => (
+            <PublicBattleLogCardThumb
+              key={`discard-result:${card.publicObjectId}`}
+              card={card}
+              imagePath={getCardImagePath(card.cardCode)}
+              interaction={interaction}
+            />
+          ))}
+          {summary.draw.hiddenDiscardedCount > 0 && (
+            <PublicBattleLogHiddenCardBadge count={summary.draw.hiddenDiscardedCount} />
+          )}
+        </>
+      ) : summary.kind === 'DIRECT_MILL_TOP' ? (
+        summary.milledCards.length > 0 && (
+          <>
+            <PublicBattleLogSummaryStepLabel>→ 休息室</PublicBattleLogSummaryStepLabel>
+            {summary.milledCards.map((card) => (
+              <PublicBattleLogCardThumb
+                key={`milled:${card.publicObjectId}`}
+                card={card}
+                imagePath={getCardImagePath(card.cardCode)}
+                interaction={interaction}
+              />
+            ))}
+          </>
+        )
+      ) : summary.kind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' ||
+        summary.kind === 'ARRANGE_INSPECTED_DECK_TOP' ? (
         <>
           {summary.sourceOrientationCost === 'WAITING' && (
             <PublicBattleLogSummaryStepLabel>-&gt; 待机</PublicBattleLogSummaryStepLabel>

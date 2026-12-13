@@ -1,0 +1,86 @@
+# 对战公开日志的卡效台账
+
+> 文档类型为专题说明。适用于从卡效定义到玩家公开日志的覆盖盘点和回归验证。下文以直接将牌顶送入休息室、登场抽牌和抽牌后弃牌为例说明接入方式。
+
+## 如何查一张卡和一批卡
+
+在仓库根目录运行 `pnpm logs:audit`，查看当前定义规模及涉及基础卡最多的十个共享工作流。可以直接运行 `node scripts/audit-battle-log.cjs`，参数相同。需要项目已有的 Node 和开发依赖，无需启动游戏、数据库或读取卡牌子模块。
+
+```sh
+pnpm logs:audit --workflow direct-mill-top
+pnpm logs:audit --workflow draw-then-discard --status STRUCTURED
+pnpm logs:audit --workflow member-on-enter-draw
+pnpm logs:audit --card 'PL!SP-bp2-007' --status STRUCTURED
+pnpm logs:audit --ability 'PL!-sd1:discard-one-look-top-take-one'
+```
+
+`--card` 使用项目的基础卡号归一化规则，可传带稀有度的完整卡号。它查找定义，不能验证某一印刷是否存在。能力 ID 和状态精确匹配，工作流按相对文件名片段匹配，多个条件取交集。`--list` 展开所有行，`--json` 提供完整字段。按工作流分组能找到应当一起回归的能力，组与组之间的基础卡可能重合。
+
+## 每一行代表什么
+
+[普通定义](../src/application/card-effects/definitions/index.ts)和[授予定义](../src/application/card-effects/definitions/granted.ts)共同构成清单。每个基础卡号和每条定义展开为一行。同一能力 ID 可能被多张卡共用，也可能在同一张卡上有不同的触发条件。统计时分开报告定义数、去重能力 ID、去重基础卡、卡与能力组合以及展开行数。授予能力的卡号为空，不增加基础卡和卡与能力组合数。状态触发可缺少触发枚举。
+
+[独立审计进程](../scripts/audit-battle-log.cjs)在隔离的 tsx 加载环境中观察排队和起动注册函数，加载[实际入口](../src/application/card-effect-runner.ts)并记录调用栈中最近的工作流文件。它不执行对局。`workflow` 指注册入口，实际写入摘要的位置可能在受委托的其他文件里。重复注册、无法归属的注册、缺少注册的已实现主动能力、定义键冲突或样例归属不唯一都会使命令失败。旧起动兼容入口只列在 `excluded`，不计入定义和覆盖分母。
+
+| 行状态 | 判定与适用边界 |
+| --- | --- |
+| `STRUCTURED` | 至少有一个具体分支在集成测试中断言公开的 `CardEffectSummary`。查看 `examples` 了解费用、结果与测试文件，不外推到整张卡或同族其他卡。 |
+| `RAW_ONLY` | 已检查执行路径，当前只能从通用公开事实了解结果。仅用于证据表中明确复核过的流程。 |
+| `UNVERIFIED` | 尚无足够证据。包含经其他流程生成摘要、已有摘要但尚未收录样例、以及仅有原始事件等情况。 |
+| `PASSIVE` | 持续能力。需要在受影响的计算或判定中评估说明方式，单独统计。 |
+| `EXCLUDED` | 未实现定义或另列的兼容入口。 |
+| `BASIC`、`EXPLAINED` | 保留给基本可读的汇总和能解释结果成因的日志。当前没有自动晋级规则。 |
+
+[台账生成器](../scripts/lib/battle-log-inventory.ts)仅将入口文件内出现的 `effectKind` 字面量作为 `fileSummaryKinds` 线索。共用文件中可能有完全无关的能力，费用分支也可能跳过摘要。反过来，单卡入口可以委托排顶流程写摘要。文件里没搜到字面量不能推断没有摘要。
+
+## 如何判断一次改动
+
+先保留全量基线，再在修改后比对。文件放在本地忽略目录，选用未占用的文件名。
+
+```sh
+mkdir -p output
+node scripts/audit-battle-log.cjs --json > output/battle-log-before.json
+node scripts/audit-battle-log.cjs --compare output/battle-log-before.json
+```
+
+对比键包含基础号、能力 ID、类别、来源区域和触发条件。变更触发条件显示为一旧一新。变更归属、状态、文件线索和样例则显示为同一行的变更，加 `--json` 可读前后详情。对比仅检查定义展开行，不比较兼容入口、卡文、结算代码或实际对局。筛选输出不能充当全量基线。
+
+新增卡效会随定义和注册自动进入清单，无须逐卡填写表格。为已有工作流加摘要时，先补带有 `getPublicEventsSince` 断言的集成测试，再在[证据表](../scripts/lib/battle-log-evidence.ts)登记代表卡、分支和测试文件。双触发能力应指定触发条件。已有原始日志登记的工作流要同步复核并移除过时判断。
+
+同一能力适用于多张卡时，可以让 `it.each` 和证据表读取同一份用例列表。参考[抽弃用例](../tests/helpers/draw-then-discard-log-cases.ts)和[登场抽牌用例](../tests/helpers/member-on-enter-draw-log-cases.ts)。基础卡号从能力定义展开，场面、预期数量和时机独立于被测流程填写。新增同能力的卡会随列表参加测试。若新卡的条件或分支有差异，要为它准备适用场面。
+
+[台账测试](../tests/unit/battle-log-inventory.test.ts)比对这两个工作流的直接注册清单和参数化用例列表，提示缺失的卡与能力组合。审计命令只检查文件中的线索，实际验收需运行相应集成测试和[公开日志格式化测试](../tests/unit/public-battle-log-formatter.test.ts)。
+
+## 审查公开信息与结算结果
+
+从[结算动作到公开事件](../src/application/game-session.ts)时，只使用适合公开的结果。[公开事件类型](../src/online/types.ts)和[日志格式化](../client/src/lib/publicBattleLogFormatter.ts)是两层不同的契约。内部动作、调试日志和动画反馈都不能代替玩家实际看到的关键日志。新摘要需要同时检查公开事件和格式化后的关键日志，避免漏项、重复展示或误删相邻其他效果的移动。
+
+- [检视后整理牌顶](../tests/integration/hs-bp2-003-kozue.test.ts)区分未选择与选中但身份不可见。只向双方公开允许的数量和去向，隐藏卡的标识不得进入公开摘要。
+- [自身送休息室后回收](../tests/integration/n-self-sacrifice-waiting-room-to-hand.test.ts)分别验证回收成功和没有合法目标的结果。回收摘要本身不能证明后续加成也得到说明。
+
+## 直接将牌顶送入休息室
+
+[共享工作流](../src/application/card-effects/workflows/shared/direct-mill-top.ts)在 `MILL_TOP_CARDS` 动作上记录一次 `DIRECT_MILL_TOP` 完成摘要。卡牌已经移动，公开展示到期只推进后续结算。等待玩家选择、放弃发动、条件不成立或来源失效时不生成摘要。已经执行但没有可移动牌时，摘要报告没有卡送入休息室。触发时机取自能力定义，操作者取效果控制者。
+
+| 玩家看到的事实 | 公开事件如何表示 |
+| --- | --- |
+| 哪张卡、何时触发 | 公开来源 `sourceCard` 和 `sourceActionLabel`。来源不可见时使用 `sourceHidden` 并隐去可识别印刷的能力 ID。 |
+| 原定和实际移牌数量 | `requestedMillCount` 来自工作流配置，`waitingRoomCardCount` 按本次 `milledCardIds` 的长度统计。 |
+| 期间是否刷新 | `refreshCount` 只计本次效果内的刷新。独立的 `DeckRefreshed` 仍保留洗回数量等规则细节。 |
+| 移动了哪些卡 | `milledCards` 按第一次移动顺序列出可公开的不同实例。跨刷新时同一实例可能再次移动，图数可以少于移动次数。只洗回而未实际移出的牌不列入。 |
+
+[日志面板](../client/src/components/game/PublicBattleLog.tsx)的“关键”视图只折叠与摘要具有相同非空 `movementBatchId`、且从主卡组移入休息室的公开移动。“全部”同时保留摘要和已有的底层移动明细。批次只在同次权威提交中按效果控制者和实际公开实例关联，不按相邻序号推测。前后区域差异可能省略中间移动，跨刷新次数以摘要为准。对局记录和 AI 对战上下文也使用实际移动次数。
+
+[登场场景](../tests/integration/direct-mill-top.test.ts)覆盖空堆、重复移动、衍生触发和关键／全部视图联动。[LIVE 成功场景](../tests/integration/direct-mill-top-live-log.test.ts)覆盖可选与强制发动、无效来源、连续两次结算的批次隔离。
+
+## 抽牌和抽牌后弃牌
+
+[抽牌摘要](../src/application/card-effects/runtime/draw-summary.ts)记录效果要求的数量和已付费用。[公开投影](../src/application/public-movement-summary.ts)从本次动作的 `drawnCardIds`、`discardedCardIds` 计算实际数量。[面板、对局记录和 AI 共用的描述](../src/online/draw-summary.ts)在少抽、少弃时同时显示原定数量。费用与结果分开记录，例如「以自身待机为费用，抽取 1 张卡，弃置 1 张手牌」。
+
+1. [登场抽牌](../src/application/card-effects/workflows/shared/member-on-enter-draw.ts)在满足条件并执行抽牌后调用 `drawSummary`，在结算动作上写入 `DRAW` 完成摘要和实际抽牌列表。条件不成立时跳过摘要。已经尝试抽牌但没有可抽的卡时报告「未抽到卡」。
+2. [抽牌后弃牌](../src/application/card-effects/workflows/shared/draw-then-discard.ts)在进入选牌时生成 `DRAW_THEN_DISCARD` 开始摘要。将同一份上下文存入 `activeEffect.metadata.publicEffectSummaryContext`，结算时用 `completeDrawDiscardSummary` 取回。完成动作保留本次抽牌列表和最终弃牌列表。委托方提前处理空手牌或目标失效时也要完成这段摘要。只弃不抽的分支将原定抽牌数量设为零。
+3. `summaryId` 关联一次结算的开始与完成。「关键」视图在等待时展示进度，完成后只显示结果。`movementBatchId` 关联同次提交内的公开移动。只有同一批次、同一方、从手牌进入休息室且实例出现在弃牌结果中的移动才折叠，单独支付的弃牌费用仍保留。「全部」视图保留两步及公开移动明细。
+
+抽到的卡和候选手牌均不公开。弃牌完成后只列可见的弃牌。抽牌过程中发生刷新时，公开事件保留刷新数量，过滤由区域前后差异推导出的洗回清单和直接入手移动，避免反推抽到哪张卡。
+
+[抽弃测试](../tests/integration/draw-then-discard-log.test.ts)的共享用例从排队后的确认窗口开始，验证实际命令、公开事件和展示。发动条件仍由各自的规则测试验证。另有费用分支、无效选择及等待弃牌时保存并恢复对局的用例。[登场抽牌测试](../tests/integration/member-on-enter-draw-log.test.ts)从打出成员开始，覆盖有条件抽牌、额外抽牌和刷新后的可见性。

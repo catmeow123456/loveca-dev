@@ -25,6 +25,8 @@ for (const [cardCode, nameCn] of [
   ['PL!N-bp1-002-R＋', '中须霞'],
   ['PL!-bp6-016-N', '东条希'],
   ['PL!HS-test-top', '回顶目标'],
+  ['PL!S-cl1-001-CL', '高海千歌'],
+  ['PL!N-bp7-031-L', 'Like a Treasure'],
 ] as const) {
   cardData.set(cardCode, {
     cardCode,
@@ -295,6 +297,239 @@ describe('public battle log formatter', () => {
     expect(items[0]?.title).toBe('测试管理员 盖放 2 张 LIVE');
     expect(items[0]?.cards).toHaveLength(0);
     expect(items[0]?.hiddenCardCount).toBe(2);
+  });
+
+  describe('draw summaries', () => {
+    const result = card('PL!HS-bp5-008-R', 'result');
+    const summary: Extract<PublicEvent, { type: 'CardEffectSummary' }> = {
+      ...baseEvent(130),
+      type: 'CardEffectSummary',
+      source: 'PLAYER',
+      actorSeat: 'FIRST',
+      abilityId: 'draw',
+      sourceActionLabel: '登场',
+      sourceCard: card('PL!S-cl1-001-CL'),
+      effectKind: 'DRAW_THEN_DISCARD',
+      summaryStatus: 'COMPLETED',
+      summaryId: 'effect-one',
+      movementBatchId: 'batch-one',
+      recoveredCards: [],
+      hiddenRecoveredCardCount: 0,
+      noRecoveredCards: false,
+      draw: {
+        requestedCount: 2,
+        actualCount: 2,
+        discard: { requestedCount: 1, actualCount: 1, cards: [result] },
+      },
+    };
+    const start: typeof summary = {
+      ...summary,
+      ...baseEvent(1),
+      summaryStatus: 'STARTED',
+      movementBatchId: undefined,
+      draw: {
+        requestedCount: 2,
+        actualCount: 2,
+        discard: { requestedCount: 1, actualCount: 0, cards: [] },
+      },
+    };
+    const movement: Extract<PublicEvent, { type: 'CardMovedPublic' }> = {
+      ...baseEvent(131),
+      type: 'CardMovedPublic',
+      source: 'SYSTEM',
+      actorSeat: 'SECOND',
+      from: zone(ZoneType.HAND, 'FIRST'),
+      to: zone(ZoneType.WAITING_ROOM, 'FIRST'),
+      card: result,
+      movementBatchId: 'batch-one',
+    };
+    const key = (events: PublicEvent[]) =>
+      formatPublicBattleLogEvents(events, { ...formatterOptions('SECOND'), filter: 'KEY' });
+
+    it('joins only the same resolution even with a long pause and a repeated ability', () => {
+      const other = { ...start, ...baseEvent(2), summaryId: 'effect-two' };
+      const rows = key([start, other, summary, movement]);
+      expect(rows.map((i) => i.seq)).toEqual([2, 130]);
+      expect(rows[0].detail).toContain('等待确认弃牌');
+      expect(rows[1].detail).toBe('抽取 2 张卡，弃置 1 张手牌');
+      expect(rows[1].cards.map((c) => c.publicObjectId)).toEqual([
+        summary.sourceCard?.publicObjectId,
+        'result',
+      ]);
+      expect(key([{ ...start, summaryId: undefined }, summary])).toHaveLength(2);
+      expect(key([movement])).toHaveLength(1);
+    });
+
+    it('keeps an unrelated cost in the same batch and a repeat move in another batch', () => {
+      const rows = key([
+        summary,
+        movement,
+        { ...movement, ...baseEvent(132), card: card('PL!HS-bp5-008-R', 'cost') },
+        { ...movement, ...baseEvent(133), movementBatchId: 'batch-two' },
+        { ...movement, ...baseEvent(134), to: zone(ZoneType.MAIN_DECK, 'FIRST') },
+      ]);
+      expect(rows.map((row) => row.seq)).toEqual([130, 132, 133, 134]);
+      expect(rows[1].cards[0].publicObjectId).toBe('cost');
+    });
+
+    it('omits a zero draw instruction and keeps the real discard and hidden count separate', () => {
+      const [row] = key([
+        {
+          ...summary,
+          sourceCard: undefined,
+          sourceHidden: true,
+          sourceActionLabel: '离场',
+          draw: {
+            requestedCount: 0,
+            actualCount: 0,
+            discard: { requestedCount: 2, actualCount: 1, cards: [] },
+          },
+        },
+      ]);
+      expect(row.title).toContain('离场效果（来源未公开）');
+      expect(row.detail).toBe('弃置 1 张手牌（原定 2 张）');
+      expect(row.hiddenCardCount).toBe(1);
+      expect(row.cards).toEqual([]);
+    });
+
+    it('does not display a discard when only a draw was requested', () => {
+      const [row] = key([
+        { ...summary, effectKind: 'DRAW', draw: { requestedCount: 2, actualCount: 0 } },
+      ]);
+      expect(row.detail).toBe('未抽到卡（原定 2 张）');
+      expect(row.cards).toHaveLength(1);
+    });
+  });
+
+  describe('direct mill summaries', () => {
+    const milledCards = [card('PL!HS-bp5-008-R', 'first'), card('PL!HS-bp5-008-R', 'second')];
+    const summary: Extract<PublicEvent, { type: 'CardEffectSummary' }> = {
+      ...baseEvent(11),
+      type: 'CardEffectSummary',
+      source: 'PLAYER',
+      actorSeat: 'FIRST',
+      abilityId: 'direct-mill',
+      effectKind: 'DIRECT_MILL_TOP',
+      summaryStatus: 'COMPLETED',
+      sourceCard: card('PL!S-cl1-001-CL'),
+      sourceActionLabel: '登场',
+      recoveredCards: [],
+      hiddenRecoveredCardCount: 0,
+      noRecoveredCards: false,
+      requestedMillCount: 5,
+      waitingRoomCardCount: 5,
+      refreshCount: 2,
+      movementBatchId: 'mill-1',
+      milledCards,
+    };
+    const move: Extract<PublicEvent, { type: 'CardMovedPublic' }> = {
+      ...baseEvent(12),
+      type: 'CardMovedPublic',
+      source: 'SYSTEM',
+      card: milledCards[0],
+      from: zone(ZoneType.MAIN_DECK, 'FIRST'),
+      to: zone(ZoneType.WAITING_ROOM, 'FIRST'),
+      movementBatchId: 'mill-1',
+    };
+
+    it('uses the actual movement total across refreshes and keeps both public instances', () => {
+      const [item] = formatPublicBattleLogEvents([summary], formatterOptions('SECOND'));
+      expect(item).toMatchObject({
+        title: '测试管理员 「高海千歌」登场效果',
+        detail: '从卡组顶累计送入休息室 5 张卡，期间卡组刷新 2 次',
+        hiddenCardCount: 0,
+        effectSummary: {
+          kind: 'DIRECT_MILL_TOP',
+          milledCards,
+          waitingRoomCardCount: 5,
+          refreshCount: 2,
+        },
+      });
+      expect(item.cards.map((c) => c.publicObjectId)).toEqual([
+        summary.sourceCard?.publicObjectId,
+        'first',
+        'second',
+      ]);
+    });
+
+    it('reports a partial LIVE success result without rounding up to the requested count', () => {
+      const [item] = formatPublicBattleLogEvents(
+        [
+          {
+            ...summary,
+            source: 'SYSTEM',
+            actorSeat: 'SECOND',
+            sourceActionLabel: 'LIVE成功',
+            sourceCard: card('PL!N-bp7-031-L'),
+            requestedMillCount: 3,
+            waitingRoomCardCount: 2,
+            refreshCount: 0,
+          },
+        ],
+        fallbackFormatterOptions()
+      );
+      expect(item.actorLabel).toBe('后攻');
+      expect(item.title).toContain('「Like a Treasure」LIVE成功效果');
+      expect(item.detail).toBe('将卡组顶 2 张卡送入休息室，原定 3 张');
+    });
+
+    it('does not infer hidden sources or fabricate movements on an empty deck', () => {
+      const [item] = formatPublicBattleLogEvents(
+        [
+          {
+            ...summary,
+            sourceCard: undefined,
+            sourceHidden: true,
+            waitingRoomCardCount: 0,
+            milledCards: [],
+            refreshCount: 0,
+          },
+        ],
+        formatterOptions()
+      );
+      expect(item.title).toContain('来源未公开');
+      expect(item.detail).toBe('没有卡从卡组顶送入休息室');
+      expect(item.cards).toEqual([]);
+      expect(item.effectSummary?.sourceCard).toBeNull();
+    });
+
+    it('folds only the matching batch and direction, preserving other moves and rule events', () => {
+      const events: PublicEvent[] = [
+        summary,
+        move,
+        { ...move, ...baseEvent(13), to: zone(ZoneType.HAND, 'FIRST') },
+        { ...move, ...baseEvent(14), from: zone(ZoneType.HAND, 'FIRST') },
+        {
+          ...baseEvent(15),
+          type: 'DeckRefreshed',
+          source: 'SYSTEM',
+          ownerSeat: 'FIRST',
+          movedCount: 2,
+          mainDeckCountAfter: 2,
+        },
+        { ...move, ...baseEvent(101), type: 'CardRevealedAndMoved', card: milledCards[1] },
+        { ...move, ...baseEvent(102), card: milledCards[1], movementBatchId: 'mill-2' },
+        { ...move, ...baseEvent(103), movementBatchId: undefined },
+      ];
+      const key = formatPublicBattleLogEvents(events, { ...formatterOptions(), filter: 'KEY' });
+      const all = formatPublicBattleLogEvents(events, { ...formatterOptions(), filter: 'ALL' });
+      expect(key.map((item) => item.seq)).toEqual([11, 13, 14, 15, 102, 103]);
+      expect(all.map((item) => item.seq)).toEqual(events.map((event) => event.seq));
+    });
+
+    it.each([undefined, '', ' '])(
+      'does not fold with an invalid batch ID %s',
+      (movementBatchId) => {
+        const items = formatPublicBattleLogEvents(
+          [
+            { ...summary, movementBatchId },
+            { ...move, movementBatchId },
+          ],
+          { ...formatterOptions(), filter: 'KEY' }
+        );
+        expect(items.map((item) => item.type)).toEqual(['CardEffectSummary', 'CardMovedPublic']);
+      }
+    );
   });
 
   it('prioritizes self-sacrifice recovery summaries in key mode while all mode keeps raw moves', () => {

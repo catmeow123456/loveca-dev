@@ -40,6 +40,7 @@ import { isMemberCardData } from '../../../../domain/entities/card.js';
 import { cardBelongsToGroup } from '../../../../shared/utils/card-identity.js';
 import { getMemberEffectiveCost } from '../../../effects/conditions.js';
 import { getStageMemberCardIdsMatching } from '../../../effects/stage-targets.js';
+import { drawSummary } from '../../runtime/draw-summary.js';
 import { drawCardsForPlayer } from '../../runtime/actions.js';
 import { registerPendingAbilityStarterHandler } from '../../runtime/starter-registry.js';
 import {
@@ -453,6 +454,14 @@ function resolveMemberOnEnterDraw(
       qualifyingStageMemberCardIds,
       stageMemberCostConditionMet,
       requestedDrawCount,
+      ...(requestedDrawCount > 0
+        ? {
+            publicEffectSummary: drawSummary(drawResult.gameState, {
+              effectKind: 'DRAW',
+              requestedDrawCount,
+            }),
+          }
+        : {}),
       drawnCardIds: drawResult.drawnCardIds,
       drawCount: drawResult.drawnCardIds.length,
     }),
