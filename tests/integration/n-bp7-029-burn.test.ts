@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createGameSession } from '../../src/application/game-session';
 import { createConfirmEffectStepCommand } from '../../src/application/game-commands';
-import {
-  describeEnergyPlacement,
-  groupEnergyPlacementMoves,
-} from '../../src/online/energy-placement';
+import { describeEffectMoves, groupEffectMoves } from '../../src/online/effect-moves';
 import {
   confirmActiveEffectStep,
   resolvePendingCardEffects,
@@ -341,10 +338,10 @@ describe('PL!N-bp7-029-L 分数7「Burn!!」', () => {
       createConfirmEffectStepCommand(P1, game.activeEffect!.id, targets[0]!.instanceId)
     );
     expect(result.success, result.error).toBe(true);
-    const groups = groupEnergyPlacementMoves(session.getPublicEventsSince(0));
+    const groups = groupEffectMoves(session.getPublicEventsSince(0));
     expect(groups).toHaveLength(1);
     expect(groups[0]).toHaveLength(2);
-    expect(describeEnergyPlacement(groups[0]!)).toBe('先攻放置 2 张待机能量');
+    expect(describeEffectMoves(groups[0]!).detail).toBe('先攻放置 2 张待机能量');
     expect(scoreModifiers(session.state!)).toEqual([]);
   });
 

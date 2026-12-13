@@ -4,9 +4,11 @@ import { isEnergyPlacementPath } from '../online/energy-placement.js';
 import { createPublicObjectId, getSeatForPlayer } from '../online/projector.js';
 import type { PublicCardInfo, PublicEventDraft } from '../online/types.js';
 import { TriggerCondition } from '../shared/types/enums.js';
-import { publicSourceActionLabel } from './public-movement-summary.js';
-
-type Move = Extract<PublicEventDraft, { type: 'CardMovedPublic' }>;
+import {
+  indexPublicMoves,
+  publicSourceActionLabel,
+  type PublicMoveDraft as Move,
+} from './public-movement-summary.js';
 
 type Placement = EnergyPlacedByCardEffectEvent;
 
@@ -44,8 +46,7 @@ function matchPublicMoves(
     if (!owner) return;
     for (const id of placement.placedEnergyCardIds) {
       const move = moves.get(createPublicObjectId(id));
-      if (ambiguous.has(id) || !move || move.movementBatchId || move.to?.ownerSeat !== owner)
-        return;
+      if (ambiguous.has(id) || !move || move.to?.ownerSeat !== owner) return;
       matched.set(move, placement);
     }
   }
@@ -61,12 +62,7 @@ export function projectEnergyPlacementMoves(
   visibleCard: (id: string) => PublicCardInfo | undefined
 ): ReadonlyMap<PublicEventDraft, PublicEventDraft> {
   const result = new Map<PublicEventDraft, PublicEventDraft>();
-  const moves = new Map<string, Move | null>();
-  for (const event of events) {
-    if (event.type !== 'CardMovedPublic' || !event.card || !isEnergyPlacementPath(event)) continue;
-    const id = event.card.publicObjectId;
-    moves.set(id, moves.has(id) ? null : event);
-  }
+  const moves = indexPublicMoves(events, isEnergyPlacementPath);
   if (!moves.size) return result;
 
   // 同次能力可给双方放置。未入队的直接起动逐条核验，不把相邻的两次起动拼在一起。

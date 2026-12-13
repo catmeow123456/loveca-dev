@@ -3,11 +3,11 @@ import { HEXTECH_RARITY_LABELS } from '@game/domain/hextech/catalog';
 import { ZoneType } from '@game/shared/types/enums';
 import { describePublicDraw } from '@game/online/draw-summary';
 import {
-  describeEnergyPlacement,
-  groupEnergyPlacementMoves,
-  isEnergyPlacementMove,
-  type EnergyPlacementMove,
-} from '@game/online/energy-placement';
+  describeEffectMoves,
+  groupEffectMoves,
+  isEffectMove,
+  type EffectMove,
+} from '@game/online/effect-moves';
 import { describePublicInspection } from '@game/online/inspection-summary';
 import {
   describePublicRecovery,
@@ -136,10 +136,10 @@ export function formatPublicBattleLogEvents(
     ...(filter === 'KEY' ? findCardEffectSummaryMoveIndexes(sortedEvents) : []),
   ]);
   const items: PublicBattleLogEventView[] = [];
-  const placements = new Map<PublicEvent, EnergyPlacementMove[]>();
+  const effectMoves = new Map<PublicEvent, EffectMove[]>();
   if (filter === 'KEY') {
-    for (const group of groupEnergyPlacementMoves(sortedEvents)) {
-      for (const move of group) placements.set(move, group);
+    for (const group of groupEffectMoves(sortedEvents)) {
+      for (const move of group) effectMoves.set(move, group);
     }
   }
 
@@ -151,10 +151,10 @@ export function formatPublicBattleLogEvents(
     const event = sortedEvents[index]!;
     let view: PublicBattleLogEventView;
 
-    const placement = placements.get(event);
-    if (placement) {
-      if (placement[0] !== event) continue;
-      view = buildEnergyPlacementView(placement, options, filter);
+    const moves = effectMoves.get(event);
+    if (moves) {
+      if (moves[0] !== event) continue;
+      view = buildEffectMoveView(moves, options, filter);
     } else if (event.type === 'CardsInspectedSummary') {
       const group = buildCardsInspectedGroup(sortedEvents, index, skippedIndexes, options);
       view = group.view;
@@ -403,24 +403,22 @@ function buildInspectionResultGroup(
   };
 }
 
-function buildEnergyPlacementView(
-  moves: readonly EnergyPlacementMove[],
+function buildEffectMoveView(
+  moves: readonly EffectMove[],
   options: PublicBattleLogFormatterOptions,
   filter: PublicBattleLogFilter
 ): PublicBattleLogEventView {
   const first = moves[0]!;
-  const { sourceCard, controllerSeat, sourceActionLabel } = first.energyPlacement;
-  const source = formatPublicCard(sourceCard, options.getCardData);
   const seat = (s: Seat) => formatSeatName(s, options);
-  const description = describeEnergyPlacement(moves, seat);
+  const { sourceCard, controllerSeat, label, detail } = describeEffectMoves(moves, seat);
+  const source = formatPublicCard(sourceCard, options.getCardData);
   return buildView({
     events: moves,
     options,
     type: first.type,
     keyEvent: true,
-    title: `${seat(controllerSeat)} 「${source.name}」${sourceActionLabel}效果`,
-    detail:
-      filter === 'KEY' ? description : `${description}。${formatMovePathDetail(first, options)}`,
+    title: `${seat(controllerSeat)} 「${source.name}」${label}`,
+    detail: filter === 'KEY' ? detail : `${detail}。${formatMovePathDetail(first, options)}`,
     cards: filter === 'KEY' ? [source] : formatEventCards(moves, options),
     hiddenCardCount: 0,
     actorSeat: controllerSeat,
@@ -448,8 +446,8 @@ function buildAdjacentMoveGroup(
   }
 
   const groupedEvents = consumedIndexes.map((consumedIndex) => events[consumedIndex]!);
-  if (groupedEvents.every(isEnergyPlacementMove)) {
-    return { consumedIndexes, view: buildEnergyPlacementView(groupedEvents, options, 'ALL') };
+  if (groupedEvents.every(isEffectMove)) {
+    return { consumedIndexes, view: buildEffectMoveView(groupedEvents, options, 'ALL') };
   }
   const cards = formatEventCards(groupedEvents, options);
   const hiddenCardCount = groupedEvents.reduce((total, event) => {

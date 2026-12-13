@@ -704,18 +704,26 @@ export interface PlayerDeclaredPublicEvent extends BasePublicEvent {
   readonly publicValue?: string | number | boolean | null;
 }
 
+export interface PublicMoveSource {
+  readonly sourceCard: PublicCardInfo;
+  readonly controllerSeat: Seat;
+  readonly sourceActionLabel: CardEffectSummarySourceActionLabel;
+}
+
 export interface CardMovedPublicEvent extends BasePublicEvent {
   readonly type: 'CardMovedPublic';
   /** 关联检视效果的公开费用、检视数量与去向。不能用真实卡片标识替代。 */
   readonly inspectionSummaryId?: string;
-  /** 同次弃牌、直接堆顶或能量放置的公开移动共享，各批次相互独立。 */
+  /** 同一次公开移动共享，不含私密顺序或内部结算编号。 */
   readonly movementBatchId?: string;
   /** 只说明这笔放置的来源。获得能量的玩家由 to.ownerSeat 给出。 */
-  readonly energyPlacement?: {
-    readonly sourceCard: PublicCardInfo;
-    readonly controllerSeat: Seat;
-    readonly sourceActionLabel: CardEffectSummarySourceActionLabel;
+  readonly energyPlacement?: PublicMoveSource & {
     readonly orientation: OrientationState;
+  };
+  /** 只说明移动的性质和目的地，不公开选择顺序、洗切结果或插入下标。 */
+  readonly deckReturn?: PublicMoveSource & {
+    readonly role: 'COST' | 'EFFECT' | 'SPECIAL_PLAY';
+    readonly destination: 'TOP' | 'BOTTOM' | 'SHUFFLED_BOTTOM' | 'POSITION';
   };
   readonly card?: PublicCardInfo;
   readonly from?: PublicZoneRef;

@@ -59,6 +59,7 @@ import {
   HeartColor,
   SlotPosition,
   SubPhase,
+  TriggerCondition,
   ZoneType,
 } from '../shared/types/enums.js';
 import { isPlayerActive } from '../shared/phase-config/index.js';
@@ -649,7 +650,7 @@ export function projectPlayerViewState(
     projectPlayerZones(game, player, ownerSeat, viewerSeat, objects, zones);
   }
   projectResolutionAndInspectionZones(game, viewerSeat, objects, zones);
-  maskCardBacksAfterRefresh(game, objects, zones);
+  maskCardBacksAfterShuffle(game, objects, zones);
   projectActiveEffectRevealedCards(game, objects);
 
   const permissions = buildPermissionViewState(game, viewerPlayerId, viewerSeat, {
@@ -828,17 +829,30 @@ export function projectPlayerViewState(
   };
 }
 
-/** 休息室的实例之前已经公开。刷新后同一区域的牌背统一按位置编号，
+/** 休息室的实例之前已经公开。刷新或洗切置底后同一区域的牌背统一按位置编号，
  * 否则能还原洗牌顺序，或从哪些牌背换了编号反推本次抽牌。 */
-function maskCardBacksAfterRefresh(
+function maskCardBacksAfterShuffle(
   game: GameState,
   objects: Record<string, ViewCardObject>,
   zones: Partial<Record<ViewZoneKey, ViewZoneState>>
 ): void {
-  if (game.players.every((p) => p.lastDeckRefreshTurnCount === undefined)) return;
+  const shuffled = new Set(
+    game.players.filter((p) => p.lastDeckRefreshTurnCount !== undefined).map((p) => p.id)
+  );
+  for (const { event } of game.eventLog) {
+    if (shuffled.size === game.players.length) break;
+    if (
+      event.eventType === TriggerCondition.ON_WAITING_ROOM_CARDS_MOVED_TO_MAIN_DECK &&
+      'movedCardIds' in event &&
+      event.destination.kind === 'SHUFFLED_BOTTOM'
+    ) {
+      shuffled.add(event.playerId);
+    }
+  }
+  if (!shuffled.size) return;
   const keys: ViewZoneKey[] = ['SHARED_RESOLUTION_ZONE'];
   for (const [index, player] of game.players.entries()) {
-    if (player.lastDeckRefreshTurnCount === undefined) continue;
+    if (!shuffled.has(player.id)) continue;
     const seat = getSeatByPlayerIndex(index);
     keys.push(`${seat}_MAIN_DECK`, `${seat}_LIVE_ZONE`);
     if (
@@ -854,7 +868,7 @@ function maskCardBacksAfterRefresh(
       const card = objects[id];
       if (card?.surface !== 'BACK') return id;
       const owner = game.players[card.ownerSeat === 'FIRST' ? 0 : 1];
-      if (owner.lastDeckRefreshTurnCount === undefined) return id;
+      if (!shuffled.has(owner.id)) return id;
       const publicObjectId = createPublicObjectId(`back:${key}:${index}`);
       objects[publicObjectId] = {
         publicObjectId,

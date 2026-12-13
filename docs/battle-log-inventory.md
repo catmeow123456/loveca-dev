@@ -1,6 +1,6 @@
 # 对战公开日志的卡效台账
 
-> 文档类型为专题说明。适用于从卡效定义到玩家公开日志的覆盖盘点和回归验证。下文以能量放置、牌顶移牌、抽牌、弃牌、休息室回收和检视选牌为例说明接入方式。
+> 文档类型为专题说明。适用于从卡效定义到玩家公开日志的覆盖盘点和回归验证。下文以能量放置、休息室回库、牌顶移牌、抽牌、弃牌、回手和检视选牌为例说明接入方式。
 
 ## 如何查一张卡和一批卡
 
@@ -60,7 +60,25 @@ node scripts/audit-battle-log.cjs --compare output/battle-log-before.json
 - [检视后整理牌顶](../tests/integration/hs-bp2-003-kozue.test.ts)区分未选择与选中但身份不可见。只向双方公开允许的数量和去向，隐藏卡的标识不得进入公开摘要。
 - [自身送休息室后回收](../tests/integration/self-sacrifice-recovery-log.test.ts)分别验证费用、回手和后续能量。没有回收卡牌时，独立的后续效果仍可能生效。
 
-## 通过规则事件说明能量放置
+## 通过规则事件说明公开移动
+
+能量放置和休息室回库共用[公开移动索引](../src/application/public-movement-summary.ts)、[分组与说明](../src/online/effect-moves.ts)。新卡沿用规则动作和现有的费用、结算记录即可，无需填写日志文案或登记卡号。只有来源公开、同一次状态变化中每张实际移动的牌都能唯一匹配时，才给原来的 `CardMovedPublic` 补充原因。只说明移动本身，不推断后续奖励，不改变 `CardEffectSummary` 的覆盖统计。
+
+### 从休息室放回主卡组
+
+[回库投影](../src/application/public-deck-return.ts)核对 `ON_WAITING_ROOM_CARDS_MOVED_TO_MAIN_DECK` 里的来源、控制者、卡组所属玩家和实际移动的卡牌。只为已有的公开移动附加 `deckReturn`。规则刷新仍单独显示 `DeckRefreshed`，手动移动、未移动、来源不可见和证据不完整的情况不补写原因。
+
+| 同一步可核实的事实 | 日志处理 |
+| --- | --- |
+| `PAY_COST` 明确指向该回库事件或同一组移动的牌 | 显示费用。即使同时出现结算动作，也只计一次。仅支付能量不会把后续回库算作费用。 |
+| `RESOLVE_ABILITY` 对应同一能力实例 | 显示效果。直接起动缺少排队编号时，须核对实际移动清单。如果仅规则事件携带窗口编号，还要核对本次确认的窗口。 |
+| `SPECIAL_MEMBER_PLAY` 记录了该事件编号和相同牌组 | 显示特殊登场。 |
+
+“关键”按批次合并，标题指明发动者，跨玩家时正文指明卡组所属方。“全部”保留原有公开牌和路径。置顶、置底、混洗置底、指定位置分别说明。内部的 `movedCardIds` 可能是私密顺序，不能据此安排公开事件顺序。指定位置不附加实际插入下标。混洗置底和私密排序都不标出结果牌顶，混洗后的牌背采用匿名编号。
+
+回归可查[相反顺序支付费用](../tests/integration/november-27-private-and-cost-effects.test.ts)、[跨玩家置底](../tests/integration/choose-player-bottom-waiting-members.test.ts)、[混洗置底与重连](../tests/integration/s-cl1-013-water-blue-new-world.test.ts)和[不完整或冲突的记录](../tests/unit/public-deck-return.test.ts)。
+
+### 能量放置
 
 新卡沿用[能量卡组放置](../src/application/effects/energy.ts)或[成员下方能量放置](../src/application/effects/energy-below.ts)的规则流程即可。保留原有的卡效来源和结算动作，不需要专用日志文案、卡号清单或额外的摘要标记。
 

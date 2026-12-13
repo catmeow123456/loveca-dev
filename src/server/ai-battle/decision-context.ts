@@ -1,10 +1,11 @@
 import type { PlayerViewState, PublicEvent, Seat, ViewFrontCardInfo } from '../../online/types.js';
 import { describePublicDraw } from '../../online/draw-summary.js';
 import {
-  describeEnergyPlacement,
-  groupEnergyPlacementMoves,
-  isEnergyPlacementMove,
-} from '../../online/energy-placement.js';
+  describeEffectMoves,
+  effectMoveSource,
+  groupEffectMoves,
+  isEffectMove,
+} from '../../online/effect-moves.js';
 import { describePublicInspection } from '../../online/inspection-summary.js';
 import { describePublicRecovery, isRecoverySummary } from '../../online/recovery-summary.js';
 import type { AiDecisionInput, AiSelection } from './protocol.js';
@@ -75,10 +76,11 @@ function describeObservedResult(
     `舞台 HEART ${before.stageHeartTotal}→${after.stageHeartTotal}`,
     `活跃 BLADE ${before.activeMemberBladeTotal}→${after.activeMemberBladeTotal}`,
   ];
-  for (const group of groupEnergyPlacementMoves(events).slice(-4)) {
-    const { sourceCard, sourceActionLabel } = group[0]!.energyPlacement;
-    const detail = describeEnergyPlacement(group, (owner) => (owner === seat ? '我方' : '对方'));
-    changes.push(`${sourceCard.cardCode} ${sourceActionLabel}效果，${detail}`);
+  for (const group of groupEffectMoves(events).slice(-4)) {
+    const { sourceCard, label, detail } = describeEffectMoves(group, (owner) =>
+      owner === seat ? '我方' : '对方'
+    );
+    changes.push(`${sourceCard.cardCode} ${label}，${detail}`);
   }
   const completed = events
     .filter(
@@ -219,9 +221,8 @@ export class AiDecisionContext {
             (event) =>
               event.seq > this.publicSeq &&
               event.seq <= observation.throughPublicSeq &&
-              (isEnergyPlacementMove(event)
-                ? event.energyPlacement.controllerSeat
-                : event.actorSeat) === this.seat
+              (isEffectMove(event) ? effectMoveSource(event).controllerSeat : event.actorSeat) ===
+                this.seat
           )
         : [];
     const action: AiAcceptedDecision = {

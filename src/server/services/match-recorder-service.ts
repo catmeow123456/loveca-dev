@@ -1,6 +1,6 @@
 import type { CasualRuleMode } from '../../domain/rules/deck-construction.js';
 import { describePublicDraw } from '../../online/draw-summary.js';
-import { describeEnergyPlacement, isEnergyPlacementMove } from '../../online/energy-placement.js';
+import { describeEffectMoves, isEffectMove } from '../../online/effect-moves.js';
 import { describePublicInspection } from '../../online/inspection-summary.js';
 import { describePublicRecovery, isRecoverySummary } from '../../online/recovery-summary.js';
 import { createHash } from 'node:crypto';
@@ -1444,9 +1444,9 @@ function summarizePublicEvent(event: PublicEvent): string {
       if (event.declarationType === 'ACTIVATE_ABILITY') return '发动起动效果';
       return `玩家宣言：${event.declarationType}`;
     case 'CardMovedPublic':
-      if (isEnergyPlacementMove(event)) {
-        const { sourceCard, sourceActionLabel } = event.energyPlacement;
-        return `${sourceCard.cardCode} ${sourceActionLabel}效果，${describeEnergyPlacement([event])}（${event.card.cardCode}）`;
+      if (isEffectMove(event)) {
+        const { sourceCard, label, detail } = describeEffectMoves([event]);
+        return `${sourceCard.cardCode} ${label}，${detail}（${event.card.cardCode}）`;
       }
       return event.card?.cardCode
         ? `公开移动：${event.card.cardCode}`

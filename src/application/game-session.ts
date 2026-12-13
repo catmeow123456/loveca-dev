@@ -31,6 +31,7 @@ import { secureRandomInt } from '../shared/random-source.js';
  */
 
 import { captureCardEntrance } from './card-entrance.js';
+import { projectDeckReturns } from './public-deck-return.js';
 import { projectEnergyPlacementMoves } from './public-energy-placement.js';
 import { projectInspection, type InspectionProjection } from './public-inspection-summary.js';
 import {
@@ -5635,17 +5636,23 @@ export class GameSession {
           return !key || !explicitPublicMoveKeys.has(key);
         })
       : [];
-    const placements = previousState
-      ? projectEnergyPlacementMoves(
+    const projectedMoves = new Map<PublicEventDraft, PublicEventDraft>();
+    if (previousState) {
+      const moves = [...explicitPublicEvents, ...derivedEvents];
+      const visibleCard = (id: string) => buildVisiblePublicCardInfo(previousState, nextState, id);
+      for (const project of [projectEnergyPlacementMoves, projectDeckReturns]) {
+        const annotations = project(
           previousState,
           nextState,
-          [...explicitPublicEvents, ...derivedEvents],
+          moves,
           transitionStartPublicSeq,
-          (id) => buildVisiblePublicCardInfo(previousState, nextState, id)
-        )
-      : undefined;
+          visibleCard
+        );
+        for (const [event, projected] of annotations) projectedMoves.set(event, projected);
+      }
+    }
     const attachMovementBatchId = (event: PublicEventDraft) =>
-      placements?.get(event) ??
+      projectedMoves.get(event) ??
       attachPublicMovementBatch(event, summaries, nextState.gameId, transitionStartPublicSeq);
 
     for (const event of explicitPublicEvents) {
@@ -6084,15 +6091,23 @@ function buildDerivedPublicEvents(
   }
   const privateDeckOrderCardIds = new Set<string>();
   // 刷新可能由对方效果引发，也可能发生在没有摘要的普通操作中。
-  const refreshedCardIds = new Set<string>();
+  const untrackableCardIds = new Set<string>();
   for (const { event } of nextState.eventLog.slice(previousState.eventLog.length)) {
     if (
-      event.eventType === TriggerCondition.ON_WAITING_ROOM_CARDS_MOVED_TO_MAIN_DECK &&
-      'movedCardIds' in event &&
-      event.cause.kind === 'RULE_ACTION' &&
-      event.cause.ruleAction === 'REFRESH'
-    ) {
-      for (const id of event.movedCardIds) refreshedCardIds.add(id);
+      event.eventType !== TriggerCondition.ON_WAITING_ROOM_CARDS_MOVED_TO_MAIN_DECK ||
+      !('movedCardIds' in event)
+    )
+      continue;
+    if (event.cause.kind === 'RULE_ACTION' && event.cause.ruleAction === 'REFRESH') {
+      for (const id of event.movedCardIds) untrackableCardIds.add(id);
+    } else if (event.destination.kind === 'SHUFFLED_BOTTOM') {
+      // 空库洗切置底时也不公开哪一张变成牌顶。若同一步已抽走部分牌，不列剩余清单。
+      const deck = getPlayerById(nextState, event.playerId)?.mainDeck.cardIds;
+      const complete = event.movedCardIds.every((id) => deck?.includes(id));
+      for (const id of event.movedCardIds) {
+        privateDeckOrderCardIds.add(id);
+        if (!complete) untrackableCardIds.add(id);
+      }
     }
   }
   for (const action of nextState.actionHistory.slice(previousState.actionHistory.length)) {
@@ -6117,9 +6132,9 @@ function buildDerivedPublicEvents(
       continue;
     }
 
-    // 洗回打断实例追踪。用 DeckRefreshed 报数量，不能由留堆清单反推抽牌或检视结果。
+    // 洗切打断实例追踪。规则刷新仍报数量，不能由留堆清单反推抽牌或检视结果。
     if (
-      refreshedCardIds.has(cardId) &&
+      untrackableCardIds.has(cardId) &&
       !isPublicFrontCardAtRef(nextState, cardId, nextLocation.ref)
     ) {
       // 普通卡效检视仍需计数。洗回前的来源和检视位置都可能暴露身份。

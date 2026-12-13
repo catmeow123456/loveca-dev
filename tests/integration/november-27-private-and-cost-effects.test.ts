@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatPublicBattleLogEvents } from '../../client/src/lib/publicBattleLogFormatter';
 import {
   confirmActiveEffectStep,
   enqueueTriggeredCardEffects,
@@ -352,8 +353,42 @@ describe('11/27 Aqours private ordering and costs', () => {
       const events = fullPublicFacts(session);
       const transfers = events.filter((event) => event.type === 'CardMovedPublic');
       expect(transfers).toHaveLength(2);
-      for (const transfer of transfers) expect(transfer).not.toHaveProperty('to.index');
-      return events;
+      for (const transfer of transfers) {
+        expect(transfer).not.toHaveProperty('to.index');
+        expect(transfer).toMatchObject({
+          deckReturn: {
+            role: 'COST',
+            destination: 'BOTTOM',
+            controllerSeat: 'FIRST',
+            sourceActionLabel: '起动',
+            sourceCard: { publicObjectId: createPublicObjectId(SOURCE) },
+          },
+        });
+      }
+      const frame = session.getPlayerRecoveryFrame(P2, 0)!;
+      expect(frame.publicEvents).toEqual(session.getPublicEventsSince(0));
+      const views = (['KEY', 'ALL'] as const).map((filter) =>
+        formatPublicBattleLogEvents(frame.publicEvents, {
+          filter,
+          viewerSeat: 'SECOND',
+          getCardData: (code) =>
+            code.startsWith(RIKO_CODE) ? getNovember27MemberData(RIKO_CODE) : undefined,
+          getSeatLabel: (seat) => (seat === 'FIRST' ? '对方' : '我方'),
+        }).filter((row) => row.type === 'CardMovedPublic')
+      );
+      expect(views[0]).toMatchObject([
+        { title: expect.stringContaining('起动费用'), detail: '将休息室的 2 张卡放到主卡组底' },
+      ]);
+      expect(views[1]![0]!.cards).toHaveLength(2);
+      expect(JSON.stringify(views)).not.toMatch(
+        /privateMainDeckOrder|pendingAbilityId|激活|secret-/
+      );
+      return {
+        events,
+        views: views.map((rows) =>
+          rows.map(({ title, detail, cards }) => ({ title, detail, cards }))
+        ),
+      };
     };
     expect(run(['a', 'b'])).toEqual(run(['b', 'a']));
   });

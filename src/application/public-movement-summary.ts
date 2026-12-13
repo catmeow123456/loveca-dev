@@ -16,6 +16,21 @@ import { findCardAbilityDefinitionById } from './card-effects/definitions/lookup
 import { isPublicRevealDwellEffect } from './card-effects/runtime/public-reveal-dwell.js';
 
 export type CardEffectSummaryDraft = Extract<PublicEventDraft, { type: 'CardEffectSummary' }>;
+export type PublicMoveDraft = Extract<PublicEventDraft, { type: 'CardMovedPublic' }>;
+
+/** 只索引实际会发出的明牌移动。同一实例多次匹配时不能据此断定是哪一步。 */
+export function indexPublicMoves(
+  events: readonly PublicEventDraft[],
+  matches: (move: PublicMoveDraft) => boolean
+) {
+  const moves = new Map<string, PublicMoveDraft | null>();
+  for (const event of events) {
+    if (event.type !== 'CardMovedPublic' || !event.card || !matches(event)) continue;
+    const id = event.card.publicObjectId;
+    moves.set(id, moves.has(id) || event.movementBatchId ? null : event);
+  }
+  return moves;
+}
 
 function discardMovementBatchId(gameId: string, firstSeq: number, owner: Seat) {
   return `${gameId}:movement-batch:${firstSeq}:${owner}`;

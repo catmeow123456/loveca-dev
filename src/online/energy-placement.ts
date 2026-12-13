@@ -28,27 +28,6 @@ export function isEnergyPlacementMove(event: PublicEvent): event is EnergyPlacem
   );
 }
 
-/** 统计本次实际收到的移牌。断线或分页仅拿到部分记录时，不补猜另一方的数量。 */
-export function groupEnergyPlacementMoves(events: readonly PublicEvent[]): EnergyPlacementMove[][] {
-  const groups = new Map<string, EnergyPlacementMove[]>();
-  for (const event of events) {
-    if (!isEnergyPlacementMove(event)) continue;
-    const { sourceCard, controllerSeat, orientation, sourceActionLabel } = event.energyPlacement;
-    const key = JSON.stringify([
-      event.matchId,
-      event.movementBatchId,
-      sourceCard.publicObjectId,
-      controllerSeat,
-      orientation,
-      sourceActionLabel,
-    ]);
-    const group = groups.get(key) ?? [];
-    group.push(event);
-    groups.set(key, group);
-  }
-  return [...groups.values()];
-}
-
 export function describeEnergyPlacement(
   moves: readonly EnergyPlacementMove[],
   seatLabel: (seat: Seat) => string = (seat) => (seat === 'FIRST' ? '先攻' : '后攻')
