@@ -1541,6 +1541,75 @@ test.describe('对战工具栏与辅助面板', () => {
     expect(selected).toEqual(['first', 'second']);
   });
 
+  for (const width of [1600, 390]) {
+    test(`${width}：对局日志回看时保留阅读位置，切换筛选后可回到最新`, async ({ page }) => {
+      const mobile = width === 390;
+      await page.setViewportSize({ width, height: mobile ? 844 : 900 });
+      await openJudgmentRoom(page);
+      if (mobile) await page.getByRole('button', { name: '收起应援/判定区', exact: true }).click();
+      const matchId = 'layout-match';
+      let currentPublicSeq = 59;
+      await page.route('**/api/online/matches/layout-match/public-events*', (route) => {
+        const after = Number(new URL(route.request().url()).searchParams.get('afterSeq'));
+        const publicEvents = Array.from({ length: currentPublicSeq - after }, (_, i) => {
+          const seq = after + i + 1;
+          return {
+            matchId,
+            seq,
+            eventId: `event-${seq}`,
+            timestamp: 1000 + seq,
+            type: 'PhaseStarted',
+            source: 'SYSTEM',
+            activeSeat: 'FIRST',
+            ...(seq % 2
+              ? { phase: 'ACTIVE_PHASE', turnStart: (seq + 1) / 2 }
+              : { phase: 'MAIN_PHASE' }),
+          };
+        });
+        return route.fulfill({
+          json: { data: { matchId, currentPublicSeq, publicEvents }, error: null },
+        });
+      });
+      const openLog = mobile
+        ? page.getByTitle('查看公开对局日志', { exact: true })
+        : page.getByRole('button', { name: '对局日志', exact: true });
+      await openLog.click();
+      const panel = page.getByRole('region', { name: '日志内容', exact: true });
+      const anchor = panel.getByText('#25', { exact: true });
+      await expect(panel.getByText('#59', { exact: true })).toBeInViewport();
+      await anchor.scrollIntoViewIfNeeded();
+      const latest = page.getByRole('button', { name: '回到最新' });
+      await expect(latest).toBeVisible();
+      const readingOffset = () =>
+        anchor.evaluate(
+          (row) =>
+            row.getBoundingClientRect().top -
+            row.closest('[role=region]')!.getBoundingClientRect().top
+        );
+      const top = await readingOffset();
+      currentPublicSeq = 61;
+      await page.evaluate(async () => {
+        const { useGameStore } = await import(window.battleLayoutStoreUrl);
+        await useGameStore.getState().syncPublicBattleLog();
+      });
+      await expect(page.getByText('有新事件')).toBeVisible();
+      expect(await readingOffset()).toBeCloseTo(top, 0);
+      await page
+        .getByRole('group', { name: '日志筛选' })
+        .getByRole('button', { name: '全部', exact: true })
+        .click();
+      await expect(anchor).toBeInViewport();
+      await latest.click();
+      await expect(panel.getByText('#61', { exact: true })).toBeInViewport();
+      await expect(latest).toBeHidden();
+      if (mobile) {
+        await page.getByRole('button', { name: '关闭对局日志', exact: true }).click();
+        await expect(panel).toBeHidden();
+        await expect(openLog).toHaveText('对局');
+      }
+    });
+  }
+
   test('1600：辅助区展开收起连续调整牌桌，切换日志不重复伸缩', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.emulateMedia({ reducedMotion: 'no-preference' });

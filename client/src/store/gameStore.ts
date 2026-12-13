@@ -149,6 +149,8 @@ const EMPTY_PUBLIC_BATTLE_LOG: PublicBattleLogState = {
   lastReadSeq: 0,
   unreadCount: 0,
   isPanelOpen: false,
+  following: true,
+  historyIncomplete: false,
   loadState: 'idle',
   error: null,
 };
@@ -211,6 +213,9 @@ export interface PublicBattleLogState {
   readonly lastReadSeq: number;
   readonly unreadCount: number;
   readonly isPanelOpen: boolean;
+  /** 面板贴底时跟随新事件，回看时暂停推进已读位置。 */
+  readonly following: boolean;
+  readonly historyIncomplete: boolean;
   readonly loadState: 'idle' | 'loading' | 'error';
   readonly error: string | null;
 }
@@ -528,6 +533,7 @@ export interface GameStore {
   setCardDetail: (detail: SelectedCardDetail | null) => void;
   /** 打开/关闭公开对局日志面板 */
   setPublicBattleLogPanelOpen: (open: boolean) => void;
+  setPublicBattleLogFollowing: (following: boolean) => void;
   /** 主动拉取公开对局日志 */
   syncPublicBattleLog: () => Promise<void>;
   /** 同步状态（从 GameSession 获取最新状态） */
@@ -1766,9 +1772,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     setPublicBattleLogPanelOpen: (open) => {
       set((state) => {
-        const lastReadSeq = open
-          ? Math.max(state.publicBattleLog.lastReadSeq, state.publicBattleLog.currentPublicSeq)
-          : state.publicBattleLog.lastReadSeq;
+        const log = state.publicBattleLog;
         const cardDetail =
           !open && state.ui.cardDetail?.kind === 'public-event-card' ? null : state.ui.cardDetail;
         return {
@@ -1776,17 +1780,23 @@ export const useGameStore = create<GameStore>((set, get) => {
             ...state.ui,
             cardDetail,
           },
-          publicBattleLog: {
-            ...state.publicBattleLog,
-            isPanelOpen: open,
-            lastReadSeq,
-            unreadCount: countUnreadPublicEvents(state.publicBattleLog.events, lastReadSeq),
-          },
+          publicBattleLog:
+            log.isPanelOpen === open
+              ? log
+              : updatePublicLogReadState({ ...log, isPanelOpen: open, following: true }),
         };
       });
       if (open) {
         void get().syncPublicBattleLog();
       }
+    },
+
+    setPublicBattleLogFollowing: (following) => {
+      set((state) => {
+        const log = state.publicBattleLog;
+        if (!log.isPanelOpen || log.following === following) return state;
+        return { publicBattleLog: updatePublicLogReadState({ ...log, following }) };
+      });
     },
 
     syncPublicBattleLog: async () => {
@@ -3252,9 +3262,12 @@ function applyRemoteSnapshot(
               ...EMPTY_PUBLIC_BATTLE_LOG,
               matchId: snapshot.matchId,
               presentationEpoch: state.publicBattleLog.presentationEpoch + 1,
-              isPanelOpen:
-                state.publicBattleLog.matchId === snapshot.matchId &&
-                state.publicBattleLog.isPanelOpen,
+              ...(state.publicBattleLog.matchId === snapshot.matchId && {
+                isPanelOpen: state.publicBattleLog.isPanelOpen,
+                following: state.publicBattleLog.following,
+                lastReadSeq: state.publicBattleLog.lastReadSeq,
+                historyIncomplete: state.publicBattleLog.historyIncomplete,
+              }),
             }
           : state.publicBattleLog,
         {
@@ -3407,11 +3420,15 @@ function mergePublicBattleLogResponse(
     options.advanceCursorToCurrentPublicSeq === false
       ? Math.max(Math.min(base.cursorSeq, response.currentPublicSeq), events.at(-1)?.seq ?? 0)
       : Math.max(response.currentPublicSeq, events.at(-1)?.seq ?? 0);
-  const lastReadSeq = base.isPanelOpen
-    ? Math.max(base.lastReadSeq, cursorSeq)
-    : Math.min(base.lastReadSeq, cursorSeq);
+  // 原始公开序号从 1 连续递增，已去重。只收到快照水位而末尾尚未补拉时不能判为缺失。
+  const historyIncomplete =
+    events.length < response.currentPublicSeq &&
+    (base.historyIncomplete ||
+      response.truncated === true ||
+      (response.droppedEventCount ?? 0) > 0 ||
+      events.length < (events.at(-1)?.seq ?? 0));
 
-  return {
+  return updatePublicLogReadState({
     ...base,
     events,
     cursorSeq,
@@ -3419,16 +3436,22 @@ function mergePublicBattleLogResponse(
     presentationEpoch: shouldResetPresentation
       ? base.presentationEpoch + 1
       : base.presentationEpoch,
-    lastReadSeq,
-    unreadCount: base.isPanelOpen ? 0 : countUnreadPublicEvents(events, lastReadSeq),
+    historyIncomplete,
     loadState: 'idle',
     error: null,
-  };
+  });
 }
 
-function countUnreadPublicEvents(events: readonly PublicEvent[], lastReadSeq: number): number {
-  return events.filter((event) => event.type !== 'EffectFeedback' && event.seq > lastReadSeq)
-    .length;
+function updatePublicLogReadState(log: PublicBattleLogState): PublicBattleLogState {
+  // 撤销可回退公开序号。只读到实际收到的最后一条，避免将延迟到达的事件提前标为已读。
+  const previous = Math.min(log.lastReadSeq, log.currentPublicSeq);
+  if (log.isPanelOpen && log.following) {
+    return { ...log, lastReadSeq: Math.max(previous, log.events.at(-1)?.seq ?? 0), unreadCount: 0 };
+  }
+  const unreadCount = log.events.filter(
+    (event) => event.type !== 'EffectFeedback' && event.seq > previous
+  ).length;
+  return { ...log, lastReadSeq: previous, unreadCount };
 }
 
 // 通用的卡图预加载:对比前后两个 PlayerViewState，预取新翻面卡的图片。

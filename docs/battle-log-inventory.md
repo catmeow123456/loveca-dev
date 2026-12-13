@@ -66,6 +66,8 @@ node scripts/audit-battle-log.cjs --compare output/battle-log-before.json
 
 [阶段与窗口](../src/online/battle-log-flow.ts)和[玩家宣言](../src/online/battle-log-declaration.ts)共用中文说明。「全部」只将同一对局、序号连续且语义相连的阶段、步骤和窗口合成一行，保留各自的事件标识与序号范围。玩家宣言单列，展示时只解释已知的公开值，不回显实例编号或窗口上下文。[对局记录器](../src/server/services/match-recorder-service.ts)逐条生成说明，原始事件保持独立。
 
+「关键」和「全部」共用[已读位置与历史完整性提示](../client/src/store/gameStore.ts)。打开或回到底部后，已读位置只跟随实际收到的公开事件。回看和关闭期间新增的事件按序号去重计入未读，动画反馈不计。服务端报告截断或已收事件间有缺口时，后续增量保留历史不完整提示，直至补齐、回退到完整区间或切换对局。仅收到更新的快照水位时不提示缺失。
+
 ## 回合与 LIVE 结算
 
 [结算投影](../src/application/public-live-result.ts)在换牌结束和后续回合数增加时，给本回合的首个活跃阶段标记 `turnStart`。双方都确认得分后，最后一条确认记录才附带 `liveScore`。分数取自本次确认动作和对方已确认的分数，即使同一命令清空了本轮状态，也记录原回合的结果。

@@ -1,8 +1,8 @@
 import { PresentationImage } from '@/components/excel/PresentationRoot';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Filter, ScrollText, X } from 'lucide-react';
+import { ArrowDown, Info, ScrollText, X } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import {
@@ -12,6 +12,11 @@ import {
   type PublicBattleLogEffectSummaryView,
   type PublicBattleLogFilter,
 } from '@/lib/publicBattleLogFormatter';
+import {
+  captureLogPosition,
+  restoreLogPosition,
+  type LogPosition,
+} from '@/lib/publicBattleLogReading';
 import { cn } from '@/lib/utils';
 
 interface PublicBattleLogContentProps {
@@ -61,6 +66,7 @@ export const PublicBattleLogPanel = memo(function PublicBattleLogPanel({
     (s) => s.getBattleSurfaceCapabilities().authority === 'REMOTE'
   );
   const isOpen = useGameStore((s) => s.publicBattleLog.isPanelOpen);
+  const eventCount = useGameStore((s) => s.publicBattleLog.events.length);
   const setOpen = useGameStore((s) => s.setPublicBattleLogPanelOpen);
 
   if (!canShowPublicBattleLog || !isOpen) {
@@ -83,6 +89,7 @@ export const PublicBattleLogPanel = memo(function PublicBattleLogPanel({
         <div className="flex min-w-0 items-center gap-2">
           <ScrollText size={16} className="text-[var(--accent-primary)]" />
           <span className="truncate text-sm font-bold text-[var(--text-primary)]">对局日志</span>
+          <span className="text-xs text-[var(--text-muted)]">{eventCount} 条公开事件</span>
         </div>
         <button
           type="button"
@@ -102,7 +109,16 @@ export const PublicBattleLogPanel = memo(function PublicBattleLogPanel({
 export const PublicBattleLogContent = memo(function PublicBattleLogContent({
   active = true,
 }: PublicBattleLogContentProps) {
+  const matchId = useGameStore((s) => s.publicBattleLog.matchId);
+  return active ? <BattleLogList key={matchId} /> : null;
+});
+
+function BattleLogList() {
   const events = useGameStore((s) => s.publicBattleLog.events);
+  const historyIncomplete = useGameStore((s) => s.publicBattleLog.historyIncomplete);
+  const isOpen = useGameStore((s) => s.publicBattleLog.isPanelOpen);
+  const setFollowing = useGameStore((s) => s.setPublicBattleLogFollowing);
+  const hasUnread = useGameStore((s) => s.publicBattleLog.unreadCount > 0);
   const loadState = useGameStore((s) => s.publicBattleLog.loadState);
   const error = useGameStore((s) => s.publicBattleLog.error);
   const getCardData = useGameStore((s) => s.getCardData);
@@ -114,6 +130,9 @@ export const PublicBattleLogContent = memo(function PublicBattleLogContent({
   const [filter, setFilter] = useState<PublicBattleLogFilter>('KEY');
   const [expandedEventIds, setExpandedEventIds] = useState<Set<string>>(new Set());
   const scrollRef = useRef<HTMLDivElement>(null);
+  const position = useRef<LogPosition | null>(null);
+  const restoredTop = useRef<number | null>(null);
+  const [readingHistory, setReadingHistory] = useState(false);
 
   const items = useMemo(
     () =>
@@ -126,11 +145,40 @@ export const PublicBattleLogContent = memo(function PublicBattleLogContent({
     [events, filter, getCardData, getPlayerIdentityForSeat, viewerSeat]
   );
 
-  useEffect(() => {
-    if (scrollRef.current && active) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [items.length, active]);
+  // 移动端抽屉可能先挂载再打开，独立的公开记录页不依赖抽屉状态。
+  useLayoutEffect(() => {
+    if (isOpen) setFollowing(!readingHistory);
+  }, [isOpen, readingHistory, setFollowing]);
+
+  useLayoutEffect(() => {
+    const view = scrollRef.current;
+    if (!view) return;
+    const restore = () => {
+      view.scrollTop = restoreLogPosition(view, items, position.current);
+      restoredTop.current = view.scrollTop;
+    };
+    restore();
+    const observer = new ResizeObserver(restore);
+    observer.observe(view);
+    return () => observer.disconnect();
+  }, [items, expandedEventIds, error, historyIncomplete]);
+
+  const trackScroll = () => {
+    const view = scrollRef.current;
+    if (!view || view.scrollTop === restoredTop.current) return;
+    restoredTop.current = null;
+    position.current = captureLogPosition(view, items);
+    setReadingHistory(position.current !== null);
+  };
+
+  const returnToLatest = () => {
+    const view = scrollRef.current;
+    if (!view) return;
+    position.current = null;
+    setReadingHistory(false);
+    view.scrollTop = view.scrollHeight;
+    view.focus({ preventScroll: true });
+  };
 
   const showPublicEventCard = (card: PublicBattleLogCardView): void => {
     setCardDetail({
@@ -150,12 +198,17 @@ export const PublicBattleLogContent = memo(function PublicBattleLogContent({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-2">
-        <div className="inline-flex rounded border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--bg-surface)_70%,transparent)] p-0.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] px-3 py-2">
+        <div
+          role="group"
+          aria-label="日志筛选"
+          className="inline-flex rounded border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--bg-surface)_70%,transparent)] p-0.5"
+        >
           {(['KEY', 'ALL'] as const).map((value) => (
             <button
               key={value}
               type="button"
+              aria-pressed={filter === value}
               onClick={() => setFilter(value)}
               className={cn(
                 'min-h-8 rounded px-2.5 text-xs font-semibold transition-colors',
@@ -168,13 +221,41 @@ export const PublicBattleLogContent = memo(function PublicBattleLogContent({
             </button>
           ))}
         </div>
-        <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
-          <Filter size={13} />
-          {items.length}/{events.length}
-        </span>
+        <span className="text-xs text-[var(--text-muted)]">{items.length} 行</span>
+        {readingHistory && (
+          <div className="ml-auto flex items-center gap-1.5">
+            <span role="status" className="text-[11px] font-semibold text-[var(--accent-primary)]">
+              {isOpen && hasUnread ? '有新事件' : ''}
+            </span>
+            <button
+              type="button"
+              className="inline-flex min-h-9 items-center gap-1 rounded bg-[var(--accent-primary)] px-2 text-xs font-semibold text-[var(--brand-card-white)]"
+              onClick={returnToLatest}
+            >
+              <ArrowDown size={14} aria-hidden />
+              回到最新
+            </button>
+          </div>
+        )}
       </div>
 
-      <div ref={scrollRef} className="cute-scrollbar min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
+      {historyIncomplete && (
+        <div
+          role="status"
+          className="flex shrink-0 items-center gap-1.5 border-b border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]"
+        >
+          <Info size={14} aria-hidden />
+          历史日志不完整，部分公开事件未载入
+        </div>
+      )}
+      <div
+        ref={scrollRef}
+        tabIndex={0}
+        role="region"
+        aria-label="日志内容"
+        onScroll={trackScroll}
+        className="cute-scrollbar relative min-h-0 flex-1 space-y-2 overflow-y-auto p-2 [overflow-anchor:none]"
+      >
         {items.map((item) => {
           const expanded = expandedEventIds.has(item.id);
           const visibleCardGroups = item.cardGroups.slice(0, 3);
@@ -189,6 +270,8 @@ export const PublicBattleLogContent = memo(function PublicBattleLogContent({
           return (
             <div
               key={item.id}
+              data-seq={item.seq}
+              data-end-seq={item.endSeq}
               className="rounded-md border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--bg-surface)_74%,transparent)] p-2"
             >
               <div className="mb-1 flex items-center justify-between gap-2">
@@ -298,7 +381,7 @@ export const PublicBattleLogContent = memo(function PublicBattleLogContent({
       </div>
     </div>
   );
-});
+}
 
 interface PublicEventCardInteraction {
   readonly shouldUseHoverPreview: boolean;
