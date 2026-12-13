@@ -78,6 +78,10 @@ node scripts/audit-battle-log.cjs --compare output/battle-log-before.json
 
 ## 通过规则事件说明公开移动
 
+声援卡送入休息室按 `ON_REVEALED_CHEER_CARDS_MOVED` 的实际控制者记录，追加声援按 `ON_CHEER` 的执行者记录。双方均可推进公开展示。若同一张卡送入休息室后因刷新再次公开，按送入、刷新、追加公开的先后顺序展示，不泄露洗回顺序及随后抽入手牌的身份。见[近江彼方的双视角日志测试](../tests/integration/n-ad1-001-kanata.test.ts)。
+
+公开选色后的属性变化由本次结算中来源和能力均匹配的 `RESOLVE_ABILITY` 确定执行者。只有双方可见的来源才参与归属匹配。见[松浦果南的弃手和选色测试](../tests/integration/s-ad2-001-kanan.test.ts)。
+
 能量放置和休息室回库共用[公开移动索引](../src/application/public-movement-summary.ts)、[分组与说明](../src/online/effect-moves.ts)。新卡沿用规则动作和现有的费用、结算记录即可，无需填写日志文案或登记卡号。只有来源公开、同一次状态变化中每张实际移动的牌都能唯一匹配时，才给原来的 `CardMovedPublic` 补充原因。只说明移动本身，不推断后续奖励，不改变 `CardEffectSummary` 的覆盖统计。
 
 ### 从休息室放回主卡组

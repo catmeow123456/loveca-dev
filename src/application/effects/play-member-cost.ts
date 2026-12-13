@@ -6,13 +6,52 @@ import {
   costCalculator,
   S_PB2_013_DIA_BASE_CARD_CODE,
   type AvailableResources,
+  type PlayCostModifierApplication,
   type StageMemberInfo,
   type SuccessLiveCardInfo,
 } from '../../domain/rules/cost-calculator.js';
-import { collectLiveModifiers, getAzaleaGreenHeartTotal } from '../../domain/rules/live-modifiers.js';
+import {
+  collectLiveModifiers,
+  getAzaleaGreenHeartTotal,
+} from '../../domain/rules/live-modifiers.js';
 import { OrientationState, SlotPosition } from '../../shared/types/enums.js';
 import { cardCodeMatchesBase } from '../../shared/utils/card-code.js';
 import { getMemberEffectiveCost } from './conditions.js';
+
+export const REDUCE_NEXT_HAND_MEMBER_PLAY_COST = 'REDUCE_NEXT_HAND_MEMBER_PLAY_COST';
+
+/** PLAY_MEMBER records a completed hand play, including a free one. A preview,
+ * failed payment or direct placement by an effect does not consume a reduction. */
+function getNextHandMemberPlayReductions(
+  game: GameState,
+  playerId: string
+): PlayCostModifierApplication[] {
+  const reductions: PlayCostModifierApplication[] = [];
+  for (let index = game.actionHistory.length - 1; index >= 0; index--) {
+    const action = game.actionHistory[index];
+    if (!action || action.playerId !== playerId) continue;
+    if (action.type === 'PLAY_MEMBER') break;
+    const { step, turnCount, abilityId, sourceCardId, amount } = action.payload;
+    if (
+      action.type === 'RESOLVE_ABILITY' &&
+      step === REDUCE_NEXT_HAND_MEMBER_PLAY_COST &&
+      turnCount === game.turnCount &&
+      typeof abilityId === 'string' &&
+      typeof sourceCardId === 'string' &&
+      typeof amount === 'number' &&
+      Number.isInteger(amount) &&
+      amount > 0
+    ) {
+      reductions.push({
+        id: abilityId,
+        sourceCardId,
+        amount,
+        label: `本回合下次从手牌打出成员卡的费用减少${amount}`,
+      });
+    }
+  }
+  return reductions;
+}
 
 /**
  * Builds the authoritative resources used to evaluate a member card's current
@@ -67,11 +106,16 @@ export function buildPlayMemberCostResources(
     stageMembers,
     sourceCardId,
     handCardIds: [...handCardIds],
+    nextHandMemberPlayReductions: getNextHandMemberPlayReductions(game, playerId),
     successLiveCards,
     energyDeckCardCount: player.energyDeck.cardIds.length,
     ...(cardCodeMatchesBase(sourceCard.data.cardCode, S_PB2_013_DIA_BASE_CARD_CODE)
       ? {
-          azaleaGreenHeartTotal: getAzaleaGreenHeartTotal(game, playerId, collectLiveModifiers(game)),
+          azaleaGreenHeartTotal: getAzaleaGreenHeartTotal(
+            game,
+            playerId,
+            collectLiveModifiers(game)
+          ),
         }
       : {}),
   };

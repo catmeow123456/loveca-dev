@@ -2,6 +2,7 @@ import { isMemberCardData } from '../../../../domain/entities/card.js';
 import { getCardById, type GameState } from '../../../../domain/entities/game.js';
 import { unitAliasIs } from '../../../effects/card-selectors.js';
 import { getMemberEffectiveCost } from '../../../effects/conditions.js';
+import { parseRelayReplacements } from '../../../effects/relay-replacements.js';
 import { queryAbilitySourceMemberInformation } from '../../runtime/source-member-information.js';
 
 export interface RelayEnterLowerCostUnitContext {
@@ -24,11 +25,6 @@ export interface RelayEnterLowerCostUnitCondition {
   readonly relayReplacementCardIds: readonly string[];
   readonly matchingRelayReplacementCardIds: readonly string[];
   readonly capturedReplacementEffectiveCosts: readonly number[];
-}
-
-interface RelayReplacement {
-  readonly cardId: string;
-  readonly effectiveCost: number;
 }
 
 export function evaluateRelayEnterLowerCostUnitCondition(
@@ -104,23 +100,4 @@ export function evaluateRelayEnterLowerCostUnitCondition(
     matchingRelayReplacementCardIds,
     capturedReplacementEffectiveCosts,
   };
-}
-
-function parseRelayReplacements(value: unknown): readonly RelayReplacement[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  return value.flatMap((entry): RelayReplacement[] => {
-    if (!entry || typeof entry !== 'object') {
-      return [];
-    }
-    const cardId = (entry as { readonly cardId?: unknown }).cardId;
-    const effectiveCost = (entry as { readonly effectiveCost?: unknown }).effectiveCost;
-    return typeof cardId === 'string' &&
-      typeof effectiveCost === 'number' &&
-      Number.isFinite(effectiveCost)
-      ? [{ cardId, effectiveCost }]
-      : [];
-  });
 }

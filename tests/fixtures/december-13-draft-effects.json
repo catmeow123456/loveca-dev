@@ -1,0 +1,126 @@
+[
+  {
+    "cardCode": "PL!HS-ad2-003-AD",
+    "rare": "AD",
+    "status": "DRAFT",
+    "cardType": "MEMBER",
+    "nameCn": "藤岛慈",
+    "nameJp": "藤島慈",
+    "groupNames": ["蓮ノ空"],
+    "unitName": "「みらくらぱーく！」",
+    "unitNameRaw": "みらくらぱーく!",
+    "cost": 4,
+    "blade": 0,
+    "hearts": [
+      {
+        "color": "GREEN",
+        "count": 1
+      },
+      {
+        "color": "BLUE",
+        "count": 1
+      }
+    ],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "PINK"
+      }
+    ],
+    "cardTextJp": "【常时】自分のステージにコスト９以上のメンバーが２人以上いるかぎり、[ブレード][ブレード][ブレード]を得る。",
+    "cardTextCn": "【常时】只要自己的舞台上存在大于等于２名费用大于等于９的成员，获得[ブレード][ブレード][ブレード]。"
+  },
+  {
+    "cardCode": "PL!N-ad1-001-AD",
+    "rare": "AD",
+    "status": "DRAFT",
+    "cardType": "MEMBER",
+    "nameCn": "近江彼方",
+    "nameJp": "近江彼方",
+    "groupNames": ["虹ヶ咲"],
+    "unitName": "「QU4RTZ」",
+    "unitNameRaw": "QU4RTZ",
+    "cost": 2,
+    "blade": 1,
+    "hearts": [
+      {
+        "color": "YELLOW",
+        "count": 1
+      }
+    ],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "PURPLE"
+      }
+    ],
+    "cardTextJp": "【自動】【ターン１回】自分がエールしたとき、エールにより公開された自分のブレードハートを持たないカードを１枚控え室に置いてもよい。そうしたとき、追加で１枚エールを行う。",
+    "cardTextCn": "【自动】【１回合１次】自己进行声援时，可以将１张因声援被公开的自己的不持有BLADE HEART的卡片放置入休息室。如此做时，追加进行１张卡片的声援。"
+  },
+  {
+    "cardCode": "PL!S-ad2-001-AD",
+    "rare": "AD",
+    "status": "DRAFT",
+    "cardType": "MEMBER",
+    "nameCn": "松浦果南",
+    "nameJp": "松浦果南",
+    "groupNames": ["Aqours"],
+    "unitName": "「AZALEA」",
+    "unitNameRaw": "AZALEA",
+    "cost": 11,
+    "blade": 4,
+    "hearts": [
+      {
+        "color": "RED",
+        "count": 1
+      },
+      {
+        "color": "GREEN",
+        "count": 2
+      },
+      {
+        "color": "BLUE",
+        "count": 1
+      }
+    ],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "BLUE"
+      }
+    ],
+    "cardTextJp": "【登場】コスト１３以上の『Aqours』のメンバーからバトンタッチして登場した場合、このターン、次に自分が手札からメンバーカードをプレイするためのコストは２減る。\n\n【ライブ開始時】手札を１枚控え室に置いてもよい：このターン、このメンバーが登場していた場合、[緑ハート]か[青ハート]のうち、１つを選ぶ。ライブ終了時まで、自分のステージにいるほかのすべてのメンバーは選んだハートを１つ得る。",
+    "cardTextCn": "【登场】与费用大于等于１３的『Aqours』的成员换手登场的场合，本回合，下次自己从手牌打出成员卡的费用减少２。\n\n【LIVE开始时】可以将１张手牌放置入休息室：本回合，此成员登场了的场合，从[緑ハート]或[青ハート]中选择１个。LIVE结束时为止，存在于自己的舞台的其他所有成员获得１个选择的HEART。"
+  },
+  {
+    "cardCode": "PL!SP-ad1-002-AD",
+    "rare": "AD",
+    "status": "DRAFT",
+    "cardType": "MEMBER",
+    "nameCn": "若菜四季",
+    "nameJp": "若菜四季",
+    "groupNames": ["Liella!"],
+    "unitName": "「5yncri5e!」",
+    "unitNameRaw": "5yncri5e!",
+    "cost": 4,
+    "blade": 0,
+    "hearts": [
+      {
+        "color": "YELLOW",
+        "count": 1
+      },
+      {
+        "color": "PURPLE",
+        "count": 1
+      }
+    ],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "YELLOW"
+      }
+    ],
+    "cardTextJp": "【登場】このメンバーをポジションチェンジしてもよい。(このメンバーを今いるエリア以外のエリアに移動させる。そのエリアにメンバーがいる場合、そのメンバーはこのメンバーがいたエリアに移動させる。)\n\n【自動】【ターン１回】自分のステージにいるコスト１５以上のメンバーがエリアを移動したとき、ライブ終了時まで、[ブレード][ブレード]を得る。",
+    "cardTextCn": "【登场】可以使此成员进行站位变换。(将此成员移动至当前区域以外的区域。该区域存在成员的场合，将该成员移动至此成员曾存在的区域。)\n\n【自动】【１回合１次】存在于自己的舞台的费用大于等于１５的成员移动区域时，LIVE结束时为止，获得[ブレード][ブレード]。"
+  }
+]

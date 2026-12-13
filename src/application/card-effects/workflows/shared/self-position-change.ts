@@ -6,16 +6,18 @@ import {
   type PendingAbilityState,
 } from '../../../../domain/entities/game.js';
 import { findMemberSlot } from '../../../../domain/entities/player.js';
-import { SlotPosition, TriggerCondition } from '../../../../shared/types/enums.js';
+import { SlotPosition } from '../../../../shared/types/enums.js';
 import {
   GENERIC_ON_ENTER_SELF_POSITION_CHANGE_ABILITY_ID,
   SP_PB2_011_LIVE_START_SELF_POSITION_CHANGE_ABILITY_ID,
 } from '../../ability-ids.js';
 import { startPendingActiveEffect } from '../../runtime/active-effect.js';
+import { getPendingAbilitySourceLifecycleId } from '../../runtime/ability-source-lifecycle.js';
 import {
   moveMemberBetweenSlotsAndEnqueueTriggers,
   type EnqueueTriggeredCardEffectsForMemberSlotMoved,
 } from '../../runtime/member-slot-moved-triggers.js';
+import { isCurrentStageMemberAbilitySource } from '../../runtime/source-member.js';
 import { registerPendingAbilityStarterHandler } from '../../runtime/starter-registry.js';
 import { registerActiveEffectStepHandler } from '../../runtime/step-registry.js';
 import { getAbilityEffectText } from '../../runtime/workflow-helpers.js';
@@ -38,13 +40,16 @@ export function registerSelfPositionChangeWorkflowHandlers(deps: {
         continuePendingCardEffects: context.continuePendingCardEffects,
       })
     );
-    registerActiveEffectStepHandler(abilityId, SELF_POSITION_CHANGE_STEP_ID, (game, input, context) =>
-      finishSelfPositionChangeWorkflow(
-        game,
-        input.selectedSlot ?? null,
-        context.continuePendingCardEffects,
-        deps.enqueueTriggeredCardEffects
-      )
+    registerActiveEffectStepHandler(
+      abilityId,
+      SELF_POSITION_CHANGE_STEP_ID,
+      (game, input, context) =>
+        finishSelfPositionChangeWorkflow(
+          game,
+          input.selectedSlot ?? null,
+          context.continuePendingCardEffects,
+          deps.enqueueTriggeredCardEffects
+        )
     );
   }
 }
@@ -62,8 +67,10 @@ function startSelfPositionChangeWorkflow(
     return game;
   }
 
-  const sourceSlot = ability.sourceSlot ?? findMemberSlot(player, ability.sourceCardId);
-  if (!sourceSlot) {
+  // Another pending ability may have moved this member or replaced the stage object.
+  const sourceSlot = findMemberSlot(player, ability.sourceCardId);
+  const sourceLifecycleId = getPendingAbilitySourceLifecycleId(game, ability);
+  if (!sourceSlot || !isCurrentStageMemberAbilitySource(game, { ...ability, sourceLifecycleId })) {
     return options.continuePendingCardEffects(
       {
         ...game,
@@ -80,6 +87,7 @@ function startSelfPositionChangeWorkflow(
       id: ability.id,
       abilityId: ability.abilityId,
       sourceCardId: ability.sourceCardId,
+      sourceLifecycleId,
       controllerId: ability.controllerId,
       effectText: getAbilityEffectText(ability.abilityId),
       stepId: SELF_POSITION_CHANGE_STEP_ID,
@@ -146,7 +154,11 @@ function finishSelfPositionChangeWorkflow(
   }
 
   const sourceSlot = findMemberSlot(player, effect.sourceCardId);
-  if (!sourceSlot || sourceSlot === selectedSlot) {
+  if (
+    !sourceSlot ||
+    sourceSlot === selectedSlot ||
+    !isCurrentStageMemberAbilitySource(game, effect)
+  ) {
     return game;
   }
 

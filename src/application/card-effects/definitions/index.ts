@@ -1,4 +1,9 @@
 import {
+  HS_AD2_003_CONTINUOUS_TWO_HIGH_COST_MEMBERS_GAIN_THREE_BLADE_ABILITY_ID,
+  N_AD1_001_AUTO_ON_CHEER_SEND_NO_BLADE_HEART_ADDITIONAL_CHEER_ABILITY_ID,
+  S_AD2_001_ON_ENTER_NEXT_HAND_MEMBER_COST_REDUCTION_ABILITY_ID,
+  S_AD2_001_LIVE_START_DISCARD_OTHER_MEMBERS_GAIN_HEART_ABILITY_ID,
+  SP_AD1_002_AUTO_HIGH_COST_MEMBER_MOVED_GAIN_TWO_BLADE_ABILITY_ID,
   PR_LIVE_START_MILL_BOTTOM_LIVE_REPLACE_SELF_ABILITY_ID,
   PR_ON_ENTER_FEWER_THAN_THREE_RETURN_SELF_ABILITY_ID,
   PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_ABILITY_ID,
@@ -3312,6 +3317,55 @@ const S_PB2_042_LIVE_START_WAIT_TWO_GUILTY_KISS_GAIN_SCORE_DELEGATE_ON_ENTER_TEX
   '【LIVE开始时】可以将名称不同的２名『Guilty Kiss』的成员变为待机状态：此卡的分数＋１。此后，可以发动存在于自己的舞台的１名『Guilty Kiss』的成员持有的１个【登场】能力。（【登场】能力有费用的场合，支付后发动。）';
 
 export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
+  {
+    abilityId: HS_AD2_003_CONTINUOUS_TWO_HIGH_COST_MEMBERS_GAIN_THREE_BLADE_ABILITY_ID,
+    baseCardCodes: ['PL!HS-ad2-003'],
+    category: CardAbilityCategory.CONTINUOUS,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    queued: false,
+    implemented: true,
+    effectText:
+      '【常时】只要自己的舞台上存在大于等于２名费用大于等于９的成员，获得[ブレード][ブレード][ブレード]。',
+  },
+  {
+    abilityId: N_AD1_001_AUTO_ON_CHEER_SEND_NO_BLADE_HEART_ADDITIONAL_CHEER_ABILITY_ID,
+    baseCardCodes: ['PL!N-ad1-001'],
+    category: CardAbilityCategory.AUTO,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_CHEER,
+    queued: true,
+    implemented: true,
+    perTurnLimit: 1,
+    effectText:
+      '【自动】【１回合１次】自己进行声援时，可以将１张因声援被公开的自己的不持有BLADE HEART的卡片放置入休息室。如此做时，追加进行１张卡片的声援。',
+  },
+  {
+    abilityId: S_AD2_001_ON_ENTER_NEXT_HAND_MEMBER_COST_REDUCTION_ABILITY_ID,
+    baseCardCodes: ['PL!S-ad2-001'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    queued: true,
+    implemented: true,
+    playedMemberOnEnterTriggerFilter: {
+      enteredViaRelay: true,
+      replacedMemberGroupAliases: ['Aqours'],
+    },
+    delegatedOnEnterFromWaitingRoomPolicy: { decision: 'ALLOW', reason: 'SOURCE_INDEPENDENT' },
+    effectText:
+      '【登场】与费用大于等于１３的『Aqours』的成员换手登场的场合，本回合，下次自己从手牌打出成员卡的费用减少２。',
+  },
+  {
+    abilityId: S_AD2_001_LIVE_START_DISCARD_OTHER_MEMBERS_GAIN_HEART_ABILITY_ID,
+    baseCardCodes: ['PL!S-ad2-001'],
+    category: CardAbilityCategory.LIVE_START,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_LIVE_START,
+    queued: true,
+    implemented: true,
+    effectText:
+      '【LIVE开始时】可以将１张手牌放置入休息室：本回合，此成员登场了的场合，从[緑ハート]或[青ハート]中选择１个。LIVE结束时为止，存在于自己的舞台的其他所有成员获得１个选择的HEART。',
+  },
   {
     abilityId: PR_LIVE_START_MILL_BOTTOM_LIVE_REPLACE_SELF_ABILITY_ID,
     baseCardCodes: ['PL!HS-PR-049', 'PL!S-PR-052'],
@@ -10936,6 +10990,7 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
   {
     abilityId: GENERIC_ON_ENTER_SELF_POSITION_CHANGE_ABILITY_ID,
     baseCardCodes: [
+      'PL!SP-ad1-002',
       'PL!SP-bp4-013',
       'PL!SP-pb2-025',
       'PL!SP-sd2-005',
@@ -10954,6 +11009,19 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
     },
     notes:
       '登场可选自身站位变换；复用 shared self-position-change workflow 与 S05 member-state helper。',
+  },
+  {
+    abilityId: SP_AD1_002_AUTO_HIGH_COST_MEMBER_MOVED_GAIN_TWO_BLADE_ABILITY_ID,
+    baseCardCodes: ['PL!SP-ad1-002'],
+    category: CardAbilityCategory.AUTO,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_MEMBER_SLOT_MOVED,
+    queued: true,
+    implemented: true,
+    perTurnLimit: 1,
+    observerOnly: true,
+    effectText:
+      '【自动】【１回合１次】存在于自己的舞台的费用大于等于１５的成员移动区域时，LIVE结束时为止，获得[ブレード][ブレード]。',
   },
   {
     abilityId: CHISATO_LIVE_START_ACTIVATE_LIELLA_AND_ENERGY_ABILITY_ID,
@@ -15701,7 +15769,7 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
     implemented: true,
     effectText: PL_S_BP5_005_LIVE_START_EFFECT_TEXT,
     notes:
-      '单卡 LIVE_START workflow `s-bp5-005-you.ts`；可选弃1手牌窗口复用 createOptionalDiscardHandToWaitingRoomActiveEffect，弃手走 discardOneHandCardToWaitingRoomAndEnqueueTriggers。支付后选择黄/绿/蓝 Heart，目标使用 movedToStageThisTurn 当前舞台成员查询并排除 Aqours，不把 positionMovedThisTurn 算作登场；支付后无目标也完成颜色选择并记录 no-target。',
+      '单卡 LIVE_START workflow `s-bp5-005-you.ts`；可选弃1手牌窗口复用 createOptionalDiscardHandToWaitingRoomActiveEffect，弃手走 discardOneHandCardToWaitingRoomAndEnqueueTriggers。支付后复用 shared/choose-heart-for-stage-members.ts 选择黄/绿/蓝 Heart，目标使用 movedToStageThisTurn 当前舞台成员查询并排除 Aqours，不把 positionMovedThisTurn 算作登场；支付后无目标也完成颜色选择并记录 no-target。',
   },
   {
     abilityId: S_BP5_006_ON_ENTER_WAIT_DISCARD_LOOK_TOP_ABILITY_ID,

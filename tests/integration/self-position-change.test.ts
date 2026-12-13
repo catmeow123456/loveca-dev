@@ -11,6 +11,13 @@ import {
   createPlayMemberToSlotCommand,
 } from '../../src/application/game-commands';
 import { createGameSession } from '../../src/application/game-session';
+import {
+  enqueueTriggeredCardEffects,
+  resolvePendingCardEffects,
+} from '../../src/application/card-effect-runner';
+import { moveMemberBetweenSlotsAndEnqueueTriggers } from '../../src/application/card-effects/runtime/member-slot-moved-triggers';
+import { playMemberFromZoneToEmptySlot } from '../../src/application/card-effects/runtime/play-member-to-stage';
+import { returnStageMemberToHandAndEnqueueTriggers } from '../../src/application/card-effects/runtime/return-stage-member-to-hand';
 import type { DeckConfig } from '../../src/application/game-service';
 import { GENERIC_ON_ENTER_SELF_POSITION_CHANGE_ABILITY_ID } from '../../src/application/card-effects/ability-ids';
 import {
@@ -23,6 +30,7 @@ import {
   SubPhase,
   TriggerCondition,
   TurnType,
+  ZoneType,
 } from '../../src/shared/types/enums';
 
 const PLAYER1 = 'player1';
@@ -57,8 +65,8 @@ function forceMainPhaseForPlayer(session: ReturnType<typeof createGameSession>):
     activePlayerIndex: number;
   };
   mutableState.currentPhase = GamePhase.MAIN_PHASE;
-  mutableState.currentSubPhase = SubPhase.MAIN_FREE;
-  mutableState.currentTurnType = TurnType.NORMAL;
+  mutableState.currentSubPhase = SubPhase.NONE;
+  mutableState.currentTurnType = TurnType.FIRST_PLAYER_TURN;
   mutableState.activePlayerIndex = 0;
 }
 
@@ -160,6 +168,46 @@ function setupSelfPositionChangeSession(
 }
 
 describe('self position-change shared workflow', () => {
+  it('uses the current slot while queued and never transfers a previous entry to a replay', () => {
+    const { source, state } = setupSelfPositionChangeSession();
+    const enter = (game: GameState) =>
+      playMemberFromZoneToEmptySlot(game, PLAYER1, {
+        cardId: source.instanceId,
+        sourceZone: ZoneType.HAND,
+        toSlot: SlotPosition.CENTER,
+      })!;
+    const entry = enter(state);
+    const queued = enqueueTriggeredCardEffects(entry.gameState, [TriggerCondition.ON_ENTER_STAGE], {
+      enterStageEvents: [entry.enterStageEvent],
+    });
+    expect(queued.pendingAbilities).toMatchObject([{ sourceSlot: SlotPosition.CENTER }]);
+    const moved = moveMemberBetweenSlotsAndEnqueueTriggers(
+      queued,
+      PLAYER1,
+      source.instanceId,
+      SlotPosition.LEFT,
+      enqueueTriggeredCardEffects
+    )!.gameState;
+    expect(resolvePendingCardEffects(moved).gameState.activeEffect?.selectableSlots).toEqual([
+      SlotPosition.CENTER,
+      SlotPosition.RIGHT,
+    ]);
+
+    const left = returnStageMemberToHandAndEnqueueTriggers(
+      moved,
+      PLAYER1,
+      source.instanceId,
+      enqueueTriggeredCardEffects
+    )!.gameState;
+    const replay = enter(left);
+    // Only the old pending is being resolved. The second entry has not been queued.
+    expect(replay.gameState.pendingAbilities).toHaveLength(1);
+    const resolved = resolvePendingCardEffects(replay.gameState).gameState;
+    expect(resolved.activeEffect).toBeNull();
+    expect(resolved.pendingAbilities).toEqual([]);
+    expect(resolved.players[0].memberSlots.slots.CENTER).toBe(source.instanceId);
+  });
+
   it.each([
     ['PL!SP-sd2-005-SD2', '葉月 恋', 5],
     ['PL!SP-sd2-007-SD2', '米女メイ', 4],
@@ -226,9 +274,7 @@ describe('self position-change shared workflow', () => {
     expect(moveResult.success).toBe(true);
     expect(session.state?.activeEffect).toBeNull();
     expect(session.state?.players[0].memberSlots.slots[SlotPosition.CENTER]).toBeNull();
-    expect(session.state?.players[0].memberSlots.slots[SlotPosition.RIGHT]).toBe(
-      source.instanceId
-    );
+    expect(session.state?.players[0].memberSlots.slots[SlotPosition.RIGHT]).toBe(source.instanceId);
     expect(session.state?.players[0].positionMovedThisTurn).toEqual([source.instanceId]);
     expect(
       session.state?.eventLog.some(
@@ -273,9 +319,7 @@ describe('self position-change shared workflow', () => {
 
     expect(moveResult.success).toBe(true);
     expect(session.state?.players[0].memberSlots.slots[SlotPosition.LEFT]).toBe(source.instanceId);
-    expect(session.state?.players[0].memberSlots.slots[SlotPosition.CENTER]).toBe(
-      other.instanceId
-    );
+    expect(session.state?.players[0].memberSlots.slots[SlotPosition.CENTER]).toBe(other.instanceId);
     expect(session.state?.players[0].positionMovedThisTurn).toEqual([
       source.instanceId,
       other.instanceId,

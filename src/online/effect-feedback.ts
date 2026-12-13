@@ -12,6 +12,7 @@ import { FaceState, HeartColor } from '../shared/types/enums.js';
 import {
   createPublicObjectId,
   getSeatByPlayerIndex,
+  getSeatForPlayer,
   isLiveModifierVisibleToViewer,
 } from './projector.js';
 import type {
@@ -55,13 +56,14 @@ export function buildEffectFeedbackEvents(
   const push = (
     mode: Draft['mode'],
     source: string | undefined,
-    targets: readonly EffectFeedbackTarget[]
+    targets: readonly EffectFeedbackTarget[],
+    actorSeat = options.actorSeat
   ) => {
     if (!source && targets.length === 0) return;
     events.push({
       type: 'EffectFeedback',
       source: options.source,
-      actorSeat: options.actorSeat,
+      actorSeat,
       mode,
       ...(source ? { sourceObjectId: source } : {}),
       targets,
@@ -116,7 +118,29 @@ export function buildEffectFeedbackEvents(
       readMetrics(after, running, options),
       readMetrics(after, next, options)
     );
-    if (targets.length) push('APPLIED', sourceId(group.modifiers[0]?.sourceCardId), targets);
+    if (targets.length) {
+      // Either player can advance a public choice. Attribute each visible grant
+      // to the player who resolved it, including subsequent queued abilities.
+      const { sourceCardId, abilityId } = group.modifiers[0]!;
+      const source = sourceId(sourceCardId);
+      const actor =
+        source &&
+        abilityId &&
+        after.actionHistory
+          .slice(before.actionHistory.length)
+          .find(
+            (action) =>
+              action.type === 'RESOLVE_ABILITY' &&
+              action.payload.sourceCardId === sourceCardId &&
+              action.payload.abilityId === abilityId
+          )?.playerId;
+      push(
+        'APPLIED',
+        source,
+        targets,
+        actor ? (getSeatForPlayer(after, actor) ?? undefined) : undefined
+      );
+    }
     running = next;
   }
 

@@ -123,6 +123,8 @@ export interface AvailableResources {
   readonly sourceCardId?: string;
   /** 当前手牌中的卡牌 ID 列表 */
   readonly handCardIds?: readonly string[];
+  /** 已结算的本回合下次手牌成员打出费用减免，不改变其在手牌中的费用。 */
+  readonly nextHandMemberPlayReductions?: readonly PlayCostModifierApplication[];
   /** 自己成功 LIVE 卡区中的 LIVE 卡 */
   readonly successLiveCards?: readonly SuccessLiveCardInfo[];
   /** 自己能量卡组中的当前卡片数。 */
@@ -344,6 +346,9 @@ export class CostCalculator {
     modifiers.push(
       ...this.collectStageSourcePlayCostModifiers(memberData, resources, playBaseCost)
     );
+    if (isSourceCardInHand(resources)) {
+      modifiers.push(...(resources.nextHandMemberPlayReductions ?? []));
+    }
     return modifiers;
   }
 

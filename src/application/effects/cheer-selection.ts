@@ -289,7 +289,8 @@ export function selectRevealedCheerCardIds(
       ? game.liveResolution.firstPlayerCheerCardIds
       : game.liveResolution.secondPlayerCheerCardIds;
 
-  return cheerCardIds.filter((cardId) => {
+  // 刷新后同一张卡可能再次被声援公开。保留两次公开事实，但每张实体只能选一次。
+  return [...new Set(cheerCardIds)].filter((cardId) => {
     const card = getCardById(game, cardId);
     return (
       card !== null &&

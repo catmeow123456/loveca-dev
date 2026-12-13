@@ -5630,20 +5630,22 @@ export class GameSession {
       });
     }
 
-    const explicitPublicEvents = options.extraPublicEvents ?? [];
-    const explicitPublicMoveKeys = new Set(
-      explicitPublicEvents.map(getPublicMoveEventKey).filter((key): key is string => Boolean(key))
-    );
-    const derivedEvents = previousState
+    const { cheerDiscards, events } = previousState
       ? buildDerivedPublicEvents(previousState, nextState, {
           source,
           actorSeat: actorSeat ?? undefined,
           inspections,
-        }).filter((event) => {
-          const key = getPublicMoveEventKey(event);
-          return !key || !explicitPublicMoveKeys.has(key);
         })
-      : [];
+      : { cheerDiscards: [], events: [] };
+    // The selected cards reach the waiting room before a possible refresh and additional cheer.
+    const explicitPublicEvents = [...(options.extraPublicEvents ?? []), ...cheerDiscards];
+    const explicitPublicMoveKeys = new Set(
+      explicitPublicEvents.map(getPublicMoveEventKey).filter((key): key is string => Boolean(key))
+    );
+    const derivedEvents = events.filter((event) => {
+      const key = getPublicMoveEventKey(event);
+      return !key || !explicitPublicMoveKeys.has(key);
+    });
     const projectedMoves = new Map<PublicEventDraft, PublicEventDraft>();
     if (previousState) {
       const moves = [...explicitPublicEvents, ...derivedEvents];
@@ -6087,7 +6089,8 @@ function buildDerivedPublicEvents(
     readonly actorSeat?: Seat;
     readonly inspections: readonly InspectionProjection[];
   }
-): PublicEventDraft[] {
+): { cheerDiscards: PublicEventDraft[]; events: PublicEventDraft[] } {
+  const cheerDiscards: PublicEventDraft[] = [];
   const events: PublicEventDraft[] = [];
   events.push(
     ...buildEffectFeedbackEvents(previousState, nextState, {
@@ -6113,6 +6116,47 @@ function buildDerivedPublicEvents(
   // 刷新可能由对方效果引发，也可能发生在没有摘要的普通操作中。
   const untrackableCardIds = new Set<string>();
   for (const { event } of nextState.eventLog.slice(previousState.eventLog.length)) {
+    // 声援展示可由另一方推进。刷新后同一张牌可能再次公开，仅比较前后区域会丢掉两次移动。
+    if (
+      event.eventType === TriggerCondition.ON_REVEALED_CHEER_CARDS_MOVED &&
+      'movedCardIds' in event &&
+      event.toZone === ZoneType.WAITING_ROOM
+    ) {
+      const actor = getSeatForPlayer(nextState, event.controllerId);
+      if (!actor) continue;
+      for (const id of event.movedCardIds) {
+        if (!previousState.resolutionZone.revealedCardIds.includes(id)) continue;
+        cheerDiscards.push(
+          buildCardMovedPublicEvent(previousState, nextState, actor, id, {
+            from: createResolutionZoneRef(getResolutionIndex(previousState, id)),
+            to: buildZoneRefForMove(nextState, event.playerId, id, event.toZone),
+            source: options.source,
+          })
+        );
+        moveEventCardIds.add(id);
+      }
+      continue;
+    }
+    if (
+      event.eventType === TriggerCondition.ON_CHEER &&
+      'revealedCardIds' in event &&
+      event.additional
+    ) {
+      const actor = getSeatForPlayer(nextState, event.playerId);
+      if (!actor) continue;
+      for (const id of event.revealedCardIds) {
+        if (!nextState.resolutionZone.revealedCardIds.includes(id)) continue;
+        events.push(
+          buildCardMovedPublicEvent(previousState, nextState, actor, id, {
+            from: createOwnedZoneRef(ZoneType.MAIN_DECK, actor),
+            to: createResolutionZoneRef(getResolutionIndex(nextState, id)),
+            source: options.source,
+          })
+        );
+        moveEventCardIds.add(id);
+      }
+      continue;
+    }
     if (
       event.eventType !== TriggerCondition.ON_WAITING_ROOM_CARDS_MOVED_TO_MAIN_DECK ||
       !('movedCardIds' in event)
@@ -6238,7 +6282,7 @@ function buildDerivedPublicEvents(
     }
   }
 
-  return events;
+  return { cheerDiscards, events };
 }
 
 interface PublicEffectSummaryPayload {
