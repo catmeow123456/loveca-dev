@@ -1,6 +1,6 @@
 import type { AnyCardData } from '@game/domain/entities/card';
 import { HEXTECH_RARITY_LABELS } from '@game/domain/hextech/catalog';
-import { GameEndReason, GamePhase, SubPhase, ZoneType } from '@game/shared/types/enums';
+import { CardType, GameEndReason, GamePhase, SubPhase, ZoneType } from '@game/shared/types/enums';
 import {
   describeBattleLogDeclaration,
   describeHextechDeclaration,
@@ -148,12 +148,8 @@ export function formatPublicBattleLogEvents(
   ]);
   const items: PublicBattleLogEventView[] = [];
   const seatName = (seat: Seat) => formatSeatName(seat, options);
-  const songName = (code: string) => {
-    const data = options.getCardData(code);
-    if (!data) return code;
-    const { nameCn, nameJp } = getCardLocalizedInfo(data);
-    return nameCn ?? nameJp ?? code;
-  };
+  const songName = (code: string) =>
+    getPublicCardName(options.getCardData(code), code) ?? '未收录卡牌';
   const effectMoves = new Map<PublicEvent, EffectMove[]>();
   if (filter === 'KEY') {
     for (const group of groupEffectMoves(sortedEvents)) {
@@ -318,17 +314,29 @@ function getEventCards(event: PublicEvent): readonly PublicCardInfo[] {
   return [];
 }
 
+function getPublicCardName(
+  data: AnyCardData | undefined,
+  cardCode: string,
+  publicObjectId?: string
+): string | undefined {
+  if (!data) return undefined;
+  const { nameCn, nameJp } = getCardLocalizedInfo(data);
+  return [nameCn, nameJp].find(
+    (name): name is string => !!name && name !== cardCode && name !== publicObjectId
+  );
+}
+
 function formatPublicCard(
   card: PublicCardInfo,
   getCardData: (cardCode: string) => AnyCardData | undefined
 ): PublicBattleLogCardView {
-  const data = getCardData(card.cardCode);
-  const name = data ? getCardLocalizedInfo(data).displayNameCn : '未收录卡牌';
+  const { cardCode, publicObjectId } = card;
+  const name = getPublicCardName(getCardData(cardCode), cardCode, publicObjectId) ?? '未收录卡牌';
   return {
-    publicObjectId: card.publicObjectId,
-    cardCode: card.cardCode,
+    publicObjectId,
+    cardCode,
     name,
-    label: `${card.cardCode}「${name}」`,
+    label: `${cardCode}「${name}」`,
   };
 }
 
@@ -562,7 +570,8 @@ function buildAdjacentMoveGroup(
   }, 0);
   const count = groupedEvents.reduce((total, event) => total + getPublicEventCardCount(event), 0);
   const subjectSeat = getEventSubjectSeat(first);
-  const title = formatActionTitle(first, formatMoveAction(groupedEvents, count, options), {
+  const action = formatMoveAction(groupedEvents, count, hiddenCardCount, options);
+  const title = formatActionTitle(first, action, {
     subjectSeat,
     options,
   });
@@ -604,18 +613,30 @@ function buildSingleEventView(
         hiddenCardCount: 0,
         actorSeat,
       });
-    case 'CardRevealed':
+    case 'CardRevealed': {
+      // 对手也可以推进表演流程，实际翻牌的是 LIVE 区所属玩家。
+      const liveOwner =
+        event.reason === 'PERFORMANCE_REVEAL' && event.from?.zone === ZoneType.LIVE_ZONE
+          ? event.from.ownerSeat
+          : undefined;
+      const subjectSeat = liveOwner ?? actorSeat;
+      const { cardCode, publicObjectId } = event.card;
+      const data = liveOwner ? options.getCardData(cardCode) : undefined;
+      const song =
+        data?.cardType === CardType.LIVE && getPublicCardName(data, cardCode, publicObjectId);
+      const action = song ? `翻开 LIVE《${song}》` : '公开 1 张卡';
       return buildView({
         events: [event],
         options,
         type: event.type,
         keyEvent: true,
-        title: formatActionTitle(event, '公开 1 张卡', { subjectSeat: actorSeat, options }),
+        title: formatActionTitle(event, action, { subjectSeat, options }),
         detail: event.from ? `来源：${formatZoneRef(event.from, options)}` : null,
         cards,
         hiddenCardCount: 0,
-        actorSeat,
+        actorSeat: subjectSeat,
       });
+    }
     case 'CardsInspectedSummary':
     case 'CardMovedPublic':
     case 'CardRevealedAndMoved':
@@ -1418,6 +1439,7 @@ function getPublicEventCardCount(event: PublicEvent): number {
 function formatMoveAction(
   events: readonly PublicEvent[],
   count: number,
+  hiddenCardCount: number,
   options: PublicBattleLogFormatterOptions
 ): string {
   const first = events[0]!;
@@ -1425,7 +1447,9 @@ function formatMoveAction(
   const firstCardName = firstCard ? formatPublicCard(firstCard, options.getCardData).name : null;
   const fromZone = getMoveFrom(first)?.zone;
   const toZone = getMoveTo(first)?.zone;
-  const hasPublicCards = events.some((event) => getEventCards(event).length > 0);
+  // 同批可能混有仅公开数量的移动，不能把整批都描述为公开。
+  const hasPublicCards = hiddenCardCount < count;
+  const allPublic = hiddenCardCount === 0;
 
   if (fromZone === ZoneType.HAND && toZone === ZoneType.MEMBER_SLOT) {
     return count === 1 && firstCardName ? `登场「${firstCardName}」` : `登场 ${count} 张成员`;
@@ -1437,7 +1461,8 @@ function formatMoveAction(
     return `放置 ${count} 张能量`;
   }
   if (fromZone === ZoneType.HAND && toZone === ZoneType.LIVE_ZONE) {
-    return hasPublicCards ? `明置 ${count} 张 LIVE` : `盖放 ${count} 张 LIVE`;
+    if (allPublic) return `明置 ${count} 张 LIVE`;
+    if (!hasPublicCards) return `盖放 ${count} 张 LIVE`;
   }
   if (fromZone === ZoneType.LIVE_ZONE && toZone === ZoneType.HAND && !hasPublicCards) {
     return `收回 ${count} 张盖放 LIVE`;
@@ -1480,12 +1505,30 @@ function formatMoveAction(
     }
     return `将 ${count} 张卡放置入休息室`;
   }
-  if (toZone === ZoneType.RESOLUTION_ZONE && hasPublicCards) {
-    return `公开 ${count} 张卡`;
+  const revealed = events.every((event) => event.type === 'CardRevealedAndMoved');
+  const actor = getEventSubjectSeat(first);
+  const zoneLabel = (ref?: PublicZoneRef) => {
+    const name = ref && getBattleLogZoneName(ref.zone);
+    if (!name) return undefined;
+    const owner =
+      ref?.ownerSeat && ref.ownerSeat !== actor
+        ? `${formatSeatName(ref.ownerSeat, options)}的`
+        : '';
+    return owner + (ref?.zone === ZoneType.LIVE_ZONE ? ` ${name}` : name);
+  };
+  const from = zoneLabel(getMoveFrom(first));
+  const to = zoneLabel(getMoveTo(first));
+  if (from && to && fromZone !== toZone) {
+    if (
+      revealed ||
+      (allPublic && fromZone === ZoneType.MAIN_DECK && toZone === ZoneType.RESOLUTION_ZONE)
+    ) {
+      return `从${from}公开 ${count} 张卡并移至${to}`;
+    }
+    return `将 ${count} 张卡从${from}移至${to}`;
   }
-  if (first.type === 'CardRevealedAndMoved') {
-    return `公开并移动 ${count} 张卡`;
-  }
+  if (toZone === ZoneType.RESOLUTION_ZONE && allPublic) return `公开 ${count} 张卡`;
+  if (revealed) return `公开并移动 ${count} 张卡`;
   return `移动 ${count} 张卡`;
 }
 
@@ -1671,15 +1714,6 @@ function getMoveOwnerSeat(event: PublicEvent): Seat | undefined {
 }
 
 function getEventSubjectSeat(event: PublicEvent): Seat | undefined {
-  // 对手也可以推进表演流程，实际翻牌的是 LIVE 区所属玩家。
-  if (
-    event.type === 'CardRevealed' &&
-    event.reason === 'PERFORMANCE_REVEAL' &&
-    event.from?.zone === ZoneType.LIVE_ZONE &&
-    event.from.ownerSeat
-  ) {
-    return event.from.ownerSeat;
-  }
   if (
     isCardMoveLikeEvent(event) &&
     event.to?.zone === ZoneType.ENERGY_ZONE &&

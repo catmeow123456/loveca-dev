@@ -13,7 +13,7 @@ const BASE_TIMESTAMP = Date.UTC(2026, 6, 2, 18, 30, 0);
 
 const cardData = new Map<string, AnyCardData>();
 
-for (const [cardCode, nameCn] of [
+for (const [cardCode, nameCn, cardType = CardType.MEMBER] of [
   ['PL!HS-bp5-008-R', '桂城泉'],
   ['PL!HS-sd1-006-SD', '安养寺姬芽'],
   ['PL!HS-bp1-003-SEC', '乙宗梢'],
@@ -24,19 +24,19 @@ for (const [cardCode, nameCn] of [
   ['PL!SP-bp2-007-R', '米女梅'],
   ['PL!SP-test-discard', '弃置成本'],
   ['PL!SP-test-member', '加入目标'],
-  ['PL!-sd1-019-SD', 'START:DASH!!'],
+  ['PL!-sd1-019-SD', 'START:DASH!!', CardType.LIVE],
   ['PL!-bp3-014-N', '星空凛'],
   ['PL!N-bp1-002-R＋', '中须霞'],
   ['PL!-bp6-016-N', '东条希'],
   ['PL!HS-test-top', '回顶目标'],
   ['PL!S-cl1-001-CL', '高海千歌'],
-  ['PL!N-bp7-031-L', 'Like a Treasure'],
+  ['PL!N-bp7-031-L', 'Like a Treasure', CardType.LIVE],
 ] as const) {
   cardData.set(cardCode, {
     cardCode,
     name: nameCn,
     nameCn,
-    cardType: CardType.MEMBER,
+    cardType,
   } as AnyCardData);
 }
 
@@ -281,6 +281,16 @@ describe('回合与 LIVE 结算日志', () => {
         }
       }
     }
+  });
+
+  it('成功 LIVE 入区标题和卡片共用原名，不把缺失的译名替换成卡号', () => {
+    const live = cardData.get(placement.card.cardCode)!;
+    const placed = formatPublicBattleLogEvent(placement, {
+      ...fallbackFormatterOptions(),
+      getCardData: () => ({ ...live, nameCn: live.cardCode, nameJp: 'START:DASH!!' }),
+    });
+    expect(placed.title).toContain('《START:DASH!!》放入成功 LIVE 区');
+    expect(placed.cards[0]?.name).toBe('START:DASH!!');
   });
 
   it('对墙打同分或零分只公布比分，补取时无需从前文推断结果', () => {
@@ -616,6 +626,32 @@ describe('public battle log formatter', () => {
     ).toBe(2);
   });
 
+  it('公开登场的标题和卡片共用日文名回退，保留原标识和分组', () => {
+    const member = card('PL!HS-sd1-006-SD', 'public-member');
+    const event = {
+      ...baseEvent(1),
+      type: 'CardMovedPublic',
+      source: 'PLAYER',
+      actorSeat: 'FIRST',
+      card: member,
+      from: zone(ZoneType.HAND, 'FIRST'),
+      to: zone(ZoneType.MEMBER_SLOT, 'FIRST'),
+    } as const;
+    const format = (nameCn: string, nameJp: string) =>
+      formatPublicBattleLogEvent(event, {
+        ...fallbackFormatterOptions(),
+        getCardData: () => ({ ...cardData.get(member.cardCode)!, nameCn, nameJp }),
+      });
+    const name = '安養寺姫芽';
+    const view = { ...member, name, label: `${member.cardCode}「${name}」` };
+    expect(format(' ', name)).toMatchObject({
+      title: `先攻 登场「${name}」`,
+      cards: [view],
+      cardGroups: [{ name, count: 1, cards: [view] }],
+    });
+    expect(format(member.cardCode, member.publicObjectId).cards[0]?.name).toBe('未收录卡牌');
+  });
+
   it('attributes each performance reveal to the LIVE owner when the other player advances', () => {
     const events: PublicEvent[] = [
       {
@@ -646,17 +682,59 @@ describe('public battle log formatter', () => {
         expect(items).toMatchObject([
           {
             actorLabel: '先攻',
-            title: '先攻 公开 1 张卡',
+            title: '先攻 翻开 LIVE《START:DASH!!》',
             detail: viewer === 'FIRST' ? '来源：你的LIVE 区' : '来源：对手的LIVE 区',
           },
           {
             actorLabel: '后攻',
-            title: '后攻 公开 1 张卡',
+            title: '后攻 翻开 LIVE《Like a Treasure》',
             detail: viewer === 'SECOND' ? '来源：你的LIVE 区' : '来源：对手的LIVE 区',
           },
         ]);
       }
     }
+  });
+
+  it('表演翻牌优先显示中文歌名，缺少译名时使用日文歌名，不能把标识当歌名', () => {
+    const reveal = {
+      ...baseEvent(1),
+      type: 'CardRevealed',
+      source: 'PLAYER',
+      actorSeat: 'SECOND',
+      card: card('PL!-sd1-019-SD'),
+      from: zone(ZoneType.LIVE_ZONE, 'FIRST'),
+      reason: 'PERFORMANCE_REVEAL',
+    } as const;
+    const live = cardData.get(reveal.card.cardCode)!;
+    const title = (data?: AnyCardData) =>
+      formatPublicBattleLogEvent(reveal, {
+        ...fallbackFormatterOptions(),
+        getCardData: () => data,
+      }).title;
+    expect(title({ ...live, nameJp: '日文名' })).toBe('先攻 翻开 LIVE《START:DASH!!》');
+    expect(title({ ...live, nameCn: ' ', nameJp: ' 日文名 ' })).toBe('先攻 翻开 LIVE《日文名》');
+    expect(title({ ...live, nameCn: ' ' })).toBe('先攻 公开 1 张卡');
+    expect(
+      title({ ...live, nameCn: reveal.card.cardCode, nameJp: reveal.card.publicObjectId })
+    ).toBe('先攻 公开 1 张卡');
+    expect(title()).toBe('先攻 公开 1 张卡');
+  });
+
+  it('表演时从 LIVE 区翻开成员仍按区主公开，不写成歌曲', () => {
+    const event = {
+      ...baseEvent(1),
+      type: 'CardRevealed',
+      source: 'PLAYER',
+      actorSeat: 'SECOND',
+      card: card('PL!HS-sd1-006-SD'),
+      from: zone(ZoneType.LIVE_ZONE, 'FIRST'),
+      reason: 'PERFORMANCE_REVEAL',
+    } as const;
+    expect(formatPublicBattleLogEvent(event, fallbackFormatterOptions())).toMatchObject({
+      actorLabel: '先攻',
+      title: '先攻 公开 1 张卡',
+      cards: [{ name: '安养寺姬芽' }],
+    });
   });
 
   it('keeps the acting player for other reveals and cross-player deck moves', () => {
@@ -678,7 +756,13 @@ describe('public battle log formatter', () => {
           reason: 'PERFORMANCE_REVEAL',
         },
         {
+          ...reveal,
           ...baseEvent(3),
+          from: { zone: ZoneType.LIVE_ZONE },
+          reason: 'PERFORMANCE_REVEAL',
+        },
+        {
+          ...baseEvent(4),
           type: 'CardMovedPublic',
           source: 'PLAYER',
           actorSeat: 'SECOND',
@@ -689,7 +773,11 @@ describe('public battle log formatter', () => {
       ],
       fallbackFormatterOptions('FIRST')
     );
-    expect(items.map((item) => item.actorLabel)).toEqual(['后攻', '后攻', '后攻']);
+    expect(items).toHaveLength(4);
+    for (const item of items) {
+      expect(item.actorLabel).toBe('后攻');
+      if (item.type === 'CardRevealed') expect(item.title).toBe('后攻 公开 1 张卡');
+    }
   });
 
   it('keeps face-down live cards hidden while still showing the public count', () => {
