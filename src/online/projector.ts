@@ -705,7 +705,14 @@ export function projectPlayerViewState(
         controllerSeat: getSeatForPlayer(game, game.activeEffect.controllerId),
         effectText: game.activeEffect.effectText,
         stepId: game.activeEffect.stepId,
-        stepText: game.activeEffect.stepText,
+        // 无目标提示本身也会泄露检视结果，只有实际检视方能看到。
+        stepText:
+          game.inspectionContext?.selectionSummaryId &&
+          (game.inspectionContext.viewerPlayerId ?? game.inspectionContext.ownerPlayerId) !==
+            viewerPlayerId &&
+          game.activeEffect.selectableCardVisibility === 'AWAITING_PLAYER_ONLY'
+            ? '对方正在检视卡组顶。'
+            : game.activeEffect.stepText,
         waitingSeat: game.activeEffect.awaitingPlayerId
           ? getSeatForPlayer(game, game.activeEffect.awaitingPlayerId)
           : null,
@@ -1291,6 +1298,7 @@ function projectInspectionZones(
   const inspectionViewerSeat = inspectionViewerId
     ? getSeatForPlayer(game, inspectionViewerId)
     : null;
+  const selectionId = game.inspectionContext?.selectionSummaryId;
   for (const seat of ['FIRST', 'SECOND'] as const) {
     const ownerPlayerId = getPlayerIdForSeat(game, seat);
     const ownedCardIds =
@@ -1300,6 +1308,39 @@ function projectInspectionZones(
           )
         : [];
     const zoneKey = `${seat}_INSPECTION_ZONE` as ViewZoneKey;
+
+    if (selectionId && inspectionViewerSeat !== viewerSeat && ownedCardIds.length) {
+      // 真实实例标识可与洗回前的休息室记录关联。仅投影已公开的正面，其余用本次检视的匿名牌背。
+      const revealed = game.inspectionZone.revealedCardIds.filter((id) =>
+        ownedCardIds.includes(id)
+      );
+      const objectIds = revealed.map(createPublicObjectId);
+      for (const id of revealed) {
+        const card = game.cardRegistry.get(id);
+        if (card)
+          upsertViewObject(objects, card, seat, 'FRONT', undefined, undefined, {
+            publiclyRevealed: true,
+          });
+      }
+      for (let i = 0; i < ownedCardIds.length - revealed.length; i++) {
+        const publicObjectId = `inspection-back:${selectionId}:${i}`;
+        objectIds.push(publicObjectId);
+        objects[publicObjectId] = {
+          publicObjectId,
+          ownerSeat: seat,
+          controllerSeat: seat,
+          surface: 'BACK',
+        };
+      }
+      zones[zoneKey] = {
+        zone: ZoneType.INSPECTION_ZONE,
+        ownerSeat: seat,
+        count: ownedCardIds.length,
+        ordered: false,
+        objectIds,
+      };
+      continue;
+    }
 
     zones[zoneKey] = {
       zone: ZoneType.INSPECTION_ZONE,

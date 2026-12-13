@@ -1,5 +1,6 @@
 import type { CasualRuleMode } from '../../domain/rules/deck-construction.js';
 import { describePublicDraw } from '../../online/draw-summary.js';
+import { describePublicInspection } from '../../online/inspection-summary.js';
 import { describePublicRecovery, isRecoverySummary } from '../../online/recovery-summary.js';
 import { createHash } from 'node:crypto';
 import type { AnyCardData } from '../../domain/entities/card.js';
@@ -1463,6 +1464,8 @@ function summarizePublicEvent(event: PublicEvent): string {
         return `${event.sourceCard?.cardCode ?? '来源未公开'} ${event.sourceActionLabel}效果，从卡组顶累计向休息室移动 ${event.waitingRoomCardCount} 张${refresh}`;
       }
       if (event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND') {
+        if (event.summaryId)
+          return `${event.sourceCard?.cardCode ?? '来源未公开'} ${event.sourceActionLabel ?? '登场'}效果，${describePublicInspection(event)}`;
         const selectedCount =
           (event.selectedCards?.length ?? 0) + (event.hiddenSelectedCardCount ?? 0);
         if (event.summaryStatus === 'STARTED') {

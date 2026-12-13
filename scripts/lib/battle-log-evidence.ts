@@ -1,6 +1,7 @@
 import {
   BP6_002_ON_ENTER_LOOK_NO_ABILITY_OR_CONTINUOUS_MUSE_CARD_ABILITY_ID,
   GENERIC_DISCARD_LOOK_TOP_ABILITY_ID,
+  HS_SD1_002_LIVE_START_DISCARD_TWO_LOOK_TOP_MEMBER_HAND_GAIN_HEART_BLADE_ABILITY_ID,
   HS_BP2_011_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID,
   HS_BP6_011_ACTIVATED_WAIT_SELF_DRAW_ONE_DISCARD_ONE_ABILITY_ID,
   SP_BP1_009_ACTIVATED_PAY_ONE_ENERGY_DRAW_ONE_DISCARD_ONE_ABILITY_ID,
@@ -27,6 +28,7 @@ import {
 } from '../../src/application/card-effects/ability-ids.js';
 import type { CardEffectSummaryKind } from '../../src/online/types.js';
 import type { TriggerCondition } from '../../src/shared/types/enums.js';
+import { discardLookTopLogCases } from '../../tests/helpers/discard-look-top-log-cases.js';
 import { drawThenDiscardLogCases } from '../../tests/helpers/draw-then-discard-log-cases.js';
 import { memberOnEnterDrawLogCases } from '../../tests/helpers/member-on-enter-draw-log-cases.js';
 import { waitingRoomToHandLogCases } from '../../tests/helpers/waiting-room-to-hand-log-cases.js';
@@ -92,6 +94,21 @@ export const summaryExamples: readonly {
   testFile: string;
   branch: string;
 }[] = [
+  ...discardLookTopLogCases.map(({ abilityId, baseCardCode, count, privateTake, take }) => ({
+    abilityId,
+    baseCardCode,
+    kind: 'DISCARD_LOOK_TOP_SELECT_TO_HAND' as const,
+    testFile: 'tests/integration/discard-look-top-log.test.ts',
+    caseList: 'discardLookTopLogCases',
+    branch: `登场弃牌后检视 ${count} 张，${privateTake ? '不公开' : '公开'}入手 ${take ?? 1} 张，核对双方视图及关键与全部日志`,
+  })),
+  {
+    abilityId: HS_SD1_002_LIVE_START_DISCARD_TWO_LOOK_TOP_MEMBER_HAND_GAIN_HEART_BLADE_ABILITY_ID,
+    baseCardCode: 'PL!HS-sd1-002',
+    kind: 'DISCARD_LOOK_TOP_SELECT_TO_HAND',
+    testFile: 'tests/integration/discard-look-top-log.test.ts',
+    branch: 'LIVE开始弃置 2 张，检视 5 张，公开 1 张后从专用加成分支完成同一次检视',
+  },
   ...drawThenDiscardLogCases.map(
     ({ abilityId, baseCardCode, sourceActionLabel, drawCount, discardCount }) => ({
       abilityId,

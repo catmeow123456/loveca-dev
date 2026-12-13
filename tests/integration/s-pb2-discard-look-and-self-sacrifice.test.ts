@@ -1,3 +1,4 @@
+import { expectInspectionView } from '../helpers/inspection-view';
 import { describe, expect, it } from 'vitest';
 import { resolvePendingCardEffects } from '../../src/application/card-effect-runner';
 import {
@@ -30,7 +31,6 @@ import {
   createEnterWaitingRoomEvent,
   type EnterWaitingRoomEvent,
 } from '../../src/domain/events/game-events';
-import { createPublicObjectId } from '../../src/online/projector';
 import {
   CardType,
   GamePhase,
@@ -192,19 +192,15 @@ describe.each([
       confirmSelectionLabel: '公开并加入手牌',
       skipSelectionLabel: '全部放置入休息室',
     });
-    const surfaces = (playerId: string) => {
-      const view = session.getPlayerViewState(playerId)!;
-      return ids(inspected).map((id) => view.objects[createPublicObjectId(id)]?.surface);
-    };
-    expect(surfaces(P1)).toEqual(inspected.map(() => 'FRONT'));
-    expect(surfaces(P2)).toEqual(inspected.map(() => 'BACK'));
+    expectInspectionView(session.getPlayerViewState(P1)!, ids(inspected));
+    expectInspectionView(session.getPlayerViewState(P2)!, ids(inspected));
     expect(session.getPlayerViewState(P2)!.activeEffect?.selectableObjectIds).toBeUndefined();
     for (const id of ids([...decoys, tail])) expect(confirm(id).success).toBe(false);
     expect(confirm(undefined, undefined, ids([match, song])).success).toBe(false);
     expect(confirm(song.instanceId).success).toBe(true);
     expect(session.state!.activeEffect?.stepId).toBe(PUBLIC_REVEAL_DWELL_STEP_ID);
     expect(session.state!.inspectionZone.revealedCardIds).toEqual(ids([song]));
-    expect(surfaces(P2)).toEqual(inspected.map((card) => (card === song ? 'FRONT' : 'BACK')));
+    expectInspectionView(session.getPlayerViewState(P2)!, ids(inspected), ids([song]));
     expect(advance(1).success).toBe(false);
     expect(session.state!.players[0].hand.cardIds).toEqual([]);
     expect(session.state!.players[0].waitingRoom.cardIds).toEqual(['discard']);

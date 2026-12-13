@@ -31,9 +31,11 @@ import { secureRandomInt } from '../shared/random-source.js';
  */
 
 import { captureCardEntrance } from './card-entrance.js';
+import { projectInspection, type InspectionProjection } from './public-inspection-summary.js';
 import {
   attachPublicMovementBatch,
   projectMovementSummary,
+  type MovementProjection,
   type CardEffectSummaryDraft,
 } from './public-movement-summary.js';
 import { buildEffectFeedbackEvents } from '../online/effect-feedback.js';
@@ -5601,13 +5603,13 @@ export class GameSession {
       options.actorPlayerId !== undefined
         ? getSeatForPlayer(nextState, options.actorPlayerId)
         : null;
-    const summaries = previousState
+    const { summaries, inspections } = previousState
       ? buildCardEffectSummaryPublicEvents(previousState, nextState, {
           source,
           actorSeat: actorSeat ?? undefined,
           transitionStartPublicSeq,
         })
-      : [];
+      : { summaries: [], inspections: [] };
     const attachMovementBatchId = (event: PublicEventDraft) =>
       attachPublicMovementBatch(event, summaries, nextState.gameId, transitionStartPublicSeq);
 
@@ -5709,6 +5711,7 @@ export class GameSession {
         source,
         actorSeat: actorSeat ?? undefined,
         summaries,
+        inspections,
       })) {
         const moveKey = getPublicMoveEventKey(event);
         if (moveKey && explicitPublicMoveKeys.has(moveKey)) {
@@ -6045,6 +6048,7 @@ function buildDerivedPublicEvents(
     readonly source: PublicEventSource;
     readonly actorSeat?: Seat;
     readonly summaries: readonly CardEffectSummaryDraft[];
+    readonly inspections: readonly InspectionProjection[];
   }
 ): PublicEventDraft[] {
   const events: PublicEventDraft[] = [];
@@ -6064,19 +6068,24 @@ function buildDerivedPublicEvents(
     ...nextState.cardRegistry.keys(),
   ]);
   const moveEventCardIds = new Set<string>();
+  for (const inspection of options.inspections) {
+    events.push(...inspection.moves);
+    for (const id of inspection.coveredCardIds) moveEventCardIds.add(id);
+  }
   const privateDeckOrderCardIds = new Set<string>();
-  const drawingSeats = new Set(
+  const privateDeckSeats = new Set(
     options.summaries
       .filter(
         (s) =>
           s.effectKind === 'DRAW' ||
+          (s.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' && s.summaryStatus === 'STARTED') ||
           (s.effectKind === 'DRAW_THEN_DISCARD' && s.summaryStatus === 'STARTED')
       )
       .map((s) => s.actorSeat)
   );
-  const refreshedWhileDrawing = new Set<string>();
+  const refreshedIntoPrivateDeck = new Set<string>();
   const drawnCardIds = new Set<string>();
-  if (drawingSeats.size) {
+  if (privateDeckSeats.size) {
     for (const { event } of nextState.eventLog.slice(previousState.eventLog.length)) {
       if (
         event.eventType !== TriggerCondition.ON_WAITING_ROOM_CARDS_MOVED_TO_MAIN_DECK ||
@@ -6086,14 +6095,14 @@ function buildDerivedPublicEvents(
       )
         continue;
       const seat = getSeatForPlayer(nextState, event.playerId);
-      if (seat && drawingSeats.has(seat)) {
-        for (const id of event.movedCardIds) refreshedWhileDrawing.add(id);
+      if (seat && privateDeckSeats.has(seat)) {
+        for (const id of event.movedCardIds) refreshedIntoPrivateDeck.add(id);
       }
     }
   }
   for (const action of nextState.actionHistory.slice(previousState.actionHistory.length)) {
     if (action.type !== 'RESOLVE_ABILITY' && action.type !== 'PAY_COST') continue;
-    if (refreshedWhileDrawing.size && Array.isArray(action.payload.drawnCardIds)) {
+    if (refreshedIntoPrivateDeck.size && Array.isArray(action.payload.drawnCardIds)) {
       for (const id of action.payload.drawnCardIds)
         if (typeof id === 'string') drawnCardIds.add(id);
     }
@@ -6106,6 +6115,7 @@ function buildDerivedPublicEvents(
   }
 
   for (const cardId of candidateCardIds) {
+    if (moveEventCardIds.has(cardId)) continue;
     const previousLocation = locateCardForSystemEvent(previousState, cardId);
     const nextLocation = locateCardForSystemEvent(nextState, cardId);
     if (!previousLocation || !nextLocation) {
@@ -6116,11 +6126,10 @@ function buildDerivedPublicEvents(
       continue;
     }
 
-    // 同一次提交先刷新再抽牌时，前后差异会把休息室中的公开卡直接连到手牌。
-    // 洗回和抽走的卡都只通过刷新事件与抽牌数量说明，防止由剩余清单反推出抽牌。
+    // 刷新后紧接抽牌或检视时，连列出留在主卡组的实例也会反推出被取走的牌。
     const destination = nextLocation.ref;
     if (
-      refreshedWhileDrawing.has(cardId) &&
+      refreshedIntoPrivateDeck.has(cardId) &&
       (destination.zone === ZoneType.MAIN_DECK ||
         (destination.zone === ZoneType.HAND && drawnCardIds.has(cardId)))
     )
@@ -6208,8 +6217,9 @@ function buildCardEffectSummaryPublicEvents(
     readonly actorSeat?: Seat;
     readonly transitionStartPublicSeq: number;
   }
-): CardEffectSummaryDraft[] {
+): { summaries: CardEffectSummaryDraft[]; inspections: InspectionProjection[] } {
   const events: CardEffectSummaryDraft[] = [];
+  const inspections: InspectionProjection[] = [];
   const newActions = nextState.actionHistory.slice(previousState.actionHistory.length);
 
   for (const action of newActions) {
@@ -6218,14 +6228,21 @@ function buildCardEffectSummaryPublicEvents(
     }
 
     if (!action.payload.publicEffectSummary) continue;
-    const movement = projectMovementSummary(action, {
+    const projection: MovementProjection = {
       state: nextState,
       source: options.source,
       firstSeq: options.transitionStartPublicSeq,
       summaryIndex: events.length,
       visibleCard: (id) => buildVisiblePublicCardInfo(previousState, nextState, id),
       revealedCard: (id) => buildDetailedPublicCardInfo(nextState, id),
-    });
+    };
+    const inspection = projectInspection(action, previousState, projection);
+    if (inspection) {
+      inspections.push(inspection);
+      events.push(inspection.summary);
+      continue;
+    }
+    const movement = projectMovementSummary(action, projection);
     if (movement) {
       events.push(movement);
       continue;
@@ -6320,7 +6337,7 @@ function buildCardEffectSummaryPublicEvents(
     });
   }
 
-  return events;
+  return { summaries: events, inspections };
 }
 
 function parsePublicEffectSummaryPayload(value: unknown): PublicEffectSummaryPayload | null {
@@ -6329,6 +6346,9 @@ function parsePublicEffectSummaryPayload(value: unknown): PublicEffectSummaryPay
   }
 
   const payload = value as Record<string, unknown>;
+  // 有批次的检视由 projectInspection 单独处理，不能回退到按区域推断身份。
+  if (payload.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' && 'summaryId' in payload)
+    return null;
   if (
     payload.effectKind !== 'DISCARD_LOOK_TOP_SELECT_TO_HAND' &&
     payload.effectKind !== 'ARRANGE_INSPECTED_DECK_TOP'

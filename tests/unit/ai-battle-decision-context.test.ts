@@ -304,6 +304,25 @@ describe('AI player knowledge boundaries', () => {
       events: [
         {
           ...event,
+          abilityId: 'inspect',
+          effectKind: 'DISCARD_LOOK_TOP_SELECT_TO_HAND',
+          summaryId: 'inspection-1',
+          requestedInspectCount: 5,
+          actualInspectedCount: 3,
+          hiddenSelectedCardCount: 1,
+          waitingRoomCardCount: 2,
+        },
+      ],
+    });
+    const inspection = memory.input(5).lastAction?.resultSummary;
+    expect(inspection).toContain('检视卡组顶 3 张（原定 5 张）');
+    expect(inspection).toContain('将 1 张卡加入手牌（身份未公开）');
+    expect(inspection).toContain('余下 2 张送入休息室');
+    memory.accepted(q.decision.input, selection, 'MECHANICAL', view, {
+      ...observation,
+      events: [
+        {
+          ...event,
           abilityId: 'draw',
           effectKind: 'DRAW_THEN_DISCARD',
           noRecoveredCards: false,

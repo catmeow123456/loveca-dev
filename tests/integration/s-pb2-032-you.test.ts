@@ -1,3 +1,4 @@
+import { expectInspectionView } from '../helpers/inspection-view';
 import { describe, expect, it } from 'vitest';
 import {
   enqueueTriggeredCardEffects,
@@ -34,7 +35,6 @@ import {
   createEnterStageEvent,
   type EnterWaitingRoomEvent,
 } from '../../src/domain/events/game-events';
-import { createPublicObjectId } from '../../src/online/projector';
 import {
   CardType,
   FaceState,
@@ -253,12 +253,8 @@ describe('PL!S-pb2-032 费用4「渡边曜」', () => {
     expect(session.state!.players[0].mainDeck.cardIds).toEqual(['sixth']);
     const opponent = session.getPlayerViewState(P2)!;
     expect(opponent.activeEffect?.selectableObjectIds).toBeUndefined();
-    for (const id of topIds) {
-      expect(session.getPlayerViewState(P1)!.objects[createPublicObjectId(id)]?.surface).toBe(
-        'FRONT'
-      );
-      expect(opponent.objects[createPublicObjectId(id)]?.surface).toBe('BACK');
-    }
+    expectInspectionView(session.getPlayerViewState(P1)!, topIds);
+    expectInspectionView(opponent, topIds);
     for (const rejected of [...topIds.slice(1), 'sixth']) {
       expect(confirm(rejected).success).toBe(false);
     }
@@ -269,11 +265,7 @@ describe('PL!S-pb2-032 费用4「渡边曜」', () => {
       stepText: '已公开所选Aqours成员卡。展示结束后加入手牌，其余检视牌放置入休息室。',
     });
     expect(session.state!.inspectionZone.revealedCardIds).toEqual(['valid']);
-    const opponentDuringReveal = session.getPlayerViewState(P2)!;
-    expect(opponentDuringReveal.objects[createPublicObjectId('valid')]?.surface).toBe('FRONT');
-    for (const id of topIds.slice(1)) {
-      expect(opponentDuringReveal.objects[createPublicObjectId(id)]?.surface).toBe('BACK');
-    }
+    expectInspectionView(session.getPlayerViewState(P2)!, topIds, ['valid']);
     const deadline = session.state!.activeEffect!.publicRevealAutoAdvanceAt!;
     expect(advance(deadline - 1).success).toBe(false);
     expect(session.state!.players[0].hand.cardIds).toEqual([]);

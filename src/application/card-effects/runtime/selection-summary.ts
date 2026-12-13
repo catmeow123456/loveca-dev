@@ -1,13 +1,19 @@
 import type { GameState } from '../../../domain/entities/game.js';
 import type { EnergyActivationBasis, RecoveryOutcome } from '../../../online/types.js';
+import type { MoveInspectedMultiSelectionResult } from './inspection-waiting-room-triggers.js';
 
 const selectionNames = {
   DRAW_THEN_DISCARD: 'draw',
   RECOVER_FROM_WAITING_ROOM: 'recover',
   SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM: 'self-recover',
+  DISCARD_LOOK_TOP_SELECT_TO_HAND: 'inspect',
 } as const;
 type SelectionKind = keyof typeof selectionNames;
 type RecoverySelection = 'RECOVER_FROM_WAITING_ROOM' | 'SELF_SACRIFICE_RECOVER_FROM_WAITING_ROOM';
+type InspectionResult = Pick<
+  MoveInspectedMultiSelectionResult,
+  'selectedCardIds' | 'waitingRoomCardIds'
+>;
 
 interface RecoveryResult {
   readonly recoveredCardIds: readonly string[];
@@ -54,10 +60,24 @@ export function completeRecoverySummary(
   });
 }
 
+/** 检视数量在开始时固定。只摘取实际去向，避免将移动结果中的权威状态写入动作。 */
+export function completeInspectionSummary(
+  metadata: Readonly<Record<string, unknown>> | undefined,
+  { selectedCardIds, waitingRoomCardIds }: InspectionResult
+) {
+  return completeSelectionSummary(metadata, 'DISCARD_LOOK_TOP_SELECT_TO_HAND', {
+    selectedCardIds,
+    waitingRoomCardIds,
+  });
+}
+
 /** 共享收尾函数也供复合效果调用。只有显式开启了该类摘要的选择才能在此完成。 */
 export function completeSelectionSummary(
   metadata: Readonly<Record<string, unknown>> | undefined,
-  ...[effectKind, result]: ['DRAW_THEN_DISCARD'] | [RecoverySelection, RecoveryResult]
+  ...[effectKind, result]:
+    | ['DRAW_THEN_DISCARD']
+    | [RecoverySelection, RecoveryResult]
+    | ['DISCARD_LOOK_TOP_SELECT_TO_HAND', InspectionResult]
 ) {
   const context = metadata?.publicEffectSummaryContext;
   if (

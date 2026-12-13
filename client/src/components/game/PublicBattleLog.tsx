@@ -320,10 +320,7 @@ function PublicBattleLogEffectSummary({
     summary.discardedCostCards.length > 0 || summary.hiddenDiscardedCostCardCount > 0;
   const selectedCardCount = summary.selectedCards.length + summary.hiddenSelectedCardCount;
   const hasSelectedCards = selectedCardCount > 0;
-  const inspectCount =
-    summary.kind === 'ARRANGE_INSPECTED_DECK_TOP'
-      ? (summary.actualInspectedCount ?? summary.requestedInspectCount)
-      : (summary.requestedInspectCount ?? summary.actualInspectedCount);
+  const inspectCount = summary.actualInspectedCount ?? summary.requestedInspectCount;
 
   return (
     <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
@@ -384,11 +381,11 @@ function PublicBattleLogEffectSummary({
         summary.kind === 'ARRANGE_INSPECTED_DECK_TOP' ? (
         <>
           {summary.sourceOrientationCost === 'WAITING' && (
-            <PublicBattleLogSummaryStepLabel>-&gt; 待机</PublicBattleLogSummaryStepLabel>
+            <PublicBattleLogSummaryStepLabel>→ 待机</PublicBattleLogSummaryStepLabel>
           )}
           {summary.kind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' && hasDiscardCost && (
             <>
-              <PublicBattleLogSummaryStepLabel>-&gt; 弃置</PublicBattleLogSummaryStepLabel>
+              <PublicBattleLogSummaryStepLabel>→ 弃置</PublicBattleLogSummaryStepLabel>
               {summary.discardedCostCards.map((card) => (
                 <PublicBattleLogCardThumb
                   key={`discard:${card.publicObjectId}`}
@@ -403,7 +400,7 @@ function PublicBattleLogEffectSummary({
             </>
           )}
           <PublicBattleLogSummaryStepLabel>
-            -&gt; {inspectCount !== null ? `检视卡组顶${inspectCount}张` : '检视卡组顶'}
+            → {inspectCount !== null ? `检视 ${inspectCount} 张` : '检视卡组顶'}
           </PublicBattleLogSummaryStepLabel>
           {summary.summaryStatus === 'STARTED' ? (
             <span className="inline-flex min-h-8 items-center rounded border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--bg-overlay)_34%,transparent)] px-2 text-[11px] font-semibold text-[var(--text-muted)]">
@@ -444,8 +441,8 @@ function PublicBattleLogEffectSummary({
           ) : (
             <>
               {hasSelectedCards ? (
-                <>
-                  <PublicBattleLogSummaryStepLabel>-&gt; 加入</PublicBattleLogSummaryStepLabel>
+                <span className="inline-flex max-w-full flex-wrap items-center gap-1.5">
+                  <PublicBattleLogSummaryStepLabel>→ 入手</PublicBattleLogSummaryStepLabel>
                   {summary.selectedCards.map((card) => (
                     <PublicBattleLogCardThumb
                       key={`selected:${card.publicObjectId}`}
@@ -455,21 +452,17 @@ function PublicBattleLogEffectSummary({
                     />
                   ))}
                   {summary.hiddenSelectedCardCount > 0 && (
-                    <PublicBattleLogSummaryStepLabel>
-                      {summary.selectedCards.length > 0
-                        ? `另有${summary.hiddenSelectedCardCount}张`
-                        : `${summary.hiddenSelectedCardCount}张卡`}
-                    </PublicBattleLogSummaryStepLabel>
+                    <PublicBattleLogHiddenCardBadge count={summary.hiddenSelectedCardCount} />
                   )}
-                </>
+                </span>
               ) : (
                 summary.noSelectedCards && (
-                  <PublicBattleLogSummaryStepLabel>-&gt; 未加入</PublicBattleLogSummaryStepLabel>
+                  <PublicBattleLogSummaryStepLabel>→ 未加入</PublicBattleLogSummaryStepLabel>
                 )
               )}
               {summary.waitingRoomCardCount !== null && summary.waitingRoomCardCount > 0 && (
                 <span className="inline-flex min-h-7 items-center rounded border border-[var(--border-subtle)] bg-[color:color-mix(in_srgb,var(--bg-overlay)_24%,transparent)] px-2 text-[11px] font-semibold text-[var(--text-muted)]">
-                  余下{summary.waitingRoomCardCount}张入休息室
+                  {hasSelectedCards ? '余下' : '全部'} {summary.waitingRoomCardCount} 张入休息室
                 </span>
               )}
             </>

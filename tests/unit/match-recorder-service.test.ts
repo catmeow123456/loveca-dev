@@ -683,6 +683,46 @@ describe('MatchRecorderService P0a', () => {
     expect(readJsonbParam(insert?.values[8])).toEqual(event);
   });
 
+  it('records a private selection without inferring the chosen card or an unpaid cost', async () => {
+    const { service, calls } = createRecorderHarness();
+    const event = {
+      type: 'CardEffectSummary',
+      eventId: 'inspection',
+      seq: 8,
+      timestamp: 4010,
+      matchId: 'match-recorder-1',
+      source: 'PLAYER',
+      actorSeat: 'SECOND',
+      abilityId: 'inspect',
+      effectKind: 'DISCARD_LOOK_TOP_SELECT_TO_HAND',
+      summaryId: 'inspection-1',
+      summaryStatus: 'COMPLETED',
+      sourceActionLabel: '登场',
+      sourceCard: { cardCode: 'SOURCE', publicObjectId: 'obj_source' },
+      recoveredCards: [],
+      hiddenRecoveredCardCount: 0,
+      noRecoveredCards: false,
+      activationCostWaived: true,
+      actualInspectedCount: 3,
+      hiddenSelectedCardCount: 1,
+      waitingRoomCardCount: 2,
+    } as const;
+    await service.appendMatchRecordFrame({
+      matchId: event.matchId,
+      frameType: 'SYSTEM_TRANSITION',
+      writeAuthorityCheckpoint: false,
+      relatedPublicSeq: event.seq,
+      publicEvents: [event],
+    });
+    const insert = calls.find((call) =>
+      call.text.includes('INSERT INTO match_record_public_events')
+    );
+    expect(insert?.values[7]).toContain('免付发动费用');
+    expect(insert?.values[7]).toContain('将 1 张卡加入手牌（身份未公开）');
+    expect(insert?.values[7]).not.toMatch(/弃置|符合|放弃/);
+    expect(readJsonbParam(insert?.values[8])).toEqual(event);
+  });
+
   it('records an actual draw without inventing a recovery or a discard', async () => {
     const { service, calls } = createRecorderHarness();
     await service.appendMatchRecordFrame({

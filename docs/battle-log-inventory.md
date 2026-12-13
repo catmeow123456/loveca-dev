@@ -1,6 +1,6 @@
 # 对战公开日志的卡效台账
 
-> 文档类型为专题说明。适用于从卡效定义到玩家公开日志的覆盖盘点和回归验证。下文以直接将牌顶送入休息室、登场抽牌、抽牌后弃牌和休息室回收为例说明接入方式。
+> 文档类型为专题说明。适用于从卡效定义到玩家公开日志的覆盖盘点和回归验证。下文以牌顶移牌、抽牌、弃牌、休息室回收和检视选牌为例说明接入方式。
 
 ## 如何查一张卡和一批卡
 
@@ -11,6 +11,7 @@ pnpm logs:audit --workflow direct-mill-top
 pnpm logs:audit --workflow draw-then-discard --status STRUCTURED
 pnpm logs:audit --workflow member-on-enter-draw
 pnpm logs:audit --workflow self-sacrifice-waiting-room-to-hand
+pnpm logs:audit --workflow shared/discard-look-top-select-to-hand.ts
 pnpm logs:audit --card 'PL!SP-bp2-007' --status STRUCTURED
 pnpm logs:audit --ability 'PL!-sd1:discard-one-look-top-take-one'
 ```
@@ -118,3 +119,19 @@ node scripts/audit-battle-log.cjs --compare output/battle-log-before.json
 | 回收的 LIVE | 已公开且实际回收的 LIVE 所属团体是否匹配、卡面分数和门槛 | 不激活能量 |
 
 接入同类卡效时，在[参数化用例](../tests/helpers/self-sacrifice-recovery-log-cases.ts)中指定适用目标和预期结果。新判定依据需同时更新[公开字段](../src/online/types.ts)、[公开投影](../src/application/public-movement-summary.ts)和[能量说明](../src/online/energy-activation-summary.ts)。前端直接读取结算事实，不按卡号分支，也不按当前场面重算。
+
+## 检视牌顶后选牌入手
+
+[弃牌检视入口](../src/application/card-effects/workflows/shared/discard-look-top-select-to-hand.ts)把实际支付的弃牌或免付标记传给[共享检视流程](../src/application/card-effects/workflows/shared/look-top-select-to-hand.ts)。放弃支付时没有检视摘要。传入 `publicEffectSummaryContext` 后，流程在真正检视时分配 `summaryId`，记录原定张数和实际张数。没有牌且无需选牌时只发一次完成摘要。
+
+共享收尾和[单独发放加成的收尾](../src/application/card-effects/workflows/cards/hs-sd1-002-sayaka.ts)都把实际移动结果交给 [`completeInspectionSummary`](../src/application/card-effects/runtime/selection-summary.ts)。公开展示时尚未入手，完成后才汇总去向。即使由对手推进展示，主语仍是效果控制者。[公开投影](../src/application/public-inspection-summary.ts)给费用、检视和去向明细标记 `inspectionSummaryId`。「关键」只合并同局同方同批次的明细，「全部」保留经过可见性处理的步骤。独立的刷新事件照常保留。
+
+| 阶段 | 操作方视图 | 对方视图与公开日志 |
+| --- | --- | --- |
+| 检视和选择 | 能看到检视牌正面、目标及选择提示 | 只给本次检视的临时牌背和中性提示。日志只记录检视张数及已公开费用 |
+| 公开展示 | 仍能查看检视牌 | 已公开的牌按展示顺序显示，其他牌仍匿名。展示本身不计作入手 |
+| 结算完成 | 从手牌查看实际入手的牌 | 只有展示过的入手牌可以列出身份。未公开的入手牌只计数量。未入手时不区分无目标或主动放弃。进入公开休息室的牌可查移动明细 |
+
+双方看到的公开日志相同。费用在本次检视时洗回卡组的，整笔弃牌费用只报数量。不得列出洗回后留在卡组的实例，也不得根据后续移动补全之前的私密选择。日志面板、对局记录和 AI 观察结果共用[公开说明](../src/online/inspection-summary.ts)。
+
+[双视角回归](../tests/integration/discard-look-top-log.test.ts)按[独立用例表](../tests/helpers/discard-look-top-log-cases.ts)从打出成员开始覆盖弃牌检视的直接注册项。复合收尾和免付分支从待确认能力开始。其他委托检视的工作流仍须逐项登记验证，手动检视与牌顶排序沿用各自流程。

@@ -12,6 +12,7 @@ import {
 import { CARD_ABILITY_DEFINITIONS } from '../../src/application/card-effects/definitions';
 import { GRANTED_ABILITY_DEFINITIONS } from '../../src/application/card-effects/definitions/granted';
 import { CardAbilityCategory } from '../../src/application/card-effects/ability-definition-types';
+import { discardLookTopLogCases } from '../helpers/discard-look-top-log-cases';
 import { drawThenDiscardLogCases } from '../helpers/draw-then-discard-log-cases';
 import { memberOnEnterDrawLogCases } from '../helpers/member-on-enter-draw-log-cases';
 import { waitingRoomToHandLogCases } from '../helpers/waiting-room-to-hand-log-cases';
@@ -94,14 +95,19 @@ describe('battle log inventory', () => {
     expect(result.excluded).toEqual([]);
   });
 
-  it('distinguishes a test example from other cards in its shared family and from delegated writes', () => {
+  it('distinguishes multiple examples and delegated writes from unverified file hints', () => {
     const family = rows.filter((row) => row.abilityId === GENERIC_DISCARD_LOOK_TOP_ABILITY_ID);
     expect(family.find((row) => row.baseCardCode === 'PL!SP-bp2-007')).toMatchObject({
       status: 'STRUCTURED',
-      examples: [{ kind: 'DISCARD_LOOK_TOP_SELECT_TO_HAND' }],
+      examples: expect.arrayContaining([
+        expect.objectContaining({ testFile: 'tests/integration/discard-look-top-log.test.ts' }),
+        expect.objectContaining({
+          testFile: 'tests/integration/discard-look-top-select-to-hand.test.ts',
+        }),
+      ]),
     });
     expect(
-      family.some(
+      rows.some(
         (row) =>
           row.status === 'UNVERIFIED' &&
           row.fileSummaryKinds.includes('DISCARD_LOOK_TOP_SELECT_TO_HAND')
@@ -130,6 +136,11 @@ describe('battle log inventory', () => {
   });
 
   it.each([
+    [
+      'shared/discard-look-top-select-to-hand.ts',
+      'DISCARD_LOOK_TOP_SELECT_TO_HAND',
+      discardLookTopLogCases,
+    ],
     ['shared/draw-then-discard.ts', 'DRAW_THEN_DISCARD', drawThenDiscardLogCases],
     ['shared/member-on-enter-draw.ts', 'DRAW', memberOnEnterDrawLogCases],
     ['shared/waiting-room-to-hand.ts', 'RECOVER_FROM_WAITING_ROOM', waitingRoomToHandLogCases],

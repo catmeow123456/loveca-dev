@@ -404,7 +404,14 @@ function startDiscardLookTopSelectToHandWorkflow(
     return startLookTopSelectToHandWorkflow(
       game,
       ability,
-      createLookTopConfig(effectText, metadata, ability.abilityId),
+      {
+        ...createLookTopConfig(effectText, metadata, ability.abilityId),
+        publicEffectSummaryContext: {
+          effectKind: 'DISCARD_LOOK_TOP_SELECT_TO_HAND',
+          sourceActionLabel: '登场',
+          activationCostWaived: true,
+        },
+      },
       {
         orderedResolution: options.orderedResolution,
         continuePendingCardEffects: options.continuePendingCardEffects,
@@ -518,7 +525,8 @@ function startDiscardLookTopInspection(
       startActionPayload: { discardCardId },
       publicEffectSummaryContext: {
         effectKind: 'DISCARD_LOOK_TOP_SELECT_TO_HAND',
-        discardedCostCardIds: [discardCardId],
+        discardedCostCardIds: discardResult.discardedCardIds,
+        sourceActionLabel: '登场',
         inspectSourceZone: ZoneType.MAIN_DECK,
         requestedInspectCount: metadata.topCount,
       },

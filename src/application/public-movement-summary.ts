@@ -150,7 +150,7 @@ function readEnergyCost(value: unknown): PublicDrawSummary['energyCost'] {
   return { kind, count };
 }
 
-interface Projection {
+export interface MovementProjection {
   readonly state: GameState;
   readonly source: PublicEventSource;
   readonly firstSeq: number;
@@ -162,7 +162,7 @@ interface Projection {
 /** 只投影明确标记的结算结果。动作中有完整的抽牌和候选列表，不能整体复制到公开事件。 */
 export function projectMovementSummary(
   action: GameAction,
-  projection: Projection
+  projection: MovementProjection
 ): CardEffectSummaryDraft | null {
   const { abilityId, sourceCardId, publicEffectSummary } = action.payload;
   if (!publicEffectSummary || typeof publicEffectSummary !== 'object') return null;

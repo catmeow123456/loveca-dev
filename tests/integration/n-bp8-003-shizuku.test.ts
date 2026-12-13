@@ -1,3 +1,4 @@
+import { expectInspectionView } from '../helpers/inspection-view';
 import { describe, expect, it } from 'vitest';
 import {
   enqueueTriggeredCardEffects,
@@ -25,7 +26,7 @@ import {
   TriggerCondition,
   ZoneType,
 } from '../../src/shared/types/enums';
-import { createPublicObjectId, projectPlayerViewState } from '../../src/online/projector';
+import { projectPlayerViewState } from '../../src/online/projector';
 import { createOctober31DraftCard } from '../helpers/october-31-draft-effects';
 import {
   P1,
@@ -78,26 +79,16 @@ describe('PL!N-bp8-003 费用7「樱坂雫」private top-five family', () => {
     let game = success(setup());
     expect(game.activeEffect?.abilityId).toBe(ABILITY);
     expect(game.activeEffect?.selectableCardIds).toEqual(['valid']);
-    for (const id of ['valid', 'heart', 'draw', 'other', 'live']) {
-      expect(projectPlayerViewState(game, P1).objects[createPublicObjectId(id)].surface).toBe(
-        'FRONT'
-      );
-      expect(projectPlayerViewState(game, P2).objects[createPublicObjectId(id)].surface).toBe(
-        'BACK'
-      );
-    }
+    const inspected = ['valid', 'heart', 'draw', 'other', 'live'];
+    expectInspectionView(projectPlayerViewState(game, P1), inspected);
+    expectInspectionView(projectPlayerViewState(game, P2), inspected);
     expect(choose(game, 'draw')).toBe(game);
     expect(choose(game, 'other')).toBe(game);
     expect(choose(game, 'valid', undefined, ['valid', 'heart'])).toBe(game);
     game = choose(game, 'valid');
     expect(game.inspectionZone.revealedCardIds).toEqual(['valid']);
     expect(game.players[0].hand.cardIds).toEqual([]);
-    expect(projectPlayerViewState(game, P2).objects[createPublicObjectId('valid')].surface).toBe(
-      'FRONT'
-    );
-    expect(projectPlayerViewState(game, P2).objects[createPublicObjectId('heart')].surface).toBe(
-      'BACK'
-    );
+    expectInspectionView(projectPlayerViewState(game, P2), inspected, ['valid']);
     game = confirmActiveEffectStep(game, P1, game.activeEffect!.id);
     expect(game.players[0].hand.cardIds).toEqual(['valid']);
     expect(game.players[0].waitingRoom.cardIds).toEqual(['heart', 'draw', 'other', 'live']);
@@ -195,7 +186,7 @@ describe('PL!N-bp8-003 费用7「樱坂雫」private top-five family', () => {
               p.memberSlots
             ),
           }));
-          game = finishSelection(game, game.activeEffect.selectableCardIds![0]);
+          game = finishSelection(game, game.activeEffect!.selectableCardIds![0]);
           completed++;
         } else if (game.activeEffect)
           game = choose(
@@ -237,9 +228,11 @@ describe('PL!N-bp8-003 费用7「樱坂雫」private top-five family', () => {
       waitingRoom: { ...p.waitingRoom, cardIds: [below.instanceId] },
     }));
     game = choose(game);
-    expect(game.actionHistory.some((a) => a.payload.delegatedAbilityIds?.includes(ABILITY))).toBe(
-      false
-    );
+    expect(
+      game.actionHistory.some(({ payload }) =>
+        Array.isArray(payload.delegatedAbilityIds) && payload.delegatedAbilityIds.includes(ABILITY)
+      )
+    ).toBe(false);
     expect(game.activeEffect).toBeNull();
     expect(game.pendingAbilities.some((p) => p.abilityId === ABILITY)).toBe(false);
   });

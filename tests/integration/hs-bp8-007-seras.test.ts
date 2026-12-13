@@ -1,3 +1,4 @@
+import { expectInspectionView } from '../helpers/inspection-view';
 import { describe, expect, it } from 'vitest';
 import { createCardInstance } from '../../src/domain/entities/card';
 import {
@@ -65,14 +66,9 @@ describe('PL!HS-bp8-007 费用13「赛拉丝·柳田·利林费尔德」', () =>
   it('privately inspects five, reveals only a purple-requirement LIVE and groups the remaining four', () => {
     const state = start(setup(), ABILITY);
     expect(state.activeEffect?.selectableCardIds).toEqual(['purple', 'purple2']);
-    for (const id of ['purple', 'green', 'member', 'purple2', 'last']) {
-      expect(projectPlayerViewState(state, P1).objects[createPublicObjectId(id)].surface).toBe(
-        'FRONT'
-      );
-      expect(projectPlayerViewState(state, P2).objects[createPublicObjectId(id)].surface).toBe(
-        'BACK'
-      );
-    }
+    const inspected = ['purple', 'green', 'member', 'purple2', 'last'];
+    expectInspectionView(projectPlayerViewState(state, P1), inspected);
+    expectInspectionView(projectPlayerViewState(state, P2), inspected);
     expect(choose(state, 'green')).toBe(state);
     expect(choose(state, 'member')).toBe(state);
     const reveal = choose(state, 'purple');

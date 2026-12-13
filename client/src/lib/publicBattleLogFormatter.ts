@@ -2,6 +2,7 @@ import type { AnyCardData } from '@game/domain/entities/card';
 import { HEXTECH_RARITY_LABELS } from '@game/domain/hextech/catalog';
 import { ZoneType } from '@game/shared/types/enums';
 import { describePublicDraw } from '@game/online/draw-summary';
+import { describePublicInspection } from '@game/online/inspection-summary';
 import {
   describePublicRecovery,
   isRecoverySummary,
@@ -228,7 +229,10 @@ function buildCardsInspectedGroup(
     cursor += 1
   ) {
     const candidate = events[cursor]!;
-    if (isHardGroupingBoundary(candidate)) {
+    if (
+      isHardGroupingBoundary(candidate) ||
+      (candidate.type === 'CardMovedPublic' && candidate.inspectionSummaryId)
+    ) {
       break;
     }
     if (skippedIndexes.has(cursor)) {
@@ -538,15 +542,21 @@ function buildSingleEventView(
         : null;
       let action: string = sourceActionLabel;
       let detail: string | null;
-      if (event.effectKind === 'DIRECT_MILL_TOP' || draw || isRecoverySummary(event)) {
+      const inspection =
+        event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' && !!event.summaryId;
+      if (
+        inspection ||
+        event.effectKind === 'DIRECT_MILL_TOP' ||
+        draw ||
+        isRecoverySummary(event)
+      ) {
         action = sourceCard
           ? `「${sourceCard.name}」${sourceActionLabel}效果`
           : `${sourceActionLabel}效果（来源未公开）`;
-        detail = draw
-          ? describePublicDraw(event)
-          : isRecoverySummary(event)
-            ? describePublicRecovery(event)
-            : formatDirectMillTopSummaryDetail(event);
+        if (inspection) detail = describePublicInspection(event);
+        else if (draw) detail = describePublicDraw(event);
+        else if (isRecoverySummary(event)) detail = describePublicRecovery(event);
+        else detail = formatDirectMillTopSummaryDetail(event);
       } else if (event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND') {
         detail = formatDiscardLookTopSelectSummaryDetail({
           summaryStatus: event.summaryStatus,
@@ -785,7 +795,7 @@ function findDuplicateRevealMoveIndexes(events: readonly PublicEvent[]): Set<num
 
   for (let index = 0; index < events.length; index += 1) {
     const event = events[index]!;
-    if (event.type !== 'CardMovedPublic' || !event.card) {
+    if (event.type !== 'CardMovedPublic' || !event.card || event.inspectionSummaryId) {
       continue;
     }
 
@@ -827,7 +837,8 @@ function findSupersededStartedSummaryIndexes(events: readonly PublicEvent[]): Se
           summary.actorSeat === event.actorSeat &&
           (event.summaryId?.trim()
             ? summary.summaryId === event.summaryId
-            : isInspectionEffectSummary(event) &&
+            : !summary.summaryId &&
+              isInspectionEffectSummary(event) &&
               summary.seq - event.seq <= 96 &&
               isSameInspectionSummaryThread(event, summary))
       )
@@ -861,6 +872,19 @@ function shouldHideEventForCardEffectSummary(
   summary: Extract<PublicEvent, { type: 'CardEffectSummary' }>,
   events: readonly PublicEvent[]
 ): boolean {
+  // 只合并同一次检视明确标记的费用及去向。相邻效果、普通手动检视和其他玩家的移动均保留。
+  if (event.type === 'CardMovedPublic' && event.inspectionSummaryId) {
+    return (
+      summary.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' &&
+      event.inspectionSummaryId === summary.summaryId &&
+      event.matchId === summary.matchId &&
+      event.actorSeat === summary.actorSeat &&
+      event.from?.ownerSeat === summary.actorSeat &&
+      event.to?.ownerSeat === summary.actorSeat &&
+      (event.from?.zone !== ZoneType.INSPECTION_ZONE || summary.summaryStatus === 'COMPLETED')
+    );
+  }
+  if (summary.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' && summary.summaryId) return false;
   if (
     summary.sourceCost &&
     isCardMoveLikeEvent(event) &&
@@ -1648,6 +1672,8 @@ function isSameHiddenInspectionMove(left: PublicEvent, right: PublicEvent): bool
   return (
     isHiddenDeckToInspectionMove(left) &&
     isHiddenDeckToInspectionMove(right) &&
+    left.matchId === right.matchId &&
+    left.inspectionSummaryId === right.inspectionSummaryId &&
     left.source === right.source &&
     left.actorSeat === right.actorSeat &&
     sameZoneRef(left.from, right.from) &&
@@ -1659,6 +1685,9 @@ function isSameInspectionResultContext(left: PublicEvent, right: PublicEvent): b
   return (
     isInspectionResultMove(left) &&
     isInspectionResultMove(right) &&
+    left.matchId === right.matchId &&
+    (left.type === 'CardMovedPublic' ? left.inspectionSummaryId : undefined) ===
+      (right.type === 'CardMovedPublic' ? right.inspectionSummaryId : undefined) &&
     left.source === right.source &&
     left.actorSeat === right.actorSeat &&
     getMoveFrom(left)?.ownerSeat === getMoveFrom(right)?.ownerSeat
@@ -1669,7 +1698,10 @@ function canMergeMoveEvents(left: PublicEvent, right: PublicEvent): boolean {
   return (
     isCardMoveLikeEvent(left) &&
     isCardMoveLikeEvent(right) &&
+    left.matchId === right.matchId &&
     left.movementBatchId === right.movementBatchId &&
+    (left.type === 'CardMovedPublic' ? left.inspectionSummaryId : undefined) ===
+      (right.type === 'CardMovedPublic' ? right.inspectionSummaryId : undefined) &&
     !isInspectionResultMove(left) &&
     !isInspectionResultMove(right) &&
     !isHiddenDeckToInspectionMove(left) &&

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { expectInspectionView } from '../helpers/inspection-view';
 import type {
   AnyCardData,
   EnergyCardData,
@@ -106,8 +107,8 @@ function forceMainPhaseForPlayer(session: ReturnType<typeof createGameSession>):
   };
 
   state.currentPhase = GamePhase.MAIN_PHASE;
-  state.currentSubPhase = SubPhase.MAIN_FREE;
-  state.currentTurnType = TurnType.NORMAL;
+  state.currentSubPhase = SubPhase.NONE;
+  state.currentTurnType = TurnType.FIRST_PLAYER_TURN;
   state.activePlayerIndex = 0;
   state.waitingPlayerId = null;
 }
@@ -125,7 +126,7 @@ function advancePublicRevealDwell(session: ReturnType<typeof createGameSession>)
     },
   };
   return session.executeCommand(
-    createAutoAdvancePublicRevealCommand(effect.awaitingPlayerId, effect.id, 0, generation)
+    createAutoAdvancePublicRevealCommand(effect.awaitingPlayerId!, effect.id, 0, generation)
   );
 }
 
@@ -231,6 +232,7 @@ describe('look top select to hand shared workflow', () => {
           event.eventType === TriggerCondition.ON_ENTER_WAITING_ROOM &&
           event.fromZone === ZoneType.MAIN_DECK &&
           event.toZone === ZoneType.WAITING_ROOM &&
+          'cardInstanceIds' in event &&
           event.cardInstanceIds?.join(',') ===
             inspectedCardIds.filter((cardId) => cardId !== selectedLiveCardId).join(',')
         );
@@ -380,7 +382,7 @@ describe('look top select to hand shared workflow', () => {
 
 interface Bp4006Scenario {
   readonly session: ReturnType<typeof createGameSession>;
-  readonly source: ReturnType<typeof createCardInstance<MemberCardData>>;
+  readonly source: ReturnType<typeof createCardInstance>;
   readonly topCards: readonly ReturnType<typeof createCardInstance>[];
 }
 
@@ -432,14 +434,11 @@ function setupBp4006(
     PLAYER1,
     'bp4-006-source'
   );
-  const successLive = createCardInstance(
-    {
-      ...createLiveCard('PL!-test-success-live', 'Success LIVE', "μ's"),
-      score: options.successScore ?? 3,
-    },
-    PLAYER1,
-    'bp4-006-success-live'
-  );
+  const successData: LiveCardData = {
+    ...createLiveCard('PL!-test-success-live', 'Success LIVE', "μ's"),
+    score: options.successScore ?? 3,
+  };
+  const successLive = createCardInstance(successData, PLAYER1, 'bp4-006-success-live');
   const topCards = options.topCards ?? createBp4006TopCards();
   const deckFiller =
     topCards.length === 5
@@ -575,9 +574,10 @@ describe('PL!-bp4-006 shared success-score look-top configuration', () => {
       createPublicObjectId(straightMuseMember!.instanceId),
     ]);
     expect(opponentView.activeEffect?.selectableObjectIds).toBeUndefined();
-    for (const card of scenario.topCards) {
-      expect(opponentView.objects[createPublicObjectId(card.instanceId)]?.surface).toBe('BACK');
-    }
+    expectInspectionView(
+      opponentView,
+      scenario.topCards.map((card) => card.instanceId)
+    );
   });
 
   it('rejects opponent, unlisted, non-selector, oversized, and stale selections without closing the window', () => {
@@ -668,7 +668,6 @@ describe('PL!-bp4-006 shared success-score look-top configuration', () => {
     const scenario = setupBp4006();
     playBp4006(scenario);
     const selectedCardId = scenario.topCards[0]!.instanceId;
-    const hiddenCardId = scenario.topCards[1]!.instanceId;
 
     const reveal = scenario.session.executeCommand(
       createConfirmEffectStepCommand(
@@ -681,10 +680,11 @@ describe('PL!-bp4-006 shared success-score look-top configuration', () => {
     expect(scenario.session.state?.players[0].hand.cardIds).toEqual([]);
     expect(scenario.session.state?.inspectionZone.revealedCardIds).toEqual([selectedCardId]);
     for (const playerId of [PLAYER1, PLAYER2]) {
-      const view = scenario.session.getPlayerViewState(playerId);
-      expect(view.objects[createPublicObjectId(selectedCardId)]?.surface).toBe('FRONT');
-      expect(view.objects[createPublicObjectId(hiddenCardId)]?.surface).toBe(
-        playerId === PLAYER1 ? 'FRONT' : 'BACK'
+      const view = scenario.session.getPlayerViewState(playerId)!;
+      expectInspectionView(
+        view,
+        scenario.topCards.map((card) => card.instanceId),
+        [selectedCardId]
       );
     }
 
@@ -929,7 +929,7 @@ describe('N-pb1 named-member look-top-two shared configurations', () => {
       ]);
       for (const playerId of [PLAYER1, PLAYER2]) {
         expect(
-          scenario.session.getPlayerViewState(playerId).objects[
+          scenario.session.getPlayerViewState(playerId)!.objects[
             createPublicObjectId(scenario.validTarget.instanceId)
           ]?.surface
         ).toBe('FRONT');

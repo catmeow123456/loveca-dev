@@ -1,3 +1,4 @@
+import { expectInspectionView } from '../helpers/inspection-view';
 import { describe, expect, it } from 'vitest';
 import { resolvePendingCardEffects } from '../../src/application/card-effect-runner';
 import { PR_ON_ENTER_DISCARD_LOOK_FIVE_MEMBER_ABILITY_ID as LOOK_FIVE } from '../../src/application/card-effects/ability-ids';
@@ -14,7 +15,6 @@ import {
 } from '../../src/domain/entities/card';
 import { updatePlayer } from '../../src/domain/entities/game';
 import { addCardToStatefulZone } from '../../src/domain/entities/zone';
-import { createPublicObjectId } from '../../src/online/projector';
 import {
   CardType,
   GamePhase,
@@ -100,19 +100,15 @@ describe.each([sayaka, kasumi, chisato])('$cardCode 费用13「$nameCn」', (dat
       confirmSelectionLabel: '公开并加入手牌',
       canSkipSelection: true,
     });
-    const surfaces = (player: string) => {
-      const view = session.getPlayerViewState(player)!;
-      return seen.map((id) => view.objects[createPublicObjectId(id)]?.surface);
-    };
-    expect(surfaces(P1)).toEqual(seen.map(() => 'FRONT'));
-    expect(surfaces(P2)).toEqual(seen.map(() => 'BACK'));
+    expectInspectionView(session.getPlayerViewState(P1)!, seen);
+    expectInspectionView(session.getPlayerViewState(P2)!, seen);
     expect(session.getPlayerViewState(P2)!.activeEffect?.selectableObjectIds).toBeUndefined();
     expect(select('target', P2)).toBe(false);
     expect(select('one')).toBe(false);
     expect(select('six')).toBe(false);
     expect(select(undefined, P1, ['two', 'target'])).toBe(false);
     expect(select('target')).toBe(true);
-    expect(surfaces(P2)).toEqual(['BACK', 'BACK', 'BACK', 'BACK', 'FRONT']);
+    expectInspectionView(session.getPlayerViewState(P2)!, seen, ['target']);
     expect(advance(-1)).toBe(false);
     expect(session.state!.players[0].hand.cardIds).toEqual([]);
     expect(advance()).toBe(true);

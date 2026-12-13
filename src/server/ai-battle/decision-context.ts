@@ -1,5 +1,6 @@
 import type { PlayerViewState, PublicEvent, Seat, ViewFrontCardInfo } from '../../online/types.js';
 import { describePublicDraw } from '../../online/draw-summary.js';
+import { describePublicInspection } from '../../online/inspection-summary.js';
 import { describePublicRecovery, isRecoverySummary } from '../../online/recovery-summary.js';
 import type { AiDecisionInput, AiSelection } from './protocol.js';
 import { summarizeAiSelfResources } from './visible-resources.js';
@@ -77,6 +78,9 @@ function describeObservedResult(
     .map((event) => {
       const source = event.sourceCard?.cardCode ?? '来源未公开';
       if (event.draw) return `${source} ${describePublicDraw(event)}`;
+      if (event.effectKind === 'DISCARD_LOOK_TOP_SELECT_TO_HAND' && event.summaryId) {
+        return `${source} ${describePublicInspection(event)}`;
+      }
       if (isRecoverySummary(event)) {
         // 保留明确的实际回手数，避免将支付费用或独立的能量效果误读为获得手牌。
         const count = event.recoveredCards.length + event.hiddenRecoveredCardCount;

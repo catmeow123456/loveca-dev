@@ -1,3 +1,4 @@
+import { expectInspectionView } from '../helpers/inspection-view';
 import { describe, expect, it } from 'vitest';
 import {
   S_PB2_009_ON_ENTER_OPPONENT_DRAW_TWO_ABILITY_ID as RUBY,
@@ -530,13 +531,8 @@ describe('PL!S-pb2-031 费用9「黑泽黛雅」', () => {
       confirmSelectionLabel: '公开并加入手牌',
       skipSelectionLabel: '全部放置入休息室',
     });
-    const surface = (owner: string, card: CardInstance) =>
-      test.session.getPlayerViewState(owner)!.objects[createPublicObjectId(card.instanceId)]
-        ?.surface;
-    for (const card of inspected) {
-      expect(surface(P1, card)).toBe('FRONT');
-      expect(surface(P2, card)).toBe('BACK');
-    }
+    expectInspectionView(test.session.getPlayerViewState(P1)!, ids(inspected));
+    expectInspectionView(test.session.getPlayerViewState(P2)!, ids(inspected));
     expect(test.session.getPlayerViewState(P2)!.activeEffect?.selectableObjectIds).toBeUndefined();
     for (const card of [...otherTop, sixth])
       expect(test.confirm(card.instanceId).success).toBe(false);
@@ -544,8 +540,7 @@ describe('PL!S-pb2-031 费用9「黑泽黛雅」', () => {
     expect(test.confirm(greenLive.instanceId).success).toBe(true);
     expect(test.session.state!.activeEffect?.stepId).toBe(PUBLIC_REVEAL_DWELL_STEP_ID);
     expect(test.session.state!.inspectionZone.revealedCardIds).toEqual(ids([greenLive]));
-    expect(surface(P2, greenLive)).toBe('FRONT');
-    for (const card of otherTop) expect(surface(P2, card)).toBe('BACK');
+    expectInspectionView(test.session.getPlayerViewState(P2)!, ids(inspected), ids([greenLive]));
     expect(test.advance(1).success).toBe(false);
     expect(test.session.state!.players[0].hand.cardIds).toEqual([]);
     expect(test.advance().success).toBe(true);
