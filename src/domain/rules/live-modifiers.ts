@@ -452,6 +452,20 @@ export interface SuppressLiveAbilityOptions {
 
 const CONTINUOUS_LIVE_MODIFIER_DEFINITIONS: readonly ContinuousLiveModifierDefinition[] = [
   {
+    baseCardCodes: ['PL!HS-ad2-003'],
+    visibility: PUBLIC_CONTINUOUS_LIVE_MODIFIER_VISIBILITY,
+    collect: ({ game, playerId, sourceCardId }) => {
+      if (countOwnStageMembersWithEffectiveCostAtLeast(game, playerId, 9) < 2) return [];
+      const modifier = createBladeLiveModifierForSourceMember(game, {
+        playerId,
+        sourceCardId,
+        abilityId: 'PL!HS-ad2-003:continuous-two-high-cost-members-gain-three-blade',
+        countDelta: 3,
+      });
+      return modifier ? [modifier] : [];
+    },
+  },
+  {
     baseCardCodes: ['PL!HS-ad2-001'],
     visibility: PUBLIC_CONTINUOUS_LIVE_MODIFIER_VISIBILITY,
     collect: ({ game, playerId, sourceCardId }) => {
@@ -1823,7 +1837,7 @@ const CONTINUOUS_LIVE_MODIFIER_DEFINITIONS: readonly ContinuousLiveModifierDefin
     collect: ({ game, playerId, sourceCardId }) => {
       if (
         !isSourceMainStageMember(game, playerId, sourceCardId) ||
-        !hasOwnStageMemberWithEffectiveCostAtLeast(game, playerId, 13)
+        countOwnStageMembersWithEffectiveCostAtLeast(game, playerId, 13) === 0
       ) {
         return [];
       }
@@ -3404,22 +3418,16 @@ function hasAtLeastDifferentEffectiveCostStageMembers(
   return new Set(costs).size >= minCount;
 }
 
-function hasOwnStageMemberWithEffectiveCostAtLeast(
+function countOwnStageMembersWithEffectiveCostAtLeast(
   game: GameState,
   playerId: string,
   minCost: number,
   liveModifiers: readonly LiveModifierState[] = game.liveResolution.liveModifiers
-): boolean {
-  const player = game.players.find((candidate) => candidate.id === playerId);
-  if (!player) {
-    return false;
-  }
+): number {
+  const player = getPlayerById(game, playerId);
+  if (!player) return 0;
 
-  return MEMBER_SLOT_ORDER.some((slot) => {
-    const cardId = player.memberSlots.slots[slot];
-    if (!cardId) {
-      return false;
-    }
+  return getAllMemberCardIds(player.memberSlots).filter((cardId) => {
     const card = getCardById(game, cardId);
     return (
       card !== null &&
@@ -3427,7 +3435,7 @@ function hasOwnStageMemberWithEffectiveCostAtLeast(
       isMemberCardData(card.data) &&
       getMemberEffectiveCost(game, playerId, cardId, liveModifiers) >= minCost
     );
-  });
+  }).length;
 }
 
 function hasAnyStageMemberWithEffectiveCostAtLeast(game: GameState, minCost: number): boolean {
@@ -4426,7 +4434,7 @@ export function getMemberOriginalBladeCount(
     cardCodeMatchesBase(sourceCard.data.cardCode, HS_PR_044_KOSUZU_BASE_CARD_CODE) &&
     isOwnTopLevelStageMember(game, playerId, sourceCardId) &&
     !isCardAbilitySuppressedByDarkHextech(game, sourceCardId) &&
-    hasOwnStageMemberWithEffectiveCostAtLeast(game, playerId, 13, liveModifiers)
+    countOwnStageMembersWithEffectiveCostAtLeast(game, playerId, 13, liveModifiers) > 0
   ) {
     return 3;
   }

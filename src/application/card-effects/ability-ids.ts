@@ -2397,3 +2397,13 @@ export const S_PB2_042_LIVE_START_WAIT_TWO_GUILTY_KISS_GAIN_SCORE_DELEGATE_ON_EN
   'PL!S-pb2-042:live-start-wait-two-guilty-kiss-gain-score-delegate-on-enter';
 export const PL_PR_027_ON_ENTER_RECOVER_CARD_IF_SUCCESS_SCORE_ELEVEN_ABILITY_ID =
   'PL!-PR-027:on-enter-recover-card-if-success-score-eleven';
+export const HS_AD2_003_CONTINUOUS_TWO_HIGH_COST_MEMBERS_GAIN_THREE_BLADE_ABILITY_ID =
+  'PL!HS-ad2-003:continuous-two-high-cost-members-gain-three-blade';
+export const N_AD1_001_AUTO_ON_CHEER_SEND_NO_BLADE_HEART_ADDITIONAL_CHEER_ABILITY_ID =
+  'PL!N-ad1-001:auto-on-cheer-send-no-blade-heart-additional-cheer';
+export const S_AD2_001_ON_ENTER_NEXT_HAND_MEMBER_COST_REDUCTION_ABILITY_ID =
+  'PL!S-ad2-001:on-enter-next-hand-member-cost-reduction';
+export const S_AD2_001_LIVE_START_DISCARD_OTHER_MEMBERS_GAIN_HEART_ABILITY_ID =
+  'PL!S-ad2-001:live-start-discard-other-members-gain-heart';
+export const SP_AD1_002_AUTO_HIGH_COST_MEMBER_MOVED_GAIN_TWO_BLADE_ABILITY_ID =
+  'PL!SP-ad1-002:auto-high-cost-member-moved-gain-two-blade';

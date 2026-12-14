@@ -29,6 +29,7 @@ import {
   evaluateCurrentLiveRevealedCheerCardCondition,
   selectRevealedCheerCardIds,
   selectCurrentLiveRevealedCheerCardIds,
+  selectCurrentLiveRevealedCheerCardIdsWithoutBladeHearts,
   type CheerCardPredicate,
   type RevealedCheerCardListDestination,
 } from '../../../effects/cheer-selection.js';
@@ -41,6 +42,7 @@ import {
   HS_BP6_027_ON_CHEER_ADDITIONAL_CHEER_ABILITY_ID,
   HS_CL1_012_LIVE_SUCCESS_EQUAL_SCORE_REVEALED_CHEER_HIGH_COST_MEMBER_TO_HAND_ABILITY_ID,
   HS_CL1_009_LIVE_SUCCESS_CHEER_MEMBER_TO_HAND_ABILITY_ID,
+  N_AD1_001_AUTO_ON_CHEER_SEND_NO_BLADE_HEART_ADDITIONAL_CHEER_ABILITY_ID,
   PL_N_PB1_012_LIVE_SUCCESS_NIJIGASAKI_MEMBER_REVEALED_CHEER_TO_HAND_ABILITY_ID,
   S_BP6_021_ON_CHEER_SEND_NO_BLADE_AQOURS_MEMBER_ADDITIONAL_CHEER_ABILITY_ID,
   S_BP2_021_LIVE_SUCCESS_REVEALED_CHEER_LIVE_TO_DECK_BOTTOM_ABILITY_ID,
@@ -364,6 +366,26 @@ const REVEALED_CHEER_SELECTION_WORKFLOWS: readonly RevealedCheerSelectionWorkflo
     optional: true,
     selectMin: 0,
     selectMax: 3,
+    additionalCheerEqualToMoved: true,
+    recordAbilityUseWhenMoved: true,
+    skipSelectionLabel: '不放置',
+  },
+  {
+    abilityId: N_AD1_001_AUTO_ON_CHEER_SEND_NO_BLADE_HEART_ADDITIONAL_CHEER_ABILITY_ID,
+    stepId: 'N_AD1_001_SELECT_REVEALED_CHEER_TO_WAITING_ROOM',
+    stepText:
+      '可以将1张因声援被公开的自己的不持有 BLADE HEART 的卡片放置入休息室。如此做时，追加进行1张卡片的声援。',
+    selectionLabel: '选择要放置入休息室的声援公开卡',
+    predicateForState: (game, playerId) => {
+      const eligible = new Set(
+        selectCurrentLiveRevealedCheerCardIdsWithoutBladeHearts(game, playerId)
+      );
+      return (card) => eligible.has(card.instanceId);
+    },
+    destination: 'WAITING_ROOM',
+    optional: true,
+    selectMin: 0,
+    selectMax: 1,
     additionalCheerEqualToMoved: true,
     recordAbilityUseWhenMoved: true,
     skipSelectionLabel: '不放置',

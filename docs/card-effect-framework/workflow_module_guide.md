@@ -1,5 +1,11 @@
 # Workflow Module Guide
 
+## 2026-12-13 换手减费与舞台成员选色
+
+费用 11「松浦果南」与 `shared/relay-enter-lower-cost-unit.ts` 通过 `effects/relay-replacements.ts` 读取本次登场记录的被替换成员及离场前有效费用。重新发动登场能力没有本次换手事实。减费成功时记录 `RESOLVE_ABILITY / REDUCE_NEXT_HAND_MEMBER_PLAY_COST`。`effects/play-member-cost.ts` 从行动记录倒查至该玩家最近一次成功的 `PLAY_MEMBER`，只收集本回合尚未消耗的减费。支付预览与实付共用 `cost-calculator.ts`，在打出费用上减免后再计算换手。手牌内费用不变。取消、支付失败和卡效直接放置成员保留减免，零能量打出仍消耗减免。
+
+费用 4「渡边曜」与费用 11「松浦果南」共用 `shared/choose-heart-for-stage-members.ts`。各自处理弃手费用及条件，通过配置限定颜色与受益成员。选色公开结束时重查目标，逐人写入 `TARGET_MEMBER` 修正。零目标保留已付费用，记录实际零加成。果南按 `getStageMemberEntryAtTriggerThisTurn` 查询 LIVE 开始事件对应的原对象。旧对象未在本回合登场时，之后的重登无法补足条件。旧对象满足条件时，仅排除它自身，重登成员按新对象处理。
+
 ## 2026-12-12 PR 成员的登场和 LIVE 开始
 
 `shared/live-start-conditional-source-blade.ts` 可在条件满足时先抽一张。费用 15「小泉花阳」和费用 15「艾玛·维尔德」在结算时比较双方手牌数。玩家抽牌独立于来源是否仍在场，BLADE 只加给原舞台成员。三张费用 13 的同文 PR 共用一条新定义，复用 `shared/discard-look-top-select-to-hand.ts` 的弃手、检视和公开流程，检视五张时按成员类型筛选。
