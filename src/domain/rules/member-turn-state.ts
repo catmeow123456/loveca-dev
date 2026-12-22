@@ -191,10 +191,32 @@ export function selectNoBladeHeartMemberCardIdsMovedFromLiveZoneToWaitingThisTur
   game: GameState,
   playerId: string
 ): readonly string[] {
+  const moved = selectCardIdsMovedFromLiveZoneToWaitingThisTurn(
+    game,
+    playerId,
+    (card) => isMemberCardData(card.data) && (card.data.bladeHearts?.length ?? 0) === 0
+  );
+  return [...new Set(moved)];
+}
+
+/** Counts each LIVE-zone rules object once. Recovery and refresh do not erase past moves. */
+export function selectCardIdsMovedFromLiveZoneToWaitingThisTurn(
+  game: GameState,
+  playerId: string,
+  selector: CardInstanceSelector
+): readonly string[] {
   const result: string[] = [];
   const seen = new Set<string>();
 
   for (const { event } of getCurrentTurnEventEntries(game)) {
+    if (
+      event.eventType === TriggerCondition.ON_ENTER_LIVE_ZONE &&
+      event.controllerId === playerId &&
+      event.fromZone !== ZoneType.LIVE_ZONE
+    ) {
+      // 4.1.4: the same instance may enter the LIVE zone again as a new rules object.
+      seen.delete(event.cardInstanceId);
+    }
     if (
       event.eventType !== TriggerCondition.ON_ENTER_WAITING_ROOM ||
       event.fromZone !== ZoneType.LIVE_ZONE ||
@@ -213,7 +235,7 @@ export function selectNoBladeHeartMemberCardIdsMovedFromLiveZoneToWaitingThisTur
         continue;
       }
       const card = getCardById(game, cardId);
-      if (!card || !isMemberCardData(card.data) || (card.data.bladeHearts?.length ?? 0) > 0) {
+      if (!card || card.ownerId !== playerId || !selector(card)) {
         continue;
       }
       seen.add(cardId);

@@ -8,6 +8,7 @@ import {
 import { findMemberSlot } from '../../../domain/entities/player.js';
 import { addMemberBelowMember } from '../../../domain/entities/zone.js';
 import { ZoneType } from '../../../shared/types/enums.js';
+import { recordMemberPlacedBelowAndEnqueueTriggers } from './member-below-placement-triggers.js';
 import { clearInspectionCards } from '../../effects/look-top.js';
 
 /** Moves one already revealed inspected member directly beneath its current stage host. */
@@ -42,5 +43,17 @@ export function stackInspectedMemberBelowStageMember(
     ...current,
     memberSlots: addMemberBelowMember(current.memberSlots, slot, movedCardId),
   }));
-  return { gameState: clearInspectionCards(stacked, [movedCardId]), movedCardId };
+  return {
+    gameState: recordMemberPlacedBelowAndEnqueueTriggers(
+      clearInspectionCards(stacked, [movedCardId]),
+      {
+        playerId,
+        movedCardId,
+        hostCardId,
+        targetSlot: slot,
+        sourceZone: ZoneType.MAIN_DECK,
+      }
+    ),
+    movedCardId,
+  };
 }

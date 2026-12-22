@@ -178,7 +178,17 @@ describe('PL!-pb2-017 费用17「小泉花阳」', () => {
         );
       }
     }
-    expect(session.state!.eventLog).toEqual([]);
+    expect(session.state!.eventLog).toMatchObject(
+      ids.map((movedCardId) => ({
+        event: {
+          eventType: T.ON_MEMBER_PLACED_BELOW_MEMBER,
+          movedCardId,
+          hostCardId: 'hanayo',
+          targetSlot: S.CENTER,
+          fromZone: ZoneType.WAITING_ROOM,
+        },
+      }))
+    );
     const after = session.state;
     expect(session.executeCommand(command).success).toBe(false);
     expect(session.state).toEqual(after);

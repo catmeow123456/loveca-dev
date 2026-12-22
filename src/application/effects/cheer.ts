@@ -15,7 +15,10 @@ import {
   ruleActionProcessor,
   type RuleActionResult,
 } from '../../domain/rules/rule-actions.js';
-import { getCheerCardEffectiveBladeHearts } from '../../domain/rules/live-modifiers.js';
+import {
+  clearPreviousCheerCardGrants,
+  getCheerCardEffectiveBladeHearts,
+} from '../../domain/rules/live-modifiers.js';
 import { BladeHeartEffect, type CardType } from '../../shared/types/enums.js';
 import { drawCardsFromMainDeckToHand } from './draw.js';
 
@@ -59,6 +62,7 @@ export function revealCheerCardsFromMainDeck(
   }
 
   if (cheerCardIds.length > 0) {
+    state = clearPreviousCheerCardGrants(state, cheerCardIds);
     state = {
       ...state,
       resolutionZone: {

@@ -29,7 +29,10 @@ const TARGET_BASES = [
   'PL!S-cl1-007',
   'PL!SP-PR-034',
 ] as const;
-const SHARED_BASES = [...november20SharedPrBases, ['PL!S-cl1-009', 'PL!S-pb2-022', 'PL!S-pb2-029']];
+const SHARED_BASES = [
+  ...november20SharedPrBases,
+  ['PL!S-cl1-009', 'PL!S-pb2-022', 'PL!S-pb2-029', 'PL!HS-bp9-012'],
+];
 const rows = Object.values(sourceRows);
 function fixture(base: string) {
   const row = rows.find((row) => row.cardCode.startsWith(`${base}-`));

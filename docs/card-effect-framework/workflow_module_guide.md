@@ -1,5 +1,13 @@
 # Workflow Module Guide
 
+## 2026-12-22 成功 LIVE 放置与替代
+
+手动选择和自动结算都在 `phase-ten.handler.ts` 验证时点、玩家顺序、成功候选及放置限制，再进入 `shared/live-success-placement.ts`。同一次放置存在多个替代时，由受影响玩家决定先处理的来源。按规则 9.10.2 记录已经处理的来源，重新选择 LIVE 后也不能再次套用相同来源。分数 3「錯覚CROSSROADS」可跳过，跳过后继续其余替代，改放休息室的 LIVE 则结束该次放置。原手牌交换入口不触发要求从 LIVE 区放置的能力。
+
+费用 4「优木雪菜」要求成功 LIVE 区恰有两张。选择雫时校验己方雫与雪菜的舞台实例，缺雫时依规则 1.3.2 继续执行宣言。宣言作为独立选项确认。按规则 4.7.4 汇总能量区的全部卡和自己所有领域中类型为 ENERGY 的卡，按实体去重。非空时通过 `withPublicRevealDwell` 与 `revealToOpponentOnly` 向对手定时展示，结束后才决定要放入的一张合法 LIVE。只有一个候选时直接放置。
+
+`runtime/live-success-placement.ts` 只在最终移动时发出成功区进入事件、登记实际移动和结算确认。后续诱发与胜负沿用原有流程，替代选择、宣言及展示不提前判胜。
+
 ## 2026-12-13 换手减费与舞台成员选色
 
 费用 11「松浦果南」与 `shared/relay-enter-lower-cost-unit.ts` 通过 `effects/relay-replacements.ts` 读取本次登场记录的被替换成员及离场前有效费用。重新发动登场能力没有本次换手事实。减费成功时记录 `RESOLVE_ABILITY / REDUCE_NEXT_HAND_MEMBER_PLAY_COST`。`effects/play-member-cost.ts` 从行动记录倒查至该玩家最近一次成功的 `PLAY_MEMBER`，只收集本回合尚未消耗的减费。支付预览与实付共用 `cost-calculator.ts`，在打出费用上减免后再计算换手。手牌内费用不变。取消、支付失败和卡效直接放置成员保留减免，零能量打出仍消耗减免。
@@ -624,6 +632,8 @@ family 复用 direct top-mill 的公开结果形状：实际卡组底移动与�
 
 声援判心条件统一分为四层：`selectCurrentLiveRevealedCheerCardIds` 只提供本次 event-inclusive 公开卡事实；`selectCurrentLiveRevealedCheerCardsWithEffectiveBladeHearts` 为每张卡应用当前 LIVE modifier 后返回有效判心；`collectCurrentLiveRevealedCheerBladeHeartColors` 处理步梦、Colorful 一类颜色并集；`evaluateDistinctCheerCardsCoverHeartColors` 处理水族馆一类不同实例分配。Love U my friends 一类“存在有效 ALL”的条件直接从逐卡有效判心做窄聚合，不套用颜色并集或不同卡分配。除非卡文明确参照原本/印刷信息，禁止在这类 workflow 中直接读取 `card.data.bladeHearts` 或使用 `hasAllBladeHeart()` 等印刷 selector；印刷 selector 仍可用于成功 LIVE 卡区等不受声援颜色替换影响的区域。新增或修改这类卡效时至少补一组颜色替换 modifier 回归，证明能力仍正常诱发并消费 pending/turn1，但结算条件按有效颜色成立或失败；固定颜色集合还必须覆盖 GRAY/ORANGE 不会意外抬升旧卡阈值。
 
+费用 2「津岛善子」用 `selectRevealedCheerCardIds` 枚举仍在结算区公开的己方声援实体。按有效判心筛选后，将所选实体写为 `CHEER_CARD_BLADE_HEART_GRANT.cheerCardId`。同一张卡回库后重新公开时清理上次的指定授予。实际 LIVE 判定按当前实体去重。分数 3「白日梦战士」成功段用 `selectCurrentLiveRevealedCheerCardIds` 统计全部公开历史，包括离区和重新公开的次数。
+
 分数5「Snow halation」`PL!-bp8-023` 的 LIVE 开始段由单卡 `cards/pl-bp8-023-snow-halation.ts` 写入 `CHEER_CARD_BLADE_HEART_GRANT`：仅为费用≤4且无判心的成员补1个橙判心，重复来源不叠加；已有 DRAW、SCORE 或 HEART 均不能触发该授予。它与普通改色分别建模，由 `getCheerCardEffectiveBladeHearts` 先授予再改色，后续历史条件与公开显示共用有效结果。已生效的玩家规则不因来源 LIVE 离区消失。成功段复用 `live-success-cheer-condition-source-score`，按不同公开卡计数，达到6张后只给原来源 LIVE 加2分。
 
 橙判心遵循官方2026-11-11 Q283–Q286与综合规则1.09：共享 `getCheerHeartContributionColor` 保留 ORANGE，普通成员橙心与声援橙心均可支付橙色或无色需求；ALL不能补橙色，任选颜色仍限普通六色。HeartPool、缺口、剩余心分配与前端预览共用该边界。前端有效判心仍来自公开投影，不自行实现 Snow halation 规则；飞行动画、卡下贡献图标和图形／文本统计保留有效颜色，动画成功提示使用同一正式分配规则。旧临时灰心贡献口径已移除。
@@ -651,7 +661,7 @@ family 复用 direct top-mill 的公开结果形状：实际卡组底移动与�
 
 # BP7 memberBelow 与委托序列边界（2026-07-18）
 
-- 卡效将成员放到舞台主成员下方时，workflow 先用结构化 selector 产生候选并处理公开/交互，最后才调用 `stackMemberCardBelowStageMember`。helper 仅做 `HAND / WAITING_ROOM -> memberBelow` 原子移动和 stale 防线。
+- 卡效将成员放到舞台主成员下方时，workflow 先用结构化 selector 产生候选并处理公开/交互，最后才调用 `stackMemberCardBelowStageMember`。helper 重验 `HAND / WAITING_ROOM -> memberBelow` 原子移动，成功后记录下方卡放置事件并将匹配的自动能力入队。
 - 普通 continuous collector 仍只扫描舞台顶层成员；memberBelow 来源必须显式登记其基础编号。所有 BLADE / HEART modifier 必须显式声明 `PLAYER / SOURCE_MEMBER / TARGET_MEMBER`，不允许通过缺失 target、来源卡类型或 source/target ID 相等性推断作用域。`SOURCE_MEMBER` 表示来源成员本身就是受益者；选择或指定成员即使选中来源自身也仍为 `TARGET_MEMBER`，并分别保存真实 `sourceCardId` 与 `targetMemberCardId`。能力指定受益成员时使用对应 `...ForTargetMember` 具名入口；source 离场不清除已授予的 TARGET，target 离场才清除，PLAYER 不绑定成员。
 - 舞台成员的窄 ON_ENTER 查询只兼容已实现 queued definition 的历史 `PLAYED_MEMBER / STAGE_MEMBER` 两种 sourceZone，并按真实 source slot 检查 `requiredSourceSlots`。`PL!S-pb1-001`、`PL!S-pb1-002`、`PL!S-bp5-004` 有 focused 合法样本；这不是等待室虚拟登场 policy。
 - `delegated-ability-sequence` 只接受已选定的 queued ON_ENTER pending 列表，每个子项重验真实舞台实例、槽位和当前 definition。进展只认真实 `activeEffect`、游戏终局、sequence 清空，或 remaining/resolved/skipped 实际继续推进；仅新增 actionHistory 或替换 pending 数组不算进展。子项 stale、starter 缺失或委托无进展均记录 no-op 并继续，审计分别保存 pending ID 与 abilityId。它不伪造登场事件、不支付普通登场费用、不接受任意 timing 或卡文解析。

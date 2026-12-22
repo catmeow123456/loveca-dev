@@ -26,6 +26,8 @@ import { registerSpAd1003KillerKyunWorkflowHandlers } from './card-effects/workf
 import { registerPyhnAd2001DeepBlueWorkflowHandlers } from './card-effects/workflows/cards/pyhn-ad2-001-deep-blue.js';
 import { registerLiveSuccessCheerConditionSourceScoreWorkflowHandlers } from './card-effects/workflows/shared/live-success-cheer-condition-source-score.js';
 import { registerNBp8001AyumuWorkflowHandlers } from './card-effects/workflows/cards/n-bp8-001-ayumu.js';
+import { registerNBp9003ShizukuWorkflowHandlers } from './card-effects/workflows/cards/n-bp9-003-shizuku.js';
+import { registerNBp9009RinaWorkflowHandlers } from './card-effects/workflows/cards/n-bp9-009-rina.js';
 import { registerNBp8021RinaWorkflowHandlers } from './card-effects/workflows/cards/n-bp8-021-rina.js';
 import { registerRelayEnterLowerCostRecoverLiveWorkflowHandlers } from './card-effects/workflows/shared/relay-enter-lower-cost-recover-live.js';
 import { registerPlBp8009NicoWorkflowHandlers } from './card-effects/workflows/cards/pl-bp8-009-nico.js';
@@ -45,6 +47,9 @@ import { registerPlBp8021SoreWaBokutachiNoKisekiWorkflowHandlers } from './card-
 import { enqueueUntriggeredEnterSuccessZoneCardEffects } from './card-effects/runtime/success-zone-entry-triggers.js';
 import { registerNBp8004KarinWorkflowHandlers } from './card-effects/workflows/cards/n-bp8-004-karin.js';
 import { registerSCl1006YoshikoWorkflowHandlers } from './card-effects/workflows/cards/s-cl1-006-yoshiko.js';
+import { registerHsPr046HimeWorkflowHandlers } from './card-effects/workflows/cards/hs-pr-046-hime.js';
+import { registerHsBp9005RurinoWorkflowHandlers } from './card-effects/workflows/cards/hs-bp9-005-rurino.js';
+import { registerHsBp9007GinkoWorkflowHandlers } from './card-effects/workflows/cards/hs-bp9-007-ginko.js';
 import { registerHsBp8003RurinoWorkflowHandlers } from './card-effects/workflows/cards/hs-bp8-003-rurino.js';
 import { registerHsBp8013KosuzuWorkflowHandlers } from './card-effects/workflows/cards/hs-bp8-013-kosuzu.js';
 import { registerLiveSuccessRevealedCheerThresholdScoreWorkflowHandlers } from './card-effects/workflows/shared/live-success-revealed-cheer-threshold-score.js';
@@ -251,7 +256,7 @@ import { registerBp6020DancingStarsWorkflowHandlers } from './card-effects/workf
 import { registerCheerRerollWorkflowHandlers } from './card-effects/workflows/shared/cheer-reroll.js';
 import { registerSBp3019MiracleWaveWorkflowHandlers } from './card-effects/workflows/cards/s-bp3-019-miracle-wave.js';
 import { registerSBp2008MariWorkflowHandlers } from './card-effects/workflows/cards/s-bp2-008-mari.js';
-import { registerBp6024SuccessReplacementWorkflowHandlers } from './card-effects/workflows/cards/pl-bp6-024-sakkaku-crossroads.js';
+import { registerLiveSuccessPlacementHandlers } from './card-effects/workflows/shared/live-success-placement.js';
 import { registerHsBp1008KosuzuWorkflowHandlers } from './card-effects/workflows/cards/hs-bp1-008-kosuzu.js';
 import { registerPlayWaitingRoomMemberToSourceSlotWorkflowHandlers } from './card-effects/workflows/shared/play-waiting-room-member-to-source-slot.js';
 import { registerHsBp1022AwokeWorkflowHandlers } from './card-effects/workflows/cards/hs-bp1-022-awoke.js';
@@ -362,6 +367,8 @@ import { registerNPb1009RinaWorkflowHandlers } from './card-effects/workflows/ca
 import { registerNPb1010ShiorikoWorkflowHandlers } from './card-effects/workflows/cards/n-pb1-010-shioriko.js';
 import { registerNBp3008EmmaWorkflowHandlers } from './card-effects/workflows/cards/n-bp3-008-emma.js';
 import { registerChoosePlayerBottomWaitingMembersWorkflowHandlers } from './card-effects/workflows/shared/choose-player-bottom-waiting-members.js';
+import { registerSBp9006YoshikoWorkflowHandlers } from './card-effects/workflows/cards/s-bp9-006-yoshiko.js';
+import { registerSBp9019DaydreamWarriorWorkflowHandlers } from './card-effects/workflows/cards/s-bp9-019-daydream-warrior.js';
 import { registerSBp7018RubyWorkflowHandlers } from './card-effects/workflows/cards/s-bp7-018-ruby.js';
 import { registerNBp3009RinaWorkflowHandlers } from './card-effects/workflows/cards/n-bp3-009-rina.js';
 import { registerNBp3025AwakeningPromiseWorkflowHandlers } from './card-effects/workflows/cards/n-bp3-025-awakening-promise.js';
@@ -1026,7 +1033,7 @@ registerSPb2006YoshikoWorkflowHandlers();
 registerSPb2026MariWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerDiscardLookTopSelectToHandWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerBp5003KotoriWorkflowHandlers({ enqueueTriggeredCardEffects });
-registerBp6024SuccessReplacementWorkflowHandlers();
+registerLiveSuccessPlacementHandlers(enqueueTriggeredCardEffects);
 registerWaitDiscardLookTopSelectToHandWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerHsBp6031FanfareWorkflowHandlers();
 registerSBp2024KimikokoWorkflowHandlers({ enqueueTriggeredCardEffects });
@@ -1238,6 +1245,8 @@ registerNBp5030RyouranVictoryRoadWorkflowHandlers();
 registerNBp1026PoppinUpWorkflowHandlers();
 registerNBp3008EmmaWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerChoosePlayerBottomWaitingMembersWorkflowHandlers();
+registerSBp9006YoshikoWorkflowHandlers({ enqueueTriggeredCardEffects });
+registerSBp9019DaydreamWarriorWorkflowHandlers();
 registerSBp7018RubyWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerNBp3009RinaWorkflowHandlers();
 registerNBp3025AwakeningPromiseWorkflowHandlers();
@@ -1394,6 +1403,8 @@ registerPlBp8023SnowHalationWorkflowHandlers();
 registerPyhnAd2001DeepBlueWorkflowHandlers();
 registerLiveSuccessCheerConditionSourceScoreWorkflowHandlers();
 registerNBp8001AyumuWorkflowHandlers({ enqueueTriggeredCardEffects });
+registerNBp9003ShizukuWorkflowHandlers();
+registerNBp9009RinaWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerNBp8021RinaWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerRelayEnterLowerCostRecoverLiveWorkflowHandlers();
 registerPlBp3014RinWorkflowHandlers({ enqueueTriggeredCardEffects });
@@ -1466,6 +1477,9 @@ registerPlBp8002AyaseEliWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerPlBp8021SoreWaBokutachiNoKisekiWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerNBp8004KarinWorkflowHandlers({ enqueueTriggeredCardEffects, continuePendingCardEffects });
 registerSCl1006YoshikoWorkflowHandlers();
+registerHsPr046HimeWorkflowHandlers({ enqueueTriggeredCardEffects });
+registerHsBp9005RurinoWorkflowHandlers({ enqueueTriggeredCardEffects });
+registerHsBp9007GinkoWorkflowHandlers();
 registerHsBp8003RurinoWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerHsBp8013KosuzuWorkflowHandlers();
 registerLiveSuccessRevealedCheerThresholdScoreWorkflowHandlers();
@@ -3881,12 +3895,16 @@ function processCheckTimingRuleActionsAndDispatchTriggers(game: GameState): Game
     return result.gameState;
   }
   if (
+    result.enterWaitingRoomEvents.length === 0 &&
     result.energyMovedToDeckEvents.length === 0 &&
     result.waitingRoomCardsMovedToMainDeckEvents.length === 0
   ) {
     return result.gameState;
   }
   const triggerConditions: TriggerCondition[] = [];
+  if (result.enterWaitingRoomEvents.length > 0) {
+    triggerConditions.push(TriggerCondition.ON_ENTER_WAITING_ROOM);
+  }
   if (result.energyMovedToDeckEvents.length > 0) {
     triggerConditions.push(TriggerCondition.ON_ENERGY_MOVED_TO_DECK);
   }
@@ -3894,6 +3912,7 @@ function processCheckTimingRuleActionsAndDispatchTriggers(game: GameState): Game
     triggerConditions.push(TriggerCondition.ON_WAITING_ROOM_CARDS_MOVED_TO_MAIN_DECK);
   }
   return enqueueTriggeredCardEffects(result.gameState, triggerConditions, {
+    enterWaitingRoomEvents: result.enterWaitingRoomEvents,
     energyMovedToDeckEvents: result.energyMovedToDeckEvents,
     waitingRoomCardsMovedToMainDeckEvents: result.waitingRoomCardsMovedToMainDeckEvents,
   });

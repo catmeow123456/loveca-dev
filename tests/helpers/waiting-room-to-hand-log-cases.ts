@@ -3,6 +3,7 @@ import { getCardAbilityDefinitionById } from '../../src/application/card-effects
 
 // 用例独立指定时机与回收对象。同一基础号的不同触发分别验证。
 const cases = [
+  [ids.HS_BP9_007_AUTO_RECOVER_HIGH_SCORE_HASUNOSORA_LIVE_ABILITY_ID, '自动', '蓮ノ空'],
   [ids.HS_BP8_022_LIVE_SUCCESS_RECOVER_HASUNOSORA_LIVE_ABILITY_ID, 'LIVE成功', '蓮ノ空'],
   [ids.LL_BP7_001_ON_ENTER_RECOVER_LIVE_ABILITY_ID, '登场', 'live'],
   [ids.LL_BP7_001_LIVE_SUCCESS_RECOVER_MEMBER_ABILITY_ID, 'LIVE成功', 'member'],

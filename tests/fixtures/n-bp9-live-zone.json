@@ -1,0 +1,96 @@
+[
+  {
+    "cardCode": "PL!N-bp9-003-SEC",
+    "cardType": "MEMBER",
+    "nameCn": "樱坂雫",
+    "nameJp": "桜坂しずく",
+    "rare": "SEC",
+    "groupNames": ["虹ヶ咲"],
+    "unitName": "「A・ZU・NA」",
+    "unitNameRaw": "A・ZU・NA",
+    "cost": 7,
+    "score": null,
+    "blade": 0,
+    "hearts": [
+      {
+        "color": "PINK",
+        "count": 1
+      },
+      {
+        "color": "BLUE",
+        "count": 1
+      }
+    ],
+    "bladeHearts": null,
+    "requirements": [],
+    "cardTextCn": "【起动】【１回合１次】将手牌的１张『虹咲』的成员卡公开：将因此被公开的成员卡正面朝上放置于自己的LIVE卡区。此后，抽１张卡。\n\n【LIVE开始时】此回合自己从LIVE卡区放置入休息室的『虹咲』的成员卡每有１张，LIVE结束时为止，获得[ブレード]。",
+    "cardTextJp": "【起動】【ターン１回】手札の『虹ヶ咲』のメンバーカードを１枚公開する：これにより公開したカードを表向きで自分のライブカード置き場に置く。その後、カードを１枚引く。\n\n【ライブ開始時】このターンに自分のライブカード置き場から控え室に置かれた『虹ヶ咲』のメンバーカード１枚につき、ライブ終了時まで、[ブレード]を得る。"
+  },
+  {
+    "cardCode": "PL!N-bp9-009-SEC",
+    "cardType": "MEMBER",
+    "nameCn": "天王寺璃奈",
+    "nameJp": "天王寺璃奈",
+    "rare": "SEC",
+    "groupNames": ["虹ヶ咲"],
+    "unitName": "「QU4RTZ」",
+    "unitNameRaw": "QU4RTZ",
+    "cost": 2,
+    "score": null,
+    "blade": 1,
+    "hearts": [],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "YELLOW"
+      }
+    ],
+    "requirements": [],
+    "cardTextCn": "【起动】【１回合１次】将卡组顶的１张卡片放置入休息室：因此放置入休息室的卡片为『虹咲』的卡片的场合，可以将该卡正面朝上放置于自己的LIVE卡区。\n\n【LIVE开始时】此回合从自己的LIVE卡区将『虹咲』的成员卡放置入休息室的场合，指定１个任意的HEART的颜色。那些卡片中存在持有该颜色的HEART的卡片的场合，LIVE结束时为止，获得１个该颜色的HEART。",
+    "cardTextJp": "【起動】【ターン１回】デッキの上からカードを１枚控え室に置く：これにより控え室に置いたカードが『虹ヶ咲』のカードの場合、それを表向きで自分のライブカード置き場に置いてもよい。\n\n【ライブ開始時】このターンに自分のライブカード置き場から『虹ヶ咲』のメンバーカードが控え室に置かれている場合、好きなハートの色を１つ指定する。それらの中にその色のハートを持つカードがある場合、ライブ終了時まで、そのハートを１つを得る。"
+  },
+  {
+    "cardCode": "PL!N-bp9-026-SECL",
+    "cardType": "LIVE",
+    "nameCn": "Waku Waku! Monday Morning",
+    "nameJp": "Waku Waku! Monday Morning",
+    "rare": "SECL",
+    "groupNames": ["虹ヶ咲"],
+    "unitName": null,
+    "unitNameRaw": null,
+    "cost": null,
+    "score": 8,
+    "blade": null,
+    "hearts": [],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "RAINBOW"
+      }
+    ],
+    "requirements": [
+      {
+        "color": "PINK",
+        "count": 2
+      },
+      {
+        "color": "GREEN",
+        "count": 2
+      },
+      {
+        "color": "BLUE",
+        "count": 2
+      },
+      {
+        "color": "YELLOW",
+        "count": 2
+      },
+      {
+        "color": "RAINBOW",
+        "count": 11
+      }
+    ],
+    "cardTextCn": "【LIVE开始时】「中须霞」，存在于自己的舞台，或此回合从自己的LIVE卡区被放置入休息室的场合，此卡的必要HEART减少[無ハート]。对于「樱坂雫」、「天王寺璃奈」、「三船栞子」也处理以上效果。",
+    "cardTextJp": "【ライブ開始時】「中須かすみ」が、自分のステージにいるか、このターンに自分のライブカード置き場から控え室に置かれている場合、このカードの必要ハートを[無ハート]減らす。「桜坂しずく」、「天王寺璃奈」、「三船栞子」についても同じことを行う。"
+  }
+]

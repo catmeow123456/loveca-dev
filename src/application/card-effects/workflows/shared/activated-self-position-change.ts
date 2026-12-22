@@ -7,6 +7,7 @@ import {
 } from '../../../../domain/entities/game.js';
 import { findMemberSlot } from '../../../../domain/entities/player.js';
 import { SlotPosition } from '../../../../shared/types/enums.js';
+import { isCurrentStageMemberAbilitySource } from '../../runtime/source-member.js';
 import { isDirectOrGrantedActivatedAbilitySource } from '../../runtime/granted-member-below-abilities.js';
 import {
   moveMemberBetweenSlotsAndEnqueueTriggers,
@@ -82,7 +83,12 @@ export function finishMandatoryActivatedSelfPositionChange(
     config.baseCardCodes
   );
   const sourceSlot = findMemberSlot(player, effect.sourceCardId);
-  if (!sourceStillEligible || sourceSlot === null || sourceSlot === selectedSlot) {
+  if (
+    !sourceStillEligible ||
+    !isCurrentStageMemberAbilitySource(game, effect) ||
+    sourceSlot === null ||
+    sourceSlot === selectedSlot
+  ) {
     return continuePendingCardEffects(
       addAction({ ...game, activeEffect: null }, 'RESOLVE_ABILITY', player.id, {
         pendingAbilityId: effect.id,

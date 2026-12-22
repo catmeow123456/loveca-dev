@@ -3669,6 +3669,21 @@ export function addLiveModifier(game: GameState, modifier: LiveModifierState): G
   return setLiveModifiers(game, [...game.liveResolution.liveModifiers, modifier]);
 }
 
+/** A new reveal of a recycled card starts a new object. Player-wide grants still apply. */
+export function clearPreviousCheerCardGrants(
+  game: GameState,
+  cardIds: readonly string[]
+): GameState {
+  const modifiers = game.liveResolution.liveModifiers;
+  const kept = modifiers.filter(
+    (modifier) =>
+      modifier.kind !== 'CHEER_CARD_BLADE_HEART_GRANT' ||
+      !('cheerCardId' in modifier) ||
+      !cardIds.includes(modifier.cheerCardId)
+  );
+  return kept.length === modifiers.length ? game : setLiveModifiers(game, kept);
+}
+
 /** Clear temporary effects bound to an old LIVE rules object, preserving player rewards. */
 export function removeLiveCardBoundLiveModifiers(
   game: GameState,
@@ -4854,15 +4869,19 @@ export function getCheerCardBladeHeartResolution(
   }
   let grantedByAbilityId: string | undefined;
   let bladeHearts: readonly BladeHeartItem[] = getHextechBladeHearts(game, playerId, card.data);
-  if (bladeHearts.length === 0 && isMemberCardData(card.data)) {
-    const effectiveCost = getMemberEffectiveCost(game, playerId, cardId, liveModifiers);
+  if (bladeHearts.length === 0) {
+    const effectiveCost = isMemberCardData(card.data)
+      ? getMemberEffectiveCost(game, playerId, cardId, liveModifiers)
+      : null;
     const grant = [...liveModifiers]
       .reverse()
       .find(
         (modifier) =>
           modifier.kind === 'CHEER_CARD_BLADE_HEART_GRANT' &&
           modifier.playerId === playerId &&
-          effectiveCost <= modifier.maxMemberCost
+          ('cheerCardId' in modifier
+            ? modifier.cheerCardId === cardId
+            : effectiveCost !== null && effectiveCost <= modifier.maxMemberCost)
       );
     // The card has the granted marker; additional copies do not add markers.
     if (grant?.kind === 'CHEER_CARD_BLADE_HEART_GRANT') {

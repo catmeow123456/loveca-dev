@@ -2,7 +2,7 @@ import { getCardActiveEffect } from '../../../../domain/entities/game.js';
 import { hasWaitingRoomSelectionReenteredAfter } from '../../../effects/waiting-room-selection-lifecycle.js';
 import { queryCardSelection } from '../../runtime/selection-query.js';
 import { completeRecoverySummary, startSelectionSummary } from '../../runtime/selection-summary.js';
-import { type CardInstance } from '../../../../domain/entities/card.js';
+import { isLiveCardData, type CardInstance } from '../../../../domain/entities/card.js';
 import {
   addAction,
   getOpponent,
@@ -12,6 +12,7 @@ import {
 } from '../../../../domain/entities/game.js';
 import { CardType } from '../../../../shared/types/enums.js';
 import {
+  HS_BP9_007_AUTO_RECOVER_HIGH_SCORE_HASUNOSORA_LIVE_ABILITY_ID,
   HS_BP8_022_LIVE_SUCCESS_RECOVER_HASUNOSORA_LIVE_ABILITY_ID,
   HONOKA_ON_ENTER_ABILITY_ID,
   HS_BP2_002_ON_ENTER_RECOVER_LOW_COST_MEMBER_ABILITY_ID,
@@ -112,6 +113,23 @@ interface RegisteredWaitingRoomToHandWorkflowConfig extends Omit<
 }
 
 const WAITING_ROOM_TO_HAND_WORKFLOWS: readonly RegisteredWaitingRoomToHandWorkflowConfig[] = [
+  {
+    abilityId: HS_BP9_007_AUTO_RECOVER_HIGH_SCORE_HASUNOSORA_LIVE_ABILITY_ID,
+    stepId: 'HS_BP9_007_SELECT_HASUNOSORA_LIVE',
+    stepText: '请选择自己的休息室中1张分数大于等于4的『莲之空』LIVE卡加入手牌。',
+    selectionLabel: '选择要加入手牌的莲之空LIVE卡',
+    confirmSelectionLabel: '加入手牌',
+    candidateBuilder: (game, playerId) =>
+      selectWaitingRoomCardIds(
+        game,
+        playerId,
+        and(groupAliasIs('蓮ノ空'), (card) => isLiveCardData(card.data) && card.data.score >= 4)
+      ),
+    countRule: { exactCount: 1 },
+    optional: false,
+    noCandidatesActionStep: 'NO_WAITING_ROOM_HIGH_SCORE_HASUNOSORA_LIVE_TARGET',
+    trackWaitingRoomTargetLifecycle: true,
+  },
   {
     abilityId: HS_BP8_022_LIVE_SUCCESS_RECOVER_HASUNOSORA_LIVE_ABILITY_ID,
     stepId: 'HS_BP8_022_SELECT_HASUNOSORA_LIVE',

@@ -215,7 +215,17 @@ describe('PL!HS-pb1-002 Sayaka workflow', () => {
     expect(player.memberSlots.memberBelow[SlotPosition.CENTER]).toEqual([handSayaka.instanceId]);
     expect(player.memberSlots.slots[SlotPosition.CENTER]).toBe(scenario.source.instanceId);
     expect(scenario.session.state?.activeEffect).toBeNull();
-    expect(scenario.session.state?.eventLog).toEqual([]);
+    expect(scenario.session.state?.eventLog).toMatchObject([
+      {
+        event: {
+          eventType: TriggerCondition.ON_MEMBER_PLACED_BELOW_MEMBER,
+          movedCardId: handSayaka.instanceId,
+          hostCardId: scenario.source.instanceId,
+          targetSlot: SlotPosition.CENTER,
+        },
+      },
+    ]);
+    expect(scenario.session.state?.pendingAbilities).toEqual([]);
     expect(
       scenario.session.state?.actionHistory.some(
         (action) =>

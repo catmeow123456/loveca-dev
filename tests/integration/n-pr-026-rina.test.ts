@@ -25,6 +25,7 @@ import {
   OrientationState,
   SlotPosition,
   TriggerCondition,
+  ZoneType,
 } from '../../src/shared/types/enums';
 
 const PLAYER1 = 'player1';
@@ -200,7 +201,17 @@ describe('PL!N-PR-026-PR Rina memberBelow workflow', () => {
         frontInfo: { cardCode: waitingMember.data.cardCode },
       });
     }
-    expect(session.state?.eventLog).toEqual([]);
+    expect(session.state?.eventLog).toMatchObject([
+      {
+        event: {
+          eventType: TriggerCondition.ON_MEMBER_PLACED_BELOW_MEMBER,
+          movedCardId: waitingMember.instanceId,
+          hostCardId: 'rina-source',
+          targetSlot: SlotPosition.CENTER,
+          fromZone: ZoneType.WAITING_ROOM,
+        },
+      },
+    ]);
     const after = session.state;
     expect(session.executeCommand(command).success).toBe(false);
     expect(session.state).toEqual(after);

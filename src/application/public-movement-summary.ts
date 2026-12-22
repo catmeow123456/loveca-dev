@@ -337,3 +337,41 @@ export function projectMovementSummary(
     },
   };
 }
+
+/** Only a resolved declaration or an actual energy payment can annotate a public command. */
+export function projectAbilityDeclaration(
+  before: GameState,
+  after: GameState,
+  playerId: string,
+  declarationType: string
+) {
+  if (declarationType !== 'ACTIVATE_ABILITY' && declarationType !== 'EFFECT_STEP_CONFIRMED')
+    return {};
+  const payer = before.players.find((player) => player.id === playerId);
+  if (!payer) return {};
+  let paidEnergyCount = 0;
+  for (const action of after.actionHistory.slice(before.actionHistory.length)) {
+    if (action.playerId !== playerId) continue;
+    const { publicDeclaration, energyCount, abilityId, energyCardIds } = action.payload;
+    if (
+      action.type === 'RESOLVE_ABILITY' &&
+      publicDeclaration === 'SETSUSHIZU_CANNON' &&
+      typeof energyCount === 'number'
+    ) {
+      return { declarationType: publicDeclaration, publicValue: energyCount };
+    }
+    if (
+      action.type !== 'PAY_COST' ||
+      typeof abilityId !== 'string' ||
+      findCardAbilityDefinitionById(abilityId)?.category !== CardAbilityCategory.ACTIVATED ||
+      !Array.isArray(energyCardIds)
+    )
+      continue;
+    paidEnergyCount += new Set(
+      energyCardIds.filter(
+        (id) => payer.energyZone.cardStates.get(id)?.orientation === OrientationState.ACTIVE
+      )
+    ).size;
+  }
+  return paidEnergyCount ? { paidEnergyCount } : {};
+}

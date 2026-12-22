@@ -3,6 +3,10 @@ import {
   GENERIC_DISCARD_LOOK_TOP_ABILITY_ID,
   HS_SD1_002_LIVE_START_DISCARD_TWO_LOOK_TOP_MEMBER_HAND_GAIN_HEART_BLADE_ABILITY_ID,
   HS_BP2_011_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID,
+  HS_PR_046_ON_ENTER_MILL_FIVE_TO_TEN_ABILITY_ID,
+  N_BP9_003_ACTIVATED_REVEAL_PLACE_MEMBER_DRAW_ABILITY_ID,
+  N_BP9_009_ACTIVATED_MILL_PLACE_NIJIGASAKI_ABILITY_ID,
+  S_BP9_019_LIVE_SUCCESS_SIXTEEN_CHEER_SCORE_DRAW_ABILITY_ID,
   HS_BP6_011_ACTIVATED_WAIT_SELF_DRAW_ONE_DISCARD_ONE_ABILITY_ID,
   SP_BP1_009_ACTIVATED_PAY_ONE_ENERGY_DRAW_ONE_DISCARD_ONE_ABILITY_ID,
   SP_BP7_026_LIVE_START_RETURN_ONE_ENERGY_REN_DRAW_TWO_DISCARD_ONE_ABILITY_ID,
@@ -35,7 +39,11 @@ import { waitingRoomToHandLogCases } from '../../tests/helpers/waiting-room-to-h
 import { selfSacrificeRecoveryLogCases } from '../../tests/helpers/self-sacrifice-recovery-log-cases.js';
 
 // 只在核对过共享流程的实际执行路径后登记。加入摘要时撤销这条判断，单独登记已验证的分支。
-export const rawOnlyWorkflows = new Set<string>();
+export const rawOnlyWorkflows = new Set<string>([
+  'cards/hs-bp9-005-rurino.ts',
+  'cards/hs-bp9-007-ginko.ts',
+  'cards/s-bp9-006-yoshiko.ts',
+]);
 
 // 这两个参数化场景只收录经公开事件断言的入口。新注册的能力不会自动继承覆盖。
 const directMillExamples = [
@@ -128,6 +136,34 @@ export const summaryExamples: readonly {
     branch: `通过登场命令验证样例场面实际抽取 ${drawCount} 张，公开结果仅含抽牌数量`,
   })),
   ...directMillExamples,
+  {
+    abilityId: N_BP9_003_ACTIVATED_REVEAL_PLACE_MEMBER_DRAW_ABILITY_ID,
+    baseCardCode: 'PL!N-bp9-003',
+    kind: 'DRAW',
+    testFile: 'tests/integration/n-bp9-live-zone.test.ts',
+    branch: '公开虹咲成员并放入 LIVE 区后抽一张，双方核对两段公开移动和实际抽数',
+  },
+  {
+    abilityId: N_BP9_009_ACTIVATED_MILL_PLACE_NIJIGASAKI_ABILITY_ID,
+    baseCardCode: 'PL!N-bp9-009',
+    kind: 'DIRECT_MILL_TOP',
+    testFile: 'tests/integration/n-bp9-live-zone.test.ts',
+    branch: '将卡组顶一张送入休息室支付，区分后续正面放置与规则清场',
+  },
+  {
+    abilityId: S_BP9_019_LIVE_SUCCESS_SIXTEEN_CHEER_SCORE_DRAW_ABILITY_ID,
+    baseCardCode: 'PL!S-bp9-019',
+    kind: 'DRAW',
+    testFile: 'tests/integration/s-bp9-019-daydream-warrior.test.ts',
+    branch: '分别验证声援公开 15、16、17 张，只有恰好 16 张时双方日志记录实际抽一张',
+  },
+  {
+    abilityId: HS_PR_046_ON_ENTER_MILL_FIVE_TO_TEN_ABILITY_ID,
+    baseCardCode: 'PL!HS-PR-046',
+    kind: 'DIRECT_MILL_TOP',
+    testFile: 'tests/integration/december-22-hasunosora.test.ts',
+    branch: '选择 6 张和跨刷新 7 张，核对实际移动批次、双方可见范围及关键和全部日志',
+  },
   ...selfSacrificeRecoveryLogCases.map(({ abilityId, baseCardCode, target, activated }) => ({
     abilityId,
     baseCardCode,

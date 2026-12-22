@@ -52,7 +52,10 @@ import {
   hasAtLeastCardsMatchingSelector,
   sumSuccessfulLiveScoreForCardEffect,
 } from '../../../effects/conditions.js';
-import { getStageMemberIdsActivatedByOwnCardEffectThisTurn } from '../../../../domain/rules/member-turn-state.js';
+import {
+  getStageMemberIdsActivatedByOwnCardEffectThisTurn,
+  selectCardIdsMovedFromLiveZoneToWaitingThisTurn,
+} from '../../../../domain/rules/member-turn-state.js';
 import { countSuccessZoneCardsForCardEffect } from '../../../../domain/rules/success-zone-card-queries.js';
 import { getRelayEnteredStageMemberCardIdsThisTurn } from '../../../effects/relay-entered-members.js';
 import {
@@ -64,6 +67,8 @@ import {
 } from '../../../../shared/utils/card-identity.js';
 import { cardCodeMatchesBase } from '../../../../shared/utils/card-code.js';
 import {
+  N_BP9_003_LIVE_START_MOVED_MEMBERS_GAIN_BLADE_ABILITY_ID,
+  N_BP9_026_LIVE_START_NAMED_MEMBERS_REDUCE_REQUIREMENT_ABILITY_ID,
   BOKUIMA_LIVE_START_REQUIREMENT_ABILITY_ID,
   PL_PB2_040_LIVE_START_PRINTEMPS_ACTIVATED_MEMBERS_REDUCE_REQUIREMENT_ABILITY_ID,
   PL_PB2_041_LIVE_START_TWO_LILY_WHITE_SUCCESS_SCORE_ABILITY_ID,
@@ -98,6 +103,7 @@ import {
   S_BP7_020_LIVE_START_ALL_STAGE_MEMBERS_ACTIVE_REDUCE_COLORLESS_REQUIREMENT_ABILITY_ID,
 } from '../../ability-ids.js';
 import { getStageMemberCardIdsByOrientation } from '../../../effects/stage-targets.js';
+import { isCurrentLiveCardAbilitySource } from '../../runtime/source-live.js';
 import { isCurrentStageMemberAbilitySource } from '../../runtime/source-member.js';
 import { getPendingAbilitySourceLifecycleId } from '../../runtime/ability-source-lifecycle.js';
 import {
@@ -227,7 +233,91 @@ const DIFFERENT_GROUP_MEMBER_REQUIREMENT_REDUCTION_CONFIGS: readonly DifferentGr
     },
   ];
 
+function movedNijigasakiBladeBonus(game: GameState, ability: PendingAbilityState) {
+  if (!isCurrentPendingStageMemberSource(game, ability)) return 0;
+  return selectCardIdsMovedFromLiveZoneToWaitingThisTurn(
+    game,
+    ability.controllerId,
+    and(typeIs(CardType.MEMBER), groupAliasIs('虹ヶ咲'))
+  ).length;
+}
+
+function mondayMorningReduction(game: GameState, ability: PendingAbilityState) {
+  if (
+    !isCurrentLiveCardAbilitySource(game, {
+      ...ability,
+      sourceLifecycleId: getPendingAbilitySourceLifecycleId(game, ability),
+    })
+  )
+    return 0;
+  const playerId = ability.controllerId;
+  const ids = [
+    ...getAllMemberCardIds(getPlayerById(game, playerId)!.memberSlots),
+    ...selectCardIdsMovedFromLiveZoneToWaitingThisTurn(game, playerId, typeIs(CardType.MEMBER)),
+  ];
+  return ['中須かすみ', '桜坂しずく', '天王寺璃奈', '三船栞子'].filter((name) =>
+    hasAtLeastCardsMatchingSelector(game, ids, cardNameAliasIs(name), 1)
+  ).length;
+}
+
 const CONDITIONAL_LIVE_MODIFIER_WORKFLOWS: readonly ConditionalLiveModifierWorkflowConfig[] = [
+  {
+    abilityId: N_BP9_003_LIVE_START_MOVED_MEMBERS_GAIN_BLADE_ABILITY_ID,
+    stepId: 'N_BP9_003_MOVED_MEMBERS_BLADE',
+    getStartContext: (game, ability) => {
+      const bladeBonus = movedNijigasakiBladeBonus(game, ability);
+      return {
+        effectText: `${getAbilityEffectText(ability.abilityId)}（符合条件的成员卡共${bladeBonus}张，实际获得${bladeBonus}个[ブレード]。）`,
+        actionPayload: { bladeBonus },
+      };
+    },
+    finish: (game, ability, playerId) => {
+      const bladeBonus = movedNijigasakiBladeBonus(game, ability);
+      const result =
+        bladeBonus > 0
+          ? addBladeLiveModifierForSourceMember(game, {
+              playerId,
+              sourceCardId: ability.sourceCardId,
+              abilityId: ability.abilityId,
+              countDelta: bladeBonus,
+            })
+          : null;
+      return {
+        gameState: result?.gameState ?? game,
+        actionPayload: {
+          step: 'GAIN_BLADE_FOR_MOVED_MEMBERS',
+          bladeBonus: result ? bladeBonus : 0,
+        },
+      };
+    },
+  },
+  {
+    abilityId: N_BP9_026_LIVE_START_NAMED_MEMBERS_REDUCE_REQUIREMENT_ABILITY_ID,
+    stepId: 'N_BP9_026_NAMED_MEMBERS_REQUIREMENT',
+    getStartContext: (game, ability) => {
+      const requirementReduction = mondayMorningReduction(game, ability);
+      return {
+        effectText: `${getAbilityEffectText(ability.abilityId)}（符合条件的姓名共${requirementReduction}个，实际减少${requirementReduction}个[無ハート]。）`,
+        actionPayload: { requirementReduction },
+      };
+    },
+    finish: (game, ability) => {
+      const requirementReduction = mondayMorningReduction(game, ability);
+      return {
+        gameState:
+          requirementReduction > 0
+            ? replaceSourceRequirementModifier(game, ability, {
+                kind: 'REQUIREMENT',
+                liveCardId: ability.sourceCardId,
+                sourceCardId: ability.sourceCardId,
+                abilityId: ability.abilityId,
+                modifiers: [{ color: HeartColor.RAINBOW, countDelta: -requirementReduction }],
+              })
+            : game,
+        actionPayload: { step: 'REDUCE_REQUIREMENT_FOR_NAMED_MEMBERS', requirementReduction },
+      };
+    },
+  },
   {
     abilityId: PL_PB2_040_LIVE_START_PRINTEMPS_ACTIVATED_MEMBERS_REDUCE_REQUIREMENT_ABILITY_ID,
     stepId: 'PL_PB2_040_PRINTEMPS_ACTIVATED_MEMBERS_REQUIREMENT',

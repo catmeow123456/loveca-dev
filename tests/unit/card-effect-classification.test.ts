@@ -12554,7 +12554,11 @@ describe('card effect classification registry', () => {
           CardAbilitySourceZone.HAND,
           CardAbilitySourceZone.WAITING_ROOM,
           CardAbilitySourceZone.SUCCESS_LIVE_CARD,
+          CardAbilitySourceZone.MEMBER_BELOW,
         ]).toContain(ability.sourceZone);
+        if (ability.sourceZone === CardAbilitySourceZone.MEMBER_BELOW) {
+          expect(ability.triggerCondition).toBe(TriggerCondition.ON_MEMBER_PLACED_BELOW_MEMBER);
+        }
         if (ability.sourceZone === CardAbilitySourceZone.SUCCESS_LIVE_CARD) {
           expect(ability.triggerCondition).toBe(TriggerCondition.ON_ENTER_SUCCESS_ZONE);
         }

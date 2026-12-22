@@ -341,6 +341,18 @@ export interface EnergyPlacedByCardEffectEvent extends BaseGameEvent {
   readonly cause: CardEffectCause;
 }
 
+export interface MemberPlacedBelowMemberEvent extends BaseGameEvent {
+  readonly eventType: TriggerCondition.ON_MEMBER_PLACED_BELOW_MEMBER;
+  readonly playerId: string;
+  readonly movedCardId: string;
+  readonly hostCardId: string;
+  readonly targetSlot: SlotPosition;
+  readonly fromZone:
+    ZoneType.HAND | ZoneType.WAITING_ROOM | ZoneType.MAIN_DECK | ZoneType.MEMBER_SLOT;
+  readonly toZone: ZoneType.MEMBER_SLOT;
+  readonly cause?: CardEffectCause;
+}
+
 export interface EnergyPlacedBelowMemberEvent extends BaseGameEvent {
   readonly eventType: TriggerCondition.ON_ENERGY_PLACED_BELOW_MEMBER;
   readonly playerId: string;
@@ -519,6 +531,7 @@ export type GameEvent =
   | DrawEvent
   | PayCostEvent
   | EnergyPlacedByCardEffectEvent
+  | MemberPlacedBelowMemberEvent
   | EnergyPlacedBelowMemberEvent
   | EnergyMovedToDeckEvent
   | WaitingRoomCardsMovedToMainDeckEvent
@@ -875,6 +888,22 @@ export function createEnergyPlacedByCardEffectEvent(
     orientation,
     cause,
     triggerPlayerId: targetPlayerId,
+  };
+}
+
+export function createMemberPlacedBelowMemberEvent(
+  placement: Pick<
+    MemberPlacedBelowMemberEvent,
+    'playerId' | 'movedCardId' | 'hostCardId' | 'targetSlot' | 'fromZone' | 'cause'
+  >
+): MemberPlacedBelowMemberEvent {
+  return {
+    ...placement,
+    eventId: generateEventId(),
+    eventType: TriggerCondition.ON_MEMBER_PLACED_BELOW_MEMBER,
+    timestamp: Date.now(),
+    toZone: ZoneType.MEMBER_SLOT,
+    triggerPlayerId: placement.playerId,
   };
 }
 

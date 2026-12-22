@@ -1,3 +1,9 @@
+import {
+  commitLiveSuccessPlacement,
+  livePlacementCandidates,
+  type LiveSuccessPlacement,
+  type ResolveLiveSuccessPlacement,
+} from '../../runtime/live-success-placement.js';
 import { getCardActiveEffect } from '../../../../domain/entities/game.js';
 import { isLiveCardData } from '../../../../domain/entities/card.js';
 import {
@@ -7,11 +13,7 @@ import {
   updatePlayer,
   type GameState,
 } from '../../../../domain/entities/game.js';
-import {
-  addCardToZone,
-  removeCardFromStatefulZone,
-  removeCardFromZone,
-} from '../../../../domain/entities/zone.js';
+import { addCardToZone, removeCardFromZone } from '../../../../domain/entities/zone.js';
 import { CardType, ZoneType } from '../../../../shared/types/enums.js';
 import { cardCodeMatchesBase } from '../../../../shared/utils/card-code.js';
 import { canLiveCardEnterSuccessZone } from '../../../../domain/rules/success-live-placement.js';
@@ -33,9 +35,12 @@ interface StartSuccessZoneReplacementOptions {
   readonly originalCardId: string;
   readonly origin: SuccessZoneReplacementOrigin;
   readonly successLiveCardId?: string;
+  readonly placement?: LiveSuccessPlacement;
 }
 
-export function registerBp6024SuccessReplacementWorkflowHandlers(): void {
+export function registerBp6024SuccessReplacementWorkflowHandlers(
+  resume: ResolveLiveSuccessPlacement
+): void {
   registerActiveEffectStepHandler(
     BP6_024_CONTINUOUS_SUCCESS_ZONE_REPLACEMENT_ABILITY_ID,
     BP6_024_SUCCESS_REPLACEMENT_STEP_ID,
@@ -43,12 +48,13 @@ export function registerBp6024SuccessReplacementWorkflowHandlers(): void {
       finishSuccessZoneReplacementEffect(
         game,
         input.selectedCardId ?? null,
-        context.continuePendingCardEffects
+        context.continuePendingCardEffects,
+        resume
       )
   );
 }
 
-function isBp6024SuccessReplacementCard(game: GameState, cardId: string): boolean {
+export function isBp6024SuccessReplacementCard(game: GameState, cardId: string): boolean {
   const card = getCardById(game, cardId);
   return (
     card !== null &&
@@ -57,7 +63,10 @@ function isBp6024SuccessReplacementCard(game: GameState, cardId: string): boolea
   );
 }
 
-function getBp6024ReplacementCandidateIds(game: GameState, playerId: string): readonly string[] {
+export function getBp6024ReplacementCandidateIds(
+  game: GameState,
+  playerId: string
+): readonly string[] {
   return getCardIdsInZoneMatching(
     game,
     playerId,
@@ -108,6 +117,9 @@ export function startSuccessZoneReplacementEffect(
         selectionLabel: "选择要放置入成功LIVE卡区的『μ's』LIVE",
         metadata: {
           successZoneReplacement: true,
+          // A lone Crossroads needs only its original card. Retain earlier sources for chains.
+          priorReplacementSources: options.placement?.applied.slice(0, -1),
+          priorPlacementCause: options.placement?.cause,
           origin: options.origin,
           originalCardId: options.originalCardId,
           successLiveCardId: options.successLiveCardId,
@@ -135,59 +147,6 @@ export function startSuccessZoneReplacementEffect(
   );
 }
 
-function markLiveSuccessCardMoved(
-  game: GameState,
-  playerId: string,
-  liveCardId: string
-): GameState {
-  const successCardMovedBy = game.liveResolution.successCardMovedBy.includes(playerId)
-    ? game.liveResolution.successCardMovedBy
-    : [...game.liveResolution.successCardMovedBy, playerId];
-  const settlementConfirmedBy = game.liveResolution.settlementConfirmedBy.includes(playerId)
-    ? game.liveResolution.settlementConfirmedBy
-    : [...game.liveResolution.settlementConfirmedBy, playerId];
-  return {
-    ...game,
-    liveResolution: {
-      ...game.liveResolution,
-      liveResults: new Map(game.liveResolution.liveResults).set(liveCardId, true),
-      successCardMovedBy,
-      settlementConfirmedBy,
-    },
-  };
-}
-
-function finishLiveSuccessReplacementEffect(
-  game: GameState,
-  playerId: string,
-  originalCardId: string,
-  replacementCardId: string | null,
-  cause?: CardEffectCause
-): GameState {
-  let state = replacementCardId
-    ? updatePlayer(game, playerId, (currentPlayer) => ({
-        ...currentPlayer,
-        waitingRoom: removeCardFromZone(currentPlayer.waitingRoom, replacementCardId),
-        successZone: addCardToZone(currentPlayer.successZone, replacementCardId),
-      }))
-    : updatePlayer(game, playerId, (currentPlayer) => ({
-        ...currentPlayer,
-        liveZone: removeCardFromStatefulZone(currentPlayer.liveZone, originalCardId),
-        successZone: addCardToZone(currentPlayer.successZone, originalCardId),
-      }));
-
-  state = recordSuccessZoneEntry(
-    game,
-    state,
-    playerId,
-    replacementCardId ?? originalCardId,
-    replacementCardId ? ZoneType.WAITING_ROOM : ZoneType.LIVE_ZONE,
-    replacementCardId ? cause : undefined
-  );
-  state = markLiveSuccessCardMoved(state, playerId, originalCardId);
-  return state;
-}
-
 function finishHandLiveSuccessReplacementEffect(
   game: GameState,
   playerId: string,
@@ -211,7 +170,8 @@ function finishHandLiveSuccessReplacementEffect(
 function finishSuccessZoneReplacementEffect(
   game: GameState,
   selectedCardId: string | null,
-  continuePendingCardEffects: ContinuePendingCardEffects
+  continuePendingCardEffects: ContinuePendingCardEffects,
+  resume: ResolveLiveSuccessPlacement
 ): GameState {
   const effect = getCardActiveEffect(game);
   if (!effect) {
@@ -263,13 +223,18 @@ function finishSuccessZoneReplacementEffect(
       : undefined;
 
   if (origin === 'LIVE_SUCCESS') {
-    state = finishLiveSuccessReplacementEffect(
-      state,
-      player.id,
-      originalCardId,
-      replacementCardId,
-      cause
-    );
+    if (!livePlacementCandidates(game, player.id).includes(originalCardId)) return game;
+    const prior = effect.metadata?.priorReplacementSources as readonly string[] | undefined;
+    const placement: LiveSuccessPlacement = {
+      playerId: player.id,
+      cardId: originalCardId,
+      applied: [...(prior ?? []), originalCardId],
+      cause: effect.metadata?.priorPlacementCause as CardEffectCause | undefined,
+    };
+    const ready = { ...state, activeEffect: null };
+    state = replacementCardId
+      ? commitLiveSuccessPlacement(ready, { ...placement, cause }, replacementCardId)
+      : resume(ready, placement);
   } else {
     const successLiveCardId =
       typeof effect.metadata?.successLiveCardId === 'string'
@@ -303,19 +268,19 @@ function finishSuccessZoneReplacementEffect(
     }
   }
 
-  state = { ...state, activeEffect: null };
-  return continuePendingCardEffects(
-    addAction(state, 'RESOLVE_ABILITY', player.id, {
-      pendingAbilityId: effect.id,
-      abilityId: effect.abilityId,
-      sourceCardId: effect.sourceCardId,
-      step: replacementCardId ? 'FINISH_REPLACE' : 'FINISH_SKIP',
-      origin,
-      originalCardId,
-      replacementCardId,
-    }),
-    effect.metadata?.orderedResolution === true
-  );
+  if (origin === 'HAND_LIVE_SUCCESS_CARD_SWAP') state = { ...state, activeEffect: null };
+  state = addAction(state, 'RESOLVE_ABILITY', player.id, {
+    pendingAbilityId: effect.id,
+    abilityId: effect.abilityId,
+    sourceCardId: effect.sourceCardId,
+    step: replacementCardId ? 'FINISH_REPLACE' : 'FINISH_SKIP',
+    origin,
+    originalCardId,
+    replacementCardId,
+  });
+  return state.activeEffect
+    ? state
+    : continuePendingCardEffects(state, effect.metadata?.orderedResolution === true);
 }
 
 function finishSkipEffect(

@@ -81,6 +81,10 @@ function describeAction({ declarationType, publicValue }: PlayerDeclaredPublicEv
       ? publicValue
       : undefined;
   switch (declarationType) {
+    case 'SETSUSHIZU_CANNON':
+      return (
+        '宣言「雪雫加农炮！！！」' + (count ? '，向对方展示 ' + count + ' 张能量和能量卡' : '')
+      );
     case 'MULLIGAN':
       if (count === undefined) return '完成起手换牌';
       return count === 0 ? '保留全部起手牌' : `换掉 ${count} 张起手牌`;
@@ -149,7 +153,10 @@ export function describeBattleLogDeclaration(
     hextech.has(declarationType)
   )
     return null;
-  const action = describeAction(event);
+  const action = event.paidEnergyCount
+    ? (declarationType === 'ACTIVATE_ABILITY' ? '发动起动效果，' : '') +
+      `支付 ${event.paidEnergyCount} 张能量`
+    : describeAction(event);
   const subject = actorSeat ? seat(actorSeat) : '';
   const title =
     event.source === 'SYSTEM'

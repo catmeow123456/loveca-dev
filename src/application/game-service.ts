@@ -162,6 +162,7 @@ import {
   removeStageMemberBoundLiveModifiers,
 } from '../domain/rules/live-modifiers.js';
 import { revealCheerCardsFromMainDeck } from './effects/cheer.js';
+import { selectRevealedCheerCardIds } from './effects/cheer-selection.js';
 import { collectRemainingHeartAllocationPreferences } from './effects/remaining-heart-allocation.js';
 import { resolveLiveZoneToWaitingRoomTriggers } from './effects/live-zone-waiting-room-triggers.js';
 import { clearLiveProhibitionsUntilLiveEnd } from '../domain/rules/live-prohibitions.js';
@@ -1362,7 +1363,8 @@ export class GameService {
       playerId,
       liveCards.map((liveCard) => liveCard.cardId)
     );
-    const cheerCardIds = this.getCurrentPerformanceCheerCardIds(game, playerId);
+    // A re-revealed card contributes once in judgment even when it has multiple reveal facts.
+    const cheerCardIds = selectRevealedCheerCardIds(game, playerId);
     const cheerCards = cheerCardIds.map((cardId) => ({
       cardId,
       bladeHearts: this.getCardBladeHearts(game, playerId, cardId, liveModifiers),
@@ -1496,13 +1498,6 @@ export class GameService {
 
   private hasPerformanceCheerStarted(game: GameState, playerId: string): boolean {
     return this.getPerformanceCheerCardIds(game, playerId).length > 0;
-  }
-
-  private getCurrentPerformanceCheerCardIds(game: GameState, playerId: string): string[] {
-    const resolutionCardIds = new Set(game.resolutionZone.cardIds);
-    return this.getPerformanceCheerCardIds(game, playerId).filter((cardId) =>
-      resolutionCardIds.has(cardId)
-    );
   }
 
   private getPerformanceCheerCardIds(game: GameState, playerId: string): readonly string[] {
