@@ -2,6 +2,7 @@ import { publicBattleLogViews } from '../helpers/public-battle-log-views';
 import { describe, it, expect } from 'vitest';
 import { createGameSession } from '../../src/application/game-session';
 import {
+  GameCommandType,
   createAutoAdvancePublicRevealCommand,
   createConfirmEffectStepCommand,
   createConfirmStepCommand,
@@ -47,6 +48,15 @@ import {
 import { createPublicObjectId } from '../../src/online/projector';
 import { describeBattleLogDeclaration } from '../../src/online/battle-log-declaration';
 import { expectMemberPlayAtPrintedCost } from '../helpers/rules-member-play';
+import { getSetsushizuCannon } from '../../client/src/lib/setsushizuCannon';
+import { OnlineMatchService } from '../../src/server/services/online-match-service';
+import {
+  serializeReplayPayload,
+  rehydrateAuthorityGameState,
+} from '../../src/server/services/replay-payload-serialization';
+import { GAME_STATE_SCHEMA_VERSION } from '../../src/server/services/replay-constants';
+import type { DeckConfig } from '../../src/application/game-service';
+import { member, live } from '../helpers/card-effect-zone-fixture';
 import data from '../fixtures/n-pr-045-setsuna.json';
 
 const { LEFT, CENTER, RIGHT } = SlotPosition;
@@ -56,6 +66,7 @@ const SETSUNA = 'setsuna';
 const SHIZUKU = 'shizuku';
 function setup(
   opt: {
+    entrance?: 'LOCAL' | 'REMOTE';
     count?: number;
     shizuku?: number;
     extraLive?: boolean;
@@ -65,8 +76,13 @@ function setup(
     twoSources?: boolean;
     solitaire?: boolean;
     code?: string;
-  } = {}
+  } = {},
+  serverSession?: ReturnType<typeof createGameSession>
 ) {
+  // Isolate this position from the opening hands and three starting energy dealt by the service.
+  const previous = serverSession?.state;
+  const [playerId, opponentId] = previous?.players.map((p) => p.id) ?? [P, O];
+  const initial = createGameState(previous?.gameId ?? 'cannon', playerId, 'A', opponentId, 'B');
   const live = (id: string, code = 'TEST-' + id) =>
     createCardInstance(
       {
@@ -77,10 +93,10 @@ function setup(
         score: 2,
         requirements: createHeartRequirement({}),
       } as LiveCardData,
-      P,
+      playerId,
       id
     );
-  const member = (id: string, name = id, owner = P) =>
+  const member = (id: string, name = id, owner = playerId) =>
     createCardInstance(
       {
         cardType: CardType.MEMBER,
@@ -94,7 +110,7 @@ function setup(
       owner,
       id
     );
-  const energy = (id: string, code: string, owner = P) =>
+  const energy = (id: string, code: string, owner = playerId) =>
     createCardInstance(
       {
         cardType: CardType.ENERGY,
@@ -112,7 +128,7 @@ function setup(
         cardCode: opt.code ?? data.cardCode,
         name: data.nameCn,
       } as MemberCardData,
-      P,
+      playerId,
       id
     );
   const existing = Array.from({ length: opt.count ?? 2 }, (_, i) => live('past' + i));
@@ -121,7 +137,7 @@ function setup(
     ...(opt.extraLive ? [live('other')] : []),
   ];
   const n = opt.shizuku ?? 1;
-  let game = registerCards(createGameState('cannon', P, 'A', O, 'B'), [
+  let game = registerCards(initial, [
     setsuna(SETSUNA),
     setsuna('second'),
     member(SHIZUKU, '樱坂雫'),
@@ -130,7 +146,7 @@ function setup(
     member('host-below'),
     member('deck'),
     member('hand'),
-    member('opp', 'opp', O),
+    member('opp', 'opp', opponentId),
     ...existing,
     ...lives,
     live('muse'),
@@ -141,11 +157,11 @@ function setup(
     energy('under-host', 'EE-E'),
     energy('hidden-hand-energy', 'BB-E'),
     energy('unplaced', 'UNPLACED'),
-    energy('theirs', 'THEIRS', O),
+    energy('theirs', 'THEIRS', opponentId),
     member('field-as-energy'),
     energy('hidden-main-energy', 'MM-E'),
   ]);
-  game = updatePlayer(game, P, (p) => {
+  game = updatePlayer(game, playerId, (p) => {
     let slots = placeCardInSlot(p.memberSlots, CENTER, SETSUNA);
     slots = addMemberBelowMember(slots, CENTER, 'host-below');
     if (n) {
@@ -170,7 +186,7 @@ function setup(
       liveZone: lives.reduce((z, c) => addCardToStatefulZone(z, c.instanceId), p.liveZone),
     };
   });
-  game = updatePlayer(game, O, (p) => ({
+  game = updatePlayer(game, opponentId, (p) => ({
     ...p,
     mainDeck: { ...p.mainDeck, cardIds: ['opp'] },
     energyDeck: { ...p.energyDeck, cardIds: ['theirs'] },
@@ -185,33 +201,49 @@ function setup(
     liveResolution: {
       ...game.liveResolution,
       liveResults: new Map(lives.map((c) => [c.instanceId, true])),
-      liveWinnerIds: opt.solitaire ? [O, P] : [P],
+      liveWinnerIds: opt.solitaire ? [opponentId, playerId] : [playerId],
       playerScores: new Map([
-        [P, 2],
-        [O, 0],
+        [playerId, 2],
+        [opponentId, 0],
       ]),
     },
   };
   let now = 1000;
-  const session = createGameSession({
-    now: () => now,
-    gameMode: opt.solitaire ? GameMode.SOLITAIRE : GameMode.DEBUG,
-  });
+  const session =
+    serverSession ??
+    createGameSession({
+      now: () => now,
+      cardEntrance: opt.entrance,
+      gameMode: opt.solitaire ? GameMode.SOLITAIRE : GameMode.DEBUG,
+    });
   function restore(state: GameState) {
     session.restoreRuntimeState({ authorityState: state, currentPublicSeq: 0 });
+  }
+  if (previous?.entranceRuntime) {
+    game = { ...game, isStarted: true, entranceRuntime: previous.entranceRuntime };
+  } else if (opt.entrance) {
+    const runtime = session.createGame('cannon', playerId, 'A', opponentId, 'B').entranceRuntime;
+    game = { ...game, entranceRuntime: runtime };
   }
   restore(game);
   const state = () => session.state!;
   const player = () => state().players[0];
   const effect = () => state().activeEffect!;
-  const enter = () => session.executeCommand(createSelectSuccessLiveCommand(P, 'live'));
-  const choose = (card: string | null, seat = P) =>
+  const enter = () => session.executeCommand(createSelectSuccessLiveCommand(playerId, 'live'));
+  const choose = (card: string | null, seat = playerId) =>
     session.executeCommand(createConfirmEffectStepCommand(seat, effect().id, card));
   const declare = () =>
     session.executeCommand(
-      createConfirmEffectStepCommand(P, effect().id, undefined, undefined, undefined, 'DECLARE')
+      createConfirmEffectStepCommand(
+        playerId,
+        effect().id,
+        undefined,
+        undefined,
+        undefined,
+        'DECLARE'
+      )
     );
-  const advance = (early = false, seat = O) => {
+  const advance = (early = false, seat = opponentId) => {
     const e = effect();
     const at = e.publicRevealAutoAdvanceAt!;
     now = early ? at - 1 : at;
@@ -219,7 +251,7 @@ function setup(
       createAutoAdvancePublicRevealCommand(seat, e.id, at, e.publicRevealGeneration!)
     );
   };
-  const finish = (seat = P) =>
+  const finish = (seat = playerId) =>
     session.executeCommand(createConfirmStepCommand(seat, SubPhase.RESULT_SETTLEMENT));
   const entries = () => getEnterSuccessZoneEventsFromLog(state());
   const log = () => session.getPublicEventsSince(0);
@@ -231,6 +263,17 @@ function setup(
     enter,
     choose,
     declare,
+    tick(ms: number) {
+      now += ms;
+    },
+    ack(playerId: string, entranceId = state().entranceRuntime!.pending!.id) {
+      return session.executeCommand({
+        type: GameCommandType.ACK_CARD_ENTRANCE,
+        playerId,
+        entranceId,
+        timestamp: now,
+      });
+    },
     advance,
     finish,
     entries,
@@ -240,6 +283,185 @@ function setup(
 }
 
 describe('PL!N-PR-045 cost 4 优木雪菜', () => {
+  it.each(['ONLINE', 'SOLITAIRE'] as const)(
+    'uses authenticated %s viewers for the shot and the original reveal',
+    async (mode) => {
+      let now = 1000;
+      const service = new OnlineMatchService({ recorder: null, now: () => now });
+      const deck: DeckConfig = {
+        mainDeck: [
+          ...Array.from({ length: 48 }, (_, i) => member('m' + i).data as MemberCardData),
+          ...Array.from({ length: 12 }, (_, i) => live('l' + i).data as LiveCardData),
+        ],
+        energyDeck: Array.from({ length: 12 }, (_, i) => ({
+          cardType: CardType.ENERGY,
+          cardCode: 'e' + i,
+          name: '能量',
+        })),
+      };
+      const pointValidation = { pointTableVersion: 'test', pointTotal: 0, pointLimit: 9 };
+      const match = await service.createMatch({
+        roomCode: 'cannon',
+        matchMode: mode,
+        automationGameMode: mode === 'ONLINE' ? 'DEBUG' : 'SOLITAIRE',
+        originKind: mode === 'ONLINE' ? 'ONLINE_ROOM' : 'SOLITAIRE',
+        first: { userId: 'first', displayName: '先攻', deck, pointValidation },
+        second: { userId: 'second', displayName: '后攻', deck, pointValidation },
+      });
+      const s = setup({}, match.session);
+      const snapshot = async (user: string) => {
+        const result = await service.getMatchSnapshot(match.matchId, user);
+        if (!result || !('playerViewState' in result)) throw Error('missing snapshot');
+        return result.playerViewState;
+      };
+      const send = (user: string, command: Parameters<typeof service.executeCommand>[2]) =>
+        service.executeCommand(match.matchId, user, command);
+      expect(
+        (await send('first', createSelectSuccessLiveCommand('ignored', 'live')))?.success
+      ).toBe(true);
+      expect(
+        (await send('first', createConfirmEffectStepCommand('ignored', s.effect().id, SHIZUKU)))
+          ?.success
+      ).toBe(true);
+      expect(
+        (
+          await send(
+            'first',
+            createConfirmEffectStepCommand(
+              'ignored',
+              s.effect().id,
+              undefined,
+              undefined,
+              undefined,
+              'DECLARE'
+            )
+          )
+        )?.success
+      ).toBe(true);
+      const view = await snapshot('first');
+      expect(getSetsushizuCannon(view, (c) => c)).toMatchObject({ receiver: false, faces: [] });
+      const ack = {
+        type: GameCommandType.ACK_CARD_ENTRANCE as const,
+        playerId: match.participants.FIRST.playerId,
+        entranceId: view.match.entrance!.id,
+        timestamp: now,
+      };
+      if (mode === 'ONLINE') {
+        const other = await snapshot('second');
+        expect(getSetsushizuCannon(other, (c) => c)?.faces).toHaveLength(8);
+        expect((await send('second', ack))?.success).toBe(true);
+        const waiting = await snapshot('second');
+        expect(waiting.match.entrance?.waitingSeats).toEqual(['FIRST']);
+        expect(waiting.activeEffect?.revealedObjectIds).toBeUndefined();
+        expect(s.effect().publicRevealAutoAdvanceAt).toBeUndefined();
+        expect(s.entries()).toHaveLength(0);
+      }
+      now += 4050;
+      expect((await send('first', ack))?.success).toBe(true);
+      expect(s.state().entranceRuntime!.pending).toBeNull();
+      const e = s.effect();
+      expect(e.publicRevealAutoAdvanceAt).toBe(now + 3500);
+      if (mode === 'ONLINE')
+        expect((await snapshot('second')).activeEffect?.revealedObjectIds).toHaveLength(8);
+      now += 3500;
+      const command = createAutoAdvancePublicRevealCommand(
+        'ignored',
+        e.id,
+        now,
+        e.publicRevealGeneration!
+      );
+      expect((await send('first', command))?.success).toBe(true);
+      expect(s.entries()).toHaveLength(1);
+      expect(s.player().successZone.cardIds).toHaveLength(3);
+    }
+  );
+  it('restores a pending shot without exposing faces twice to an acknowledged viewer', () => {
+    const s = setup({ entrance: 'REMOTE' });
+    s.enter();
+    s.choose(SHIZUKU);
+    s.declare();
+    expect(s.ack(O).success).toBe(true);
+    const restored = rehydrateAuthorityGameState(
+      serializeReplayPayload(s.state(), 'AUTHORITY_GAME_STATE', GAME_STATE_SCHEMA_VERSION)
+    );
+    s.restore(restored);
+    expect(getSetsushizuCannon(s.session.getPlayerViewState(O)!, (c) => c)).toBeUndefined();
+    expect(s.session.getPlayerViewState(O)!.activeEffect?.revealedObjectIds).toBeUndefined();
+    expect(getSetsushizuCannon(s.session.getPlayerViewState(P)!, (c) => c)?.shizukuUrl).toBe(
+      'TEST-shizuku'
+    );
+    expect(s.ack(P).success).toBe(true);
+    expect(s.advance().success).toBe(true);
+    expect(s.entries()).toHaveLength(1);
+  });
+  it('shows only the declared shot to both seats, then gives the opponent a full independent reading window', () => {
+    const s = setup({ entrance: 'REMOTE', shizuku: 2 });
+    s.enter();
+    s.choose('combo');
+    expect(s.state().entranceRuntime?.pending).toBeNull();
+    expect(s.declare().success).toBe(true);
+    const wait = s.state().entranceRuntime!.pending!;
+    expect(wait.setsushizuCannon).toMatchObject({ energyCount: 8, shizukuCode: 'TEST-combo' });
+    expect(s.effect().publicRevealAutoAdvanceAt).toBeUndefined();
+    const get = (p: string, spectator = false) => s.session.getPlayerViewState(p, { spectator })!;
+    const shot = (p: string) => getSetsushizuCannon(get(p), (code) => code);
+    expect(shot(P)).toMatchObject({
+      faces: [],
+      receiver: false,
+      count: 8,
+      shizukuUrl: 'TEST-combo',
+    });
+    expect(shot(O)).toMatchObject({
+      receiver: true,
+      faces: ['AA-E', 'BB-E', 'CC-E', 'DD-E', 'EE-E', 'MM-E', 'TEST-field-as-energy', 'ZZ-E'],
+    });
+    const ids = get(O).activeEffect!.revealedObjectIds!;
+    expect(new Set(ids).size).toBe(8);
+    for (const id of ids) expect(JSON.stringify(get(O).table.zones)).not.toContain(id);
+    expect(get(P).activeEffect!.revealedObjectIds).toBeUndefined();
+    expect(get(O, true).match.entrance?.setsushizuCannon).toBeUndefined();
+    expect(JSON.stringify(get(O, true))).not.toContain('ZZ-E');
+    expect(JSON.stringify(s.log())).not.toContain('ZZ-E');
+    expect(JSON.stringify(get(O))).not.toMatch(/hidden-e1|hidden-main-energy|TEST-hand|UNPLACED/);
+    expect(s.ack(P, 'old').success).toBe(false);
+    expect(s.ack(P).success).toBe(true);
+    expect(shot(P)).toBeUndefined();
+    expect(shot(O)?.faces).toHaveLength(8);
+    s.tick(4100);
+    expect(s.entries()).toHaveLength(0);
+    expect(s.ack(O).success).toBe(true);
+    expect(s.effect().publicRevealAutoAdvanceAt).toBe(8600);
+    expect(get(O).activeEffect!.revealedObjectIds!.every((id) => !ids.includes(id))).toBe(true);
+    expect(s.ack(P, wait.id).success).toBe(false);
+    expect(s.advance().success).toBe(true);
+    expect(s.entries()).toHaveLength(1);
+    expect(s.player().successZone.cardIds).toHaveLength(3);
+  });
+  it('handles no Shizuku, local completion, timeout and no energy without inventing any faces', () => {
+    const s = setup({ entrance: 'LOCAL', shizuku: 0 });
+    s.enter();
+    s.declare();
+    expect(s.state().entranceRuntime!.pending!.setsushizuCannon!.shizukuCode).toBeUndefined();
+    expect(s.ack(P).success).toBe(true);
+    expect(s.effect().publicRevealAutoAdvanceAt).toBe(4500);
+    expect(s.advance().success).toBe(true);
+    const empty = setup({ entrance: 'LOCAL', empty: true, shizuku: 0 });
+    empty.enter();
+    empty.declare();
+    expect(empty.state().entranceRuntime!.pending).toBeNull();
+    expect(empty.entries()).toHaveLength(1);
+    const timed = setup({ entrance: 'REMOTE' });
+    timed.enter();
+    timed.choose(SHIZUKU);
+    timed.declare();
+    expect(timed.session.expireCardEntrance()).toBe(false);
+    timed.tick(6000);
+    expect(timed.session.expireCardEntrance()).toBe(true);
+    expect(timed.session.expireCardEntrance()).toBe(false);
+    expect(timed.effect().publicRevealAutoAdvanceAt).toBe(10500);
+    expect(timed.advance().success).toBe(true);
+    expect(timed.entries()).toHaveLength(1);
+  });
   it('replaces once, moves only Shizuku, declares, shows anonymous energy faces to the opponent, then settles once', () => {
     const s = setup({ code: 'PL!N-PR-045-UNSEEN' });
     expect(getCardAbilityDefinitionsForCardCode(data.cardCode)).toMatchObject([
@@ -267,14 +489,17 @@ describe('PL!N-PR-045 cost 4 优木雪菜', () => {
     expect(
       s.state().eventLog.filter((e) => e.event.eventType === TriggerCondition.ON_LEAVE_STAGE)
     ).toHaveLength(1);
-    expect(s.log()).toContainEqual(
-      expect.objectContaining({
-        type: 'CardMovedPublic',
-        actorSeat: 'FIRST',
-        from: expect.objectContaining({ slot: LEFT }),
-        to: expect.objectContaining({ slot: CENTER, overlayIndex: 2 }),
-      })
-    );
+    expect(
+      s
+        .log()
+        .filter(
+          (e) =>
+            e.type === 'CardMovedPublic' &&
+            e.from?.slot === LEFT &&
+            e.to?.slot === CENTER &&
+            e.to.overlayIndex === 2
+        )
+    ).toMatchObject([{ actorSeat: 'FIRST' }]);
     expect(s.entries()).toHaveLength(0);
     expect(s.choose(null).success).toBe(false);
     expect(s.declare().success).toBe(true);
@@ -283,9 +508,9 @@ describe('PL!N-PR-045 cost 4 优木雪菜', () => {
       .find((e) => e.type === 'PlayerDeclared' && e.declarationType === 'SETSUSHIZU_CANNON');
     expect(event).toMatchObject({ actorSeat: 'FIRST', publicValue: 8 });
     for (const logs of publicBattleLogViews(s.log())) {
-      expect(logs.filter((entry) => entry.title.includes('雪雫加农炮！！！'))).toMatchObject([
-        { actorLabel: '先攻', title: expect.stringContaining('展示 8 张') },
-      ]);
+      const declarations = logs.filter((entry) => entry.title.includes('雪雫加农炮！！！'));
+      expect(declarations).toMatchObject([{ actorLabel: '先攻' }]);
+      expect(declarations[0].title).toContain('展示 8 张');
       expect(JSON.stringify(logs)).not.toMatch(/AA-E|ZZ-E|hidden-e[12]|BB-E|MM-E/);
     }
     if (event?.type === 'PlayerDeclared')

@@ -83,11 +83,17 @@ function step(
   };
 }
 
-function declaration(game: GameState, placement: LiveSuccessPlacement, source: string): GameState {
+function declaration(
+  game: GameState,
+  placement: LiveSuccessPlacement,
+  source: string,
+  shizukuCode?: string
+): GameState {
   return {
     ...game,
     activeEffect: {
       ...step(game, placement, source, DECLARE, '向对方宣言「雪雫加农炮！！！」。'),
+      metadata: { placement, ...(shizukuCode ? { shizukuCode } : {}) },
       selectableOptions: [{ id: 'DECLARE', label: '雪雫加农炮！！！' }],
       confirmSelectionLabel: '向对方宣言',
     },
@@ -204,7 +210,9 @@ export function registerNPr045SetsunaHandlers(
           )
             return game;
           const state = stackStageMemberBelowMember(game, selected, source, cause(effect), enqueue);
-          return state ? declaration(state, placement, source) : game;
+          return state
+            ? declaration(state, placement, source, getCardById(game, selected)?.data.cardCode)
+            : game;
         }
         if (id === SELECT) {
           return selected &&
@@ -233,9 +241,32 @@ export function registerNPr045SetsunaHandlers(
                 ids.length +
                 '张能量和能量卡。展示结束后放置１张成功LIVE。'
             );
-            return {
+            const showing: GameState = {
               ...state,
               activeEffect: { ...withPublicRevealDwell(show, ids), revealToOpponentOnly: true },
+            };
+            const runtime = state.entranceRuntime;
+            if (!runtime || runtime.pending || state.isEnded) return showing;
+            const generation = runtime.generation + 1;
+            const shizukuCode = effect.metadata?.shizukuCode;
+            return {
+              ...showing,
+              entranceRuntime: {
+                ...runtime,
+                generation,
+                seenSequence: state.eventSequence,
+                pending: {
+                  id: `setsushizu:${state.gameId}:${state.eventSequence}:${generation}`,
+                  cardIds: [source],
+                  waitingPlayerIds: state.players.map((p) => p.id),
+                  deadlineAt: 0,
+                  setsushizuCannon: {
+                    sourceCardId: source,
+                    energyCount: ids.length,
+                    ...(typeof shizukuCode === 'string' ? { shizukuCode } : {}),
+                  },
+                },
+              },
             };
           }
         }

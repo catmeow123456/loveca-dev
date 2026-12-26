@@ -1,3 +1,4 @@
+import { isSetsushizuEffect } from '@/lib/setsushizuCannon';
 import { SolitaireBonusAssistant } from './SolitaireBonusAssistant';
 import { HextechAbilityPanel } from './HextechAbilityPanel';
 import { KotoriRelayHeart } from './kotori-ayumu-effects/KotoriRelayHeart';
@@ -3086,6 +3087,11 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
 
   const showActiveEffectCardSelection =
     showOrdinaryActiveEffectControls && activeEffectSelectableCardIds.length > 0;
+  const showEnergyFirst =
+    !textOnly &&
+    isPublicRevealAutoAdvance &&
+    isSetsushizuEffect(activeEffect) &&
+    activeEffectRevealedCardIds.length > 0;
   const serasPhase = getSerasInspectionPhase(
     activeEffect,
     activeEffectSource?.cardCode ?? activeEffect?.sourceCardDisplayCode,
@@ -3433,6 +3439,7 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
             <div
               className={cn(
                 'touch-scroll cute-scrollbar min-h-0 flex-1 overflow-y-auto px-3 py-3 md:px-0 md:py-0',
+                showEnergyFirst && 'battle-setsushizu-reveal',
                 serasPhase && 'seras-panel-scroll'
               )}
             >
@@ -3719,7 +3726,11 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
               {!serasPhase &&
                 !isPublicCardSelectionAutoAdvance &&
                 activeEffectRevealedCardIds.length > 0 && (
-                  <div className="mt-3 md:mt-4">
+                  <div
+                    className={
+                      showEnergyFirst ? 'max-md:order-first max-md:mb-3 md:mt-4' : 'mt-3 md:mt-4'
+                    }
+                  >
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)]">
                       <span>{isPublicRevealAutoAdvance ? '本次公开的卡牌' : '已公开的卡牌'}</span>
                       {isPublicRevealAutoAdvance && (

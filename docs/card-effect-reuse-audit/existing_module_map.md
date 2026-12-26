@@ -54,7 +54,7 @@
 | `PL!N-bp9-009` | 费用 2「天王寺璃奈」SEC | 起动 | `cards/n-bp9-009-rina` 每回合一次，卡组顶一张入休息室支付。若原对象是虹咲卡，可将其正面放置于己方 LIVE 区，成员和 LIVE 均可。 | `n-bp9-live-zone.test.ts` |
 | `PL!N-bp9-009` | 费用 2「天王寺璃奈」SEC | LIVE 开始 | `shared/live-start-choose-heart-by-count` 本回合己方 LIVE 区有虹咲成员入休息室时，从普通六色指定一色。那些卡中有该色 HEART 才获得一个同色 HEART。 | `n-bp9-live-zone.test.ts` |
 | `PL!N-bp9-026` | 分数 8「Waku Waku! Monday Morning」SECL | LIVE 开始 | `shared/conditional-live-modifier` 合并当下舞台与本回合己方 LIVE 区进休息室的成员，按中须霞、樱坂雫、天王寺璃奈、三船栞子逐名判断。每名最多减一个必要无色，组合名按各姓名命中。 | `n-bp9-live-zone.test.ts` |
-| `PL!N-PR-045` | 费用 4「优木雪菜」PR | 常时替代 | `shared/live-success-placement` 与 `cards/n-pr-045-setsuna` 在己方成功区恰有两张、将从己方 LIVE 区放入时处理。只叠一名雫，原下方能量归还能量卡组，其他卡入休息室。无雫仍宣言「雪雫加农炮！！！」，向对手定时展示所有领域的能量及能量卡，最后放入一张合法 LIVE。手动与自动结算共用同一入口。 | `n-pr-045-setsuna.test.ts`、`live-judgment-settlement.test.ts` |
+| `PL!N-PR-045` | 费用 4「优木雪菜」PR | 常时替代 | `shared/live-success-placement` 与 `cards/n-pr-045-setsuna` 在己方成功区恰有两张、将从己方 LIVE 区放入时处理。只叠一名雫，原下方能量归还能量卡组，其他卡入休息室。无雫仍宣言「雪雫加农炮！！！」，向对手定时展示所有领域的能量及能量卡，最后放入一张合法 LIVE。手动与自动结算共用同一入口。宣言后有能量时可经 `match.entrance.setsushizuCannon` 同步双视角演出。仅对手收到临时卡面，演出结束后原展示窗另行计时，详见[对局接入](../../client/src/components/game/card-entrance/README.md#雪雫加农炮)。 | `n-pr-045-setsuna.test.ts`、`live-judgment-settlement.test.ts` |
 | `PL!S-bp9-006` | 费用 2「津岛善子」SEC | 起动 | `shared/activated-self-position-change` 每回合一次，弃一张 Aqours 卡支付后变换自身站位。 | `s-bp9-006-yoshiko.test.ts` |
 | `PL!S-bp9-006` | 费用 2「津岛善子」SEC | 自动 | `cards/s-bp9-006-yoshiko` 中央每回合一次，己方声援时按仍在舞台且本回合移动过区域的 Aqours 成员数，至多给等量己方当前公开且无有效判心的 Aqours 声援卡各一个 ALL 判心。 | `s-bp9-006-yoshiko.test.ts` |
 | `PL!S-bp9-019` | 分数 3「白日梦战士」SECL | LIVE 开始 | `cards/s-bp9-019-daydream-warrior` 按本回合登场或移动过区域的己方舞台 Aqours 成员并集逐人加一刀，重合只加一次。 | `s-bp9-019-daydream-warrior.test.ts` |

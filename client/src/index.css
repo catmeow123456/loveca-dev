@@ -434,6 +434,23 @@ html:has(.battle-viewport-shell) {
   align-items: start;
 }
 
+/* The opponent has a timed reading window. Keep twelve faces above the long effect text. */
+@media (max-width: 767px) {
+  .battle-setsushizu-reveal {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .battle-setsushizu-reveal > * {
+    flex-shrink: 0;
+  }
+
+  .battle-setsushizu-reveal .battle-card-candidate-grid {
+    --candidate-portrait-width: clamp(44px, min(25vw - 28px, 7.5dvh), 70px);
+    --candidate-portrait-height: calc(var(--candidate-portrait-width) * 1.4);
+  }
+}
+
 .battle-card-candidate-grid--landscape {
   --candidate-tile-width: calc(var(--candidate-portrait-height) + 10px);
 }

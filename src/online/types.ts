@@ -208,6 +208,11 @@ export interface MatchViewState {
     readonly objectIds: readonly string[];
     readonly waitingSeats: readonly Seat[];
     readonly deadlineAt: number;
+    readonly setsushizuCannon?: {
+      readonly sourceObjectId: string;
+      readonly shizukuCode?: string;
+      readonly energyCount: number;
+    };
     readonly solitudeRain?: {
       readonly sourceObjectId: string;
       readonly targetObjectId: string;

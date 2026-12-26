@@ -90,6 +90,12 @@ export interface EntranceWait {
   readonly cardIds: readonly string[];
   readonly waitingPlayerIds: readonly string[];
   readonly deadlineAt: number;
+  /** A declaration has succeeded. Never store energy identities on the public wait. */
+  readonly setsushizuCannon?: {
+    readonly sourceCardId: string;
+    readonly shizukuCode?: string;
+    readonly energyCount: number;
+  };
   /** Completed, fixed conversion. Counts are authority results, not client eligibility inputs. */
   readonly solitudeRain?: {
     readonly sourceCardId: string;
