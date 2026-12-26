@@ -1,13 +1,12 @@
 import { entranceTimeline as timing, entranceRemaining } from '@/lib/cardEntranceTimeline';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { LandingGroundLight } from './LandingGroundLight';
 import { prepareLandingImpactTextures, type LandingImpactTextures } from './landingImpactTextures';
 import { attachCardSurfaceLighting, type CardSurfaceLighting } from '@/lib/cardSurfaceLighting';
 import { getAncestorTableRotation } from '@/lib/cardTableGeometry';
-import { collectBattleAnimationAnchors } from '@/lib/battleAnimationEvents';
+import { readLandingSite, landingTransform } from './landingSite';
 import {
   type EntranceStageTarget,
-  getLandingCardGeometry,
   getLandingFlightFrame,
   getNeighborImpactResponse,
   getNeighborImpactHinge,
@@ -31,11 +30,14 @@ export interface LandingPresentation {
 export function CardLanding({
   presentation,
   startedAt,
+  leadInRef,
   onImpact,
   onDone,
 }: {
   presentation: LandingPresentation;
   startedAt: number;
+  /** Lend the flight surface to a portrait until the travel clock takes over. */
+  leadInRef?: RefObject<HTMLDivElement | null>;
   onImpact: () => void;
   onDone: () => void;
 }) {
@@ -44,7 +46,9 @@ export function CardLanding({
   const shadow = useRef<HTMLDivElement>(null);
   const impactLayer = useRef<HTMLDivElement>(null);
   const callbacks = useRef({ onImpact, onDone });
-  callbacks.current = { onImpact, onDone };
+  useLayoutEffect(() => {
+    callbacks.current = { onImpact, onDone };
+  }, [onImpact, onDone]);
   const [impact, setImpact] = useState<{
     x: number;
     y: number;
@@ -52,6 +56,14 @@ export function CardLanding({
     startedAt: number;
     textures: LandingImpactTextures | null;
   } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!leadInRef) return;
+    leadInRef.current = flyingCard.current;
+    return () => {
+      leadInRef.current = null;
+    };
+  }, [leadInRef, presentation, startedAt]);
 
   useEffect(() => {
     let disposed = false;
@@ -74,27 +86,14 @@ export function CardLanding({
         const flight = flyingCard.current;
         if (!image?.complete || !image.naturalWidth || !flight) return abort();
         const objectId = presentation.target.objectId;
-        const element = document.querySelector<HTMLElement>(
-          `[data-object-id="${CSS.escape(objectId)}"]`
-        );
-        const rect = collectBattleAnimationAnchors().cards.get(objectId);
-        const board = document.querySelector<HTMLElement>('[data-battle-ui-anchor="battle-board"]');
-        if (!rect || !element || !board || rect.width <= 0 || rect.height <= 0) return abort();
-        const end = getLandingCardGeometry(rect, presentation.target.orientation);
-        const bounds = board.getBoundingClientRect();
-        // Travel from the portrait area to the slot, then descend in depth at a fixed centre.
-        const startX = bounds.left + bounds.width * 0.5 - end.x;
-        const startY = bounds.top + bounds.height * 0.42 - end.y;
-        const edgeRoom = Math.min(
-          end.x - bounds.left,
-          bounds.right - end.x,
-          end.y - bounds.top,
-          bounds.bottom - end.y
-        );
-        const scale = Math.max(
-          1,
-          Math.min(1.65, (edgeRoom * 2 - 12) / Math.max(rect.width, rect.height))
-        );
+        const site = readLandingSite(presentation.target, !!leadInRef);
+        if (!site) return abort();
+        const { board, bounds, element, rect, end, startX, startY, scale } = site;
+        if (leadInRef) {
+          leadInRef.current = null;
+          flight.style.clipPath = '';
+          flight.style.removeProperty('--entrance-cut');
+        }
         Object.assign(flight.style, {
           left: `${end.x}px`,
           top: `${end.y}px`,
@@ -103,12 +102,11 @@ export function CardLanding({
         });
         const flightLighting = attachCardSurfaceLighting(flight, { restingRotation: end.rotation });
         litSurfaces.push(flightLighting);
-        const transform = (x: number, y: number, tilt: number, rotation: number, zoom: number) =>
-          `translate(-50%, -50%) translate(${x}px, ${y}px) perspective(800px) rotateZ(${rotation}deg) rotateX(${tilt}deg) rotateY(${-tilt * 0.6}deg) scale(${zoom})`;
         const contact = () => {
           if (disposed) return;
-          // Reveal the actual card at contact; the flight image never lingers over it.
-          flight.style.visibility = 'hidden';
+          // For a continuous handoff, hide the flight in the same React commit that
+          // releases the slot. Hiding it in this RAF could leave an empty frame.
+          if (!leadInRef) flight.style.visibility = 'hidden';
           flightLighting.dispose();
           callbacks.current.onImpact();
           secondaryAnimations.push(
@@ -307,10 +305,10 @@ export function CardLanding({
           }, timing.impact.contact);
         };
         // Card and shadow are sampled from the same height, including delayed frames.
-        const flightStarted = performance.now();
+        const flightStarted = leadInRef ? startedAt + timing.landingAt : performance.now();
         const drawFlight = (now: number) => {
           if (disposed) return;
-          const elapsed = now - flightStarted;
+          const elapsed = Math.max(0, now - flightStarted);
           const { path, height, finished } = getLandingFlightFrame(
             elapsed,
             timing.travel,
@@ -318,8 +316,8 @@ export function CardLanding({
           );
           const px = startX * (1 - path),
             py = startY * (1 - path);
-          flight.style.opacity = String(Math.min(1, elapsed / timing.flightFade));
-          flight.style.transform = transform(
+          flight.style.opacity = leadInRef ? '1' : String(Math.min(1, elapsed / timing.flightFade));
+          flight.style.transform = landingTransform(
             px,
             py,
             7 * height,
@@ -340,7 +338,8 @@ export function CardLanding({
           if (finished) contact();
           else flightFrame = requestAnimationFrame(drawFlight);
         };
-        flightFrame = requestAnimationFrame(drawFlight);
+        if (leadInRef) drawFlight(performance.now());
+        else flightFrame = requestAnimationFrame(drawFlight);
       },
       entranceRemaining(startedAt, timing.landingAt)
     );
@@ -355,12 +354,16 @@ export function CardLanding({
       for (const groundShadow of groundShadows) groundShadow.remove();
       for (const surface of litSurfaces) surface.dispose();
     };
-  }, [presentation, startedAt]);
+  }, [presentation, startedAt, leadInRef]);
 
   return (
     <div className="card-landing" data-testid="card-landing" aria-hidden="true">
       <div ref={shadow} className="card-landing-shadow" />
-      <div ref={flyingCard} className="card-landing-card">
+      <div
+        ref={flyingCard}
+        className="card-landing-card"
+        style={leadInRef && impact ? { visibility: 'hidden' } : undefined}
+      >
         <img
           ref={card}
           src={presentation.imagePath}

@@ -65,6 +65,27 @@ export function getLandingCardGeometry(rect: BattleAnimationRect, orientation: O
   };
 }
 
+/** A portrait handing off a single card and its subsequent flight share this exact pose. */
+export function getLandingOrigin(
+  bounds: BattleAnimationRect,
+  rect: BattleAnimationRect,
+  orientation: OrientationState
+) {
+  const end = getLandingCardGeometry(rect, orientation);
+  const edgeRoom = Math.min(
+    end.x - bounds.left,
+    bounds.left + bounds.width - end.x,
+    end.y - bounds.top,
+    bounds.top + bounds.height - end.y
+  );
+  return {
+    end,
+    startX: bounds.left + bounds.width * 0.5 - end.x,
+    startY: bounds.top + bounds.height * 0.42 - end.y,
+    scale: Math.max(1, Math.min(1.65, (edgeRoom * 2 - 12) / Math.max(rect.width, rect.height))),
+  };
+}
+
 /** The edge facing the impact rises; convert screen direction into the card's resting axes. */
 export function getNeighborImpactHinge(
   towardX: number,

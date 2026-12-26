@@ -203,7 +203,8 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hair: [0.35, 0.57, 0.2, 0.4],
       hairEnd: [0.63, 0.73],
       hem: [0.43, 0.75, 0.68, 0.88],
-      strength: [1, 1, 1],
+      // Hold the face still through the blink. Hair and fabric keep moving.
+      strength: [0, 1, 1],
     },
   },
   {
