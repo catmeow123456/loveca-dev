@@ -20,7 +20,13 @@ export default defineConfig({
             res.end('{}');
             return;
           }
-          if (!['/back.jpg', '/deck.png'].includes(url.pathname)) return next();
+          if (url.pathname === '/fonts/NotoSansSC-600-loveca.ttf') {
+            res.setHeader('Content-Type', 'font/ttf');
+            fs.createReadStream(path.join(repo, 'assets', url.pathname)).pipe(res);
+            return;
+          }
+          if (!['/back.jpg', '/deck.png', '/images/static/deck.png'].includes(url.pathname))
+            return next();
           res.setHeader('Content-Type', url.pathname.endsWith('.jpg') ? 'image/jpeg' : 'image/png');
           fs.createReadStream(path.join(repo, 'assets', path.basename(url.pathname))).pipe(res);
         });

@@ -32,6 +32,7 @@ import {
   resolvePendingCardEffects,
 } from '../../src/application/card-effect-runner';
 import {
+  GameCommandType,
   createConfirmEffectStepCommand,
   createRevealCheerCardCommand,
 } from '../../src/application/game-commands';
@@ -190,7 +191,7 @@ describe('PL!-bp8-023 分数5「Snow halation」', () => {
   );
 
   it.each([false, true])(
-    'keeps successful scoring free of a dedicated animation wait with ordered=%s',
+    'continues after the confirmed score presentation with ordered=%s',
     (ordered) => {
       const cards = Array.from({ length: 6 }, (_, i) => cheer(`orange-${i}`, orange));
       const { game, source, other } = setup(cards, true);
@@ -222,6 +223,19 @@ describe('PL!-bp8-023 分数5「Snow halation」', () => {
         authorityState: resolvePendingCardEffects(state).gameState,
         currentPublicSeq: 0,
       });
+      const acknowledge = (count: number) => {
+        const wait = session.state!.entranceRuntime!.pending!;
+        expect(wait.cardIds).toHaveLength(count);
+        expect(wait.snowHalationSuccess?.scoreBonus).toBe(2);
+        expect(
+          session.executeCommand({
+            type: GameCommandType.ACK_CARD_ENTRANCE,
+            playerId: P1,
+            entranceId: wait.id,
+            timestamp: Date.now(),
+          }).success
+        ).toBe(true);
+      };
       const effect = session.state!.activeEffect!;
       expect(session.state!.entranceRuntime!.pending).toBeNull();
       expect(
@@ -239,9 +253,11 @@ describe('PL!-bp8-023 分数5「Snow halation」', () => {
         expect(session.state!.liveResolution.playerScores.get(P1)).toBe(10);
         expect(confirm(session, P1).success).toBe(true);
         expect(session.state!.liveResolution.playerScores.get(P1)).toBe(12);
-        expect(session.state!.entranceRuntime!.pending).toBeNull();
+        acknowledge(1);
         expect(confirm(session, P1).success).toBe(true);
       }
+      expect(session.state!.liveResolution.playerScores.get(P1)).toBe(14);
+      acknowledge(ordered ? 2 : 1);
       expect(session.state!.liveResolution.playerScores.get(P1)).toBe(14);
       expect(session.state!.entranceRuntime!.pending).toBeNull();
       expect(session.state!.activeEffect).toBeNull();

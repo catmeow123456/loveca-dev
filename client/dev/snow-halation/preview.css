@@ -11,7 +11,7 @@ body,
 }
 .snow-test-board {
   position: absolute;
-  inset: var(--snow-qa-height, 78px) 0 0;
+  inset: var(--snow-qa-height, 50px) 0 0;
 }
 .snow-test-board > div {
   height: 100%;
@@ -56,11 +56,26 @@ body,
 .snow-qa button:hover:not(:disabled) {
   background: #48546a;
 }
-.snow-qa > span {
-  display: block;
-  color: #b9c6d5;
-  font-size: 11px;
-  margin-top: 6px;
+.snow-qa output {
+  color: #c4cedc;
+  margin-left: auto;
+}
+.snow-qa-row > button:first-of-type {
+  background: #ffca90;
+  color: #29190b;
+  font-weight: 600;
+}
+@media (max-width: 740px) {
+  .snow-qa output {
+    display: none;
+  }
+  .snow-qa-row {
+    gap: 5px;
+  }
+  .snow-qa-row > button,
+  .snow-qa summary {
+    padding-inline: 7px;
+  }
 }
 .snow-qa summary {
   list-style: none;
@@ -103,5 +118,5 @@ body,
   }
 }
 .snow-test-board .battle-viewport-shell {
-  --battle-viewport-height: calc(100dvh - var(--snow-qa-height, 78px)) !important;
+  --battle-viewport-height: calc(100dvh - var(--snow-qa-height, 50px)) !important;
 }

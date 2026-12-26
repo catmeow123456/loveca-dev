@@ -1,0 +1,30 @@
+.snow-halation-playback {
+  pointer-events: none;
+}
+.snow-halation-playback canvas,
+.snow-halation-playback .effect-result-label {
+  position: fixed;
+  pointer-events: none;
+  z-index: 155;
+}
+.snow-halation-playback canvas + canvas {
+  mix-blend-mode: screen;
+  z-index: 156;
+}
+.snow-halation-playback .effect-result-label {
+  z-index: 157;
+  opacity: 0;
+}
+.board-background.snow-halation-dim::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #080c19;
+  opacity: var(--snow-dim, 0);
+  pointer-events: none;
+}
+.snow-halation-playback .card-entrance-skip {
+  position: fixed;
+  z-index: 158;
+  bottom: max(15%, calc(122px + env(safe-area-inset-bottom, 0px)));
+}

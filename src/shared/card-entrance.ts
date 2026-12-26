@@ -96,6 +96,8 @@ export interface EntranceWait {
     readonly shizukuCode?: string;
     readonly energyCount: number;
   };
+  /** Each listed LIVE card already received this bonus. One window covers the batch. */
+  readonly snowHalationSuccess?: { readonly scoreBonus: number; readonly afterglow?: true };
   /** Completed, fixed conversion. Counts are authority results, not client eligibility inputs. */
   readonly solitudeRain?: {
     readonly sourceCardId: string;

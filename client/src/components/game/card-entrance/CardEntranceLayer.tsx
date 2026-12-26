@@ -1,3 +1,5 @@
+import { getSnowHalationPresentation } from '@/lib/snowHalation';
+import { SnowHalationPlayback } from '../song-animation/snow-halation/SnowHalationPlayback';
 import { getSetsushizuCannon } from '@/lib/setsushizuCannon';
 import { SetsushizuPlayback } from './setsushizu/SetsushizuPlayback';
 import { getSolitudeRain, solitudeRainPreloadUrls } from '@/lib/solitudeRain';
@@ -191,6 +193,10 @@ function SynchronizedEntrance({
   const [cannonDone, setCannonDone] = useState(false);
   const finishCannon = useCallback(() => setCannonDone(true), []);
   const activeCannon = playVisuals && viewerWaiting && !reduced && !cannonDone ? cannon : undefined;
+  const [snow] = useState(() => getSnowHalationPresentation(view));
+  const [snowDone, setSnowDone] = useState(false);
+  const finishSnow = useCallback(() => setSnowDone(true), []);
+  const activeSnow = playVisuals && viewerWaiting && !snowDone ? snow : null;
   const [rain] = useState(() => getSolitudeRain(view));
   const [rainDone, setRainDone] = useState(false);
   const activeRain = playVisuals && viewerWaiting && !rainDone ? rain : null;
@@ -229,6 +235,7 @@ function SynchronizedEntrance({
     wait.rinaLiveSwap ||
     wait.honokaMemory ||
     wait.shizukuRole ||
+    wait.snowHalationSuccess ||
     wait.bokuhikaSuccess ||
     wait.miraiReturn ||
     wait.setsushizuCannon ||
@@ -281,6 +288,7 @@ function SynchronizedEntrance({
     !activeMemory &&
     !activeRole &&
     !activeSong &&
+    !activeSnow &&
     !activeCannon &&
     !activeRain &&
     !activeMirai &&
@@ -335,7 +343,14 @@ function SynchronizedEntrance({
   return (
     <>
       <div className="absolute inset-0 z-[59]" aria-hidden="true" />
-      {activeCannon ? (
+      {activeSnow ? (
+        <SnowHalationPlayback
+          awards={activeSnow}
+          afterglow={wait.snowHalationSuccess?.afterglow === true}
+          reduced={reduced}
+          onDone={finishSnow}
+        />
+      ) : activeCannon ? (
         <SetsushizuPlayback source={activeCannon} images={images} onDone={finishCannon} />
       ) : activeRain ? (
         <SolitudeRainPlayback
