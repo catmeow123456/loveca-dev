@@ -41,7 +41,13 @@ import { bokuhikaImageUrls } from '../song-animation/bokuhikaAssets';
 import { getIzumiReplaySource } from '@/lib/izumiReplay';
 import { IzumiReplayPlayback } from './izumi-replay/IzumiReplayPlayback';
 
-export function CardEntranceLayer({ enabled }: { enabled: boolean }) {
+export function CardEntranceLayer({
+  enabled,
+  opponentTableVisible,
+}: {
+  enabled: boolean;
+  opponentTableVisible: boolean;
+}) {
   const view = useGameStore((s) => s.playerViewState);
   const wait = view?.match.entrance;
   const contextKey = `${view?.match.matchId}:${view?.match.viewerSeat}`;
@@ -140,6 +146,7 @@ export function CardEntranceLayer({ enabled }: { enabled: boolean }) {
           key={`entrance:${contextKey}:${wait.id}`}
           view={view}
           enabled={enabled}
+          opponentTableVisible={opponentTableVisible}
           images={images}
           songImages={songImages}
           miraiImages={miraiImages}
@@ -163,6 +170,7 @@ export function CardEntranceLayer({ enabled }: { enabled: boolean }) {
 function SynchronizedEntrance({
   view,
   enabled,
+  opponentTableVisible,
   images,
   songImages,
   miraiImages,
@@ -172,6 +180,7 @@ function SynchronizedEntrance({
 }: {
   view: PlayerViewState;
   enabled: boolean;
+  opponentTableVisible: boolean;
   images: EffectImageCache;
   songImages: EffectImageCache;
   miraiImages: EffectImageCache;
@@ -415,7 +424,13 @@ function SynchronizedEntrance({
           presentation={active}
           profile={active.profile}
           relaySources={active.relaySources}
-          waitingReturn={active.waitingReturn}
+          // Mobile closes the opponent drawer during an entrance. Keep the public
+          // portrait, but don't start a return between two unmounted zones.
+          waitingReturn={
+            !opponentTableVisible && active.waitingReturn?.side === 'opponent'
+              ? undefined
+              : active.waitingReturn
+          }
           kahoSource={active.kahoSource}
           izumiReplay={active.izumiReplay}
           onPreludeDone={() => setReleasedPreludeId(active.id)}

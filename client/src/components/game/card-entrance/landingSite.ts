@@ -18,6 +18,14 @@ export function readLandingSite(target: EntranceStageTarget, stageOnly: boolean)
   return { board, bounds, element, rect, ...getLandingOrigin(bounds, rect, target.orientation) };
 }
 
+export type LandingSite = NonNullable<ReturnType<typeof readLandingSite>>;
+
+/** Flight owns the clock and contact. A portrait can keep rendering its sleeve on that same card. */
+export interface LandingLeadIn {
+  card: HTMLDivElement;
+  paintFlight?: (site: LandingSite, shadow: HTMLDivElement | null, elapsed: number) => void;
+}
+
 export function landingTransform(
   x: number,
   y: number,

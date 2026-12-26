@@ -13,6 +13,8 @@ import { doubleRelayTimeline, type DoubleRelaySource } from '@/lib/doubleRelayEn
 import { waitingReturnTimeline, type WaitingReturnSource } from '@/lib/waitingReturnEntrance';
 import { getCardBackUrl } from '@/lib/imageService';
 import { WaitingRoomReturn } from './WaitingRoomReturn';
+import type { LandingLeadIn } from './landingSite';
+import { MiaSummer } from './mia/MiaSummer';
 import { KanataSunset } from './kanata/KanataSunset';
 import { CardEntrancePortrait } from './CardEntrancePortrait';
 import { CardLanding, type LandingPresentation } from './CardLanding';
@@ -49,7 +51,8 @@ export function CardEntrancePlayback({
 }) {
   const rina = profile.id === 'rina';
   const sunset = profile.id === 'kanata' && !reduced;
-  const leadInRef = useRef<HTMLDivElement>(null);
+  const summer = profile.id === 'mia' && !reduced;
+  const leadInRef = useRef<LandingLeadIn>(null);
   const fusion = !reduced && relaySources.length === 2;
   const returning = !reduced && !!waitingReturn;
   const [preludeDone, setPreludeDone] = useState(false);
@@ -219,7 +222,18 @@ export function CardEntrancePlayback({
           />
         ) : (
           <>
-            {sunset ? (
+            {summer && ready.card ? (
+              <MiaSummer
+                profile={profile}
+                image={ready.portrait}
+                print={ready.card}
+                target={presentation.target}
+                leadInRef={leadInRef}
+                startedAt={ready.startedAt + portraitOffset}
+                hasReturn={returning}
+                onDone={onDone}
+              />
+            ) : sunset ? (
               <KanataSunset
                 profile={profile}
                 image={ready.portrait}
@@ -242,7 +256,7 @@ export function CardEntrancePlayback({
             )}
             {!reduced && (
               <CardLanding
-                leadInRef={sunset ? leadInRef : undefined}
+                leadInRef={sunset || summer ? leadInRef : undefined}
                 presentation={presentation}
                 startedAt={ready.startedAt + portraitOffset}
                 onImpact={onImpact}

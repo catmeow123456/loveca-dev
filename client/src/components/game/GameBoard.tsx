@@ -5365,7 +5365,10 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
           {canShowCardEntrance &&
             createPortal(
               <Suspense fallback={null}>
-                <CardEntranceLayer enabled={!textOnly && battleEffectsEnabled} />
+                <CardEntranceLayer
+                  enabled={!textOnly && battleEffectsEnabled}
+                  opponentTableVisible={!isMobileBattlefield}
+                />
               </Suspense>,
               entranceContainer
             )}

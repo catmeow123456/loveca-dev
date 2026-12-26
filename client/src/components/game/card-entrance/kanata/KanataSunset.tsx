@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { createCardEntranceMesh } from '@/lib/cardEntranceMesh';
 import type { CardEntranceProfile } from '@/lib/cardEntranceProfiles';
 import type { EntranceStageTarget } from '@/lib/cardEntranceLanding';
-import { landingTransform, readLandingSite } from '../landingSite';
+import { landingTransform, readLandingSite, type LandingLeadIn } from '../landingSite';
 import { kanataFrame, sunsetEnd } from './kanataTimeline';
 import { sunsetField } from './sunsetField';
 import './kanataSunset.css';
@@ -24,7 +24,7 @@ export function KanataSunset({
   blinkImage: HTMLImageElement | null;
   startedAt: number;
   target: EntranceStageTarget;
-  leadInRef: RefObject<HTMLDivElement | null>;
+  leadInRef: RefObject<LandingLeadIn | null>;
   onDone: () => void;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -104,7 +104,7 @@ export function KanataSunset({
         title.style.opacity = String(f.label);
         title.style.transform = `translate(-50%, ${px((1 - f.label) * 9)})`;
         title.style.setProperty('--reveal', String(f.line));
-        const flight = leadInRef.current;
+        const flight = leadInRef.current?.card;
         if (!flight || (site && f.cut >= 1)) portrait.style.visibility = 'hidden';
         if (flight && site !== null) {
           const size = lerp(

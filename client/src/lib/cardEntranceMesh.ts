@@ -12,7 +12,9 @@ export function createCardEntranceMesh(
   canvas: HTMLCanvasElement,
   image: HTMLImageElement,
   profile: EntranceMeshProfile,
-  blink?: { image: HTMLImageElement; faces: readonly EntranceBlinkProfile[] }
+  blink?: { image: HTMLImageElement; faces: readonly EntranceBlinkProfile[] },
+  // Optional local GLSL for portrait illumination, after the eye pose is composited.
+  fragmentLight = ''
 ) {
   const rig = profile.armLayers;
   const joints = rig?.joints ?? [];
@@ -231,7 +233,7 @@ export function createCardEntranceMesh(
     shader(
       gl.FRAGMENT_SHADER,
       `
-    precision mediump float; varying vec2 tex; uniform sampler2D art;
+    precision mediump float; ${fragmentLight ? 'uniform highp float time;' : ''} varying vec2 tex; uniform sampler2D art;
     uniform sampler2D blinkArt; uniform float blinkAmount;
     uniform vec4 eyeTarget[2]; uniform vec4 eyeHalf[2]; uniform vec4 eyeClosed[2];
     void main(){
@@ -250,6 +252,7 @@ export function createCardEntranceMesh(
           }
         }
       }
+      ${fragmentLight}
       gl_FragColor=color;
     }`
     )

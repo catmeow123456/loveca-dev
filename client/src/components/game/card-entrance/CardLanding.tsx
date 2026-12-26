@@ -4,7 +4,7 @@ import { LandingGroundLight } from './LandingGroundLight';
 import { prepareLandingImpactTextures, type LandingImpactTextures } from './landingImpactTextures';
 import { attachCardSurfaceLighting, type CardSurfaceLighting } from '@/lib/cardSurfaceLighting';
 import { getAncestorTableRotation } from '@/lib/cardTableGeometry';
-import { readLandingSite, landingTransform } from './landingSite';
+import { readLandingSite, landingTransform, type LandingLeadIn } from './landingSite';
 import {
   type EntranceStageTarget,
   getLandingFlightFrame,
@@ -37,7 +37,7 @@ export function CardLanding({
   presentation: LandingPresentation;
   startedAt: number;
   /** Lend the flight surface to a portrait until the travel clock takes over. */
-  leadInRef?: RefObject<HTMLDivElement | null>;
+  leadInRef?: RefObject<LandingLeadIn | null>;
   onImpact: () => void;
   onDone: () => void;
 }) {
@@ -58,8 +58,8 @@ export function CardLanding({
   } | null>(null);
 
   useLayoutEffect(() => {
-    if (!leadInRef) return;
-    leadInRef.current = flyingCard.current;
+    if (!leadInRef || !flyingCard.current) return;
+    leadInRef.current = { card: flyingCard.current };
     return () => {
       leadInRef.current = null;
     };
@@ -89,25 +89,29 @@ export function CardLanding({
         const site = readLandingSite(presentation.target, !!leadInRef);
         if (!site) return abort();
         const { board, bounds, element, rect, end, startX, startY, scale } = site;
-        if (leadInRef) {
-          leadInRef.current = null;
-          flight.style.clipPath = '';
-          flight.style.removeProperty('--entrance-cut');
+        const paintFlight = leadInRef?.current?.paintFlight;
+        if (leadInRef) leadInRef.current = null;
+        let flightLighting: CardSurfaceLighting | undefined;
+        if (!paintFlight) {
+          if (leadInRef) {
+            flight.style.clipPath = '';
+            flight.style.removeProperty('--entrance-cut');
+          }
+          Object.assign(flight.style, {
+            left: `${end.x}px`,
+            top: `${end.y}px`,
+            width: `${end.width}px`,
+            height: `${end.height}px`,
+          });
+          flightLighting = attachCardSurfaceLighting(flight, { restingRotation: end.rotation });
+          litSurfaces.push(flightLighting);
         }
-        Object.assign(flight.style, {
-          left: `${end.x}px`,
-          top: `${end.y}px`,
-          width: `${end.width}px`,
-          height: `${end.height}px`,
-        });
-        const flightLighting = attachCardSurfaceLighting(flight, { restingRotation: end.rotation });
-        litSurfaces.push(flightLighting);
         const contact = () => {
           if (disposed) return;
           // For a continuous handoff, hide the flight in the same React commit that
           // releases the slot. Hiding it in this RAF could leave an empty frame.
           if (!leadInRef) flight.style.visibility = 'hidden';
-          flightLighting.dispose();
+          flightLighting?.dispose();
           callbacks.current.onImpact();
           secondaryAnimations.push(
             element.animate(
@@ -314,27 +318,37 @@ export function CardLanding({
             timing.travel,
             timing.press
           );
-          const px = startX * (1 - path),
-            py = startY * (1 - path);
-          flight.style.opacity = leadInRef ? '1' : String(Math.min(1, elapsed / timing.flightFade));
-          flight.style.transform = landingTransform(
-            px,
-            py,
-            7 * height,
-            end.rotation - (6 - 4 * path) * height,
-            1 + (scale - 1) * height
-          );
-          flightLighting.setPose({ tiltX: 7 * height, tiltY: -4.2 * height, lift: height });
-          if (shadow.current)
-            Object.assign(shadow.current.style, {
-              left: `${end.x}px`,
-              top: `${end.y}px`,
-              width: `${rect.width}px`,
-              height: `${rect.height}px`,
-              opacity: String((0.12 + 0.5 * (1 - height)) * Math.min(1, elapsed / 120)),
-              filter: `blur(${1.5 + height * 9}px)`,
-              transform: `translate(-50%, -50%) translate(${px + height * end.width * 0.045}px, ${py + height * end.height * 0.045}px) scale(${1 + height * 0.12})`,
-            });
+          if (paintFlight) {
+            try {
+              paintFlight(site, shadow.current, elapsed);
+            } catch {
+              return abort();
+            }
+          } else {
+            const px = startX * (1 - path),
+              py = startY * (1 - path);
+            flight.style.opacity = leadInRef
+              ? '1'
+              : String(Math.min(1, elapsed / timing.flightFade));
+            flight.style.transform = landingTransform(
+              px,
+              py,
+              7 * height,
+              end.rotation - (6 - 4 * path) * height,
+              1 + (scale - 1) * height
+            );
+            flightLighting?.setPose({ tiltX: 7 * height, tiltY: -4.2 * height, lift: height });
+            if (shadow.current)
+              Object.assign(shadow.current.style, {
+                left: `${end.x}px`,
+                top: `${end.y}px`,
+                width: `${rect.width}px`,
+                height: `${rect.height}px`,
+                opacity: String((0.12 + 0.5 * (1 - height)) * Math.min(1, elapsed / 120)),
+                filter: `blur(${1.5 + height * 9}px)`,
+                transform: `translate(-50%, -50%) translate(${px + height * end.width * 0.045}px, ${py + height * end.height * 0.045}px) scale(${1 + height * 0.12})`,
+              });
+          }
           if (finished) contact();
           else flightFrame = requestAnimationFrame(drawFlight);
         };
