@@ -108,6 +108,20 @@ PL!N-PR-045-PR 费用 4「优木雪菜」在成功 LIVE 替代中完成宣言、
 
 原图、生成提示词、采用版校验信息、试作记录及本地真实牌桌／人物对照入口保存在仓库外 `animation-prototypes/six-entrances-20261028/`，不是运行时依赖。规则和双席确认由[真实命令测试](../../../../../tests/integration/six-card-entrance-synchronization.test.ts)覆盖；本地浏览器验收不等于双设备网络或生产验收。
 
+## 普通登场的三种取景（2026-12-26）
+
+这三张复用原登记、人物图集和动作。场景、反光与卡套由 `scenic/` 在本机绘制，未增加图片或声音。程序只使用本次已公开的印刷、舞台目标与可见桌面物体的轮廓，沿用原有等待、确认与跳过机制。
+
+| 费用及成员 | 构图与收卡 |
+| --- | --- |
+| 15「徒町小铃」 | C 版。睡姿始终放在竖卡里，手掌、前臂与榻榻米有接触阴影。窗光照向卡内和桌面。名字退去后，R 印刷从上沿进入，先接住画面上方的手腕，再收回整个画面。 |
+| 15「星空凛＆小泉花阳」 | B 版。花拱门后方透光，保留两人轻靠和先后眨眼。DUO 按脸部位置斜向交接。R 缺本地实图，用卡套反光遮住整张换面，取本次公开的 R 卡图。 |
+| 20「南琴梨＆黑泽黛雅＆徒町小铃」 | B 版。宫窗与侧幕框住三人，投影在原动作之后横向拓宽取景。收卡时只对齐外侧两人，中央人物和举指的手臂保持相对位置，交回 R+ 实牌。 |
+
+普通登场共 2.74 秒。卡名先收，印刷在同一张飞牌上显现，1.75 秒起飞，按实测槽位和朝向压落。费用 15「星空凛＆小泉花阳」的真实双换手仍为 3.96 秒。融合最后 260 毫秒只引入花拱门，合成卡消失后才显出人物。窄屏对手场折叠时保留公开人物，省去没有起点的光束或没有落点的飞牌。减少动态沿用 160 毫秒短展示。
+
+交接与落点见 [scenic-entrance.test.ts](../../../../../tests/unit/scenic-entrance.test.ts)。真实出牌和双方投影沿用 [六张成员](../../../../../tests/integration/six-card-entrance-synchronization.test.ts)、[双人卡](../../../../../tests/integration/duo-entrance-synchronization.test.ts) 与 [双换手](../../../../../tests/integration/double-relay-entrance.test.ts) 用例。仓库外 `animation-prototypes/entrance-ii/` 保存原型，`animation-prototypes/entrance-live/` 用正式播放器和内存对局复核桌面、窄屏、双方视角、手动双换手、取消及中断。尚未核对凛花 R 实图、真实双机联机或生产环境。
+
 ## 八弹13费赛拉丝首版（2026-10-30）
 
 `seras-bp8.png` 为1061×1483透明PNG，使用内置 imagegen 参考 `PL!HS-bp8-007-SEC` 的600×839本地公开卡图重绘。保留贴脸手、完整持面具手、面具及原裙装取景，没有补画腿脚。卡面文字、前景花朵遮挡下的蕾丝、裙摆、手指及饰品经过重建，与原画存在细节差异，不是官方无字图。源卡、完整提示词和首版结果存于仓库外 `../animation-prototypes/seras-bp8-entrance-20261030/`；运行时仅依赖本目录PNG。
@@ -361,7 +375,7 @@ node client/node_modules/vite/bin/vite.js --config ../animation-prototypes/share
 
 验收入口：从仓库运行 `node client/node_modules/vite/bin/vite.js --config ../animation-prototypes/double-relay-20261012/vite.config.mjs`，打开 `http://127.0.0.1:5187/`。选择四种卡之一后点「双换手登场」，后续选择使用GameBoard原有卡效窗口；「重新准备」只重建该页内存对局，实际操作走真实命令、正常付费和卡效。`compare.html` 使用运行时配置提供无光效1×、旧版／静态对照和关键帧，`blink.html?card=chisato-natsumi` 用于眼部放大校准。原型不参与产品构建，不修改账号卡组或用户现有对局。
 
-功能回归入口为 `tests/integration/double-relay-entrance.test.ts`、`tests/unit/double-relay-motion.test.ts` 及原型 `review.spec.mjs`，覆盖四种卡真实命令、双方公开投影与等待、普通／非法换手、撤销后同卡再次双换手、遮挡恢复及取消。人物检查包括三张关键姿态、无光效预览、实际GameBoard和390×844构图；`motion-v4/check.html` 对照原25张抽样帧逐像素一致及新3张减少动态静止。用户已认可当前动作，堇眨眼已按反馈取消。证据和历史版本留在原型目录，工程检查不替代观感验收。尚未验证生产或真实双端网络；窄屏未渲染来源槽位时直接结束本方演出并恢复结算，不虚构光束起点。
+功能回归入口为 `tests/integration/double-relay-entrance.test.ts`、`tests/unit/double-relay-motion.test.ts` 及原型 `review.spec.mjs`，覆盖四种卡真实命令、双方公开投影与等待、普通／非法换手、撤销后同卡再次双换手、遮挡恢复及取消。人物检查包括三张关键姿态、无光效预览、实际GameBoard和390×844构图；`motion-v4/check.html` 对照原25张抽样帧逐像素一致及新3张减少动态静止。用户已认可当前动作，堇眨眼已按反馈取消。证据和历史版本留在原型目录，工程检查不替代观感验收。尚未验证生产或真实双端网络。窄屏缺少来源槽位时不虚构光束起点。费用 15「星空凛＆小泉花阳」在对手场折叠时保留人物展示，见上方普通登场的三种取景。其余三张沿用直接结束本方演出并恢复结算的处理。
 
 ## 费用 13「米娅·泰勒」夏夜翻面（2026-12-26）
 

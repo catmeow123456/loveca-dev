@@ -423,7 +423,15 @@ function SynchronizedEntrance({
           key={active.id}
           presentation={active}
           profile={active.profile}
-          relaySources={active.relaySources}
+          // A collapsed opponent stage has no source slots for the two beams.
+          // Still show the public embrace, then let the absent landing site end it.
+          relaySources={
+            !opponentTableVisible &&
+            active.profile.id === 'rin-hanayo' &&
+            active.relaySources.some((source) => source.side === 'opponent')
+              ? undefined
+              : active.relaySources
+          }
           // Mobile closes the opponent drawer during an entrance. Keep the public
           // portrait, but don't start a return between two unmounted zones.
           waitingReturn={

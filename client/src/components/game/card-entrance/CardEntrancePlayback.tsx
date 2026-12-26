@@ -16,6 +16,8 @@ import { WaitingRoomReturn } from './WaitingRoomReturn';
 import type { LandingLeadIn } from './landingSite';
 import { MiaSummer } from './mia/MiaSummer';
 import { KanataSunset } from './kanata/KanataSunset';
+import { ScenicPortrait } from './scenic/ScenicPortrait';
+import { isScenicPortrait } from './scenic/motion';
 import { CardEntrancePortrait } from './CardEntrancePortrait';
 import { CardLanding, type LandingPresentation } from './CardLanding';
 import { useGameStore } from '@/store/gameStore';
@@ -52,6 +54,7 @@ export function CardEntrancePlayback({
   const rina = profile.id === 'rina';
   const sunset = profile.id === 'kanata' && !reduced;
   const summer = profile.id === 'mia' && !reduced;
+  const scenic = !reduced && isScenicPortrait(profile.id) ? profile.id : null;
   const leadInRef = useRef<LandingLeadIn>(null);
   const fusion = !reduced && relaySources.length === 2;
   const returning = !reduced && !!waitingReturn;
@@ -222,7 +225,19 @@ export function CardEntrancePlayback({
           />
         ) : (
           <>
-            {summer && ready.card ? (
+            {scenic ? (
+              <ScenicPortrait
+                id={scenic}
+                afterFusion={fusion && !returning}
+                profile={profile}
+                image={ready.portrait}
+                blink={ready.blink}
+                startedAt={ready.startedAt + portraitOffset}
+                target={presentation.target}
+                leadInRef={leadInRef}
+                onDone={onDone}
+              />
+            ) : summer && ready.card ? (
               <MiaSummer
                 profile={profile}
                 image={ready.portrait}
@@ -256,7 +271,7 @@ export function CardEntrancePlayback({
             )}
             {!reduced && (
               <CardLanding
-                leadInRef={sunset || summer ? leadInRef : undefined}
+                leadInRef={scenic || sunset || summer ? leadInRef : undefined}
                 presentation={presentation}
                 startedAt={ready.startedAt + portraitOffset}
                 onImpact={onImpact}
