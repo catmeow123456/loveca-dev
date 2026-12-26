@@ -1,0 +1,112 @@
+{
+  "PL!HS-PR-046": {
+    "cardCode": "PL!HS-PR-046-PR",
+    "cardType": "MEMBER",
+    "rare": "PR",
+    "nameJp": "安養寺姫芽",
+    "nameCn": "安养寺姬芽",
+    "groupNames": ["蓮ノ空"],
+    "unitName": "「みらくらぱーく！」",
+    "unitNameRaw": "みらくらぱーく!",
+    "cost": 13,
+    "blade": 5,
+    "hearts": [
+      {
+        "color": "PINK",
+        "count": 1
+      },
+      {
+        "color": "GREEN",
+        "count": 1
+      },
+      {
+        "color": "BLUE",
+        "count": 1
+      },
+      {
+        "color": "PURPLE",
+        "count": 1
+      }
+    ],
+    "bladeHearts": null,
+    "cardTextJp": "【登場】５から１０までの数１つを選ぶ。自分のデッキの上から選んだ数に等しい枚数のカードを控え室に置く。その後、これにより控え室に置いたカードの中にメンバーカードが５枚以上ある場合、ライブ終了時まで、[桃ハート][桃ハート][ブレード]を得る。ライブカードが１枚以上ある場合、手札を１枚控え室に置く。",
+    "cardTextCn": "【登场】从５至１０中选择１个数字。将自己卡组顶等同于选择数字的张数的卡片放置入休息室。此后，因此放置入休息室的卡片中存在大于等于５张成员卡的场合，LIVE结束时为止，获得[桃ハート][桃ハート][ブレード]。存在大于等于１张LIVE卡的场合，将１张手牌放置入休息室。"
+  },
+  "PL!HS-bp9-005": {
+    "cardCode": "PL!HS-bp9-005-R",
+    "cardType": "MEMBER",
+    "rare": "R",
+    "nameJp": "大沢瑠璃乃",
+    "nameCn": "大泽瑠璃乃",
+    "groupNames": ["蓮ノ空"],
+    "unitName": "「みらくらぱーく！」",
+    "unitNameRaw": "みらくらぱーく！",
+    "cost": 4,
+    "blade": 0,
+    "hearts": [
+      {
+        "color": "PINK",
+        "count": 1
+      },
+      {
+        "color": "GREEN",
+        "count": 1
+      }
+    ],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "GREEN"
+      }
+    ],
+    "cardTextJp": "【起動】【ターン１回】[E]：相手のステージにいるアクティブ状態のコスト２以下のメンバー１人をウェイトにする。そうしたとき、ライブ終了時まで、[ブレード][ブレード]を得る。",
+    "cardTextCn": "【起动】【１回合１次】[E]：将存在于对方的舞台的１名活跃状态的费用小于等于２的成员变为待机状态。如此做时，LIVE结束时为止，获得[ブレード][ブレード]。"
+  },
+  "PL!HS-bp9-007": {
+    "cardCode": "PL!HS-bp9-007-P",
+    "cardType": "MEMBER",
+    "rare": "P",
+    "nameJp": "百生吟子",
+    "nameCn": "百生吟子",
+    "groupNames": ["蓮ノ空"],
+    "unitName": "「スリーズブーケ」",
+    "unitNameRaw": "スリーズブーケ",
+    "cost": 4,
+    "blade": 3,
+    "hearts": [
+      {
+        "color": "GREEN",
+        "count": 1
+      }
+    ],
+    "bladeHearts": null,
+    "cardTextJp": "【起動】[E][E][E]：このカードを控え室から自分のステージにいる『蓮ノ空』のメンバー１人の下に置く。この能力は、このカードが控え室にある場合のみ起動できる。\n\n【自動】このカードがメンバーの下に置かれたとき、自分の控え室からスコア４以上の『蓮ノ空』のライブカードを１枚手札に加える。",
+    "cardTextCn": "【起动】[E][E][E]：将此卡从休息室放置于存在于自己的舞台的１名『莲之空』的成员的下方。此能力，仅可以在此卡存在于休息室的场合起动。\n\n【自动】此卡被放置于成员的下方时，从自己的休息室将１张分数大于等于４的『莲之空』的LIVE卡加入手牌。"
+  },
+  "PL!HS-bp9-012": {
+    "cardCode": "PL!HS-bp9-012-R",
+    "cardType": "MEMBER",
+    "rare": "R",
+    "nameJp": "錦上マイカ",
+    "nameCn": "锦上舞香",
+    "groupNames": ["蓮ノ空"],
+    "unitName": "「スリーズブーケ」",
+    "unitNameRaw": "スリーズブーケ",
+    "cost": 2,
+    "blade": 1,
+    "hearts": [
+      {
+        "color": "GREEN",
+        "count": 1
+      }
+    ],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "GREEN"
+      }
+    ],
+    "cardTextJp": "【起動】このメンバーをステージから控え室に置く：自分の控え室からメンバーカードを１枚手札に加える。",
+    "cardTextCn": "【起动】将此成员从舞台放置入休息室：从自己的休息室将１张成员卡加入手牌。"
+  }
+}

@@ -336,6 +336,8 @@ export enum TriggerCondition {
   ON_ENTER_WAITING_ROOM = 'ON_ENTER_WAITING_ROOM',
   /** 卡片效果将能量从能量卡组放置入能量区 */
   ON_ENERGY_PLACED_BY_CARD_EFFECT = 'ON_ENERGY_PLACED_BY_CARD_EFFECT',
+  /** 成员卡成功放置于另一名成员下方 */
+  ON_MEMBER_PLACED_BELOW_MEMBER = 'ON_MEMBER_PLACED_BELOW_MEMBER',
   /** 能量从能量区放置于成员下方 */
   ON_ENERGY_PLACED_BELOW_MEMBER = 'ON_ENERGY_PLACED_BELOW_MEMBER',
   /** 能量从能量区放置入能量卡组 */

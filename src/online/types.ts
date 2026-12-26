@@ -208,6 +208,11 @@ export interface MatchViewState {
     readonly objectIds: readonly string[];
     readonly waitingSeats: readonly Seat[];
     readonly deadlineAt: number;
+    readonly setsushizuCannon?: {
+      readonly sourceObjectId: string;
+      readonly shizukuCode?: string;
+      readonly energyCount: number;
+    };
     readonly solitudeRain?: {
       readonly sourceObjectId: string;
       readonly targetObjectId: string;
@@ -710,6 +715,8 @@ export interface WindowStatusChangedPublicEvent extends BasePublicEvent {
 export interface PlayerDeclaredPublicEvent extends BasePublicEvent {
   readonly type: 'PlayerDeclared';
   readonly declarationType: string;
+  /** 起动费用已实际支付的能量张数，不含能量实体标识。 */
+  readonly paidEnergyCount?: number;
   readonly publicValue?: string | number | boolean | null;
   /** 本次确认使双方得分全部确定时才投影。 */
   readonly liveScore?: {

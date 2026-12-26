@@ -196,9 +196,8 @@ function resolveWaitOpponentLowCostBranch(
     opponent.id,
     lowCostMemberSelector
   );
-  const stateWithoutActiveEffect: GameState = { ...game, activeEffect: null };
   const orientationResult = setMembersOrientation(
-    stateWithoutActiveEffect,
+    game,
     opponent.id,
     matchedTargetCardIds,
     OrientationState.WAITING,
@@ -215,12 +214,12 @@ function resolveWaitOpponentLowCostBranch(
   }
 
   const stateWithMemberStateTriggers = enqueueMemberStateChangedTriggersFromOrientationResult(
-    stateWithoutActiveEffect,
+    game,
     orientationResult,
     enqueueTriggeredCardEffects,
     {
       prepareGameStateBeforeEnqueue: (state, result, memberStateChangedEvents) =>
-        addAction(state, 'RESOLVE_ABILITY', player.id, {
+        addAction({ ...state, activeEffect: null }, 'RESOLVE_ABILITY', player.id, {
           pendingAbilityId: effect.id,
           abilityId: effect.abilityId,
           sourceCardId: effect.sourceCardId,

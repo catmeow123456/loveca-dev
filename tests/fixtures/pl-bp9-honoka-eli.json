@@ -1,0 +1,57 @@
+[
+  {
+    "cardCode": "PL!-bp9-001-R",
+    "cardType": "MEMBER",
+    "nameCn": "高坂穗乃果",
+    "nameJp": "高坂穂乃果",
+    "rare": "R",
+    "groupNames": ["μ’s"],
+    "unitName": "「Printemps」",
+    "unitNameRaw": "Printemps",
+    "cost": 7,
+    "blade": 4,
+    "hearts": [
+      {
+        "color": "YELLOW",
+        "count": 1
+      }
+    ],
+    "bladeHearts": null,
+    "cardTextCn": "【常时】只要自己的成功LIVE卡区存在卡片，获得[ブレード]。\n\n【常时】只要自己的成功LIVE卡区存在持有[オレンジブレード]的卡片，获得[ブレード]。",
+    "cardTextJp": "【常時】自分の成功ライブカード置き場にカードがあるかぎり、[ブレード]を得る。\n\n【常時】自分の成功ライブカード置き場に[オレンジブレード]を持つカードがあるかぎり、[ブレード]を得る。"
+  },
+  {
+    "cardCode": "PL!-bp9-002-P",
+    "cardType": "MEMBER",
+    "nameCn": "绚濑绘里",
+    "nameJp": "絢瀬絵里",
+    "rare": "P",
+    "groupNames": ["μ’s"],
+    "unitName": "「BiBi」",
+    "unitNameRaw": "BiBi",
+    "cost": 11,
+    "blade": 5,
+    "hearts": [
+      {
+        "color": "PINK",
+        "count": 1
+      },
+      {
+        "color": "YELLOW",
+        "count": 1
+      },
+      {
+        "color": "PURPLE",
+        "count": 1
+      }
+    ],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "PURPLE"
+      }
+    ],
+    "cardTextCn": "【常时】只要自己的LIVE卡区存在原本的分数为４的『μ’s』的LIVE卡，LIVE的合计分数＋１。",
+    "cardTextJp": "【常時】自分のライブカード置き場に元々のスコアが４の『μ’s』のライブカードがあるかぎり、ライブの合計スコアを＋１する。"
+  }
+]

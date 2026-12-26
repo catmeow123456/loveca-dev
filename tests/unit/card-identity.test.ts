@@ -13,6 +13,8 @@ import {
   getSharedCardUnitIdentity,
   hasAtLeastDifferentNamedCards,
   KNOWN_GROUP_IDENTITY_NAMES,
+  normalizeMemberName,
+  selectDifferentNamedCards,
   selectDifferentStructuredUnitCardsWithGroup,
 } from '../../src/shared/utils/card-identity';
 
@@ -96,6 +98,25 @@ const THREE_NAME_MEMBER_CASES = [
 ] as const;
 
 describe('card identity helpers', () => {
+  it('identifies Maika across scripts while preserving distinct printed titles', () => {
+    const jp = { name: '錦上マイカ', groupNames: ['蓮ノ空'], unitName: '「スリーズブーケ」' };
+    const cn = { ...jp, name: '锦上舞香' };
+    expect(cardNameAliasMatches(jp, cn.name)).toBe(true);
+    expect(cardNameAliasMatches(cn, jp.name)).toBe(true);
+    expect(normalizeMemberName(jp.name)).toBe(normalizeMemberName(cn.name));
+    expect(selectDifferentNamedCards([jp, cn], (card) => card)).toHaveLength(2);
+    expect(
+      selectDifferentNamedCards([jp, cn], (card) => card, {
+        nameComparison: 'MEMBER_IDENTITY',
+        minCount: 1,
+      })
+    ).toHaveLength(1);
+    expect(cardBelongsToGroup(jp, '莲之空')).toBe(true);
+    expect(cardBelongsToUnit(jp, 'Cerise Bouquet')).toBe(true);
+    expect(cardBelongsToUnit(jp, 'DOLLCHESTRA')).toBe(false);
+    expect(cardNameAliasMatches(cn, '百生吟子')).toBe(false);
+  });
+
   it('matches the printed Guilty Kiss name to the exported unit identity', () => {
     expect(cardBelongsToUnit({ unitName: '「GuiltyKiss」' }, 'Guilty Kiss')).toBe(true);
     expect(

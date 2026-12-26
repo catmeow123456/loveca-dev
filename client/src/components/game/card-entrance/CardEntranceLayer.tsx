@@ -1,3 +1,5 @@
+import { getSetsushizuCannon } from '@/lib/setsushizuCannon';
+import { SetsushizuPlayback } from './setsushizu/SetsushizuPlayback';
 import { getSolitudeRain, solitudeRainPreloadUrls } from '@/lib/solitudeRain';
 import { SolitudeRainPlayback } from '../song-animation/solitude-rain/SolitudeRainPlayback';
 import { getMiraiReturn, miraiPreloadUrls } from '@/lib/miraiReturn';
@@ -183,6 +185,12 @@ function SynchronizedEntrance({
   const [transfer] = useState(() =>
     getAbilityTransferSource(view, useGameStore.getState().getCardImagePath)
   );
+  const [cannon] = useState(() =>
+    getSetsushizuCannon(view, useGameStore.getState().getCardImagePath)
+  );
+  const [cannonDone, setCannonDone] = useState(false);
+  const finishCannon = useCallback(() => setCannonDone(true), []);
+  const activeCannon = playVisuals && viewerWaiting && !reduced && !cannonDone ? cannon : undefined;
   const [rain] = useState(() => getSolitudeRain(view));
   const [rainDone, setRainDone] = useState(false);
   const activeRain = playVisuals && viewerWaiting && !rainDone ? rain : null;
@@ -223,6 +231,7 @@ function SynchronizedEntrance({
     wait.shizukuRole ||
     wait.bokuhikaSuccess ||
     wait.miraiReturn ||
+    wait.setsushizuCannon ||
     wait.solitudeRain
       ? []
       : wait.objectIds
@@ -272,6 +281,7 @@ function SynchronizedEntrance({
     !activeMemory &&
     !activeRole &&
     !activeSong &&
+    !activeCannon &&
     !activeRain &&
     !activeMirai &&
     !activeReplay;
@@ -325,7 +335,9 @@ function SynchronizedEntrance({
   return (
     <>
       <div className="absolute inset-0 z-[59]" aria-hidden="true" />
-      {activeRain ? (
+      {activeCannon ? (
+        <SetsushizuPlayback source={activeCannon} images={images} onDone={finishCannon} />
+      ) : activeRain ? (
         <SolitudeRainPlayback
           source={activeRain}
           images={rainImages}

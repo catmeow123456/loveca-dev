@@ -1,0 +1,59 @@
+{
+  "MEMBER": {
+    "cardCode": "PL!SP-bp9-004-R",
+    "cardType": "MEMBER",
+    "nameJp": "平安名すみれ",
+    "nameCn": "平安名堇",
+    "groupNames": ["Liella!"],
+    "unitName": "「CatChu!」",
+    "unitNameRaw": "CatChu!",
+    "cost": 2,
+    "blade": 1,
+    "hearts": [
+      {
+        "color": "RED",
+        "count": 1
+      }
+    ],
+    "cardTextJp": "【自動】【ターン１回】このメンバーの下に『Liella!』のメンバーカードが置かれたとき、自分の控え室からライブカードを１枚手札に加える。",
+    "cardTextCn": "【自动】【１回合１次】此成员的下方被放置『Liella!』的成员卡时，从自己的休息室将１张LIVE卡加入手牌。"
+  },
+  "LIVE": {
+    "cardCode": "PL!SP-bp9-026-L",
+    "cardType": "LIVE",
+    "nameJp": "青春HOPPERS",
+    "nameCn": "青春HOPPERS",
+    "workNames": ["ラブライブ！スーパースター!!"],
+    "groupNames": ["Liella!"],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "RED"
+      },
+      {
+        "effect": "DRAW"
+      }
+    ],
+    "score": 5,
+    "requirements": [
+      {
+        "color": "RED",
+        "count": 2
+      },
+      {
+        "color": "YELLOW",
+        "count": 2
+      },
+      {
+        "color": "PURPLE",
+        "count": 2
+      },
+      {
+        "color": "RAINBOW",
+        "count": 6
+      }
+    ],
+    "cardTextJp": "【ライブ開始時】自分のステージにいるすべてのメンバーの下にあるカードの枚数の合計が３枚以上の場合、このカードのスコアを＋１する。\n\n【ライブ成功時】自分のデッキの上からカードを１枚自分のステージにいるコスト９以下のメンバー１人の下に置く。",
+    "cardTextCn": "【LIVE开始时】存在于自己的舞台的所有成员下方的卡片的张数合计大于等于３张的场合，此卡的分数＋１。\n\n【LIVE成功时】将自己的卡组顶的１张卡片放置于存在于自己的舞台的１名费用小于等于９的成员的下方。"
+  }
+}

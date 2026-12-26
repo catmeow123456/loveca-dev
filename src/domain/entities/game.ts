@@ -321,16 +321,14 @@ export type LiveModifierState =
       readonly abilityId?: string;
       readonly visibilityDependency?: LiveModifierVisibilityDependency;
     }
-  | {
-      /** A player rule for otherwise marker-less low-cost MEMBER cheer cards. */
+  | ({
       readonly kind: 'CHEER_CARD_BLADE_HEART_GRANT';
       readonly playerId: string;
-      readonly maxMemberCost: number;
       readonly heartColor: HeartColor;
       readonly sourceCardId?: string;
       readonly abilityId?: string;
       readonly visibilityDependency?: LiveModifierVisibilityDependency;
-    }
+    } & ({ readonly maxMemberCost: number } | { readonly cheerCardId: string }))
   | {
       readonly kind: 'CHEER_CARD_HEART_COLOR_REPLACEMENT';
       readonly playerId: string;
@@ -764,7 +762,9 @@ export interface ActiveEffectState {
   readonly stepText: string;
   /** 当前需要确认/选择的玩家 ID */
   readonly awaitingPlayerId: string | null;
-  /** 当前步骤已公开给双方的卡牌 */
+  /** 仅向对手展示临时卡面，不投影实体标识与区域顺序。 */
+  readonly revealToOpponentOnly?: boolean;
+  /** 当前步骤展示的卡牌，默认对双方公开。 */
   readonly revealedCardIds?: readonly string[];
   /** 休息室选卡公共展示的服务端权威截止时间。 */
   readonly publicCardSelectionAutoAdvanceAt?: number;

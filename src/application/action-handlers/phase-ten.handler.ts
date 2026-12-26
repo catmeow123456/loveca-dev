@@ -58,7 +58,7 @@ import {
 } from '../../domain/rules/success-live-placement.js';
 import { phaseManager, type SubPhaseAutoAction } from '../phase-manager.js';
 import { isUserActionRequired } from '../../shared/phase-config/index.js';
-import { recordSuccessZoneEntry } from '../card-effects/runtime/success-zone-entry-triggers.js';
+import { resolveLiveSuccessPlacement } from '../card-effects/workflows/shared/live-success-placement.js';
 
 function haveAllWinnersConfirmed(game: GameState, confirmedPlayerIds: readonly string[]): boolean {
   const winners = game.liveResolution.liveWinnerIds;
@@ -582,37 +582,8 @@ export const handleSelectSuccessCard: ActionHandler<SelectSuccessCardAction> = (
     return failure(game, '你已经移动过卡牌到成功区');
   }
 
-  // 移动卡牌到成功区
-  let state = updatePlayer(game, playerId, (p) => {
-    const newLiveZone = removeCardFromStatefulZone(p.liveZone, cardId);
-    const newSuccessZone = addCardToZone(p.successZone, cardId);
-    return { ...p, liveZone: newLiveZone, successZone: newSuccessZone };
-  });
-  state = recordSuccessZoneEntry(game, state, playerId, cardId, ZoneType.LIVE_ZONE);
-
-  // 记录谁移动了卡牌到成功区（用于 finalizeLiveResult() 更新先攻）
-  state = {
-    ...state,
-    liveResolution: {
-      ...state.liveResolution,
-      liveResults: new Map(game.liveResolution.liveResults).set(cardId, true),
-      successCardMovedBy: [...state.liveResolution.successCardMovedBy, playerId],
-      settlementConfirmedBy:
-        isResultSettlement && !state.liveResolution.settlementConfirmedBy.includes(playerId)
-          ? [...state.liveResolution.settlementConfirmedBy, playerId]
-          : state.liveResolution.settlementConfirmedBy,
-    },
-  };
-
-  // 记录动作
-  state = addAction(state, 'MOVE_CARD', playerId, {
-    cardId,
-    fromZone: ZoneType.LIVE_ZONE,
-    toZone: ZoneType.SUCCESS_ZONE,
-    action: 'SELECT_SUCCESS_CARD',
-  });
-
-  return success(state);
+  // Commands and automatic selections share the same validated placement boundary.
+  return success(resolveLiveSuccessPlacement(game, { playerId, cardId, applied: [] }));
 };
 
 /**

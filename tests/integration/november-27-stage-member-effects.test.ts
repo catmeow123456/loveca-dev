@@ -413,7 +413,7 @@ describe('PL!S-pb2-022 费用2「黑泽黛雅」', () => {
     expect(getCardAbilityDefinitionsForCardCode('PL!S-pb2-022-UNSEEN')).toContainEqual(
       expect.objectContaining({
         abilityId: DIA,
-        baseCardCodes: ['PL!S-cl1-009', 'PL!S-pb2-022', 'PL!S-pb2-029'],
+        baseCardCodes: ['PL!S-cl1-009', 'PL!S-pb2-022', 'PL!S-pb2-029', 'PL!HS-bp9-012'],
       })
     );
   });

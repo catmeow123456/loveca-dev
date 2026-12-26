@@ -107,7 +107,12 @@ interface PublicBattleLogFormatterOptions {
 export function isKeyPublicBattleLogEvent(event: PublicEvent): boolean {
   if (event.type === 'PhaseStarted') return event.turnStart !== undefined || !!event.matchResult;
   if (event.type === 'PlayerDeclared')
-    return !!event.liveScore || event.declarationType === 'SURRENDER';
+    return (
+      !!event.liveScore ||
+      event.declarationType === 'SURRENDER' ||
+      event.declarationType === 'SETSUSHIZU_CANNON' ||
+      (event.paidEnergyCount ?? 0) > 0
+    );
 
   if (event.type === 'CardEffectSummary') {
     return true;
@@ -808,7 +813,7 @@ function buildSingleEventView(
         events: [event],
         options,
         type: event.type,
-        keyEvent: !!hextech,
+        keyEvent: !!hextech || isKeyPublicBattleLogEvent(event),
         title: declaration?.title ?? '玩家操作',
         detail: declaration?.detail ?? null,
         cards,

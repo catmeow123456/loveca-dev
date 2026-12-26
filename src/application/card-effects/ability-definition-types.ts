@@ -21,6 +21,7 @@ export enum CardAbilitySourceZone {
   PLAYED_MEMBER = 'PLAYED_MEMBER',
   STAGE_MEMBER = 'STAGE_MEMBER',
   HAND = 'HAND',
+  MEMBER_BELOW = 'MEMBER_BELOW',
   WAITING_ROOM = 'WAITING_ROOM',
   LIVE_CARD = 'LIVE_CARD',
   SUCCESS_LIVE_CARD = 'SUCCESS_LIVE_CARD',
@@ -124,6 +125,7 @@ export interface CardAbilityDefinition {
   readonly onEnterStageTriggerFilter?: OnEnterStageTriggerFilter;
   readonly memberStateChangedTriggerFilter?: MemberStateChangedTriggerFilter;
   readonly onLeaveStageTriggerFilter?: OnLeaveStageTriggerFilter;
+  readonly placedMemberGroupAlias?: string;
   readonly energyPlacementCause?: 'ANY_CARD_EFFECT' | 'OWN_CARD_EFFECT';
   readonly perTurnLimit?: number;
   readonly countPendingAsTurnUse?: boolean;

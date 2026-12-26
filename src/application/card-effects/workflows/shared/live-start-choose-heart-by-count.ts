@@ -1,6 +1,6 @@
-import { getCardActiveEffect } from '../../../../domain/entities/game.js';
 import {
   addAction,
+  getCardActiveEffect,
   getCardById,
   getPlayerById,
   type GameState,
@@ -8,18 +8,20 @@ import {
 } from '../../../../domain/entities/game.js';
 import { addHeartLiveModifierForSourceMember } from '../../../../domain/rules/live-modifiers.js';
 import { countSuccessZoneCardsForCardEffect } from '../../../../domain/rules/success-zone-card-queries.js';
-import { groupAliasIs } from '../../../effects/card-selectors.js';
+import { selectCardIdsMovedFromLiveZoneToWaitingThisTurn } from '../../../../domain/rules/member-turn-state.js';
+import { and, groupAliasIs, memberHasHeartColor, typeIs } from '../../../effects/card-selectors.js';
 import { collectEffectiveStageMemberHeartColors } from '../../../effects/stage-member-heart-colors.js';
 import {
   getStageMemberCardIdsMatching,
   memberHasEnergyBelow,
 } from '../../../effects/stage-targets.js';
 import { getPendingAbilitySourceLifecycleId } from '../../runtime/ability-source-lifecycle.js';
-import { HeartColor } from '../../../../shared/types/enums.js';
+import { CardType, HeartColor } from '../../../../shared/types/enums.js';
 import {
   BP3_LIVE_START_SUCCESS_COUNT_CHOOSE_PINK_YELLOW_PURPLE_HEART_ABILITY_ID,
   BP5_011_LIVE_START_SUCCESS_COUNT_CHOOSE_GREEN_BLUE_PURPLE_HEART_ABILITY_ID,
   N_BP8_007_LIVE_START_ENERGY_BELOW_NIJIGASAKI_COUNT_CHOOSE_HEART_ABILITY_ID,
+  N_BP9_009_LIVE_START_MOVED_MEMBERS_CHOOSE_HEART_ABILITY_ID,
   N_BP8_019_LIVE_START_CHOOSE_ABSENT_NIJIGASAKI_HEART_COLOR_ABILITY_ID,
 } from '../../ability-ids.js';
 import { startPendingActiveEffect } from '../../runtime/active-effect.js';
@@ -55,6 +57,8 @@ interface LiveStartChooseHeartByCountConfig {
     sourceCardId: string,
     selectedColor: HeartColor
   ) => number;
+  readonly canDesignate?: (game: GameState, playerId: string) => boolean;
+  readonly designationText?: string;
   readonly countDescription: string;
   readonly countPayloadKey: 'successLiveCount' | 'energyBelowMemberCount' | 'heartCount';
   readonly optionText?: (color: HeartColor) => string;
@@ -63,17 +67,46 @@ interface LiveStartChooseHeartByCountConfig {
   readonly gainHeartActionStep: string;
 }
 
+const ORDINARY_COLORS = [
+  HeartColor.PINK,
+  HeartColor.RED,
+  HeartColor.YELLOW,
+  HeartColor.GREEN,
+  HeartColor.BLUE,
+  HeartColor.PURPLE,
+];
+const nijigasakiMember = and(typeIs(CardType.MEMBER), groupAliasIs('虹ヶ咲'));
+
 const LIVE_START_CHOOSE_HEART_BY_COUNT_CONFIGS: readonly LiveStartChooseHeartByCountConfig[] = [
   {
+    abilityId: N_BP9_009_LIVE_START_MOVED_MEMBERS_CHOOSE_HEART_ABILITY_ID,
+    heartColorOptions: ORDINARY_COLORS,
+    choiceAction: 'DESIGNATE',
+    canDesignate: (game, playerId) =>
+      selectCardIdsMovedFromLiveZoneToWaitingThisTurn(game, playerId, nijigasakiMember).length > 0,
+    designationText:
+      '请指定1个HEART颜色。若本回合从自己的LIVE卡区放置入休息室的『虹咲』成员卡中有该颜色的HEART，则获得1个该颜色的HEART。',
+    countHearts: (game, playerId, _sourceCardId, color) =>
+      selectCardIdsMovedFromLiveZoneToWaitingThisTurn(
+        game,
+        playerId,
+        and(nijigasakiMember, memberHasHeartColor(color))
+      ).length > 0
+        ? 1
+        : 0,
+    countDescription: '指定颜色符合条件时获得的HEART数量',
+    countPayloadKey: 'heartCount',
+    optionText: (color) =>
+      HEART_COLOR_OPTION_TEXTS[color].replace(
+        '获得与自己的成功LIVE卡区中的卡牌数量相同数量的',
+        '满足条件时，获得1个'
+      ),
+    noHeartActionStep: 'NO_MOVED_MEMBER_WITH_DESIGNATED_COLOR',
+    gainHeartActionStep: 'GAIN_MOVED_MEMBER_HEART_COLOR',
+  },
+  {
     abilityId: N_BP8_019_LIVE_START_CHOOSE_ABSENT_NIJIGASAKI_HEART_COLOR_ABILITY_ID,
-    heartColorOptions: [
-      HeartColor.PINK,
-      HeartColor.RED,
-      HeartColor.YELLOW,
-      HeartColor.GREEN,
-      HeartColor.BLUE,
-      HeartColor.PURPLE,
-    ],
+    heartColorOptions: ORDINARY_COLORS,
     countHearts: (game, playerId, _sourceCardId, selectedColor) => {
       const memberCardIds = getStageMemberCardIdsMatching(game, playerId, groupAliasIs('虹ヶ咲'));
       const allMemberHeartListsValid = memberCardIds.every((id) => {
@@ -181,6 +214,17 @@ function startLiveStartChooseHeartByCount(
     );
   }
 
+  if (config.canDesignate && !config.canDesignate(game, player.id)) {
+    return skipPendingAbility(
+      game,
+      ability,
+      player.id,
+      orderedResolution,
+      continuePendingCardEffects,
+      config.noHeartActionStep
+    );
+  }
+
   return startPendingActiveEffect(game, {
     ability,
     playerId: player.id,
@@ -194,7 +238,8 @@ function startLiveStartChooseHeartByCount(
       stepId: LIVE_START_SUCCESS_COUNT_CHOOSE_HEART_STEP_ID,
       stepText:
         config.choiceAction === 'DESIGNATE'
-          ? '请选择指定的HEART颜色。随后检查当前舞台上的虹咲成员人数与其持有的HEART颜色。'
+          ? (config.designationText ??
+            '请选择指定的HEART颜色。随后检查当前舞台上的虹咲成员人数与其持有的HEART颜色。')
           : '请选择本次获得的Heart颜色。',
       awaitingPlayerId: player.id,
       selectableCardIds: [],

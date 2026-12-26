@@ -4166,6 +4166,7 @@ function buildSnapshot(
   participant: OnlineMatchParticipant,
   options: {
     readonly undoView?: OnlineUndoView;
+    readonly spectator?: boolean;
     readonly phaseCompletionGateProjection?: {
       readonly now: number;
       readonly gate: OnlinePhaseCompletionGate | null;
@@ -4178,6 +4179,7 @@ function buildSnapshot(
 ): OnlineMatchSnapshot {
   const projectedViewState = match.session.getPlayerViewState(participant.playerId, {
     seqOverride: match.remoteRevision,
+    spectator: options.spectator,
   });
   if (!projectedViewState) {
     throw new Error('联机玩家视图不存在');
@@ -4297,6 +4299,7 @@ function buildReadonlySpectatorSnapshot(
     throw new Error('观战会话缺少当前对局席位');
   }
   const snapshot = buildSnapshot(match, match.participants[session.viewerSeat], {
+    spectator: true,
     undoView: buildReadonlyUndoView(),
   });
   return {

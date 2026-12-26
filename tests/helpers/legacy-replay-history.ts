@@ -4,13 +4,18 @@ import {
   GENERIC_DISCARD_LOOK_TOP_ABILITY_ID,
   HS_BP6_001_LIVE_SUCCESS_CHEER_TO_TOP_ABILITY_ID,
   HS_BP6_005_LIVE_SUCCESS_DOLLCHESTRA_MEMBER_REVEALED_CHEER_TO_HAND_ABILITY_ID,
+  HS_PB1_002_ACTIVATED_REVEAL_SAYAKA_MEMBER_STACK_BELOW_ABILITY_ID as SAYAKA_STACK,
   PB1_019_ACTIVATED_ABILITY_ID,
   RIN_ACTIVATED_ABILITY_ID,
   S_BP6_021_ON_CHEER_SEND_NO_BLADE_AQOURS_MEMBER_ADDITIONAL_CHEER_ABILITY_ID,
 } from '../../src/application/card-effects/ability-ids';
 import { getCardActiveEffect, type GameState } from '../../src/domain/entities/game';
+import { findMemberSlot } from '../../src/domain/entities/player';
 import { LEGACY_GAME_STATE_SCHEMA_VERSION } from '../../src/server/services/replay-constants';
-import { TriggerCondition, ZoneType } from '../../src/shared/types/enums';
+import { CardType, TriggerCondition, ZoneType } from '../../src/shared/types/enums';
+import { cardCodeMatchesBase } from '../../src/shared/utils/card-code';
+
+const SAYAKA_PLACEMENT_EVENT_ID = 'legacy-comparison:sayaka-member-below';
 
 interface LegacyReplayInput {
   readonly isJune2026Fixture: boolean;
@@ -204,18 +209,110 @@ export function withLegacyReplayHistory(input: LegacyHistoryComparison): GameSta
     };
   }
 
-  const effect = before.activeEffect;
+  const effect = getCardActiveEffect(before);
   if (
     command.type !== GameCommandType.CONFIRM_EFFECT_STEP ||
     decision.decisionType !== 'ACTIVE_EFFECT_SUBMITTED' ||
-    decision.abilityId !== GENERIC_DISCARD_LOOK_TOP_ABILITY_ID ||
-    decision.stepId !== 'DISCARD_LOOK_SELECT_DISCARD' ||
-    effect?.abilityId !== decision.abilityId ||
+    !effect ||
+    effect.abilityId !== decision.abilityId ||
     effect.stepId !== decision.stepId ||
     effect.id !== command.effectId ||
     effect.controllerId !== command.playerId ||
     effect.awaitingPlayerId !== command.playerId ||
-    effect.sourceCardId !== decision.sourceCardObjectId ||
+    effect.sourceCardId !== decision.sourceCardObjectId
+  )
+    return expected;
+
+  // The old confirmation has no card choice. The preceding reveal identifies the moved card.
+  if (
+    effect.abilityId === SAYAKA_STACK &&
+    effect.stepId === 'HS_PB1_002_CONFIRM_STACK_REVEALED_MEMBER'
+  ) {
+    const hostCardId = effect.sourceCardId;
+    const host = before.cardRegistry.get(hostCardId);
+    const targetSlot = findMemberSlot(player, hostCardId);
+    const cardId = effect.metadata?.revealedCardId;
+    const moved = typeof cardId === 'string' ? before.cardRegistry.get(cardId) : undefined;
+    const below = player.memberSlots.memberBelow;
+    if (
+      command.selectedCardId != null ||
+      command.selectedCardIds?.length ||
+      command.selectedSlot != null ||
+      typeof cardId !== 'string' ||
+      cardId === hostCardId ||
+      !isDeepStrictEqual(effect.revealedCardIds, [cardId]) ||
+      host?.ownerId !== player.id ||
+      host.data.cardType !== CardType.MEMBER ||
+      !cardCodeMatchesBase(host.data.cardCode, 'PL!HS-pb1-002') ||
+      moved?.ownerId !== player.id ||
+      moved.data.cardType !== CardType.MEMBER ||
+      !targetSlot ||
+      effect.metadata?.sourceSlot !== targetSlot ||
+      expected.activeEffect !== null ||
+      expected.eventSequence !== before.eventSequence ||
+      !isDeepStrictEqual(expected.eventLog, before.eventLog) ||
+      player.hand.cardIds.filter((id) => id === cardId).length !== 1 ||
+      !isDeepStrictEqual(
+        afterPlayer.hand.cardIds,
+        player.hand.cardIds.filter((id) => id !== cardId)
+      ) ||
+      !isDeepStrictEqual(afterPlayer.memberSlots.slots, player.memberSlots.slots) ||
+      Object.values(below).some((ids) => ids.includes(cardId)) ||
+      !isDeepStrictEqual(afterPlayer.memberSlots.memberBelow, {
+        ...below,
+        [targetSlot]: [...below[targetSlot], cardId],
+      }) ||
+      resolve.type !== 'RESOLVE_ABILITY' ||
+      !isDeepStrictEqual(resolve.payload, {
+        pendingAbilityId: effect.id,
+        abilityId: SAYAKA_STACK,
+        sourceCardId: hostCardId,
+        step: 'STACK_REVEALED_SAYAKA_MEMBER_BELOW_SOURCE',
+        revealedCardId: cardId,
+        stackedCardId: cardId,
+        sourceZone: ZoneType.HAND,
+        sourceSlot: targetSlot,
+        targetSlot,
+        hostCardId,
+      })
+    )
+      return expected;
+
+    const sequence = before.eventSequence + 1;
+    return {
+      ...expected,
+      eventSequence: sequence,
+      eventLog: [
+        ...expected.eventLog,
+        {
+          sequence,
+          event: {
+            eventId: SAYAKA_PLACEMENT_EVENT_ID,
+            timestamp: 0,
+            eventType: TriggerCondition.ON_MEMBER_PLACED_BELOW_MEMBER,
+            playerId: player.id,
+            triggerPlayerId: player.id,
+            movedCardId: cardId,
+            hostCardId,
+            targetSlot,
+            fromZone: ZoneType.HAND,
+            toZone: ZoneType.MEMBER_SLOT,
+            cause: {
+              kind: 'CARD_EFFECT',
+              playerId: player.id,
+              sourceCardId: hostCardId,
+              abilityId: SAYAKA_STACK,
+              pendingAbilityId: effect.id,
+            },
+          },
+        },
+      ],
+    };
+  }
+
+  if (
+    decision.abilityId !== GENERIC_DISCARD_LOOK_TOP_ABILITY_ID ||
+    decision.stepId !== 'DISCARD_LOOK_SELECT_DISCARD' ||
     !command.selectedCardId
   )
     return expected;
@@ -535,8 +632,26 @@ function withLegacyRevealedCheerMovement(input: LegacyHistoryComparison): GameSt
   };
 }
 
-/** The harness drops volatile IDs; validate this added pair's raw links before doing so. */
+/** Validate event identities and links before the harness removes volatile IDs. */
 export function getLegacyReplayHistoryLinkIssues(expected: GameState, actual: GameState): string[] {
+  const placement = expected.eventLog.at(-1);
+  if (placement?.event.eventId === SAYAKA_PLACEMENT_EVENT_ID) {
+    const entry = actual.eventLog.at(-1);
+    if (
+      !entry ||
+      actual.eventLog.length !== expected.eventLog.length ||
+      actual.eventSequence !== expected.eventSequence ||
+      entry.sequence !== placement.sequence ||
+      !entry.event.eventId ||
+      actual.eventLog.filter(({ event }) => event.eventId === entry.event.eventId).length !== 1
+    )
+      return ['missing or duplicate Sayaka placement event'];
+    // In particular, pendingAbilityId must still link the placement to this reveal.
+    const facts = { ...entry.event, eventId: SAYAKA_PLACEMENT_EVENT_ID, timestamp: 0 };
+    return isDeepStrictEqual(facts, placement.event)
+      ? []
+      : ['Sayaka placement facts/cause mismatch'];
+  }
   const marker = expected.eventLog.find((entry) => entry.event.eventId === CHEER_MOVEMENT_EVENT_ID);
   if (!marker) return [];
   const issues: string[] = [];

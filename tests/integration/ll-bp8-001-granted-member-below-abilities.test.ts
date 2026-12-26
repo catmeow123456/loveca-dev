@@ -16,6 +16,7 @@ import {
   PL_BP3_009_ACTIVATED_WAIT_SELF_CHOOSE_HEART_ABILITY_ID as WAIT_HEART,
   PL_N_BP3_005_LIVE_START_TWO_MEMBER_ENTRIES_GAIN_SCORE_ABILITY_ID as ENTRY_SCORE,
   PL_N_BP3_017_023_LIVE_START_WAIT_SELF_OPPONENT_COST_LTE_FOUR_WAIT_ABILITY_ID as AI_WAIT,
+  PL_BP9_018_LIVE_START_DISCARD_WAIT_OPPONENT_ORIGINAL_HEART_TWO_ABILITY_ID as NICO_DISCARD_WAIT,
   PL_PB2_018_LIVE_START_DISCARD_THREE_DIFFERENT_BIBI_WAIT_OPPONENT_ABILITY_ID as BIBI_WAIT,
   PL_PR_007_009_LIVE_START_WAIT_SELF_OPPONENT_COST_LTE_FOUR_WAIT_ABILITY_ID as NICO_WAIT,
   PR_017_ACTIVATED_RECOVER_MUSE_LIVE_ACTIVATE_ENERGY_ABILITY_ID as MUSE_LIVE,
@@ -41,6 +42,7 @@ import {
   createHeartIcon,
   createHeartRequirement,
   type CardInstance,
+  type LiveCardData,
   type MemberCardData,
 } from '../../src/domain/entities/card';
 import {
@@ -153,6 +155,13 @@ const CASES: readonly AbilityCase[] = [
     cost: 11,
     timing: 'ACTIVATED',
   },
+  {
+    abilityId: NICO_DISCARD_WAIT,
+    code: 'PL!-bp9-018-N',
+    name: '矢澤にこ',
+    cost: 5,
+    timing: 'LIVE_START',
+  },
   { abilityId: NICO_WAIT, code: 'PL!-PR-009-PR', name: '矢澤にこ', cost: 4, timing: 'LIVE_START' },
   { abilityId: AI_WAIT, code: 'PL!N-bp3-017-N', name: '宮下愛', cost: 4, timing: 'LIVE_START' },
   {
@@ -216,25 +225,22 @@ function member(
   cost = 4,
   group = "μ's",
   unitName?: string
-): CardInstance<MemberCardData> {
-  return createCardInstance(
-    {
-      cardCode: code,
-      name,
-      groupNames: [group],
-      ...(unitName ? { unitName } : {}),
-      cardType: CardType.MEMBER,
-      cost,
-      blade: 1,
-      hearts: [createHeartIcon(HeartColor.YELLOW, 1)],
-      ...(code === 'PL!-bp8-018-N' ? (getOctober26CardData(code) as MemberCardData) : {}),
-      ...(code.startsWith('PL!N-bp8-005-') ? getOctober29MemberData('PL!N-bp8-005') : {}),
-      ...(code.startsWith('PL!N-bp8-017-') ? getOctober29MemberData('PL!N-bp8-017') : {}),
-      ...(code.startsWith('PL!-bp8-009-') ? getOctober31MemberData('PL!-bp8-009') : {}),
-    },
-    owner,
-    id
-  );
+): CardInstance {
+  const data: MemberCardData = {
+    cardCode: code,
+    name,
+    groupNames: [group],
+    ...(unitName ? { unitName } : {}),
+    cardType: CardType.MEMBER,
+    cost,
+    blade: 1,
+    hearts: [createHeartIcon(HeartColor.YELLOW, 1)],
+    ...(code === 'PL!-bp8-018-N' ? (getOctober26CardData(code) as MemberCardData) : {}),
+    ...(code.startsWith('PL!N-bp8-005-') ? getOctober29MemberData('PL!N-bp8-005') : {}),
+    ...(code.startsWith('PL!N-bp8-017-') ? getOctober29MemberData('PL!N-bp8-017') : {}),
+    ...(code.startsWith('PL!-bp8-009-') ? getOctober31MemberData('PL!-bp8-009') : {}),
+  };
+  return createCardInstance(data, owner, id);
 }
 function setState(session: GameSession, game: GameState): void {
   (session as unknown as { authorityState: GameState }).authorityState = game;
@@ -269,18 +275,15 @@ function setup(entry: AbilityCase, direct = false, copies = 1, rarity = 'R＋'):
     member('TEST-ELI', HAND[1]!, '絢瀬絵里', P1, 2, "μ's", 'BiBi'),
     member('TEST-MAKI', HAND[2]!, '西木野真姫', P1, 2, "μ's", 'BiBi'),
   ];
-  const live = createCardInstance(
-    {
-      cardCode: 'TEST-LIVE',
-      name: 'LIVE',
-      cardType: CardType.LIVE,
-      groupNames: ["μ's", '虹ヶ咲'],
-      score: 9,
-      requirements: createHeartRequirement({ [HeartColor.PURPLE]: 3 }),
-    },
-    P1,
-    LIVE
-  );
+  const liveData: LiveCardData = {
+    cardCode: 'TEST-LIVE',
+    name: 'LIVE',
+    cardType: CardType.LIVE,
+    groupNames: ["μ's", '虹ヶ咲'],
+    score: 9,
+    requirements: createHeartRequirement({ [HeartColor.PURPLE]: 3 }),
+  };
+  const live = createCardInstance(liveData, P1, LIVE);
   const success = createCardInstance(
     { ...live.data, cardCode: 'TEST-SUCCESS' },
     P1,
@@ -467,6 +470,10 @@ function complete(session: GameSession, entry: AbilityCase): void {
       confirm(session, { option: 'activate' });
       confirm(session, { card: OPPONENT });
       break;
+    case NICO_DISCARD_WAIT:
+      confirm(session, { card: HAND[0] });
+      confirm(session, { card: OPPONENT });
+      break;
     case BIBI_WAIT:
       confirm(session, { cards: HAND });
       if (session.state!.activeEffect) confirm(session, { card: OPPONENT });
@@ -548,6 +555,12 @@ function assertOutcome(session: GameSession, entry: AbilityCase, direct = false)
     case NICO_WAIT:
     case AI_WAIT:
       expect(player.memberSlots.cardStates.get(HOST)?.orientation).toBe(OrientationState.WAITING);
+      expect(game.players[1].memberSlots.cardStates.get(OPPONENT)?.orientation).toBe(
+        OrientationState.WAITING
+      );
+      break;
+    case NICO_DISCARD_WAIT:
+      expect(player.waitingRoom.cardIds).toContain(HAND[0]);
       expect(game.players[1].memberSlots.cardStates.get(OPPONENT)?.orientation).toBe(
         OrientationState.WAITING
       );
@@ -652,7 +665,7 @@ describe('LL-bp8-001 费用15「矢泽日香（矢泽妮可）&宫下爱&赛拉�
       assertOutcome(session, entry, direct);
     }
   });
-  it('完整池为18唯一能力；三个成员别名、组合名与其他罕度都支持，排除AUTO和常时', () => {
+  it('完整池为19唯一能力；三个成员别名、组合名与其他罕度都支持，排除AUTO和常时', () => {
     const session = setup(cardCase(ENTRY_SCORE), false, 0, 'SEC');
     const cards = CASES.map((entry, index) => member(entry.code, `grant-${index}`, entry.name));
     const other = member('PL!SP-bp5-020-N', 'not-granted', '鬼塚夏美');
@@ -668,7 +681,7 @@ describe('LL-bp8-001 费用15「矢泽日香（矢泽妮可）&宫下爱&赛拉�
     expect(new Set(grants.map((copy) => copy.definition.abilityId))).toEqual(
       new Set(CASES.map((entry) => entry.abilityId))
     );
-    expect(grants).toHaveLength(18);
+    expect(grants).toHaveLength(19);
     expect(
       getActivatedAbilityUiConfigs(`LL-bp8-001-SEC`, undefined, {
         game,
@@ -1097,18 +1110,15 @@ describe('LL-bp8-001 费用15「矢泽日香（矢泽妮可）&宫下爱&赛拉�
       const session = setup(cardCase(abilityId));
       start(session, cardCase(abilityId));
       complete(session, cardCase(abilityId));
-      const rush = createCardInstance(
-        {
-          cardCode: 'PL!-bp6-021-L',
-          name: 'Wonderful Rush',
-          cardType: CardType.LIVE,
-          groupNames: ["μ's"],
-          score: 10,
-          requirements: createHeartRequirement({}),
-        },
-        P1,
-        'rush'
-      );
+      const rushData: LiveCardData = {
+        cardCode: 'PL!-bp6-021-L',
+        name: 'Wonderful Rush',
+        cardType: CardType.LIVE,
+        groupNames: ["μ's"],
+        score: 10,
+        requirements: createHeartRequirement({}),
+      };
+      const rush = createCardInstance(rushData, P1, 'rush');
       let game = registerCards(session.state!, [rush]);
       game = updatePlayer(game, P1, (player) => ({
         ...player,

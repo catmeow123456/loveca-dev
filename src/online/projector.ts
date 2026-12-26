@@ -1,4 +1,7 @@
-import { getMemberBonusPlayer, projectSolitaireBonus } from '../application/solitaire-member-bonus.js';
+import {
+  getMemberBonusPlayer,
+  projectSolitaireBonus,
+} from '../application/solitaire-member-bonus.js';
 import { isDarkColumnLockActive } from '../domain/hextech/suppression.js';
 import {
   getDarkLockedColumns,
@@ -116,6 +119,7 @@ import { createBlindCardSelectionToken } from '../shared/utils/blind-card-select
 import { collectEntranceAssetIds } from '../shared/card-entrance.js';
 
 interface ProjectPlayerViewStateOptions {
+  readonly spectator?: boolean;
   readonly seq?: number;
   readonly gameMode?: GameMode;
   readonly now?: number;
@@ -465,6 +469,17 @@ export function projectPlayerViewState(
               return seat ? [seat] : [];
             }),
             deadlineAt: game.entranceRuntime.pending.deadlineAt,
+            ...(game.entranceRuntime.pending.setsushizuCannon && !options.spectator
+              ? {
+                  setsushizuCannon: {
+                    sourceObjectId: createPublicObjectId(
+                      game.entranceRuntime.pending.setsushizuCannon.sourceCardId
+                    ),
+                    shizukuCode: game.entranceRuntime.pending.setsushizuCannon.shizukuCode,
+                    energyCount: game.entranceRuntime.pending.setsushizuCannon.energyCount,
+                  },
+                }
+              : {}),
             ...(game.entranceRuntime.pending.solitudeRain
               ? {
                   solitudeRain: {
@@ -651,7 +666,12 @@ export function projectPlayerViewState(
   }
   projectResolutionAndInspectionZones(game, viewerSeat, objects, zones);
   maskCardBacksAfterShuffle(game, objects, zones);
-  projectActiveEffectRevealedCards(game, objects);
+  const revealedObjectIds = projectActiveEffectRevealedCards(
+    game,
+    objects,
+    viewerPlayerId,
+    options.spectator
+  );
 
   const permissions = buildPermissionViewState(game, viewerPlayerId, viewerSeat, {
     allowRulesModeSuccessLiveSkip: options.allowRulesModeSuccessLiveSkip === true,
@@ -718,7 +738,7 @@ export function projectPlayerViewState(
         waitingSeat: game.activeEffect.awaitingPlayerId
           ? getSeatForPlayer(game, game.activeEffect.awaitingPlayerId)
           : null,
-        revealedObjectIds: game.activeEffect.revealedCardIds?.map(createPublicObjectId),
+        revealedObjectIds,
         publicCardSelectionAutoAdvanceAt,
         publicCardSelectionAutoAdvanceAfterMs: publicCardSelectionAutoAdvanceAt
           ? Math.max(0, publicCardSelectionAutoAdvanceAt - (options.now ?? Date.now()))
@@ -887,9 +907,46 @@ function maskCardBacksAfterShuffle(
 
 function projectActiveEffectRevealedCards(
   game: GameState,
-  objects: Record<string, ViewCardObject>
-): void {
-  const revealedCardIds = game.activeEffect?.revealedCardIds ?? [];
+  objects: Record<string, ViewCardObject>,
+  viewerPlayerId: string,
+  spectator = false
+): readonly string[] | undefined {
+  const effect = game.activeEffect;
+  if (!effect?.revealedCardIds) return undefined;
+  const revealedCardIds = effect.revealedCardIds;
+  if (effect.sourceCardId !== undefined && effect.revealToOpponentOnly) {
+    const ownerSeat = getSeatForPlayer(game, effect.controllerId);
+    const wait = game.entranceRuntime?.pending;
+    // The opponent may see anonymous faces during the shot. The later reading window
+    // gets a fresh generation only after both ACKs, never a deck position or a stable ID.
+    const generation =
+      effect.publicRevealGeneration ??
+      (wait?.setsushizuCannon?.sourceCardId === effect.sourceCardId &&
+      wait.waitingPlayerIds.includes(viewerPlayerId)
+        ? wait.id
+        : undefined);
+    if (!ownerSeat || spectator || viewerPlayerId === effect.controllerId || !generation)
+      return undefined;
+    // Render stand-alone faces. Never upgrade a zone's BACK object or expose its position.
+    const faces = revealedCardIds.flatMap((id) => {
+      const card = game.cardRegistry.get(id);
+      return card?.ownerId === effect.controllerId ? [buildFrontInfo(card)] : [];
+    });
+    return faces
+      .sort((a, b) => a.cardCode.localeCompare(b.cardCode))
+      .map((frontInfo, index) => {
+        const publicObjectId = createPublicObjectId('show:' + generation + ':' + index);
+        objects[publicObjectId] = {
+          publicObjectId,
+          ownerSeat,
+          controllerSeat: ownerSeat,
+          surface: 'FRONT',
+          cardType: frontInfo.cardType,
+          frontInfo,
+        };
+        return publicObjectId;
+      });
+  }
   for (const cardId of revealedCardIds) {
     const card = game.cardRegistry.get(cardId);
     if (!card) {
@@ -903,6 +960,7 @@ function projectActiveEffectRevealedCards(
       publiclyRevealed: true,
     });
   }
+  return revealedCardIds.map(createPublicObjectId);
 }
 
 function projectActiveEffectStageFormation(game: GameState) {

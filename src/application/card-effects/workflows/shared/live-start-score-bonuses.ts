@@ -1,3 +1,4 @@
+import { getCardsBelowSourceMember } from '../../../../domain/rules/member-below-queries.js';
 import { getCurrentTurnLiveZoneEntries } from '../../../effects/current-turn-live-zone-entries.js';
 import {
   collectLiveModifiers,
@@ -8,6 +9,7 @@ import { getPendingAbilitySourceLifecycleId } from '../../runtime/ability-source
 import { isCurrentLiveCardAbilitySource } from '../../runtime/source-live.js';
 import { replaceSourceLiveCardScoreModifierAndRefresh } from '../../runtime/live-card-score.js';
 import {
+  SP_BP9_026_LIVE_START_THREE_BELOW_GAIN_SCORE_ABILITY_ID,
   PL_BP8_019_LIVE_START_TURN_LIVE_ENTRY_AT_MOST_ONE_GAIN_SCORE_ABILITY_ID,
   HS_AD2_004_LIVE_START_GREEN_BLUE_MEMBERS_GAIN_SCORE_ABILITY_ID,
   HS_BP8_019_LIVE_START_CERISE_DECK_THIRTY_FIVE_GAIN_SCORE_ABILITY_ID,
@@ -1524,7 +1526,7 @@ function refreshPlayerScoreDraft(game: GameState, playerId: string, scoreBonus: 
   };
 }
 
-/** The three new self-score effects share confirmation and source-object semantics. */
+/** Self-score effects share confirmation and source-object semantics. */
 const LIVE_OBJECT_SCORE_CONFIGS: readonly {
   readonly abilityId: string;
   readonly evaluate: (
@@ -1536,6 +1538,23 @@ const LIVE_OBJECT_SCORE_CONFIGS: readonly {
     readonly facts: Readonly<Record<string, unknown>>;
   };
 }[] = [
+  {
+    abilityId: SP_BP9_026_LIVE_START_THREE_BELOW_GAIN_SCORE_ABILITY_ID,
+    evaluate: (game, playerId) => {
+      const player = getPlayerById(game, playerId);
+      const belowCount = player
+        ? getAllMemberCardIds(player.memberSlots).reduce(
+            (sum, id) => sum + getCardsBelowSourceMember(game, playerId, id).length,
+            0
+          )
+        : 0;
+      return {
+        scoreBonus: Number(belowCount >= 3),
+        text: `当前己方舞台成员下方合计${belowCount}张卡片`,
+        facts: { belowCount },
+      };
+    },
+  },
   {
     abilityId: PL_BP8_019_LIVE_START_TURN_LIVE_ENTRY_AT_MOST_ONE_GAIN_SCORE_ABILITY_ID,
     evaluate: (game, playerId) => {

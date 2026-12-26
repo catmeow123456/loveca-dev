@@ -111,7 +111,7 @@ const PL_PB2_033_SELECT_OPPONENT_ORIGINAL_HEART_THREE_MEMBER_STEP_ID =
 type ContinuePendingCardEffects = (game: GameState, orderedResolution: boolean) => GameState;
 type EnqueueTriggeredCardEffects = EnqueueTriggeredCardEffectsForMemberStateChanged;
 
-interface OpponentWaitTargetWorkflowConfig {
+export interface OpponentWaitTargetWorkflowConfig {
   readonly abilityId: string;
   readonly effectTextAbilityId: string;
   readonly stepId: string;
@@ -693,23 +693,13 @@ function startOpponentWaitTargetWorkflow(
     );
   }
 
-  const targetSelection = createStageMemberOrientationTargetSelection(game, {
+  const targetSelection = createOpponentWaitTargetSelection(
+    game,
     ability,
-    effectText: getAbilityEffectText(config.effectTextAbilityId),
-    stepId: config.stepId,
-    stepText: config.stepText,
-    awaitingPlayerId: player.id,
-    targetPlayerId: opponent.id,
-    selector: config.selector,
-    statePredicate: config.statePredicate,
-    targetOrientation: OrientationState.WAITING,
-    selectionLabel: config.selectionLabel,
-    confirmSelectionLabel: '变为待机状态',
-    orderedResolution,
-    metadata: {
-      sourceSlot: ability.sourceSlot,
-    },
-  });
+    opponent.id,
+    config,
+    orderedResolution
+  );
 
   if (targetSelection.activeEffect === null) {
     if (config.confirmNoTargetWithRealtimeText === true) {
@@ -749,20 +739,7 @@ function startOpponentWaitTargetWorkflow(
     {
       ...game,
       pendingAbilities: game.pendingAbilities.filter((candidate) => candidate.id !== ability.id),
-      activeEffect: config.trackTargetLifecycle
-        ? {
-            ...targetSelection.activeEffect,
-            metadata: {
-              ...targetSelection.activeEffect.metadata,
-              targetLifecycles: Object.fromEntries(
-                targetSelection.selectableCardIds.map((cardId) => [
-                  cardId,
-                  getStageMemberLifecycleId(game, cardId),
-                ])
-              ),
-            },
-          }
-        : targetSelection.activeEffect,
+      activeEffect: targetSelection.activeEffect,
     },
     'RESOLVE_ABILITY',
     player.id,
@@ -778,7 +755,52 @@ function startOpponentWaitTargetWorkflow(
   );
 }
 
-function finishOpponentWaitTargetWorkflow(
+export function createOpponentWaitTargetSelection(
+  game: GameState,
+  ability: Pick<
+    PendingAbilityState,
+    'id' | 'abilityId' | 'sourceCardId' | 'controllerId' | 'sourceSlot'
+  >,
+  targetPlayerId: string,
+  config: OpponentWaitTargetWorkflowConfig,
+  orderedResolution: boolean
+) {
+  const targetSelection = createStageMemberOrientationTargetSelection(game, {
+    ability,
+    effectText: getAbilityEffectText(config.effectTextAbilityId),
+    stepId: config.stepId,
+    stepText: config.stepText,
+    awaitingPlayerId: ability.controllerId,
+    targetPlayerId,
+    selector: config.selector,
+    statePredicate: config.statePredicate,
+    targetOrientation: OrientationState.WAITING,
+    selectionLabel: config.selectionLabel,
+    confirmSelectionLabel: '变为待机状态',
+    orderedResolution,
+    metadata: {
+      sourceSlot: ability.sourceSlot,
+    },
+  });
+  if (!config.trackTargetLifecycle || !targetSelection.activeEffect) return targetSelection;
+  return {
+    ...targetSelection,
+    activeEffect: {
+      ...targetSelection.activeEffect,
+      metadata: {
+        ...targetSelection.activeEffect.metadata,
+        targetLifecycles: Object.fromEntries(
+          targetSelection.selectableCardIds.map((cardId) => [
+            cardId,
+            getStageMemberLifecycleId(game, cardId),
+          ])
+        ),
+      },
+    },
+  };
+}
+
+export function finishOpponentWaitTargetWorkflow(
   game: GameState,
   selectedCardId: string | null,
   config: OpponentWaitTargetWorkflowConfig,
@@ -840,6 +862,12 @@ function finishOpponentWaitTargetWorkflow(
   const orientationChange = currentSelectionIsLegal
     ? resolveStageMemberOrientationTargetSelection(game, effect, selectedCardId)
     : null;
+  if (orientationChange?.waitReplaced) {
+    return continuePendingCardEffects(
+      { ...orientationChange.gameState, activeEffect: null },
+      effect.metadata?.orderedResolution === true
+    );
+  }
   if (!orientationChange || !orientationChange.changed) {
     if (config.consumeStaleSelectionAsNoOp === true) {
       return continuePendingCardEffects(

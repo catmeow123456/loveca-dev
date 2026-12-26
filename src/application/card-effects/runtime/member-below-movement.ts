@@ -20,9 +20,49 @@ import {
   type CardEffectCause,
   type EnterWaitingRoomEvent,
 } from '../../../domain/events/game-events.js';
+import { refreshJudgedContinuousLiveScoreDrafts } from '../../../domain/rules/live-modifiers.js';
 import { getCardsBelowSourceMember } from '../../../domain/rules/member-below-queries.js';
 import { TriggerCondition, ZoneType } from '../../../shared/types/enums.js';
+import { applyPendingRefreshForPlayer } from '../../effects/refresh.js';
+import { recordMemberPlacedBelowAndEnqueueTriggers } from './member-below-placement-triggers.js';
 import type { EnqueueTriggeredCardEffectsForEnterWaitingRoom } from './enter-waiting-room-triggers.js';
+
+/** A deck-top placement is direct. Only a member creates a member-placement event. */
+export function stackMainDeckTopBelowStageMember(
+  game: GameState,
+  playerId: string,
+  hostCardId: string
+): { readonly gameState: GameState; readonly movedCardId: string } | null {
+  const player = getPlayerById(game, playerId);
+  const slot = player ? findMemberSlot(player, hostCardId) : null;
+  const host = getCardById(game, hostCardId);
+  if (!player || slot === null || host?.ownerId !== playerId || !isMemberCardData(host.data))
+    return null;
+
+  let state = applyPendingRefreshForPlayer(game, playerId);
+  const movedCardId = getPlayerById(state, playerId)?.mainDeck.cardIds[0];
+  if (!movedCardId) return null;
+  const card = getCardById(state, movedCardId);
+  if (card?.ownerId !== playerId || findMemberBelowSlot(player.memberSlots, movedCardId) !== null)
+    return null;
+
+  const stacked = updatePlayer(state, playerId, (current) => ({
+    ...current,
+    mainDeck: removeCardFromZone(current.mainDeck, movedCardId),
+    memberSlots: addMemberBelowMember(current.memberSlots, slot, movedCardId),
+  }));
+  state = refreshJudgedContinuousLiveScoreDrafts(state, stacked);
+  if (isMemberCardData(card.data)) {
+    state = recordMemberPlacedBelowAndEnqueueTriggers(state, {
+      playerId,
+      movedCardId,
+      hostCardId,
+      targetSlot: slot,
+      sourceZone: ZoneType.MAIN_DECK,
+    });
+  }
+  return { gameState: applyPendingRefreshForPlayer(state, playerId), movedCardId };
+}
 
 export function stackWaitingRoomLiveBelowStageMember(
   game: GameState,

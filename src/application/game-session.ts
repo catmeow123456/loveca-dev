@@ -41,6 +41,7 @@ import {
 } from './public-live-result.js';
 import {
   attachPublicMovementBatch,
+  projectAbilityDeclaration,
   projectMovementSummary,
   type MovementProjection,
   type CardEffectSummaryDraft,
@@ -234,7 +235,6 @@ import {
   getPublicRevealAutoAdvanceMetadata,
   isPublicRevealDwellEffect,
 } from './card-effects/runtime/public-reveal-dwell.js';
-import { startSuccessZoneReplacementEffect } from './card-effects/workflows/cards/pl-bp6-024-sakkaku-crossroads.js';
 import { resolveLiveZoneToWaitingRoomTriggers } from './effects/live-zone-waiting-room-triggers.js';
 import { syncHsBp6027ManualCheerAdjustment } from './card-effects/workflows/shared/revealed-cheer-selection.js';
 import {
@@ -1474,7 +1474,7 @@ export class GameSession {
    */
   getPlayerViewState(
     playerId: string,
-    options: { readonly seqOverride?: number } = {}
+    options: { readonly seqOverride?: number; readonly spectator?: boolean } = {}
   ): PlayerViewState | null {
     if (!this.authorityState) {
       return null;
@@ -1482,6 +1482,7 @@ export class GameSession {
 
     return projectPlayerViewState(this.authorityState, playerId, {
       seq: options.seqOverride ?? this.publicEventSeq,
+      spectator: options.spectator,
       gameMode: this._gameMode,
       now: this.now(),
       allowRulesModeSuccessLiveSkip: this.canSkipSuccessLiveSelectionInRulesMode(),
@@ -5189,42 +5190,10 @@ export class GameSession {
 
     const abilityResult = resolvePendingCardEffects(nextState);
 
-    // 区域差异只追踪成员下方的 LIVE 和能量。起动时若来源离场，
-    // 下方一同进入休息室的成员也要保留独立的公开移动，不能算作来源费用。
-    const sourceSlot = getMainMemberSlotForCard(state, command.playerId, command.cardId);
-    const extraPublicEvents: PublicEventDraft[] = [];
-    if (
-      sourceSlot &&
-      playerOwnsCardInWaitingRoom(abilityResult.gameState, command.playerId, command.cardId)
-    ) {
-      const actorSeat = getSeatForPlayer(state, command.playerId) ?? undefined;
-      for (const id of getMainMemberBelowIds(state, command.playerId, command.cardId, sourceSlot)) {
-        if (
-          state.cardRegistry.get(id)?.data.cardType !== CardType.MEMBER ||
-          !playerOwnsCardInWaitingRoom(abilityResult.gameState, command.playerId, id)
-        )
-          continue;
-        extraPublicEvents.push(
-          buildCardMovedPublicEvent(state, abilityResult.gameState, actorSeat, id, {
-            from: buildZoneRefForMove(state, command.playerId, id, ZoneType.MEMBER_SLOT, {
-              slot: sourceSlot,
-            }),
-            to: buildZoneRefForMove(
-              abilityResult.gameState,
-              command.playerId,
-              id,
-              ZoneType.WAITING_ROOM
-            ),
-          })
-        );
-      }
-    }
-
     return {
       success: true,
       gameState: abilityResult.gameState,
       declarationType: 'ACTIVATE_ABILITY',
-      extraPublicEvents,
       declarationPublicValue: command.abilityId,
       sealedAuditRecords: [
         {
@@ -5317,38 +5286,17 @@ export class GameSession {
     }
 
     const liveIndex = getOwnedLiveIndex(state, command.playerId, command.cardId);
-    const isPerformanceSuccessWindow =
-      state.currentSubPhase === SubPhase.PERFORMANCE_JUDGMENT ||
-      state.currentSubPhase === SubPhase.RESULT_FIRST_SUCCESS_EFFECTS ||
-      state.currentSubPhase === SubPhase.RESULT_SECOND_SUCCESS_EFFECTS;
-    const isResultSettlement = state.currentSubPhase === SubPhase.RESULT_SETTLEMENT;
-    const activePlayerId = state.players[state.activePlayerIndex]?.id ?? null;
-    if (
-      liveIndex !== null &&
-      (isResultSettlement || isPerformanceSuccessWindow) &&
-      (!isResultSettlement || state.liveResolution.liveWinnerIds.includes(command.playerId)) &&
-      (!isPerformanceSuccessWindow || activePlayerId === command.playerId) &&
-      !state.liveResolution.successCardMovedBy.includes(command.playerId)
-    ) {
-      const replacementState = startSuccessZoneReplacementEffect(state, {
-        controllerId: command.playerId,
-        originalCardId: command.cardId,
-        origin: 'LIVE_SUCCESS',
-      });
-      if (replacementState !== null) {
-        return {
-          success: true,
-          gameState: replacementState,
-        };
-      }
-    }
-
     const result = this.gameService.processAction(
       state,
       createSelectSuccessCardAction(command.playerId, command.cardId)
     );
     if (!result.success) {
       return { success: false, gameState: state, error: result.error };
+    }
+
+    // A replacement can open a choice before any card has moved.
+    if (!result.gameState.liveResolution.successCardMovedBy.includes(command.playerId)) {
+      return { success: true, gameState: result.gameState };
     }
 
     return {
@@ -5627,6 +5575,14 @@ export class GameSession {
         ...(confirmsScore && previousState
           ? projectScoreConfirmation(previousState, nextState, actorSeat)
           : { publicValue: options.declarationPublicValue }),
+        ...(previousState && options.actorPlayerId
+          ? projectAbilityDeclaration(
+              previousState,
+              nextState,
+              options.actorPlayerId,
+              options.declarationActionType
+            )
+          : {}),
       });
     }
 
@@ -6113,9 +6069,51 @@ function buildDerivedPublicEvents(
     for (const id of inspection.coveredCardIds) moveEventCardIds.add(id);
   }
   const privateDeckOrderCardIds = new Set<string>();
+  const stackedFromMainDeck = new Set<string>();
   // 刷新可能由对方效果引发，也可能发生在没有摘要的普通操作中。
   const untrackableCardIds = new Set<string>();
+  // 正面成员在同一命令内经 LIVE 区进入休息室。仅比较前后区域会误报为弃手或漏报往返。
+  const faceUpEntries = new Map<string, ZoneType.HAND | ZoneType.WAITING_ROOM>();
   for (const { event } of nextState.eventLog.slice(previousState.eventLog.length)) {
+    if (
+      event.eventType === TriggerCondition.ON_ENTER_LIVE_ZONE &&
+      'face' in event &&
+      event.face === FaceState.FACE_UP &&
+      (event.fromZone === ZoneType.HAND || event.fromZone === ZoneType.WAITING_ROOM)
+    ) {
+      faceUpEntries.set(event.cardInstanceId, event.fromZone);
+    }
+    if (
+      faceUpEntries.size > 0 &&
+      event.eventType === TriggerCondition.ON_ENTER_WAITING_ROOM &&
+      event.fromZone === ZoneType.LIVE_ZONE
+    ) {
+      const actor = getSeatForPlayer(nextState, event.controllerId);
+      if (!actor) continue;
+      const ids =
+        'cardInstanceIds' in event && event.cardInstanceIds
+          ? event.cardInstanceIds
+          : [event.cardInstanceId];
+      for (const id of ids) {
+        const from = faceUpEntries.get(id);
+        if (!from || !playerOwnsCardInWaitingRoom(nextState, event.controllerId, id)) continue;
+        const live = createOwnedZoneRef(ZoneType.LIVE_ZONE, actor);
+        events.push(
+          buildCardRevealedAndMovedPublicEvent(nextState, actor, id, {
+            from: createOwnedZoneRef(from, actor),
+            to: live,
+            source: options.source,
+          }),
+          buildCardMovedPublicEvent(previousState, nextState, actor, id, {
+            from: live,
+            to: createOwnedZoneRef(ZoneType.WAITING_ROOM, actor),
+            source: 'SYSTEM',
+          })
+        );
+        faceUpEntries.delete(id);
+        moveEventCardIds.add(id);
+      }
+    }
     // 声援展示可由另一方推进。刷新后同一张牌可能再次公开，仅比较前后区域会丢掉两次移动。
     if (
       event.eventType === TriggerCondition.ON_REVEALED_CHEER_CARDS_MOVED &&
@@ -6176,6 +6174,13 @@ function buildDerivedPublicEvents(
   }
   for (const action of nextState.actionHistory.slice(previousState.actionHistory.length)) {
     if (action.type !== 'RESOLVE_ABILITY' && action.type !== 'PAY_COST') continue;
+    if (
+      action.type === 'RESOLVE_ABILITY' &&
+      action.payload.fromZone === ZoneType.MAIN_DECK &&
+      typeof action.payload.stackedCardId === 'string'
+    ) {
+      stackedFromMainDeck.add(action.payload.stackedCardId);
+    }
     const cardIds = action.payload.privateMainDeckOrderCardIds;
     if (Array.isArray(cardIds)) {
       for (const cardId of cardIds) {
@@ -6184,6 +6189,15 @@ function buildDerivedPublicEvents(
     }
   }
 
+  // Either participant may advance a timed display. Credit the effect's controller.
+  const display = previousState.activeEffect;
+  const timedControllerSeat =
+    display &&
+    (display.publicRevealAutoAdvanceAt !== undefined ||
+      display.publicCardSelectionAutoAdvanceAt !== undefined ||
+      display.publicEffectChoiceAutoAdvanceAt !== undefined)
+      ? getSeatForPlayer(nextState, display.controllerId)
+      : null;
   for (const cardId of candidateCardIds) {
     if (moveEventCardIds.has(cardId)) continue;
     const previousLocation = locateCardForSystemEvent(previousState, cardId);
@@ -6206,6 +6220,7 @@ function buildDerivedPublicEvents(
     const actorSeat =
       (inspection &&
         getSeatForPlayer(nextState, inspection.viewerPlayerId ?? inspection.ownerPlayerId)) ??
+      timedControllerSeat ??
       options.actorSeat;
 
     // 洗切打断实例追踪。规则刷新仍报数量，不能由留堆清单反推抽牌或检视结果。
@@ -6233,7 +6248,15 @@ function buildDerivedPublicEvents(
 
     events.push(
       buildCardMovedPublicEvent(previousState, nextState, actorSeat, cardId, {
-        from: sanitizeSystemZoneRef(previousLocation),
+        // 同一命令先刷新再从牌顶叠放时，只按实际下置记录纠正来源，不推断洗回顺序。
+        from:
+          untrackableCardIds.has(cardId) &&
+          stackedFromMainDeck.has(cardId) &&
+          previousLocation.ref.zone === ZoneType.WAITING_ROOM &&
+          nextLocation.ref.zone === ZoneType.MEMBER_SLOT &&
+          nextLocation.ref.overlayIndex !== undefined
+            ? { zone: ZoneType.MAIN_DECK, ownerSeat: nextLocation.ref.ownerSeat }
+            : sanitizeSystemZoneRef(previousLocation),
         to:
           nextLocation.ref.zone === ZoneType.MAIN_DECK && privateDeckOrderCardIds.has(cardId)
             ? { zone: ZoneType.MAIN_DECK, ownerSeat: nextLocation.ref.ownerSeat }
@@ -6684,7 +6707,7 @@ function locateCardForSystemEvent(state: GameState, cardId: string): EventCardLo
       }
 
       const stackedIndex = player.memberSlots.memberBelow?.[slot]?.indexOf(cardId) ?? -1;
-      if (stackedIndex >= 0 && state.cardRegistry.get(cardId)?.data.cardType === CardType.LIVE) {
+      if (stackedIndex >= 0) {
         return createEventCardLocation(
           createOwnedZoneRef(ZoneType.MEMBER_SLOT, seat, {
             slot,

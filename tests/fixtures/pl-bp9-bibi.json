@@ -1,0 +1,64 @@
+[
+  {
+    "cardCode": "PL!-bp9-018-N",
+    "cardType": "MEMBER",
+    "nameCn": "矢泽日香（矢泽妮可）",
+    "nameJp": "矢澤にこ",
+    "rare": "N",
+    "groupNames": ["μ’s"],
+    "unitName": "「BiBi」",
+    "unitNameRaw": "BiBi",
+    "cost": 5,
+    "blade": 2,
+    "hearts": [
+      {
+        "color": "YELLOW",
+        "count": 1
+      },
+      {
+        "color": "PURPLE",
+        "count": 1
+      }
+    ],
+    "requirements": [],
+    "cardTextCn": "【登场】/【LIVE开始时】可以将１张手牌放置入休息室：将存在于对方的舞台的１名原本持有的HEART的数量小于等于２的成员变为待机状态。（待机状态的成员持有的[ブレード]，不会使因声援公开的张数增加。）",
+    "cardTextJp": "【登場】/【ライブ開始時】手札を１枚控え室に置いてもよい：相手のステージにいる元々持つハートの数が２つ以下のメンバー１人をウェイトにする。（ウェイト状態のメンバーが持つ[ブレード]は、エールで公開する枚数を増やさない。）"
+  },
+  {
+    "cardCode": "PL!-bp9-022-L",
+    "cardType": "LIVE",
+    "nameCn": "冬天给予的预感",
+    "nameJp": "冬がくれた予感",
+    "rare": "L",
+    "groupNames": ["μ’s"],
+    "unitName": "「BiBi」",
+    "unitNameRaw": "BiBi",
+    "hearts": [],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "YELLOW"
+      },
+      {
+        "effect": "DRAW"
+      }
+    ],
+    "score": 4,
+    "requirements": [
+      {
+        "color": "YELLOW",
+        "count": 2
+      },
+      {
+        "color": "PURPLE",
+        "count": 4
+      },
+      {
+        "color": "RAINBOW",
+        "count": 4
+      }
+    ],
+    "cardTextCn": "【常时】只要此卡存在于自己的成功LIVE卡区，存在于自己的舞台的所有『BiBi』的成员获得「【常时】因此成员的效果将要使大于等于１名存在于对方的舞台的活跃状态的成员变为待机状态的场合，作为代替，LIVE结束时为止，获得[紫ハート][紫ハート]。」。",
+    "cardTextJp": "【常時】このカードが自分の成功ライブカード置き場にあるかぎり、自分のステージにいるすべての『BiBi』のメンバーは「【常時】このメンバーの効果によって相手のステージにいるアクティブ状態のメンバーを１人以上ウェイトにする場合、代わりにライブ終了時まで、[紫ハート][紫ハート]を得る。」を得る。"
+  }
+]

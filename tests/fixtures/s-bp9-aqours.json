@@ -1,0 +1,76 @@
+{
+  "MEMBER": {
+    "cardCode": "PL!S-bp9-006-SEC",
+    "cardType": "MEMBER",
+    "nameJp": "津島善子",
+    "nameCn": "津岛善子",
+    "workNames": null,
+    "groupNames": [
+      "Aqours"
+    ],
+    "unitName": "「GuiltyKiss」",
+    "unitNameRaw": "Guilty Kiss",
+    "cost": 2,
+    "blade": 1,
+    "hearts": [
+      {
+        "color": "BLUE",
+        "count": 1
+      }
+    ],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "BLUE"
+      }
+    ],
+    "score": null,
+    "requirements": [],
+    "cardTextJp": "【起動】【ターン１回】手札の『Aqours』のカードを１枚控え室に置く：このメンバーをポジションチェンジする。\n\n【自動】【センター】【ターン１回】自分がエールしたとき、自分のステージにいるこのターンにエリアを移動した『Aqours』のメンバー１人につき、エールにより公開された自分のカードの中からブレードハートを持たない『Aqours』のカードを１枚まで選ぶ。ライブ終了時まで、それらは[ALLブレード]を得る。",
+    "cardTextCn": "【起动】【１回合１次】将手牌的１张『Aqours』的卡片放置入休息室：使此成员站位变换。\n\n【自动】【中央】【１回合１次】自己进行声援时，存在于自己的舞台的此回合移动了区域的『Aqours』的成员每有１名，从因声援被公开的自己的卡片中选择至多１张不持有BLADE HEART的『Aqours』的卡片。LIVE结束时为止，那些卡片获得[ALLブレード]。",
+    "rare": "SEC"
+  },
+  "LIVE": {
+    "cardCode": "PL!S-bp9-019-SECL",
+    "cardType": "LIVE",
+    "nameJp": "Daydream Warrior",
+    "nameCn": "白日梦战士",
+    "workNames": null,
+    "groupNames": [
+      "Aqours"
+    ],
+    "unitName": null,
+    "unitNameRaw": null,
+    "cost": null,
+    "blade": null,
+    "hearts": [],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "RAINBOW"
+      }
+    ],
+    "score": 3,
+    "requirements": [
+      {
+        "color": "RED",
+        "count": 2
+      },
+      {
+        "color": "GREEN",
+        "count": 1
+      },
+      {
+        "color": "BLUE",
+        "count": 2
+      },
+      {
+        "color": "RAINBOW",
+        "count": 3
+      }
+    ],
+    "cardTextJp": "【ライブ開始時】ライブ終了時まで、自分のステージにいる、このターン中に登場、またはエリアを移動した『Aqours』のメンバーは、[ブレード]を得る。\n\n【ライブ成功時】エールにより公開された自分のカードが１６枚以上ある場合、このカードのスコアを＋１する。その後、それらがちょうど１６枚ある場合、カードを１枚引く。",
+    "cardTextCn": "【LIVE开始时】LIVE结束时为止，存在于自己的舞台的，此回合中登场的，或移动了区域的『Aqours』的成员，获得[ブレード]。\n\n【LIVE成功时】因声援被公开的自己的卡片大于等于１６张的场合，此卡的分数＋１。此后，那些卡片正好为１６张的场合，抽１张卡。",
+    "rare": "SECL"
+  }
+}

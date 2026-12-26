@@ -2287,7 +2287,7 @@ describe('card effect runtime actions', () => {
     ).toBeNull();
   });
 
-  it('moves a member card from hand below a top-level stage host without enqueueing triggers', () => {
+  it('records the hand member placement below its host without triggering unrelated abilities', () => {
     const { game, host, moved, hostSlot } = createStackHelperState({});
 
     const result = stackMemberCardBelowStageMember(game, {
@@ -2309,7 +2309,18 @@ describe('card effect runtime actions', () => {
       moved.instanceId,
     ]);
     expect(result?.gameState.players[0].memberSlots.slots[hostSlot]).toBe(host.instanceId);
-    expect(result?.gameState.eventLog).toEqual([]);
+    expect(result?.gameState.eventLog).toMatchObject([
+      {
+        event: {
+          eventType: TriggerCondition.ON_MEMBER_PLACED_BELOW_MEMBER,
+          movedCardId: moved.instanceId,
+          hostCardId: host.instanceId,
+          targetSlot: hostSlot,
+          fromZone: ZoneType.HAND,
+          toZone: ZoneType.MEMBER_SLOT,
+        },
+      },
+    ]);
     expect(result?.gameState.pendingAbilities).toEqual([]);
   });
 

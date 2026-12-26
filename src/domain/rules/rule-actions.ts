@@ -496,15 +496,32 @@ export class RuleActionProcessor {
     // 3. 检查非法卡牌（双方玩家）- 规则 10.5
     for (const player of game.players) {
       const illegalCheck = this.checkIllegalCards(player, getCardType);
+      // 10.1.3 / 10.5.1: members revealed together leave this player's LIVE zone as one batch.
+      const liveMembers = illegalCheck.illegalCards.filter(
+        (card) =>
+          card.currentZone === ZoneType.LIVE_ZONE && card.targetZone === ZoneType.WAITING_ROOM
+      );
       for (const illegal of illegalCheck.illegalCards) {
+        const batch = liveMembers.includes(illegal);
+        if (batch && illegal !== liveMembers[0]) continue;
+        const removal = this.executeIllegalCardRemoval(
+          illegal.playerId,
+          illegal.cardId,
+          illegal.currentZone,
+          illegal.targetZone,
+          illegal.reason
+        );
         results.push(
-          this.executeIllegalCardRemoval(
-            illegal.playerId,
-            illegal.cardId,
-            illegal.currentZone,
-            illegal.targetZone,
-            illegal.reason
-          )
+          batch
+            ? {
+                ...removal,
+                movedCards: liveMembers.map(({ cardId, currentZone, targetZone }) => ({
+                  cardId,
+                  from: currentZone,
+                  to: targetZone,
+                })),
+              }
+            : removal
         );
       }
     }

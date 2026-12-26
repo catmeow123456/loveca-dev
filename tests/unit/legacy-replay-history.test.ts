@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { GameCommandType, type GameCommand } from '../../src/application/game-commands';
-import { GENERIC_DISCARD_LOOK_TOP_ABILITY_ID as ABILITY } from '../../src/application/card-effects/ability-ids';
+import {
+  createConfirmEffectStepCommand,
+  GameCommandType,
+  type GameCommand,
+} from '../../src/application/game-commands';
+import {
+  GENERIC_DISCARD_LOOK_TOP_ABILITY_ID as ABILITY,
+  HS_PB1_002_ACTIVATED_REVEAL_SAYAKA_MEMBER_STACK_BELOW_ABILITY_ID as SAYAKA_STACK,
+} from '../../src/application/card-effects/ability-ids';
 import {
   createCardInstance,
   createHeartRequirement,
@@ -8,17 +15,22 @@ import {
   type MemberCardData,
 } from '../../src/domain/entities/card';
 import {
+  addAction,
   createGameState,
+  emitGameEvent,
   registerCards,
   updatePlayer,
   type GameState,
 } from '../../src/domain/entities/game';
+import { addMemberBelowMember, placeCardInSlot } from '../../src/domain/entities/zone';
+import { createMemberPlacedBelowMemberEvent } from '../../src/domain/events/game-events';
 import {
   GAME_STATE_SCHEMA_VERSION,
   LEGACY_GAME_STATE_SCHEMA_VERSION,
 } from '../../src/server/services/replay-constants';
 import { CardType, SlotPosition, TriggerCondition, ZoneType } from '../../src/shared/types/enums';
 import {
+  getLegacyReplayHistoryLinkIssues,
   withLegacyInspectionSummaryId,
   withLegacyReplayHistory,
 } from '../helpers/legacy-replay-history';
@@ -338,7 +350,7 @@ describe('June V1 replay history comparison', () => {
     'adds only the independently expected %s record without mutation',
     (kind) => {
       const { input, actual } = sample(kind);
-      const snapshot = structuredClone(input);
+      const snapshot = globalThis.structuredClone(input);
       const aligned = withLegacyReplayHistory(input);
       expect(comparable(aligned)).toEqual(comparable(actual));
       expect(input).toEqual(snapshot);
@@ -505,4 +517,155 @@ describe('June V1 replay history comparison', () => {
       }
     }
   );
+});
+
+describe('June V1 Sayaka hand-to-member placement', () => {
+  const slot = SlotPosition.RIGHT;
+  const card: MemberCardData = {
+    cardType: CardType.MEMBER,
+    cardCode: 'PL!HS-pb1-002-R',
+    name: '村野沙耶香',
+    cost: 2,
+    blade: 1,
+    hearts: [],
+  };
+  const source = registerCards(
+    createGameState('legacy', 'p1', 'P1', 'p2', 'P2'),
+    ['host', 'shown', 'prior', 'other'].map((id) => createCardInstance(card, 'p1', id))
+  );
+  const effect = {
+    id: 'reveal',
+    abilityId: SAYAKA_STACK,
+    stepId: 'HS_PB1_002_CONFIRM_STACK_REVEALED_MEMBER',
+    controllerId: 'p1',
+    awaitingPlayerId: 'p1',
+    sourceCardId: 'host',
+    effectText: 'stack',
+    stepText: 'confirm',
+    revealedCardIds: ['shown'],
+    metadata: { sourceSlot: slot, revealedCardId: 'shown' },
+  };
+  const before = updatePlayer({ ...source, activeEffect: effect }, 'p1', (player) => ({
+    ...player,
+    hand: { ...player.hand, cardIds: ['shown', 'other'] },
+    memberSlots: addMemberBelowMember(
+      placeCardInSlot(player.memberSlots, slot, 'host'),
+      slot,
+      'prior'
+    ),
+  }));
+  const resolve = {
+    pendingAbilityId: effect.id,
+    abilityId: SAYAKA_STACK,
+    sourceCardId: 'host',
+    step: 'STACK_REVEALED_SAYAKA_MEMBER_BELOW_SOURCE',
+    revealedCardId: 'shown',
+    stackedCardId: 'shown',
+    sourceZone: ZoneType.HAND,
+    sourceSlot: slot,
+    targetSlot: slot,
+    hostCardId: 'host',
+  };
+  const after = updatePlayer({ ...before, activeEffect: null }, 'p1', (player) => ({
+    ...player,
+    hand: { ...player.hand, cardIds: ['other'] },
+    memberSlots: addMemberBelowMember(player.memberSlots, slot, 'shown'),
+  }));
+  const expected = addAction(after, 'RESOLVE_ABILITY', 'p1', resolve);
+  const decision = {
+    decisionType: 'ACTIVE_EFFECT_SUBMITTED',
+    abilityId: SAYAKA_STACK,
+    stepId: effect.stepId,
+    sourceCardObjectId: 'host',
+  };
+  const input: Comparison = {
+    isJune2026Fixture: true,
+    beforeSchemaVersion: LEGACY_GAME_STATE_SCHEMA_VERSION,
+    afterSchemaVersion: LEGACY_GAME_STATE_SCHEMA_VERSION,
+    before,
+    expected,
+    decision,
+    command: createConfirmEffectStepCommand('p1', effect.id),
+  };
+  const event = createMemberPlacedBelowMemberEvent({
+    playerId: 'p1',
+    fromZone: ZoneType.HAND,
+    hostCardId: 'host',
+    movedCardId: 'shown',
+    targetSlot: slot,
+    cause: {
+      kind: 'CARD_EFFECT',
+      playerId: 'p1',
+      sourceCardId: 'host',
+      abilityId: SAYAKA_STACK,
+      pendingAbilityId: effect.id,
+    },
+  });
+
+  it('derives only the missing event from the archive and preserves both checkpoints', () => {
+    const snapshot = globalThis.structuredClone(input);
+    const aligned = withLegacyReplayHistory(input);
+    const actual = emitGameEvent(expected, event);
+    expect(comparable(aligned)).toEqual(comparable(actual));
+    expect(getLegacyReplayHistoryLinkIssues(aligned, actual)).toEqual([]);
+    expect(input).toEqual(snapshot);
+    expect(withLegacyReplayHistory({ ...input, expected: actual })).toBe(actual);
+    expect(withLegacyReplayHistory({ ...input, expected: aligned })).toBe(aligned);
+  });
+
+  it('requires the exact legacy confirmation, revealed card, hand loss and host stack', () => {
+    const cases: Comparison[] = [
+      { ...input, isJune2026Fixture: false },
+      { ...input, beforeSchemaVersion: GAME_STATE_SCHEMA_VERSION },
+      { ...input, afterSchemaVersion: GAME_STATE_SCHEMA_VERSION },
+      { ...input, decision: { ...decision, stepId: 'OTHER' } },
+      { ...input, decision: { ...decision, sourceCardObjectId: 'other' } },
+      { ...input, command: createConfirmEffectStepCommand('p2', effect.id) },
+      { ...input, command: createConfirmEffectStepCommand('p1', effect.id, 'other') },
+      { ...input, before: { ...before, activeEffect: { ...effect, revealedCardIds: ['other'] } } },
+      {
+        ...input,
+        expected: updatePlayer(expected, 'p1', (p) => ({ ...p, hand: before.players[0].hand })),
+      },
+      {
+        ...input,
+        expected: updatePlayer(expected, 'p1', (p) => ({
+          ...p,
+          memberSlots: before.players[0].memberSlots,
+        })),
+      },
+      {
+        ...input,
+        expected: addAction(after, 'RESOLVE_ABILITY', 'p1', { ...resolve, stackedCardId: 'other' }),
+      },
+      {
+        ...input,
+        expected: addAction(after, 'RESOLVE_ABILITY', 'p1', {
+          ...resolve,
+          targetSlot: SlotPosition.CENTER,
+        }),
+      },
+    ];
+    for (const candidate of cases)
+      expect(withLegacyReplayHistory(candidate)).toBe(candidate.expected);
+  });
+
+  it('rejects missing, duplicate, misattributed and incorrectly linked placement events', () => {
+    const aligned = withLegacyReplayHistory(input);
+    const actual = emitGameEvent(expected, event);
+    for (const wrong of [
+      expected,
+      emitGameEvent(actual, event),
+      emitGameEvent(expected, { ...event, hostCardId: 'other' }),
+      emitGameEvent(expected, { ...event, movedCardId: 'other' }),
+      emitGameEvent(expected, { ...event, targetSlot: SlotPosition.CENTER }),
+      emitGameEvent(expected, { ...event, fromZone: ZoneType.WAITING_ROOM }),
+      emitGameEvent(expected, { ...event, triggerPlayerId: 'p2' }),
+      emitGameEvent(expected, {
+        ...event,
+        cause: { ...event.cause!, pendingAbilityId: 'another-effect' },
+      }),
+    ])
+      expect(getLegacyReplayHistoryLinkIssues(aligned, wrong)).not.toEqual([]);
+  });
 });

@@ -7,6 +7,7 @@ import type {
 } from '../../../domain/entities/game.js';
 import { getCardLifecycleId } from '../../../domain/rules/card-lifecycle.js';
 export { getStageMemberLifecycleId } from '../../../domain/rules/card-lifecycle.js';
+import { canReceiveMemberWaitReplacement } from '../../effects/member-wait-replacement.js';
 import { CardAbilitySourceZone } from '../ability-definition-types.js';
 import { findCardAbilityDefinitionById } from '../definitions/lookup.js';
 import { preserveActiveEffectSourceDisplay } from './active-effect-source-display.js';
@@ -92,7 +93,9 @@ export function capturePendingAbilitySourceLifecycles(game: GameState): GameStat
   const pendingAbilities = game.pendingAbilities.map((ability) => {
     if (
       ability.sourceCardId === undefined ||
-      (!hasPerTurnLimit(ability.abilityId) && ability.abilityInstanceId === undefined)
+      (!hasPerTurnLimit(ability.abilityId) &&
+        ability.abilityInstanceId === undefined &&
+        !canReceiveMemberWaitReplacement(game, ability.sourceCardId))
     ) {
       return ability;
     }
@@ -206,7 +209,8 @@ export function propagateAbilityInvocationContext(
   const tracksSourceLifecycle =
     hasPerTurnLimit(context.abilityId) ||
     context.abilityInstanceId !== undefined ||
-    context.onEnterInvocation !== undefined;
+    context.onEnterInvocation !== undefined ||
+    canReceiveMemberWaitReplacement(before, context.sourceCardId);
   if (!tracksSourceLifecycle) {
     return after;
   }

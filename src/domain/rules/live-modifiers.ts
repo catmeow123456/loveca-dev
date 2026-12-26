@@ -41,7 +41,10 @@ import {
 } from '../../shared/utils/card-identity.js';
 import { toPlayerLocalSlotForControllerPerspective } from '../../shared/utils/slot-perspective.js';
 import { hasMemberPositionMovedThisTurn } from './member-turn-state.js';
-import { countMemberCardsBelowSourceMember } from './member-below-queries.js';
+import {
+  countMemberCardsBelowSourceMember,
+  getCardsBelowSourceMember,
+} from './member-below-queries.js';
 import {
   countDistinctMemberEffectiveCostsBelowSourceMember,
   getMemberEffectiveCost,
@@ -252,6 +255,12 @@ const PL_PB2_004_CONTINUOUS_SUCCESS_MUSE_SCORE_GAIN_BLADE_ABILITY_ID =
   'PL!-pb2-004:continuous-success-muse-score-gain-blade';
 const PL_PB2_025_CONTINUOUS_SUCCESS_LILY_WHITE_GAIN_BLADE_ABILITY_ID =
   'PL!-pb2-025:continuous-success-lily-white-gain-blade';
+const PL_BP9_001_CONTINUOUS_SUCCESS_CARD_GAIN_BLADE_ABILITY_ID =
+  'PL!-bp9-001:continuous-success-card-gain-blade';
+const PL_BP9_001_CONTINUOUS_SUCCESS_ORANGE_GAIN_BLADE_ABILITY_ID =
+  'PL!-bp9-001:continuous-success-orange-gain-blade';
+const PL_BP9_002_CONTINUOUS_MUSE_ORIGINAL_SCORE_FOUR_LIVE_SCORE_ABILITY_ID =
+  'PL!-bp9-002:continuous-muse-original-score-four-live-score';
 const PL_PB2_005_ON_ENTER_GAIN_MUSE_STAGE_BLADE_AURA_ABILITY_ID =
   'PL!-pb2-005:on-enter-gain-muse-stage-blade-aura';
 const PL_N_BP4_007_CONTINUOUS_TOTAL_ENERGY_FIFTEEN_GAIN_TWO_RED_HEART_ABILITY_ID =
@@ -606,6 +615,36 @@ const CONTINUOUS_LIVE_MODIFIER_DEFINITIONS: readonly ContinuousLiveModifierDefin
   },
   {
     visibility: PUBLIC_CONTINUOUS_LIVE_MODIFIER_VISIBILITY,
+    baseCardCodes: ['PL!SP-bp9-009'],
+    collect: ({ game, playerId, sourceCardId }) => {
+      const player = getPlayerById(game, playerId);
+      if (
+        !player ||
+        !isSourceCenterStageMember(game, playerId, sourceCardId) ||
+        getCardsBelowSourceMember(game, playerId, sourceCardId).length < 3
+      )
+        return [];
+      return getAllMemberCardIds(player.memberSlots).flatMap((targetMemberCardId) => {
+        const target = getCardById(game, targetMemberCardId);
+        if (
+          !target ||
+          !isMemberCardData(target.data) ||
+          !cardBelongsToGroup(target.data, 'Liella!')
+        )
+          return [];
+        const modifier = createHeartLiveModifierForTargetMember(game, {
+          playerId,
+          sourceCardId,
+          targetMemberCardId,
+          abilityId: 'PL!SP-bp9-009:continuous-center-three-below-liella-yellow-heart',
+          hearts: [{ color: HeartColor.YELLOW, count: 1 }],
+        });
+        return modifier ? [modifier] : [];
+      });
+    },
+  },
+  {
+    visibility: PUBLIC_CONTINUOUS_LIVE_MODIFIER_VISIBILITY,
     baseCardCodes: ['PL!SP-bp7-003'],
     collect: ({ game, playerId, sourceCardId }) => {
       const count = countMemberCardsBelowSourceMember(game, playerId, sourceCardId);
@@ -854,6 +893,66 @@ const CONTINUOUS_LIVE_MODIFIER_DEFINITIONS: readonly ContinuousLiveModifierDefin
               countDelta: lilyWhiteCardCount,
               sourceCardId,
               abilityId: PL_PB2_025_CONTINUOUS_SUCCESS_LILY_WHITE_GAIN_BLADE_ABILITY_ID,
+            },
+          ]
+        : [];
+    },
+  },
+  {
+    visibility: PUBLIC_CONTINUOUS_LIVE_MODIFIER_VISIBILITY,
+    baseCardCodes: ['PL!-bp9-001'],
+    collect: ({ game, playerId, sourceCardId }) => {
+      const player = getPlayerById(game, playerId);
+      if (!player || countSuccessZoneCardsForCardEffect(game, playerId, sourceCardId) === 0) {
+        return [];
+      }
+      const hasOrange = player.successZone.cardIds.some((id) => {
+        const card = getCardById(game, id);
+        return (
+          card?.ownerId === playerId &&
+          (isLiveCardData(card.data) || isMemberCardData(card.data)) &&
+          card.data.bladeHearts?.some(
+            (icon) =>
+              icon.effect === BladeHeartEffect.HEART && icon.heartColor === HeartColor.ORANGE
+          )
+        );
+      });
+      const abilities = [PL_BP9_001_CONTINUOUS_SUCCESS_CARD_GAIN_BLADE_ABILITY_ID];
+      if (hasOrange) abilities.push(PL_BP9_001_CONTINUOUS_SUCCESS_ORANGE_GAIN_BLADE_ABILITY_ID);
+      return abilities.flatMap(
+        (abilityId) =>
+          createBladeLiveModifierForSourceMember(game, {
+            playerId,
+            sourceCardId,
+            abilityId,
+            countDelta: 1,
+          }) ?? []
+      );
+    },
+  },
+  {
+    visibility: SELF_LIVE_ZONE_CONTENTS_VISIBILITY,
+    baseCardCodes: ['PL!-bp9-002'],
+    collect: ({ game, playerId, sourceCardId }) => {
+      const player = getPlayerById(game, playerId);
+      if (!player || !isOwnTopLevelStageMember(game, playerId, sourceCardId)) return [];
+      const hasMatchingLive = player.liveZone.cardIds.some((id) => {
+        const card = getCardById(game, id);
+        return (
+          card?.ownerId === playerId &&
+          isLiveCardData(card.data) &&
+          card.data.score === 4 &&
+          cardBelongsToGroup(card.data, "μ's")
+        );
+      });
+      return hasMatchingLive
+        ? [
+            {
+              kind: 'SCORE',
+              playerId,
+              sourceCardId,
+              countDelta: 1,
+              abilityId: PL_BP9_002_CONTINUOUS_MUSE_ORIGINAL_SCORE_FOUR_LIVE_SCORE_ABILITY_ID,
             },
           ]
         : [];
@@ -3669,6 +3768,21 @@ export function addLiveModifier(game: GameState, modifier: LiveModifierState): G
   return setLiveModifiers(game, [...game.liveResolution.liveModifiers, modifier]);
 }
 
+/** A new reveal of a recycled card starts a new object. Player-wide grants still apply. */
+export function clearPreviousCheerCardGrants(
+  game: GameState,
+  cardIds: readonly string[]
+): GameState {
+  const modifiers = game.liveResolution.liveModifiers;
+  const kept = modifiers.filter(
+    (modifier) =>
+      modifier.kind !== 'CHEER_CARD_BLADE_HEART_GRANT' ||
+      !('cheerCardId' in modifier) ||
+      !cardIds.includes(modifier.cheerCardId)
+  );
+  return kept.length === modifiers.length ? game : setLiveModifiers(game, kept);
+}
+
 /** Clear temporary effects bound to an old LIVE rules object, preserving player rewards. */
 export function removeLiveCardBoundLiveModifiers(
   game: GameState,
@@ -4854,15 +4968,19 @@ export function getCheerCardBladeHeartResolution(
   }
   let grantedByAbilityId: string | undefined;
   let bladeHearts: readonly BladeHeartItem[] = getHextechBladeHearts(game, playerId, card.data);
-  if (bladeHearts.length === 0 && isMemberCardData(card.data)) {
-    const effectiveCost = getMemberEffectiveCost(game, playerId, cardId, liveModifiers);
+  if (bladeHearts.length === 0) {
+    const effectiveCost = isMemberCardData(card.data)
+      ? getMemberEffectiveCost(game, playerId, cardId, liveModifiers)
+      : null;
     const grant = [...liveModifiers]
       .reverse()
       .find(
         (modifier) =>
           modifier.kind === 'CHEER_CARD_BLADE_HEART_GRANT' &&
           modifier.playerId === playerId &&
-          effectiveCost <= modifier.maxMemberCost
+          ('cheerCardId' in modifier
+            ? modifier.cheerCardId === cardId
+            : effectiveCost !== null && effectiveCost <= modifier.maxMemberCost)
       );
     // The card has the granted marker; additional copies do not add markers.
     if (grant?.kind === 'CHEER_CARD_BLADE_HEART_GRANT') {

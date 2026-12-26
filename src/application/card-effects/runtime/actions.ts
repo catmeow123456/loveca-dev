@@ -40,6 +40,8 @@ import {
   removeCardFromZone,
   removeCardFromStatefulZone,
 } from '../../../domain/entities/zone.js';
+import { recordMemberPlacedBelowAndEnqueueTriggers } from './member-below-placement-triggers.js';
+import { openCheckTimingContext } from './check-timing-scheduler.js';
 import type { SlotPosition } from '../../../shared/types/enums.js';
 
 export interface DrawCardsForEachPlayerResult {
@@ -267,6 +269,7 @@ export interface MoveHandCardsToDeckTopForPlayerResult {
 
 export interface StackMemberCardBelowStageMemberOptions {
   readonly playerId: string;
+  readonly cause?: CardEffectCause;
   readonly sourceZone: ZoneType.HAND | ZoneType.WAITING_ROOM;
   readonly movedCardId: string;
   readonly hostCardId: string;
@@ -567,7 +570,7 @@ export function placeHandLiveCardInLiveZoneForPlayer(
   selectedCardId: string,
   options: PlaceHandLiveCardInLiveZoneOptions
 ): PlaceHandLiveCardInLiveZoneResult | null {
-  return placeOwnedLiveCardInLiveZoneForPlayer(
+  return placeOwnedCardInLiveZoneForPlayer(
     game,
     playerId,
     selectedCardId,
@@ -582,7 +585,7 @@ export function placeWaitingRoomLiveCardInLiveZoneForPlayer(
   selectedCardId: string,
   options: PlaceWaitingRoomLiveCardInLiveZoneOptions
 ): PlaceWaitingRoomLiveCardInLiveZoneResult | null {
-  return placeOwnedLiveCardInLiveZoneForPlayer(
+  return placeOwnedCardInLiveZoneForPlayer(
     game,
     playerId,
     selectedCardId,
@@ -591,12 +594,33 @@ export function placeWaitingRoomLiveCardInLiveZoneForPlayer(
   );
 }
 
-function placeOwnedLiveCardInLiveZoneForPlayer(
+/** A face-up member is cleared by 10.5 at the next check timing, after this ability. */
+export function placeFaceUpCardInLiveZoneForPlayer(
   game: GameState,
   playerId: string,
   selectedCardId: string,
   sourceZone: ZoneType.HAND | ZoneType.WAITING_ROOM,
-  options: PlaceHandLiveCardInLiveZoneOptions | PlaceWaitingRoomLiveCardInLiveZoneOptions
+  candidateCardIds: readonly string[]
+): PlaceHandLiveCardInLiveZoneResult | null {
+  const placed = placeOwnedCardInLiveZoneForPlayer(
+    game,
+    playerId,
+    selectedCardId,
+    sourceZone,
+    { candidateCardIds, face: FaceState.FACE_UP },
+    [CardType.MEMBER, CardType.LIVE]
+  );
+  // An activated ability can finish without any pending abilities to open a check timing.
+  return placed && { ...placed, gameState: openCheckTimingContext(placed.gameState) };
+}
+
+function placeOwnedCardInLiveZoneForPlayer(
+  game: GameState,
+  playerId: string,
+  selectedCardId: string,
+  sourceZone: ZoneType.HAND | ZoneType.WAITING_ROOM,
+  options: PlaceHandLiveCardInLiveZoneOptions | PlaceWaitingRoomLiveCardInLiveZoneOptions,
+  allowedTypes: readonly CardType[] = [CardType.LIVE]
 ): PlaceHandLiveCardInLiveZoneResult | PlaceWaitingRoomLiveCardInLiveZoneResult | null {
   if (!options.candidateCardIds.includes(selectedCardId)) {
     return null;
@@ -610,7 +634,7 @@ function placeOwnedLiveCardInLiveZoneForPlayer(
     !player ||
     !card ||
     card.ownerId !== playerId ||
-    card.data.cardType !== CardType.LIVE ||
+    !allowedTypes.includes(card.data.cardType) ||
     sourceCardIds?.includes(selectedCardId) !== true
   ) {
     return null;
@@ -1226,7 +1250,7 @@ export function stackMemberCardBelowStageMember(
   });
 
   return {
-    gameState,
+    gameState: recordMemberPlacedBelowAndEnqueueTriggers(gameState, options),
     movedCardId,
     sourceZone,
     hostCardId,
