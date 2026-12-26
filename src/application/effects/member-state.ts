@@ -16,8 +16,10 @@ import { isMemberWaitProtectedFromChange } from '../../domain/rules/member-wait-
 import { resolveMemberEntryOrientation } from '../../domain/rules/member-entry-orientation.js';
 import { removeMemberActivePhaseSkipsForMembers } from '../../domain/rules/member-active-skips.js';
 import { refreshJudgedContinuousLiveScoreDrafts } from '../../domain/rules/live-modifiers.js';
+import { replaceOpponentMemberWait } from './member-wait-replacement.js';
 
 export interface SetMemberOrientationResult {
+  readonly waitReplaced?: true;
   readonly gameState: GameState;
   readonly cardId: string;
   readonly previousOrientation: OrientationState;
@@ -28,6 +30,7 @@ export interface SetMemberOrientationResult {
 }
 
 export interface SetMembersOrientationResult {
+  readonly waitReplaced?: true;
   readonly gameState: GameState;
   readonly updatedMemberCardIds: readonly string[];
   readonly blockedMemberCardIds?: readonly string[];
@@ -102,96 +105,21 @@ export function setMemberOrientation(
   orientation: OrientationState,
   cause?: MemberStateChangeCause
 ): SetMemberOrientationResult | null {
-  const player = getPlayerById(game, playerId);
-  const currentState = player?.memberSlots.cardStates.get(cardId);
-  if (!player || !currentState || !findMemberSlotByCardId(player.memberSlots.slots, cardId)) {
-    return null;
-  }
-
-  if (currentState.orientation === orientation) {
-    return {
-      gameState: game,
-      cardId,
-      previousOrientation: currentState.orientation,
-      nextOrientation: orientation,
-      changed: false,
-      blockedByEffectActivationProhibition: false,
-      blockedByWaitingProtection: false,
-    };
-  }
-
-  if (
-    currentState.orientation === OrientationState.WAITING &&
-    orientation === OrientationState.ACTIVE &&
-    cause?.kind === 'CARD_EFFECT' &&
-    isMemberEffectActivationProhibited(game, playerId)
-  ) {
-    return {
-      gameState: game,
-      cardId,
-      previousOrientation: currentState.orientation,
-      nextOrientation: currentState.orientation,
-      changed: false,
-      blockedByEffectActivationProhibition: true,
-      blockedByWaitingProtection: false,
-    };
-  }
-
-  if (
-    currentState.orientation === OrientationState.ACTIVE &&
-    orientation === OrientationState.WAITING &&
-    isMemberWaitProtectedFromChange(game, playerId, cardId, cause)
-  ) {
-    return {
-      gameState: game,
-      cardId,
-      previousOrientation: currentState.orientation,
-      nextOrientation: currentState.orientation,
-      changed: false,
-      blockedByEffectActivationProhibition: false,
-      blockedByWaitingProtection: true,
-    };
-  }
-
-  let gameState = updatePlayer(game, playerId, (currentPlayer) => {
-    const cardStates = new Map(currentPlayer.memberSlots.cardStates);
-    cardStates.set(cardId, {
-      ...currentState,
-      orientation,
-    });
-
-    return {
-      ...currentPlayer,
-      memberSlots: {
-        ...currentPlayer.memberSlots,
-        cardStates,
-      },
-    };
-  });
-  const slot = findMemberSlotByCardId(player.memberSlots.slots, cardId);
-  if (!slot) {
-    return null;
-  }
-  gameState = emitGameEvent(
-    gameState,
-    createMemberStateChangedEvent(
-      cardId,
-      playerId,
-      slot,
-      currentState.orientation,
-      orientation,
-      cause
-    )
-  );
-
+  // A single member is one batch, with the same protection and replacement ordering.
+  const batch = setMembersOrientation(game, playerId, [cardId], orientation, cause);
+  if (!batch) return null;
+  const previousOrientation = batch.previousOrientations[0]!.orientation;
+  const changed = batch.updatedMemberCardIds.includes(cardId);
   return {
-    gameState,
+    gameState: batch.gameState,
     cardId,
-    previousOrientation: currentState.orientation,
-    nextOrientation: orientation,
-    changed: true,
-    blockedByEffectActivationProhibition: false,
-    blockedByWaitingProtection: false,
+    previousOrientation,
+    nextOrientation: changed ? orientation : previousOrientation,
+    changed,
+    ...(batch.waitReplaced ? { waitReplaced: true } : {}),
+    blockedByEffectActivationProhibition:
+      batch.blockedByEffectActivationProhibitionMemberCardIds.includes(cardId),
+    blockedByWaitingProtection: batch.blockedByWaitingProtectionMemberCardIds.includes(cardId),
   };
 }
 
@@ -218,18 +146,6 @@ export function setMembersOrientation(
       return null;
     }
     previousOrientations.push({ cardId, orientation: currentState.orientation });
-  }
-
-  if (uniqueCardIds.length === 0) {
-    return {
-      gameState: game,
-      updatedMemberCardIds: [],
-      blockedMemberCardIds: [],
-      blockedByEffectActivationProhibitionMemberCardIds: [],
-      blockedByWaitingProtectionMemberCardIds: [],
-      previousOrientations: [],
-      nextOrientation: orientation,
-    };
   }
 
   const blockedByEffectActivationProhibitionMemberCardIds =
@@ -259,6 +175,20 @@ export function setMembersOrientation(
       (entry) => entry.orientation !== orientation && !blockedMemberCardIdSet.has(entry.cardId)
     )
     .map((entry) => entry.cardId);
+
+  const result = {
+    blockedMemberCardIds: blockedByEffectActivationProhibitionMemberCardIds,
+    blockedByEffectActivationProhibitionMemberCardIds,
+    blockedByWaitingProtectionMemberCardIds,
+    previousOrientations,
+    nextOrientation: orientation,
+  };
+  if (!updatedMemberCardIds.length) return { ...result, gameState: game, updatedMemberCardIds };
+  if (orientation === OrientationState.WAITING) {
+    const replacement = replaceOpponentMemberWait(game, playerId, updatedMemberCardIds, cause);
+    if (replacement)
+      return { ...result, gameState: replacement, updatedMemberCardIds: [], waitReplaced: true };
+  }
 
   let gameState = updatePlayer(game, playerId, (currentPlayer) => {
     const cardStates = new Map(currentPlayer.memberSlots.cardStates);
@@ -301,15 +231,7 @@ export function setMembersOrientation(
     );
   }
 
-  return {
-    gameState,
-    updatedMemberCardIds,
-    blockedMemberCardIds: blockedByEffectActivationProhibitionMemberCardIds,
-    blockedByEffectActivationProhibitionMemberCardIds,
-    blockedByWaitingProtectionMemberCardIds,
-    previousOrientations,
-    nextOrientation: orientation,
-  };
+  return { ...result, gameState, updatedMemberCardIds };
 }
 
 export function moveMemberBetweenSlots(

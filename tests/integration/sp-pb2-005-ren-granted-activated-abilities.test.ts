@@ -13,6 +13,7 @@ import {
   SP_BP5_006_ACTIVATED_MILL_THREE_SELF_POSITION_CHANGE_ABILITY_ID,
   SP_BP5_020_ACTIVATED_PAY_TWO_ENERGY_DRAW_ONE_ABILITY_ID,
   SP_BP7_003_ACTIVATED_REVEAL_COST_TEN_OR_TWENTY_MEMBER_STACK_DRAW_TWO_ABILITY_ID,
+  SP_BP9_009_ACTIVATED_GATHER_CARDS_BELOW_ABILITY_ID,
   SP_BP7_008_ACTIVATED_WAIT_SELF_DRAW_ONE_ABILITY_ID,
   SP_BP7_010_ACTIVATED_SELF_SACRIFICE_RETURN_ENERGY_RECOVER_CARD_ABILITY_ID,
   SP_BP7_022_ACTIVATED_RETURN_ENERGY_SELF_POSITION_CHANGE_ABILITY_ID,
@@ -36,7 +37,6 @@ import {
   createHeartIcon,
   createHeartRequirement,
   type CardInstance,
-  type EnergyCardData,
   type LiveCardData,
   type MemberCardData,
 } from '../../src/domain/entities/card';
@@ -139,6 +139,11 @@ const CASES = [
     abilityId: SP_BP7_022_ACTIVATED_RETURN_ENERGY_SELF_POSITION_CHANGE_ABILITY_ID,
   },
   {
+    label: 'PL!SP-bp9-009 费用15「鬼冢夏美」',
+    directCode: 'PL!SP-bp9-009-SEC',
+    abilityId: SP_BP9_009_ACTIVATED_GATHER_CARDS_BELOW_ABILITY_ID,
+  },
+  {
     label: 'PL!SP-PR-017 费用4「ウィーン・マルガレーテ」',
     directCode: 'PL!SP-PR-017-PR',
     abilityId: PR_WAIT_SELF_DISCARD_DRAW_ONE_ABILITY_ID,
@@ -183,40 +188,34 @@ function member(
   cardCode: string,
   instanceId: string,
   options: { readonly name?: string; readonly cost?: number; readonly group?: string } = {}
-): CardInstance<MemberCardData> {
-  return createCardInstance(
-    {
-      cardCode,
-      name: options.name ?? instanceId,
-      groupNames: [options.group ?? 'Liella!'],
-      unitName: options.group ?? 'Liella!',
-      cardType: CardType.MEMBER,
-      cost: options.cost ?? 4,
-      blade: 1,
-      hearts: [createHeartIcon(HeartColor.YELLOW, 1)],
-    },
-    P1,
-    instanceId
-  );
+): CardInstance {
+  const data: MemberCardData = {
+    cardCode,
+    name: options.name ?? instanceId,
+    groupNames: [options.group ?? 'Liella!'],
+    unitName: options.group ?? 'Liella!',
+    cardType: CardType.MEMBER,
+    cost: options.cost ?? 4,
+    blade: 1,
+    hearts: [createHeartIcon(HeartColor.YELLOW, 1)],
+  };
+  return createCardInstance(data, P1, instanceId);
 }
 
-function live(cardCode: string, instanceId: string): CardInstance<LiveCardData> {
-  return createCardInstance(
-    {
-      cardCode,
-      name: instanceId,
-      groupNames: ['Liella!'],
-      unitName: 'Liella!',
-      cardType: CardType.LIVE,
-      score: 1,
-      requirements: createHeartRequirement({ [HeartColor.YELLOW]: 1 }),
-    },
-    P1,
-    instanceId
-  );
+function live(cardCode: string, instanceId: string): CardInstance {
+  const data: LiveCardData = {
+    cardCode,
+    name: instanceId,
+    groupNames: ['Liella!'],
+    unitName: 'Liella!',
+    cardType: CardType.LIVE,
+    score: 1,
+    requirements: createHeartRequirement({ [HeartColor.YELLOW]: 1 }),
+  };
+  return createCardInstance(data, P1, instanceId);
 }
 
-function energy(index: number, prefix = 'energy'): CardInstance<EnergyCardData> {
+function energy(index: number, prefix = 'energy'): CardInstance {
   return createCardInstance(
     { cardCode: `ENERGY-${prefix}-${index}`, name: `Energy ${index}`, cardType: CardType.ENERGY },
     P1,
@@ -302,7 +301,7 @@ function setupScenario(cardCase: AbilityCase, sourceMode: SourceMode): Scenario 
     ...game,
     currentPhase: GamePhase.MAIN_PHASE,
     currentSubPhase: SubPhase.NONE,
-    currentTurnType: TurnType.NORMAL,
+    currentTurnType: TurnType.FIRST_PLAYER_TURN,
     activePlayerIndex: 0,
     waitingPlayerId: null,
   };
@@ -696,8 +695,9 @@ describe('PL!SP-pb2-005 恋宿主的多阶段复核与“此成员”实际作�
     });
     expect(
       scenario.session.state?.eventLog
-        .filter((entry) => entry.event.eventType === TriggerCondition.ON_LEAVE_STAGE)
-        .map((entry) => entry.event.cardInstanceId)
+        .flatMap(({ event }) =>
+        event.eventType === TriggerCondition.ON_LEAVE_STAGE ? [event.cardInstanceId] : []
+      )
     ).toEqual([scenario.sourceId]);
     expect(
       scenario.session.state?.actionHistory.find(

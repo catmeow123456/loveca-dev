@@ -12,6 +12,7 @@ import {
 } from '../../../../domain/entities/game.js';
 import { CardType } from '../../../../shared/types/enums.js';
 import {
+  SP_BP9_004_AUTO_LIELLA_BELOW_RECOVER_LIVE_ABILITY_ID,
   HS_BP9_007_AUTO_RECOVER_HIGH_SCORE_HASUNOSORA_LIVE_ABILITY_ID,
   HS_BP8_022_LIVE_SUCCESS_RECOVER_HASUNOSORA_LIVE_ABILITY_ID,
   HONOKA_ON_ENTER_ABILITY_ID,
@@ -30,12 +31,14 @@ import {
   SP_BP1_007_ON_ENTER_ENERGY_ELEVEN_RECOVER_LIVE_ABILITY_ID,
   SP_BP7_019_ON_ENTER_THREE_FIVEYNCRISE_RECOVER_LIVE_ABILITY_ID,
 } from '../../ability-ids.js';
+import { findCardAbilityDefinitionById } from '../../definitions/lookup.js';
 import { recoverCardsFromWaitingRoomToHandForPlayer } from '../../runtime/actions.js';
 import { wasRestoredAfterPublicCardSelectionConfirmation } from '../../runtime/public-card-selection-confirmation.js';
 import { registerPendingAbilityStarterHandler } from '../../runtime/starter-registry.js';
 import { registerActiveEffectStepHandler } from '../../runtime/step-registry.js';
 import {
   getAbilityEffectText,
+  recordAbilityUseForContext,
   maybeStartConfirmablePendingAbilityConfirmation,
 } from '../../runtime/workflow-helpers.js';
 import {
@@ -113,6 +116,19 @@ interface RegisteredWaitingRoomToHandWorkflowConfig extends Omit<
 }
 
 const WAITING_ROOM_TO_HAND_WORKFLOWS: readonly RegisteredWaitingRoomToHandWorkflowConfig[] = [
+  {
+    abilityId: SP_BP9_004_AUTO_LIELLA_BELOW_RECOVER_LIVE_ABILITY_ID,
+    stepId: 'SP_BP9_004_SELECT_WAITING_ROOM_LIVE',
+    stepText: '请选择自己的休息室中1张LIVE卡加入手牌。',
+    selectionLabel: '选择要加入手牌的LIVE卡',
+    confirmSelectionLabel: '加入手牌',
+    candidateBuilder: (game, playerId) =>
+      selectWaitingRoomCardIds(game, playerId, typeIs(CardType.LIVE)),
+    countRule: { exactCount: 1 },
+    optional: false,
+    noCandidatesActionStep: 'NO_WAITING_ROOM_LIVE_TARGET',
+    trackWaitingRoomTargetLifecycle: true,
+  },
   {
     abilityId: HS_BP9_007_AUTO_RECOVER_HIGH_SCORE_HASUNOSORA_LIVE_ABILITY_ID,
     stepId: 'HS_BP9_007_SELECT_HASUNOSORA_LIVE',
@@ -351,25 +367,34 @@ export function registerWaitingRoomToHandWorkflowHandlers(): void {
       }
       const candidates = config.candidateBuilder(game, player.id);
       const selectableCardIds = candidates ?? [];
-      if (selectableCardIds.length === 0 && config.noCandidatesActionStep) {
-        if (config.confirmNoCandidates) {
-          const confirmation = maybeStartConfirmablePendingAbilityConfirmation(
-            game,
-            ability,
-            options,
-            {
-              effectText: `${getAbilityEffectText(config.abilityId)}（当前休息室中没有可选择的『莲之空』LIVE卡，实际不加入手牌。）`,
-            }
-          );
-          if (confirmation) return confirmation;
-        }
-        return consumeWaitingRoomToHandPending(
+      const noCandidatesStep = selectableCardIds.length === 0 && config.noCandidatesActionStep;
+      if (noCandidatesStep && config.confirmNoCandidates) {
+        const confirmation = maybeStartConfirmablePendingAbilityConfirmation(
           game,
+          ability,
+          options,
+          {
+            effectText: `${getAbilityEffectText(config.abilityId)}（当前休息室中没有可选择的『莲之空』LIVE卡，实际不加入手牌。）`,
+          }
+        );
+        if (confirmation) return confirmation;
+      }
+      // Mandatory recovery spends its turn use even when no target remains.
+      const state =
+        findCardAbilityDefinitionById(ability.abilityId)?.perTurnLimit !== undefined
+          ? recordAbilityUseForContext(game, player.id, {
+              ...ability,
+              pendingAbilityId: ability.id,
+            })
+          : game;
+      if (noCandidatesStep) {
+        return consumeWaitingRoomToHandPending(
+          state,
           ability,
           player.id,
           orderedResolution,
           context.continuePendingCardEffects,
-          config.noCandidatesActionStep,
+          noCandidatesStep,
           {
             selectableCardIds,
             publicEffectSummary: {
@@ -381,7 +406,7 @@ export function registerWaitingRoomToHandWorkflowHandlers(): void {
         );
       }
 
-      return startWaitingRoomToHandWorkflow(game, {
+      return startWaitingRoomToHandWorkflow(state, {
         reportRecovery: candidates !== null,
         ability,
         effectText: getAbilityEffectText(config.abilityId),

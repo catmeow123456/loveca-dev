@@ -6069,6 +6069,7 @@ function buildDerivedPublicEvents(
     for (const id of inspection.coveredCardIds) moveEventCardIds.add(id);
   }
   const privateDeckOrderCardIds = new Set<string>();
+  const stackedFromMainDeck = new Set<string>();
   // 刷新可能由对方效果引发，也可能发生在没有摘要的普通操作中。
   const untrackableCardIds = new Set<string>();
   // 正面成员在同一命令内经 LIVE 区进入休息室。仅比较前后区域会误报为弃手或漏报往返。
@@ -6173,6 +6174,13 @@ function buildDerivedPublicEvents(
   }
   for (const action of nextState.actionHistory.slice(previousState.actionHistory.length)) {
     if (action.type !== 'RESOLVE_ABILITY' && action.type !== 'PAY_COST') continue;
+    if (
+      action.type === 'RESOLVE_ABILITY' &&
+      action.payload.fromZone === ZoneType.MAIN_DECK &&
+      typeof action.payload.stackedCardId === 'string'
+    ) {
+      stackedFromMainDeck.add(action.payload.stackedCardId);
+    }
     const cardIds = action.payload.privateMainDeckOrderCardIds;
     if (Array.isArray(cardIds)) {
       for (const cardId of cardIds) {
@@ -6240,7 +6248,15 @@ function buildDerivedPublicEvents(
 
     events.push(
       buildCardMovedPublicEvent(previousState, nextState, actorSeat, cardId, {
-        from: sanitizeSystemZoneRef(previousLocation),
+        // 同一命令先刷新再从牌顶叠放时，只按实际下置记录纠正来源，不推断洗回顺序。
+        from:
+          untrackableCardIds.has(cardId) &&
+          stackedFromMainDeck.has(cardId) &&
+          previousLocation.ref.zone === ZoneType.WAITING_ROOM &&
+          nextLocation.ref.zone === ZoneType.MEMBER_SLOT &&
+          nextLocation.ref.overlayIndex !== undefined
+            ? { zone: ZoneType.MAIN_DECK, ownerSeat: nextLocation.ref.ownerSeat }
+            : sanitizeSystemZoneRef(previousLocation),
         to:
           nextLocation.ref.zone === ZoneType.MAIN_DECK && privateDeckOrderCardIds.has(cardId)
             ? { zone: ZoneType.MAIN_DECK, ownerSeat: nextLocation.ref.ownerSeat }

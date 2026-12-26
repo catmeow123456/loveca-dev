@@ -1,7 +1,7 @@
 import type { GameState } from '../../../domain/entities/game.js';
 import type { MemberStateChangeCause } from '../../../domain/events/game-events.js';
 import { OrientationState } from '../../../shared/types/enums.js';
-import { setMemberOrientation } from '../../effects/member-state.js';
+import { setMembersOrientation } from '../../effects/member-state.js';
 import { getStageMemberCardIdsMatching } from '../../effects/stage-targets.js';
 import {
   enqueueMemberStateChangedTriggersFromOrientationResult,
@@ -23,42 +23,25 @@ export function waitStageMembersAndEnqueueTriggers(
     readonly enqueueTriggeredCardEffects: EnqueueTriggeredCardEffectsForMemberStateChanged;
   }
 ): WaitStageMembersResult {
-  let state = game;
-  const actuallyWaitedMemberCardIds: string[] = [];
-  const memberStateChangedEventIds: string[] = [];
-
-  for (const memberCardId of options.memberCardIds) {
-    if (
-      !getStageMemberCardIdsMatching(state, options.playerId, () => true).includes(memberCardId)
-    ) {
-      continue;
-    }
-    const orientationResult = setMemberOrientation(
-      state,
-      options.playerId,
-      memberCardId,
-      OrientationState.WAITING,
-      options.cause
-    );
-    if (!orientationResult?.changed) {
-      continue;
-    }
-    state = orientationResult.gameState;
-    actuallyWaitedMemberCardIds.push(memberCardId);
-  }
-
+  const onStage = getStageMemberCardIdsMatching(game, options.playerId, () => true);
+  const targets = [...new Set(options.memberCardIds)].filter((id) => onStage.includes(id));
+  const result = setMembersOrientation(
+    game,
+    options.playerId,
+    targets,
+    OrientationState.WAITING,
+    options.cause
+  );
   const triggerResult = enqueueMemberStateChangedTriggersFromOrientationResult(
     game,
-    { gameState: state },
+    result ?? { gameState: game },
     options.enqueueTriggeredCardEffects
   );
-  memberStateChangedEventIds.push(
-    ...triggerResult.memberStateChangedEvents.map((event) => event.eventId)
-  );
-
   return {
     gameState: triggerResult.gameState,
-    actuallyWaitedMemberCardIds,
-    memberStateChangedEventIds,
+    actuallyWaitedMemberCardIds: result?.updatedMemberCardIds ?? [],
+    memberStateChangedEventIds: triggerResult.memberStateChangedEvents.map(
+      (event) => event.eventId
+    ),
   };
 }

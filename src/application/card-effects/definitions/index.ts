@@ -164,6 +164,9 @@ import {
   S_CL1_009_ACTIVATED_SELF_SACRIFICE_RECOVER_MEMBER_ABILITY_ID,
   HS_PR_046_ON_ENTER_MILL_FIVE_TO_TEN_ABILITY_ID,
   HS_BP9_005_ACTIVATED_WAIT_LOW_COST_OPPONENT_GAIN_BLADE_ABILITY_ID,
+  SP_BP9_004_AUTO_LIELLA_BELOW_RECOVER_LIVE_ABILITY_ID,
+  SP_BP9_026_LIVE_START_THREE_BELOW_GAIN_SCORE_ABILITY_ID,
+  SP_BP9_026_LIVE_SUCCESS_STACK_DECK_TOP_ABILITY_ID,
   HS_BP9_007_ACTIVATED_STACK_SELF_BELOW_HASUNOSORA_ABILITY_ID,
   HS_BP9_007_AUTO_RECOVER_HIGH_SCORE_HASUNOSORA_LIVE_ABILITY_ID,
   HS_BP8_003_ON_ENTER_BOTH_DISCARD_TO_SIX_ABILITY_ID,
@@ -330,9 +333,15 @@ import {
   PL_PB2_019_LIVE_START_WAIT_SELF_DISCARD_CENTER_MUSE_GAIN_BLADE_ABILITY_ID,
   PL_PB2_020_CONTINUOUS_SUCCESS_SCORE_NINE_PINK_YELLOW_HEART_ABILITY_ID,
   PL_PB2_025_CONTINUOUS_SUCCESS_LILY_WHITE_GAIN_BLADE_ABILITY_ID,
+  PL_BP9_001_CONTINUOUS_SUCCESS_CARD_GAIN_BLADE_ABILITY_ID,
+  PL_BP9_001_CONTINUOUS_SUCCESS_ORANGE_GAIN_BLADE_ABILITY_ID,
+  PL_BP9_002_CONTINUOUS_MUSE_ORIGINAL_SCORE_FOUR_LIVE_SCORE_ABILITY_ID,
   PL_PB2_042_AUTO_ON_CHEER_BIBI_NAMES_WAIT_OPPONENT_ABILITY_ID,
   PL_PB2_030_CONTINUOUS_SUCCESS_SCORE_PER_FIVE_GAIN_BLADE_ABILITY_ID,
   PL_PB2_033_LIVE_START_WAIT_OPPONENT_ORIGINAL_HEART_THREE_ABILITY_ID,
+  PL_BP9_018_ON_ENTER_DISCARD_WAIT_OPPONENT_ORIGINAL_HEART_TWO_ABILITY_ID,
+  PL_BP9_018_LIVE_START_DISCARD_WAIT_OPPONENT_ORIGINAL_HEART_TWO_ABILITY_ID,
+  PL_BP9_022_CONTINUOUS_BIBI_WAIT_REPLACEMENT_ABILITY_ID,
   PL_PB2_033_ON_ENTER_WAIT_OPPONENT_ORIGINAL_HEART_THREE_ABILITY_ID,
   PL_PB2_039_LIVE_START_SUCCESS_MUSE_TWO_CHEER_TEN_ABILITY_ID,
   PL_PB2_039_LIVE_SUCCESS_DISTINCT_MUSE_STAGE_CHEER_SCORE_ABILITY_ID,
@@ -360,6 +369,9 @@ import {
   SP_BP7_023_LIVE_SUCCESS_LIELLA_REVEALED_CHEER_TO_DECK_TOP_ABILITY_ID,
   SP_BP7_024_LIVE_SUCCESS_ENERGY_TWO_MORE_SCORE_ABILITY_ID,
   SP_BP7_003_CONTINUOUS_MEMBER_BELOW_GAIN_BLADE_ABILITY_ID,
+  SP_BP9_009_CONTINUOUS_CENTER_THREE_BELOW_LIELLA_YELLOW_HEART_ABILITY_ID,
+  SP_BP9_009_AUTO_LIELLA_ENTER_TRANSFER_BELOW_ABILITY_ID,
+  SP_BP9_009_ACTIVATED_GATHER_CARDS_BELOW_ABILITY_ID,
   SP_BP7_003_CONTINUOUS_THREE_MEMBER_BELOW_LIVE_SCORE_ABILITY_ID,
   SP_BP7_003_ACTIVATED_REVEAL_COST_TEN_OR_TWENTY_MEMBER_STACK_DRAW_TWO_ABILITY_ID,
   N_BP7_025_LIVE_START_TARGET_NIJIGASAKI_MEMBER_GAIN_ONE_BLADE_ABILITY_ID,
@@ -1900,6 +1912,16 @@ const PL_PB2_020_CONTINUOUS_EFFECT_TEXT =
   '【常时】只要存在于自己的成功LIVE卡区的卡片的分数合计大于等于9，获得[桃ハート][黄ハート]。';
 const PL_PB2_030_CONTINUOUS_EFFECT_TEXT =
   '【常时】存在于自己的成功LIVE卡区的卡片的分数合计每有5，获得[ブレード]。';
+const PL_BP9_001_CONTINUOUS_SUCCESS_CARD_EFFECT_TEXT =
+  '【常时】只要自己的成功LIVE卡区存在卡片，获得[ブレード]。';
+const PL_BP9_001_CONTINUOUS_SUCCESS_ORANGE_EFFECT_TEXT =
+  '【常时】只要自己的成功LIVE卡区存在持有[オレンジブレード]的卡片，获得[ブレード]。';
+const PL_BP9_002_CONTINUOUS_EFFECT_TEXT =
+  '【常时】只要自己的LIVE卡区存在原本的分数为４的『μ’s』的LIVE卡，LIVE的合计分数＋１。';
+const PL_BP9_018_DISCARD_WAIT_EFFECT_TEXT =
+  '【登场】/【LIVE开始时】可以将１张手牌放置入休息室：将存在于对方的舞台的１名原本持有的HEART的数量小于等于２的成员变为待机状态。（待机状态的成员持有的[ブレード]，不会使因声援公开的张数增加。）';
+const PL_BP9_022_BIBI_WAIT_REPLACEMENT_EFFECT_TEXT =
+  '【常时】只要此卡存在于自己的成功LIVE卡区，存在于自己的舞台的所有『BiBi』的成员获得「【常时】因此成员的效果将要使大于等于１名存在于对方的舞台的活跃状态的成员变为待机状态的场合，作为代替，LIVE结束时为止，获得[紫ハート][紫ハート]。」。';
 const PL_PB2_033_OPPONENT_WAIT_EFFECT_TEXT =
   '【登场】/【LIVE开始时】将存在于对方的舞台的1名原本持有的HEART的数量小于等于3的成员变为待机状态。（待机状态的成员持有的[ブレード]，不会使因声援公开的张数增加。）';
 const SP_BP4_021_CONTINUOUS_MORE_ENERGY_GAIN_PURPLE_HEART_EFFECT_TEXT =
@@ -2852,6 +2874,12 @@ const N_BP7_006_MILL_TOP_THREE_ACTIVATED_EFFECT_TEXT =
 const S_BP7_005_ACTIVATED_EFFECT_TEXT =
   '【起动】【中央】【1回合1次】将2张手牌放置入休息室：选择此成员和存在于自己的舞台的1名其他的『Aqours』的成员。将其持有的【登场】能力分别发动1个。\n\n*选择的成员卡持有多个【登场】效果时，只能发动其中1个【登场】效果。';
 const SP_BP7_008_ACTIVATED_EFFECT_TEXT = '【起动】将此成员变为待机状态：抽1张卡。';
+const SP_BP9_009_CONTINUOUS_EFFECT_TEXT =
+  '【常时】【中央】只要存在于此成员的下方的卡片大于等于３张，存在于自己的舞台的『Liella!』的成员获得[黄ハート]。';
+const SP_BP9_009_AUTO_EFFECT_TEXT =
+  '【自动】每当『Liella!』的成员登场至自己的舞台时，可以将任意张存在于此成员的下方的卡片，放置于该成员的下方。';
+const SP_BP9_009_ACTIVATED_EFFECT_TEXT =
+  '【起动】【１回合１次】[E]：将存在于自己舞台的其他成员下方的所有卡片，放置于此成员的下方。';
 const SP_BP7_003_ACTIVATED_EFFECT_TEXT =
   '【起动】【1回合1次】公开手牌的1张费用为10或20的成员卡：将因此公开的卡片放置于此成员的下方。此后，抽2张卡。';
 const N_BP7_001_AUTO_EFFECT_TEXT =
@@ -3066,6 +3094,15 @@ const HS_PR_046_ON_ENTER_MILL_FIVE_TO_TEN_EFFECT_TEXT =
 
 const HS_BP9_005_ACTIVATED_WAIT_LOW_COST_OPPONENT_GAIN_BLADE_EFFECT_TEXT =
   '【起动】【１回合１次】[E]：将存在于对方的舞台的１名活跃状态的费用小于等于２的成员变为待机状态。如此做时，LIVE结束时为止，获得[ブレード][ブレード]。';
+
+const SP_BP9_004_AUTO_LIELLA_BELOW_RECOVER_LIVE_EFFECT_TEXT =
+  '【自动】【１回合１次】此成员的下方被放置『Liella!』的成员卡时，从自己的休息室将１张LIVE卡加入手牌。';
+
+const SP_BP9_026_LIVE_START_THREE_BELOW_GAIN_SCORE_EFFECT_TEXT =
+  '【LIVE开始时】存在于自己的舞台的所有成员下方的卡片的张数合计大于等于３张的场合，此卡的分数＋１。';
+
+const SP_BP9_026_LIVE_SUCCESS_STACK_DECK_TOP_EFFECT_TEXT =
+  '【LIVE成功时】将自己的卡组顶的１张卡片放置于存在于自己的舞台的１名费用小于等于９的成员的下方。';
 
 const HS_BP9_007_ACTIVATED_STACK_SELF_BELOW_HASUNOSORA_EFFECT_TEXT =
   '【起动】[E][E][E]：将此卡从休息室放置于存在于自己的舞台的１名『莲之空』的成员的下方。此能力，仅可以在此卡存在于休息室的场合起动。';
@@ -5041,6 +5078,39 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
       title: '支付[E]，待机对方低费用成员并获得2个[ブレード]',
     },
     notes: '支付后选择对方活跃、有效费用不超过2的成员，实际变为待机才获得奖励。',
+  },
+  {
+    abilityId: SP_BP9_004_AUTO_LIELLA_BELOW_RECOVER_LIVE_ABILITY_ID,
+    baseCardCodes: ['PL!SP-bp9-004'],
+    category: CardAbilityCategory.AUTO,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_MEMBER_PLACED_BELOW_MEMBER,
+    placedMemberGroupAlias: 'Liella!',
+    perTurnLimit: 1,
+    skipQueueWhenTurnLimitReached: true,
+    queued: true,
+    implemented: true,
+    effectText: SP_BP9_004_AUTO_LIELLA_BELOW_RECOVER_LIVE_EFFECT_TEXT,
+  },
+  {
+    abilityId: SP_BP9_026_LIVE_START_THREE_BELOW_GAIN_SCORE_ABILITY_ID,
+    baseCardCodes: ['PL!SP-bp9-026'],
+    category: CardAbilityCategory.LIVE_START,
+    sourceZone: CardAbilitySourceZone.LIVE_CARD,
+    triggerCondition: TriggerCondition.ON_LIVE_START,
+    queued: true,
+    implemented: true,
+    effectText: SP_BP9_026_LIVE_START_THREE_BELOW_GAIN_SCORE_EFFECT_TEXT,
+  },
+  {
+    abilityId: SP_BP9_026_LIVE_SUCCESS_STACK_DECK_TOP_ABILITY_ID,
+    baseCardCodes: ['PL!SP-bp9-026'],
+    category: CardAbilityCategory.LIVE_SUCCESS,
+    sourceZone: CardAbilitySourceZone.LIVE_CARD,
+    triggerCondition: TriggerCondition.ON_LIVE_SUCCESS,
+    queued: true,
+    implemented: true,
+    effectText: SP_BP9_026_LIVE_SUCCESS_STACK_DECK_TOP_EFFECT_TEXT,
   },
   {
     abilityId: HS_BP9_007_ACTIVATED_STACK_SELF_BELOW_HASUNOSORA_ABILITY_ID,
@@ -16997,6 +17067,50 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
       '按基础编号覆盖同卡全部罕度；复用 live-success-energy-difference-score shared workflow。确认与最终结算都实时比较双方能量数量，自己至少多2张时以来源 LIVE + ability identity replacement 写 [スコア]+1，并按新旧差值刷新 playerScores。',
   },
   {
+    abilityId: SP_BP9_009_CONTINUOUS_CENTER_THREE_BELOW_LIELLA_YELLOW_HEART_ABILITY_ID,
+    baseCardCodes: ['PL!SP-bp9-009'],
+    category: CardAbilityCategory.CONTINUOUS,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    requiredSourceSlots: [SlotPosition.CENTER],
+    queued: false,
+    implemented: true,
+    effectText: SP_BP9_009_CONTINUOUS_EFFECT_TEXT,
+    notes: '中央下方所有卡片合计至少3张时，动态为己方每名 Liella! 成员提供1个黄 HEART。',
+  },
+  {
+    abilityId: SP_BP9_009_AUTO_LIELLA_ENTER_TRANSFER_BELOW_ABILITY_ID,
+    baseCardCodes: ['PL!SP-bp9-009'],
+    category: CardAbilityCategory.AUTO,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    onEnterStageTriggerFilter: {
+      enteredController: 'SELF',
+      enteredCardType: CardType.MEMBER,
+      enteredGroupAliases: ['Liella!'],
+    },
+    queued: true,
+    implemented: true,
+    effectText: SP_BP9_009_AUTO_EFFECT_TEXT,
+    notes: '以登场事件锁定本次登场成员，选择来源下方任意张卡转移，未实际转移不产生放置事件。',
+  },
+  {
+    abilityId: SP_BP9_009_ACTIVATED_GATHER_CARDS_BELOW_ABILITY_ID,
+    baseCardCodes: ['PL!SP-bp9-009'],
+    category: CardAbilityCategory.ACTIVATED,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    queued: false,
+    implemented: true,
+    perTurnLimit: 1,
+    effectText: SP_BP9_009_ACTIVATED_EFFECT_TEXT,
+    activatedUi: {
+      abilityId: SP_BP9_009_ACTIVATED_GATHER_CARDS_BELOW_ABILITY_ID,
+      title: '支付[E]，将其他成员下方的所有卡片移至此成员下方',
+      text: SP_BP9_009_ACTIVATED_EFFECT_TEXT,
+    },
+    notes:
+      '一次支付后将其他己方成员下方的成员、LIVE 和能量整体转移至实际发动者下方，支持叶月恋授予。',
+  },
+  {
     abilityId: SP_BP7_003_CONTINUOUS_MEMBER_BELOW_GAIN_BLADE_ABILITY_ID,
     baseCardCodes: ['PL!SP-bp7-003'],
     category: CardAbilityCategory.CONTINUOUS,
@@ -17909,6 +18023,41 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
       '按基础编号覆盖全部罕度；continuous live modifier registry 复用成功 LIVE 有效分数 query，按 floor(合计/5) 为来源成员动态收集 SOURCE_MEMBER BLADE。非 LIVE 卡、来源离场及余数均不计入。',
   },
   {
+    abilityId: PL_BP9_018_ON_ENTER_DISCARD_WAIT_OPPONENT_ORIGINAL_HEART_TWO_ABILITY_ID,
+    baseCardCodes: ['PL!-bp9-018'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    queued: true,
+    implemented: true,
+    effectText: PL_BP9_018_DISCARD_WAIT_EFFECT_TEXT,
+    notes:
+      'pl-bp9-018-nico 可选弃1手牌后强制待机1名原本 Heart≤2 的对方成员，复制登场按本次调用免除发动费用。',
+  },
+  {
+    abilityId: PL_BP9_018_LIVE_START_DISCARD_WAIT_OPPONENT_ORIGINAL_HEART_TWO_ABILITY_ID,
+    baseCardCodes: ['PL!-bp9-018'],
+    category: CardAbilityCategory.LIVE_START,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_LIVE_START,
+    queued: true,
+    implemented: true,
+    effectText: PL_BP9_018_DISCARD_WAIT_EFFECT_TEXT,
+    notes:
+      '与登场段共用 pl-bp9-018-nico，LIVE 开始由每份已诱发的下方授予能力以实际宿主为来源独立结算。',
+  },
+  {
+    abilityId: PL_BP9_022_CONTINUOUS_BIBI_WAIT_REPLACEMENT_ABILITY_ID,
+    baseCardCodes: ['PL!-bp9-022'],
+    category: CardAbilityCategory.CONTINUOUS,
+    sourceZone: CardAbilitySourceZone.SUCCESS_LIVE_CARD,
+    queued: false,
+    implemented: true,
+    effectText: PL_BP9_022_BIBI_WAIT_REPLACEMENT_EFFECT_TEXT,
+    notes:
+      '成功区常时授予己方舞台 BiBi 成员。成员状态批次排除保护与已待机目标后，整批待机替代为效果来源至 LIVE 结束获得2紫 Heart，不产生待机事件。',
+  },
+  {
     abilityId: PL_PB2_033_ON_ENTER_WAIT_OPPONENT_ORIGINAL_HEART_THREE_ABILITY_ID,
     baseCardCodes: ['PL!-pb2-033'],
     category: CardAbilityCategory.ON_ENTER,
@@ -17942,6 +18091,37 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
     effectText: '【常时】每有1张存在于自己的成功LIVE卡区的『lily white』的卡片，获得[ブレード]。',
     notes:
       '常时 registry 按自己的成功区 lily white 卡片数动态收集 SOURCE_MEMBER BLADE；复用来源相关加权查询，每张春情浪漫贡献2，不限 LIVE，不写持久计数。',
+  },
+  {
+    abilityId: PL_BP9_001_CONTINUOUS_SUCCESS_CARD_GAIN_BLADE_ABILITY_ID,
+    baseCardCodes: ['PL!-bp9-001'],
+    category: CardAbilityCategory.CONTINUOUS,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    queued: false,
+    implemented: true,
+    effectText: PL_BP9_001_CONTINUOUS_SUCCESS_CARD_EFFECT_TEXT,
+    notes: '成功区存在自己的卡片时，此成员获得 BLADE +1，不限卡片类型。',
+  },
+  {
+    abilityId: PL_BP9_001_CONTINUOUS_SUCCESS_ORANGE_GAIN_BLADE_ABILITY_ID,
+    baseCardCodes: ['PL!-bp9-001'],
+    category: CardAbilityCategory.CONTINUOUS,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    queued: false,
+    implemented: true,
+    effectText: PL_BP9_001_CONTINUOUS_SUCCESS_ORANGE_EFFECT_TEXT,
+    notes: '成功区存在持有橙色判心的自己的卡片时，此成员独立获得 BLADE +1。',
+  },
+  {
+    abilityId: PL_BP9_002_CONTINUOUS_MUSE_ORIGINAL_SCORE_FOUR_LIVE_SCORE_ABILITY_ID,
+    baseCardCodes: ['PL!-bp9-002'],
+    category: CardAbilityCategory.CONTINUOUS,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    queued: false,
+    implemented: true,
+    effectText: PL_BP9_002_CONTINUOUS_EFFECT_TEXT,
+    notes:
+      '依据己方 LIVE 区内 μ’s LIVE 的印刷分数动态增加合计分数，每个来源至多加1，沿用己方 LIVE 区内容可见性。',
   },
   {
     abilityId: PL_PB2_042_AUTO_ON_CHEER_BIBI_NAMES_WAIT_OPPONENT_ABILITY_ID,

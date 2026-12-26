@@ -4,12 +4,10 @@ import {
   addAction,
   getCardById,
   getPlayerById,
-  type ActiveEffectState,
   type GameState,
 } from '../../../../domain/entities/game.js';
 import { findMemberSlot } from '../../../../domain/entities/player.js';
 import { CardType, GamePhase } from '../../../../shared/types/enums.js';
-import { cardCodeMatchesBase } from '../../../../shared/utils/card-code.js';
 import { and, groupAliasIs, typeIs } from '../../../effects/card-selectors.js';
 import { payImmediateEffectCosts } from '../../../effects/effect-costs.js';
 import { getEnergySelectionCandidates } from '../../../effects/energy-selection.js';
@@ -25,11 +23,10 @@ import { registerActivatedAbilityEnergyResumeValidator } from '../../runtime/act
 import { stackEnergyFromEnergyZoneBelowMemberAndEnqueueTriggers } from '../../runtime/energy-below-placement-triggers.js';
 import {
   isDirectOrGrantedActivatedAbilitySource,
-  isGrantedActivatedAbilityInstance,
+  canResumeDirectOrGrantedActivation,
 } from '../../runtime/granted-member-below-abilities.js';
 import { wasRestoredAfterPublicCardSelectionConfirmation } from '../../runtime/public-card-selection-confirmation.js';
 import { queryCardSelection } from '../../runtime/selection-query.js';
-import { isCurrentStageMemberAbilitySource } from '../../runtime/source-member.js';
 import { registerActiveEffectStepHandler } from '../../runtime/step-registry.js';
 import {
   getAbilityEffectText,
@@ -44,7 +41,9 @@ type Continue = (game: GameState, orderedResolution: boolean) => GameState;
 
 export function registerNBp8005AiWorkflowHandlers(): void {
   registerActivatedAbilityHandler(ABILITY_ID, start, canStart);
-  registerActivatedAbilityEnergyResumeValidator(ABILITY_ID, canResumePayment);
+  registerActivatedAbilityEnergyResumeValidator(ABILITY_ID, (game, effect) =>
+    canResumeDirectOrGrantedActivation(game, effect, BASE_CODES)
+  );
   registerActiveEffectStepHandler(
     ABILITY_ID,
     SELECT_MEMBER,
@@ -69,32 +68,6 @@ function canStart(game: GameState, playerId: string, sourceCardId: string): bool
     isDirectOrGrantedActivatedAbilitySource(game, playerId, sourceCardId, ABILITY_ID, BASE_CODES) &&
     getEnergySelectionCandidates(game, playerId, 'TAP_ACTIVE_ENERGY').length >= 1
   );
-}
-
-function canResumePayment(game: GameState, invocation: ActiveEffectState): boolean {
-  if (
-    !isCurrentStageMemberAbilitySource(game, invocation) ||
-    !isDirectOrGrantedActivatedAbilitySource(
-      game,
-      invocation.controllerId,
-      invocation.sourceCardId,
-      ABILITY_ID,
-      BASE_CODES
-    )
-  )
-    return false;
-  return invocation.abilityInstanceId !== undefined
-    ? isGrantedActivatedAbilityInstance(
-        game,
-        invocation.controllerId,
-        invocation.sourceCardId,
-        ABILITY_ID,
-        invocation.abilityInstanceId
-      )
-    : cardCodeMatchesBase(
-        getCardById(game, invocation.sourceCardId)?.data.cardCode ?? '',
-        BASE_CODES[0]
-      );
 }
 
 function start(game: GameState, playerId: string, sourceCardId: string): GameState {

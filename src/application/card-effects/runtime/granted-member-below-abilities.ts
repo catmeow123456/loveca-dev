@@ -16,6 +16,7 @@ import {
   type CardAbilityDefinition,
 } from '../ability-definition-types.js';
 import { getCardAbilityDefinitionsForCardCode } from '../definitions/lookup.js';
+import { isCurrentStageMemberAbilitySource } from './source-member.js';
 
 const REN_BASE_CARD_CODE = 'PL!SP-pb2-005';
 const MEMBER_BELOW_ABILITY_GRANTS = [
@@ -208,6 +209,37 @@ export function isGrantedActivatedAbility(
   abilityId: string
 ): boolean {
   return getGrantedActivatedAbilityDefinition(game, playerId, hostCardId, abilityId) !== null;
+}
+
+/** Recheck the specific grant, even when the same host has a second copy. */
+export function canResumeDirectOrGrantedActivation(
+  game: GameState,
+  effect: ActiveEffectState,
+  directBaseCardCodes: readonly string[]
+): boolean {
+  const { controllerId, sourceCardId, abilityId, abilityInstanceId } = effect;
+  if (
+    !isCurrentStageMemberAbilitySource(game, effect) ||
+    !isDirectOrGrantedActivatedAbilitySource(
+      game,
+      controllerId,
+      sourceCardId,
+      abilityId,
+      directBaseCardCodes
+    )
+  )
+    return false;
+  if (abilityInstanceId !== undefined) {
+    return isGrantedActivatedAbilityInstance(
+      game,
+      controllerId,
+      sourceCardId,
+      abilityId,
+      abilityInstanceId
+    );
+  }
+  const code = getCardById(game, sourceCardId)?.data.cardCode;
+  return !!code && directBaseCardCodes.some((base) => cardCodeMatchesBase(code, base));
 }
 
 export function isDirectOrGrantedActivatedAbilitySource(

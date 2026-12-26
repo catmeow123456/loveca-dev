@@ -19,6 +19,25 @@
 - 同构批量扩样本：`docs/card-effect-reuse-audit/card_effect_batch_expansions.md`
 - 缺口与下一步：`docs/card-effect-reuse-audit/module_gap_list.md`
 
+## 2026-12-26 全系列草稿增量
+
+`cards_export_2026-12-26.json`（SHA-256 `fcfa8c2954ab16d0eace289de455a0e845481a177aabbb782df040ef0c2fb92d`）共 3054 条，按 `status === 'DRAFT'` 取得 18 条。排除 12 月 22 日已实现的 10 张及更早登记的费用 13「高坂穗乃果」后，新增 5 张成员和 2 张 LIVE。下表 11 段完整卡文按时点登记 12 条能力，均已完整实现，按 `baseCardCodes` 覆盖全罕度。费用 5「矢泽日香（矢泽妮可）」的登场和 LIVE 开始共用同段完整中文。费用 15「鬼冢夏美」的起动显示与定义共用同一常量。
+
+| 基础编号 | 费用或分数、卡名、导出罕度 | 能力时点 | 结算与复用模块 | 测试 |
+| --- | --- | --- | --- | --- |
+| `PL!-bp9-001` | 费用 7「高坂穗乃果」R | 常时① | `live-modifiers.ts` 按成功区是否有卡动态给自身 1 刀。 | `pl-bp9-honoka-eli.test.ts` |
+| `PL!-bp9-001` | 费用 7「高坂穗乃果」R | 常时② | 成功区存在印刷橙色判心时独立给自身 1 刀。多张只计一次，ALL 不满足。 | `pl-bp9-honoka-eli.test.ts` |
+| `PL!-bp9-002` | 费用 11「绚濑绘里」P | 常时 | 己方 LIVE 区存在原分 4 的 μ’s LIVE 时合计分数 +1。沿用己方 LIVE 区内容可见性，防止泄露盖卡。 | `pl-bp9-honoka-eli.test.ts`、`continuous-live-modifier-visibility.test.ts` |
+| `PL!-bp9-018` | 费用 5「矢泽日香（矢泽妮可）」N | 登场 | `cards/pl-bp9-018-nico` 可弃一手牌，支付后经 `shared/opponent-wait-target` 选择对方原本 HEART 至多 2 的成员待机。支持免付发动费用的登场调用。 | `pl-bp9-018-nico-022-fuyu-ga-kureta-yokan.test.ts` |
+| `PL!-bp9-018` | 费用 5「矢泽日香（矢泽妮可）」N | LIVE 开始 | 沿用登场段的弃手与待机流程。三人组合成员按下方授予实例独立发动。 | `ll-bp8-001-granted-member-below-abilities.test.ts`、`pl-bp9-018-nico-022-fuyu-ga-kureta-yokan.test.ts` |
+| `PL!-bp9-022` | 分数 4「冬天给予的预感」L | 常时 | `effects/member-wait-replacement` 在成功区授予己方舞台 BiBi 成员待机替代。一次效果令至少一名对方活跃成员将变待机时，整批替代为来源获得 2 紫 HEART 至 LIVE 结束。 | `pl-bp9-018-nico-022-fuyu-ga-kureta-yokan.test.ts` |
+| `PL!SP-bp9-004` | 费用 2「平安名堇」R | 自动 | `ON_MEMBER_PLACED_BELOW_MEMBER` 识别接收 Liella! 成员的宿主。每回合一次，经 `shared/waiting-room-to-hand` 强制回收 1 张 LIVE，按实际选择公开后入手。 | `sp-bp9-sumire-seishun-hoppers.test.ts`、`battle-log-inventory.test.ts` |
+| `PL!SP-bp9-009` | 费用 15「鬼冢夏美」SEC | 常时 | 中央且自身下方共至少 3 张卡时，动态为己方舞台每名 Liella! 成员提供 1 黄 HEART。 | `sp-bp9-009-natsumi.test.ts` |
+| `PL!SP-bp9-009` | 费用 15「鬼冢夏美」SEC | 自动 | `cards/sp-bp9-009-natsumi` 按真实登场事件锁定己方 Liella! 成员，可将自身下方任意张卡移至该成员下方。 | `sp-bp9-009-natsumi.test.ts` |
+| `PL!SP-bp9-009` | 费用 15「鬼冢夏美」SEC | 起动 | 每回合一次支付 1 能量，经 `runtime/transfer-cards-below-members` 收集其他己方成员下方所有卡。叶月恋获得能力后由恋接收，次数按授予实例区分。 | `sp-bp9-009-natsumi.test.ts`、`sp-pb2-005-ren-granted-activated-abilities.test.ts` |
+| `PL!SP-bp9-026` | 分数 5「青春HOPPERS」L | LIVE 开始 | `shared/live-start-score-bonuses` 合计己方舞台所有下方卡，至少 3 张时仅此 LIVE 加 1 分。 | `sp-bp9-sumire-seishun-hoppers.test.ts` |
+| `PL!SP-bp9-026` | 分数 5「青春HOPPERS」L | LIVE 成功 | `cards/sp-bp9-026-seishun-hoppers` 强制选择己方有效费用至多 9 的成员，重验后将牌库顶 1 张直接置于其下方，处理刷新与放置诱发。 | `sp-bp9-sumire-seishun-hoppers.test.ts` |
+
 ## 2026-12-22 全系列草稿
 
 `cards_export_2026-12-22.json`（SHA-256 `a2ca2a2013ef4f2f0f1bfeb8552d322547121af8bd8a113cf29114e9833bb3f6`）共 3045 条，按 `status === 'DRAFT'` 取得 11 条。费用 13「高坂穗乃果」`PL!-bp3-001` 的 R、P、PR 已共用两段能力，保留原登记和卡文。其余 8 张成员、2 张 LIVE 各有一张印刷，下表 15 段均完整实现，按 `baseCardCodes` 覆盖全罕度。各段 `effectText` 取导出完整中文，6 段起动的 `activatedUi.text` 直接引用同一常量。

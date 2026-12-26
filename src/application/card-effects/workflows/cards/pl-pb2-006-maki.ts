@@ -529,7 +529,7 @@ function finishOpponentTarget(
     { ...effect, selectableCardIds: currentSelection.selectableCardIds },
     selectedCardId
   );
-  if (!orientationChange?.changed) return game;
+  if (!orientationChange?.changed && !orientationChange?.waitReplaced) return game;
 
   const stateWithTriggers = enqueueMemberStateChangedTriggersFromOrientationResult(
     game,

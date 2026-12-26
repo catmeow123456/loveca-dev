@@ -1,8 +1,10 @@
 # Runtime Action Helpers
 
-## 2026-12-22 成员放置、LIVE 区与移动历史
+## 成员放置、LIVE 区与移动历史
 
-- `runtime/member-below-placement-triggers.ts` 只在成员卡实际成为下方卡后写入 `ON_MEMBER_PLACED_BELOW_MEMBER`。手牌、休息室、检视区和舞台顶层的放置均记录移动卡、原区、宿主及目标槽。仅移动卡自身的 `MEMBER_BELOW` 自动能力入队，当前效果结束后再统一续行。换位随行、能量叠放和失败的移动不产生该事件。
+- `runtime/member-below-placement-triggers.ts` 在成员卡实际成为下方卡后写入 `ON_MEMBER_PLACED_BELOW_MEMBER`，记录移动卡、原区、宿主和目标槽。分别检查移动卡自身的 `MEMBER_BELOW` 和宿主的 `STAGE_MEMBER` 自动能力。宿主可用 `placedMemberGroupAlias` 过滤本次放入的成员，限次能力按宿主实例与待处理占用判断。换位随行、LIVE 和能量叠放、未移动均不触发。当前效果完整结束后统一续行。
+- `runtime/transfer-cards-below-members.ts` 在不同己方舞台成员间整批转移下方卡。先校验每张卡所在宿主与选择唯一性，保留能量和其他卡各自的存放方式，整批更新后再逐张记录成员放置。宿主没有离场，能量没有从能量区移出。实际来源和费用由 workflow 记录。
+- `runtime/member-below-movement.ts` 的 `stackMainDeckTopBelowStageMember` 在选定宿主后直接移动牌库顶，处理移动前后必要刷新。下方卡数量变化后重算受影响的已判定常时分数。
 - `runtime/stack-stage-member.ts` 重验两个不同的己方顶层成员。先保存离场前信息并清理移动成员原下方的卡，能量归还原能量卡组，其余进入休息室。只有原顶层成员叠入新宿主下方。分别记录离场、实际进休息室的批次和下方放置，并清理原舞台实例。
 - `placeFaceUpCardInLiveZoneForPlayer` 仅允许从本人手牌或休息室放置已选中的成员或 LIVE，写入正面进区事件并开启检查时点。原能力后续抽牌等动作完成后，规则 10.5.1 才将同一玩家 LIVE 区的正面成员成批移入休息室，按实际批次派发事件。既有只放置 LIVE 的入口保持类型限制。
 - `member-turn-state.ts#selectCardIdsMovedFromLiveZoneToWaitingThisTurn` 使用本回合、己方、指定区域间的实际移动事件。回收或刷新不抹除历史，重新进入 LIVE 区按新对象计数。旧无判心查询另做成员、判心和实体去重过滤。

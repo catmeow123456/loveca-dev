@@ -1,5 +1,11 @@
 # Workflow Module Guide
 
+## 2026-12-26 待机替代与下方能力
+
+单名和多名成员状态变化共用 `setMembersOrientation`。扣除已待机和受保护对象后，`effects/member-wait-replacement.ts` 才检查成功区的分数 4「冬天给予的预感」和当前 BiBi 效果来源。保留来源本次登场的身份，直至替代判定完成。一次待机批次只替代一次，所有目标维持原状态，来源获得临时紫 HEART。调用者必须保留替代返回的状态，只有实际待机才派发状态事件或发放待机成功奖励。
+
+下方成员授予的起动能力以舞台宿主为发动者。需要选择特殊能量时，`canResumeDirectOrGrantedActivation` 在恢复付款前复核宿主本次登场身份及原授予实例。费用 15「鬼冢夏美」在此基础上按宿主收集下方卡，自己的自动能力另由登场事件确定接收者。两段共享整批转移，具体移动与入队边界见 [Runtime Action Helpers](runtime_action_helpers.md)。
+
 ## 2026-12-22 成功 LIVE 放置与替代
 
 手动选择和自动结算都在 `phase-ten.handler.ts` 验证时点、玩家顺序、成功候选及放置限制，再进入 `shared/live-success-placement.ts`。同一次放置存在多个替代时，由受影响玩家决定先处理的来源。按规则 9.10.2 记录已经处理的来源，重新选择 LIVE 后也不能再次套用相同来源。分数 3「錯覚CROSSROADS」可跳过，跳过后继续其余替代，改放休息室的 LIVE 则结束该次放置。原手牌交换入口不触发要求从 LIVE 区放置的能力。

@@ -1601,6 +1601,12 @@ export const SP_BP7_024_LIVE_SUCCESS_ENERGY_TWO_MORE_SCORE_ABILITY_ID =
   'PL!SP-bp7-024-SECL:live-success-energy-two-more-score';
 export const SP_BP7_003_CONTINUOUS_MEMBER_BELOW_GAIN_BLADE_ABILITY_ID =
   'PL!SP-bp7-003-SEC:continuous-member-below-gain-blade';
+export const SP_BP9_009_CONTINUOUS_CENTER_THREE_BELOW_LIELLA_YELLOW_HEART_ABILITY_ID =
+  'PL!SP-bp9-009:continuous-center-three-below-liella-yellow-heart';
+export const SP_BP9_009_AUTO_LIELLA_ENTER_TRANSFER_BELOW_ABILITY_ID =
+  'PL!SP-bp9-009:auto-liella-enter-transfer-below';
+export const SP_BP9_009_ACTIVATED_GATHER_CARDS_BELOW_ABILITY_ID =
+  'PL!SP-bp9-009:activated-gather-cards-below';
 export const SP_BP7_003_CONTINUOUS_THREE_MEMBER_BELOW_LIVE_SCORE_ABILITY_ID =
   'PL!SP-bp7-003-SEC:continuous-three-member-below-live-score';
 export const SP_BP7_003_ACTIVATED_REVEAL_COST_TEN_OR_TWENTY_MEMBER_STACK_DRAW_TWO_ABILITY_ID =
@@ -1781,6 +1787,12 @@ export const PL_PB2_020_CONTINUOUS_SUCCESS_SCORE_NINE_PINK_YELLOW_HEART_ABILITY_
   'PL!-pb2-020:continuous-success-score-nine-pink-yellow-heart';
 export const PL_PB2_030_CONTINUOUS_SUCCESS_SCORE_PER_FIVE_GAIN_BLADE_ABILITY_ID =
   'PL!-pb2-030:continuous-success-score-per-five-gain-blade';
+export const PL_BP9_018_ON_ENTER_DISCARD_WAIT_OPPONENT_ORIGINAL_HEART_TWO_ABILITY_ID =
+  'PL!-bp9-018:on-enter-discard-wait-opponent-original-heart-two';
+export const PL_BP9_018_LIVE_START_DISCARD_WAIT_OPPONENT_ORIGINAL_HEART_TWO_ABILITY_ID =
+  'PL!-bp9-018:live-start-discard-wait-opponent-original-heart-two';
+export const PL_BP9_022_CONTINUOUS_BIBI_WAIT_REPLACEMENT_ABILITY_ID =
+  'PL!-bp9-022:continuous-bibi-wait-replacement';
 export const PL_PB2_033_ON_ENTER_WAIT_OPPONENT_ORIGINAL_HEART_THREE_ABILITY_ID =
   'PL!-pb2-033:on-enter-wait-opponent-original-heart-three';
 export const PL_PB2_033_LIVE_START_WAIT_OPPONENT_ORIGINAL_HEART_THREE_ABILITY_ID =
@@ -2003,6 +2015,12 @@ export const PL_PB2_041_LIVE_START_TWO_LILY_WHITE_SUCCESS_SCORE_ABILITY_ID =
   'PL!-pb2-041:live-start-two-lily-white-success-score';
 export const PL_PB2_025_CONTINUOUS_SUCCESS_LILY_WHITE_GAIN_BLADE_ABILITY_ID =
   'PL!-pb2-025:continuous-success-lily-white-gain-blade';
+export const PL_BP9_001_CONTINUOUS_SUCCESS_CARD_GAIN_BLADE_ABILITY_ID =
+  'PL!-bp9-001:continuous-success-card-gain-blade';
+export const PL_BP9_001_CONTINUOUS_SUCCESS_ORANGE_GAIN_BLADE_ABILITY_ID =
+  'PL!-bp9-001:continuous-success-orange-gain-blade';
+export const PL_BP9_002_CONTINUOUS_MUSE_ORIGINAL_SCORE_FOUR_LIVE_SCORE_ABILITY_ID =
+  'PL!-bp9-002:continuous-muse-original-score-four-live-score';
 export const PL_PB2_042_AUTO_ON_CHEER_BIBI_NAMES_WAIT_OPPONENT_ABILITY_ID =
   'PL!-pb2-042:auto-on-cheer-bibi-names-wait-opponent';
 
@@ -2112,6 +2130,12 @@ export const HS_PR_046_ON_ENTER_MILL_FIVE_TO_TEN_ABILITY_ID =
   'PL!HS-PR-046:on-enter-mill-five-to-ten';
 export const HS_BP9_005_ACTIVATED_WAIT_LOW_COST_OPPONENT_GAIN_BLADE_ABILITY_ID =
   'PL!HS-bp9-005:activated-wait-low-cost-opponent-gain-blade';
+export const SP_BP9_004_AUTO_LIELLA_BELOW_RECOVER_LIVE_ABILITY_ID =
+  'PL!SP-bp9-004:auto-liella-below-recover-live';
+export const SP_BP9_026_LIVE_START_THREE_BELOW_GAIN_SCORE_ABILITY_ID =
+  'PL!SP-bp9-026:live-start-three-below-gain-score';
+export const SP_BP9_026_LIVE_SUCCESS_STACK_DECK_TOP_ABILITY_ID =
+  'PL!SP-bp9-026:live-success-stack-deck-top';
 export const HS_BP9_007_ACTIVATED_STACK_SELF_BELOW_HASUNOSORA_ABILITY_ID =
   'PL!HS-bp9-007:activated-stack-self-below-hasunosora';
 export const HS_BP9_007_AUTO_RECOVER_HIGH_SCORE_HASUNOSORA_LIVE_ABILITY_ID =

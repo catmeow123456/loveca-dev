@@ -125,6 +125,7 @@ export interface CardAbilityDefinition {
   readonly onEnterStageTriggerFilter?: OnEnterStageTriggerFilter;
   readonly memberStateChangedTriggerFilter?: MemberStateChangedTriggerFilter;
   readonly onLeaveStageTriggerFilter?: OnLeaveStageTriggerFilter;
+  readonly placedMemberGroupAlias?: string;
   readonly energyPlacementCause?: 'ANY_CARD_EFFECT' | 'OWN_CARD_EFFECT';
   readonly perTurnLimit?: number;
   readonly countPendingAsTurnUse?: boolean;

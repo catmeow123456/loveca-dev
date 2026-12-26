@@ -49,6 +49,7 @@ import { registerNBp8004KarinWorkflowHandlers } from './card-effects/workflows/c
 import { registerSCl1006YoshikoWorkflowHandlers } from './card-effects/workflows/cards/s-cl1-006-yoshiko.js';
 import { registerHsPr046HimeWorkflowHandlers } from './card-effects/workflows/cards/hs-pr-046-hime.js';
 import { registerHsBp9005RurinoWorkflowHandlers } from './card-effects/workflows/cards/hs-bp9-005-rurino.js';
+import { registerSpBp9026SeishunHoppersWorkflowHandlers } from './card-effects/workflows/cards/sp-bp9-026-seishun-hoppers.js';
 import { registerHsBp9007GinkoWorkflowHandlers } from './card-effects/workflows/cards/hs-bp9-007-ginko.js';
 import { registerHsBp8003RurinoWorkflowHandlers } from './card-effects/workflows/cards/hs-bp8-003-rurino.js';
 import { registerHsBp8013KosuzuWorkflowHandlers } from './card-effects/workflows/cards/hs-bp8-013-kosuzu.js';
@@ -520,6 +521,7 @@ import { registerSpBp7026DearsWorkflowHandlers } from './card-effects/workflows/
 import { registerSpBp7027WhatAWonderfulDreamWorkflowHandlers } from './card-effects/workflows/cards/sp-bp7-027-what-a-wonderful-dream.js';
 import { registerLiveStartReturnOneEnergyCompareScoreWorkflowHandlers } from './card-effects/workflows/shared/live-start-return-one-energy-compare-score.js';
 import { registerSpBp7001KanonWorkflowHandlers } from './card-effects/workflows/cards/sp-bp7-001-kanon.js';
+import { registerSpBp9009NatsumiWorkflowHandlers } from './card-effects/workflows/cards/sp-bp9-009-natsumi.js';
 import { registerSpBp7003ChisatoWorkflowHandlers } from './card-effects/workflows/cards/sp-bp7-003-chisato.js';
 import { registerNBp7003ShizukuWorkflowHandlers } from './card-effects/workflows/cards/n-bp7-003-shizuku.js';
 import { registerNBp7004KarinWorkflowHandlers } from './card-effects/workflows/cards/n-bp7-004-karin.js';
@@ -622,6 +624,7 @@ import { registerPlPb2013UmiWorkflowHandlers } from './card-effects/workflows/ca
 import { registerPlPb2015MakiWorkflowHandlers } from './card-effects/workflows/cards/pl-pb2-015-maki.js';
 import { registerPlPb2016NozomiWorkflowHandlers } from './card-effects/workflows/cards/pl-pb2-016-nozomi.js';
 import { registerPlPb2017HanayoWorkflowHandlers } from './card-effects/workflows/cards/pl-pb2-017-hanayo.js';
+import { registerPlBp9018NicoWorkflowHandlers } from './card-effects/workflows/cards/pl-bp9-018-nico.js';
 import { registerPlPb2018NicoWorkflowHandlers } from './card-effects/workflows/cards/pl-pb2-018-nico.js';
 import { registerOnCheerConditionalWaitOpponentOriginalHeartWorkflowHandlers } from './card-effects/workflows/shared/on-cheer-conditional-wait-opponent-original-heart.js';
 import { registerWaitingRoomMembersBelowSourceWorkflowHandlers } from './card-effects/workflows/shared/waiting-room-members-below-source.js';
@@ -1456,6 +1459,7 @@ registerLiveStartReturnOneEnergyCompareScoreWorkflowHandlers({ enqueueTriggeredC
 registerSpBp7027WhatAWonderfulDreamWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerSpBp7001KanonWorkflowHandlers();
 registerSpBp7003ChisatoWorkflowHandlers();
+registerSpBp9009NatsumiWorkflowHandlers();
 registerNBp7003ShizukuWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerNBp7004KarinWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerNBp7010ShiorikoWorkflowHandlers({ enqueueTriggeredCardEffects });
@@ -1479,6 +1483,7 @@ registerNBp8004KarinWorkflowHandlers({ enqueueTriggeredCardEffects, continuePend
 registerSCl1006YoshikoWorkflowHandlers();
 registerHsPr046HimeWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerHsBp9005RurinoWorkflowHandlers({ enqueueTriggeredCardEffects });
+registerSpBp9026SeishunHoppersWorkflowHandlers();
 registerHsBp9007GinkoWorkflowHandlers();
 registerHsBp8003RurinoWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerHsBp8013KosuzuWorkflowHandlers();
@@ -1583,6 +1588,7 @@ registerPlPb2015MakiWorkflowHandlers();
 registerPlPb2016NozomiWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerWaitingRoomMembersBelowSourceWorkflowHandlers();
 registerPlPb2017HanayoWorkflowHandlers({ enqueueTriggeredCardEffects });
+registerPlBp9018NicoWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerPlPb2018NicoWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerPlPb2021KotoriWorkflowHandlers({ enqueueTriggeredCardEffects });
 registerNPr036ShizukuWorkflowHandlers();
