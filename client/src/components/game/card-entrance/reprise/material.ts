@@ -19,6 +19,9 @@ import wakeLight from './wake.glsl?raw';
 import rideLight from './ride.glsl?raw';
 import citrusLight from './citrus.glsl?raw';
 import willowLight from './willow.glsl?raw';
+import lilyLight from './lily.glsl?raw';
+import orchardLight from './orchard.glsl?raw';
+import linenLight from './linen.glsl?raw';
 const material: Record<Role, string> = {
   kaho: lake,
   maki: bay,
@@ -38,6 +41,9 @@ const material: Record<Role, string> = {
   kinako: rideLight,
   mei: citrusLight,
   emma: willowLight,
+  rurino: lilyLight,
+  kotori: orchardLight,
+  riko: linenLight,
 };
 // Lift midtones on the lit side. Preserve the ink and avoid clipping pale
 // fabric, skin, the iris and the glass to the same solid white value.

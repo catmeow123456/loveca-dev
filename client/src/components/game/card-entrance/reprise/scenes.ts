@@ -18,6 +18,9 @@ import { wake } from './wake';
 import { ride } from './ride';
 import { citrus } from './citrus';
 import { willow } from './willow';
+import { lily } from './lily';
+import { orchard } from './orchard';
+import { linen } from './linen';
 export const shows: Record<Role, (r: Room) => Stage> = {
   kaho: lake,
   maki: harbor,
@@ -37,4 +40,7 @@ export const shows: Record<Role, (r: Room) => Stage> = {
   kinako: ride,
   mei: citrus,
   emma: willow,
+  rurino: lily,
+  kotori: orchard,
+  riko: linen,
 };

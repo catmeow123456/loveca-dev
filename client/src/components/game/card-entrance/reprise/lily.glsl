@@ -1,0 +1,17 @@
+float face=1.-smoothstep(.117,.228,length((p-vec2(.678,.303))*vec2(.913,1.)));
+float reach=smoothstep(.721,.813,p.x)*smoothstep(.559,.881,p.y);
+float water=smoothstep(.435,.85,p.y);
+float refraction=pow(.5+.5*sin(43.*p.y+.63*sin(18.*p.y+3.2*t)+2.3*sin(16.*p.x-4.04*t)+t*3.4),8.);
+float rimlight=1.-smoothstep(.05,.21,abs(p.x-.378*p.y-mix(-.22,.83,smoothstep(.15,1.087,t))));
+vec3 cool=vec3(.167,.698,.844);
+col*=mix(vec3(.472,.622,.766),vec3(.948,.966,.991),appear);
+col+=ivory*(.49*nw+.193*halo+.146*ne);
+col+=ivory*(.203*chalk+.079*warm+.289*thread)*rimlight*(1.-face*.85);
+col+=cool*(.351*sw+.467*se+.183*water+.361*water*refraction);
+col+=vec3(1.,.361,.32)*reach*(.024+.331*(1.-smoothstep(.005,.202,abs(t-1.067))));
+float brim=smoothstep(.712,.921,p.y)*(1.-.98*reach);
+float left=1.-smoothstep(.002,.055,p.x);
+alpha*=(1.-(1.-finish)*max(brim,left));
+alpha*=1.-smoothstep(.91,.986,p.y)*(1.-finish);
+col*=1.-bottom*.368;
+col+=ivory*badge*.243;

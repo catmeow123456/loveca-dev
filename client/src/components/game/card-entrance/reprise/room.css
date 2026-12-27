@@ -137,6 +137,9 @@
     transparent
   );
 }
+[data-studio='riko'] .rp-art {
+  filter: drop-shadow(5px 9px 13px #46233c72) drop-shadow(2px 3px 3px #8244554d);
+}
 [data-studio='kasumi'] .rp-matte::before {
   content: '';
   position: absolute;

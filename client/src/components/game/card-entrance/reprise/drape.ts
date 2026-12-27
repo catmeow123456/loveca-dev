@@ -58,6 +58,9 @@ const lens: Record<Role, readonly [number, number, number, number, number, numbe
   kinako: [0.038, 0.061, 0.757, 0.888, 0.303, 6921],
   mei: [0.125, 0.062, 0.867, 0.9, 0.338, 7252],
   emma: [0.108, 0.102, 0.961, 0.937, 0.52, 7943],
+  rurino: [0.092, 0.06, 0.912, 0.954, 0.29, 8314],
+  kotori: [0.177, 0.125, 0.932, 0.911, 0.26, 8739],
+  riko: [0.146, 0.085, 0.85, 0.887, 0.456, 9226],
 };
 export function layout(c: C, w: number, h: number, k: Role, plate: HTMLImageElement | null): Room {
   const ratio = w / h;

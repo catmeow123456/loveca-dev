@@ -29,6 +29,9 @@ const prints = [
   ['PL!SP-bp7-006', 'kinako', 'SEC', ['P', 'P+', 'R+'], 'tropic-reef.webp'],
   ['PL!SP-bp7-007', 'mei', 'SEC', ['P', 'P+', 'R+'], 'palm-cove.webp'],
   ['PL!N-bp7-008', 'emma', 'P', ['R'], 'bay-stage.webp'],
+  ['PL!HS-pb1-003', 'rurino', 'P+', ['R'], 'petal-well.webp'],
+  ['PL!-bp6-003', 'kotori', 'SEC', ['P+', 'R+', 'P'], 'orchard-hill.webp'],
+  ['PL!S-bp6-002', 'riko', 'SEC', ['P+', 'R+', 'P'], 'dawn-sheets.webp'],
 ] as const;
 
 describe('scenic entrances and their physical prints', () => {
@@ -85,6 +88,15 @@ describe('scenic entrances and their physical prints', () => {
     expect(nico.mesh.portraitMotion?.attachedPart).toBeUndefined();
   });
 
+  it('keeps the sleeping portrait still and the pasture pair together', () => {
+    const sleep = getCardEntranceProfile('PL!S-bp6-002-SEC')!;
+    expect(sleep.mesh.clothBreath).toBeDefined();
+    expect(sleep.mesh.portraitMotion).toBeUndefined();
+    expect(sleep.mesh.strength).toEqual([0, 0, 0]);
+    const ranch = getCardEntranceProfile('PL!-bp6-003-SEC')!;
+    expect(ranch.blink).toBeUndefined();
+    expect(ranch.mesh.portraitMotion?.attachedPart).toBeUndefined();
+  });
   it('does not treat internal scene keys or inherited properties as profile ids', () => {
     expect(getRepriseRole('duo')).toBeNull();
     expect(getRepriseRole('constructor')).toBeNull();

@@ -223,9 +223,9 @@ export function openPortrait(
           if (!rig) {
             canvas.style.maskImage =
               'linear-gradient(#000 68%,rgba(0,0,0,' +
-              (k === 'kaho' ? fade(1484, 1602, t) : align) +
+              (k === 'kaho' || k === 'rurino' ? fade(1484, 1602, t) : align) +
               ') 99%)' +
-              (k === 'kaho' || k === 'maki' || k === 'kanon' || k === 'tomari'
+              (k === 'kaho' || k === 'rurino' || k === 'maki' || k === 'kanon' || k === 'tomari'
                 ? ',linear-gradient(to right,rgba(0,0,0,' +
                   align +
                   '),black 8%, black 83%,rgba(0,0,0,' +
@@ -256,7 +256,7 @@ export function openPortrait(
           film.style.setProperty('--line', yawRate * 150 - 25 + '%');
         } else {
           const amount = clamp((yawRate - 0.05) / 0.895);
-          const rises = k === 'kaho';
+          const rises = k === 'kaho' || k === 'rurino';
           const rim = (rises ? 1 - amount : amount) * 149 - 24;
           const p = rim + 13,
             q = rim - 13;
