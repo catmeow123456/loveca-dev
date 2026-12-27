@@ -90,7 +90,7 @@ export function BattleAnimationLayer() {
   const reduceMotion =
     motionConfig.reducedMotion === 'always' ||
     (motionConfig.reducedMotion !== 'never' && !!prefersReducedMotion);
-  const canPresentAi = useGameStore((s) =>
+  const canPresentEffects = useGameStore((s) =>
     canPresentCardEntrance(s.getBattleSurfaceCapabilities())
   );
   const { playerViewState, publicBattleLog, remoteSessionSource, isReadOnly, getCardImagePath } =
@@ -175,7 +175,7 @@ export function BattleAnimationLayer() {
       const view = state.playerViewState;
       if (view !== previous.playerViewState) {
         const anchor =
-          effectsEnabled && canPresentAi && !reduceMotion
+          effectsEnabled && canPresentEffects && !reduceMotion
             ? captureKotoriChoice(previous.playerViewState, view)
             : undefined;
         choiceRef.current = view && anchor ? { view, anchor } : null;
@@ -206,7 +206,7 @@ export function BattleAnimationLayer() {
       window.removeEventListener('resize', refresh);
       document.removeEventListener(BATTLE_ANIMATION_DRAG_RELEASE, onDragRelease);
     };
-  }, [effectsEnabled, canPresentAi, reduceMotion]);
+  }, [effectsEnabled, canPresentEffects, reduceMotion]);
 
   useEffect(() => {
     const scheduledEventTimeouts = scheduledEventTimeoutsRef.current;
@@ -330,7 +330,7 @@ export function BattleAnimationLayer() {
     const previousPublicSeq = previousPublicSeqRef.current;
     if (playerViewChanged || timelineReset) previousPublicSeqRef.current = publicSeq;
     const careGate =
-      effectsEnabled && canPresentAi && !timelineReset && playerViewChanged
+      effectsEnabled && canPresentEffects && !timelineReset && playerViewChanged
         ? getCareWindowGate(
             previousViewState,
             playerViewState,
@@ -402,11 +402,11 @@ export function BattleAnimationLayer() {
                 enableWaitingRoomRevealFallback: remoteSessionSource === 'TUTORIAL',
               }),
               nextAnchors,
-              canPresentAi
+              canPresentEffects
             ),
             previousAnchors,
             nextAnchors,
-            effectsEnabled && canPresentAi,
+            effectsEnabled && canPresentEffects,
             choice
           )
         )
@@ -528,7 +528,15 @@ export function BattleAnimationLayer() {
         // The final hand already exists. Hide its destination while the public payment
         // presentation (including late log backfill) still owns the waiting-room pile.
         if (!reduceMotion) {
-          addBattleAnimationOcclusions([{ eventId: event.id, objectId: event.render.objectId }]);
+          // The store keeps the first claim for an event. Reserve an anonymous
+          // destination here as well, before the recovery queue starts its flight.
+          addBattleAnimationOcclusions([
+            {
+              eventId: event.id,
+              objectId: event.render.objectId,
+              anonymousHandSeat: event.anonymousHandSeat,
+            },
+          ]);
           activeOcclusionEventIdsRef.current.add(event.id);
           recoveryEffectOcclusionIdsRef.current.add(event.id);
         }
@@ -676,7 +684,7 @@ export function BattleAnimationLayer() {
   }, [
     addBattleAnimationOcclusions,
     discardPumpGeneration,
-    canPresentAi,
+    canPresentEffects,
     effectsEnabled,
     isReadOnly,
     playerViewState,
@@ -723,8 +731,15 @@ export function BattleAnimationLayer() {
     }
   };
 
+  // A quick choice can start Izumi's replay while the payment is still
+  // moving. Let the public discard finish behind the replay at its own pace.
+  const behindReplay =
+    canPresentEffects &&
+    effectsEnabled &&
+    !!playerViewState?.match.entrance?.izumiReplay &&
+    events.every((event) => event.kind === 'DISCARD_PRESENTATION_BATCH');
   return (
-    <div className="pointer-events-none fixed inset-0 z-[96]">
+    <div className={`pointer-events-none fixed inset-0 ${behindReplay ? 'z-[58]' : 'z-[96]'}`}>
       <AnimatePresence key={timelineGeneration}>
         {events.map((event) => {
           if (event.kind === 'DISCARD_PRESENTATION_BATCH') {
@@ -739,11 +754,14 @@ export function BattleAnimationLayer() {
             );
           }
           if (event.kind === 'CARD_MOVE') {
+            const useHandBack =
+              event.render.surface === 'BACK' &&
+              (event.careMovement?.kotoriSecSourceId || event.careMovement?.kind === 'AYUMU_DRAW');
             const imagePath =
               (event.render.surface === 'FRONT' ? event.render.imageSrc : undefined) ??
               (event.render.surface === 'FRONT' && event.render.cardCode
                 ? getCardImagePath(event.render.cardCode)
-                : event.careMovement?.kotoriSecSourceId && event.render.surface === 'BACK'
+                : useHandBack
                   ? '/back.jpg'
                   : getDeckBackUrl());
             const imageAlt = event.render.surface === 'FRONT' ? (event.render.name ?? '') : '';
@@ -1050,7 +1068,9 @@ function MovingCard({
   const effectsEnabled = useBattleEffectsEnabled();
   const cancelled = !effectsEnabled && (isEnhancedRecovery(event) || !!event.careMovement);
   const finish = useRef(onDone);
-  finish.current = onDone;
+  useLayoutEffect(() => {
+    finish.current = onDone;
+  }, [onDone]);
   useLayoutEffect(() => {
     if (suppressMovement || cancelled) finish.current();
   }, [suppressMovement, cancelled]);

@@ -17,6 +17,7 @@
 }
 
 .izumi-protection-flower svg {
+  position: relative;
   display: block;
   width: 100%;
   overflow: visible;
@@ -35,8 +36,21 @@
   animation: izumi-protection-form 460ms ease-out both;
 }
 
+.izumi-protection-forming::before {
+  content: '';
+  position: absolute;
+  inset: -58%;
+  background: radial-gradient(ellipse, #fff9eaeb 4%, #dfedff75 36%, #b5c3ff00 70%);
+  animation: izumi-rose-reflection 450ms ease-out both;
+}
+
+.izumi-protection-forming .izumi-rose-leaves {
+  transform-origin: 44px 78px;
+  animation: izumi-rose-open 376ms cubic-bezier(0.26, 0.7, 0.28, 1) both;
+}
+
 .izumi-protection-forming .izumi-rose-petal {
-  transform-origin: 44px 43px;
+  transform-origin: 0 0;
   animation: izumi-rose-unfold 280ms cubic-bezier(0.2, 0.7, 0.25, 1) var(--petal-delay) both;
 }
 
@@ -65,10 +79,35 @@
 
 @keyframes izumi-rose-unfold {
   from {
-    transform: scale(0.4) rotate(-16deg);
+    transform: rotate(-8deg) scale(0.62, 0.12);
+    opacity: 0.28;
+  }
+  60% {
+    opacity: 1;
   }
   to {
     transform: scale(1) rotate(0);
+  }
+}
+
+@keyframes izumi-rose-reflection {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes izumi-rose-open {
+  from {
+    transform: scaleX(0.16) rotate(-7deg);
+  }
+  to {
+    transform: scaleX(1);
   }
 }
 

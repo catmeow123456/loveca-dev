@@ -1,12 +1,12 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { motion, useAnimationFrame, useMotionValue } from 'framer-motion';
 import { useGameStore } from '@/store/gameStore';
-import { getDeckBackUrl } from '@/lib/imageService';
 import {
   collectBattleAnimationAnchors,
   type BattleAnimationEvent,
 } from '@/lib/battleAnimationEvents';
 import {
+  measureAnonymousHandBack,
   measureRecoveryHandPose,
   measureRecoveryZonePose,
   portraitRecoveryPose,
@@ -14,6 +14,7 @@ import {
 import { AI_INVITATION_MS } from '@/lib/aiEffects';
 import { WAITING_ROOM_CARD_CLASS_NAME } from '@/lib/waitingRoomCardPresentation';
 import { AiWingedHeart } from './AiWingedHeart';
+import { ease, mix, sampleInvitation } from './aiMotion';
 import './ai-effects.css';
 
 export function AiInvitationMotion({
@@ -23,13 +24,15 @@ export function AiInvitationMotion({
   event: Extract<BattleAnimationEvent, { kind: 'CARD_MOVE' }>;
   onDone: () => void;
 }) {
-  const source = useRef(
+  const [source] = useState(() =>
     collectBattleAnimationAnchors().cards.get(event.aiInvitation!.sourceObjectId)
-  ).current;
-  const from = useRef(
-    measureRecoveryZonePose(event.toSeat, 'waiting-room') ?? portraitRecoveryPose(event.fromRect)
-  ).current;
-  // Only the previously revealed public card is used. The destination remains anonymous.
+  );
+  const [from] = useState(
+    () =>
+      measureRecoveryZonePose(event.toSeat, 'waiting-room') ?? portraitRecoveryPose(event.fromRect)
+  );
+  const back = event.render.toSurface === 'BACK';
+  // Only the previously revealed public face is used. The destination remains anonymous.
   const image = useGameStore((s) => s.getCardImagePath)(event.aiInvitation!.publicCardCode);
   const left = useMotionValue(from.left),
     top = useMotionValue(from.top),
@@ -41,52 +44,52 @@ export function AiInvitationMotion({
     gy = useMotionValue(0),
     go = useMotionValue(0),
     gs = useMotionValue(0.8),
-    frontOpacity = useMotionValue(1);
+    roll = useMotionValue(0),
+    opacity = useMotionValue(1),
+    frontOpacity = useMotionValue(1),
+    shine = useMotionValue(0);
+  const [folded, setFolded] = useState(false);
   const finish = useRef(onDone);
-  finish.current = onDone;
+  useLayoutEffect(() => {
+    finish.current = onDone;
+  }, [onDone]);
   const ended = useRef(false),
     landed = useRef(false);
   useAnimationFrame((elapsed) => {
     if (ended.current) return;
-    const target =
-      event.render.toSurface === 'FRONT'
-        ? measureRecoveryHandPose(event.render.objectId)
-        : measureRecoveryZonePose(event.toSeat, 'hand');
+    const sleeve = back ? measureAnonymousHandBack() : null;
+    const target = back ? sleeve : measureRecoveryHandPose(event.render.objectId);
     if (!target) {
       ended.current = true;
       finish.current();
       return;
     }
     const p = Math.min(1, elapsed / AI_INVITATION_MS);
-    const invite = Math.min(1, p / 0.28),
-      lift = Math.sin(Math.PI * Math.min(1, p / 0.48)) * 12;
-    const q = Math.max(0, (p - 0.26) / 0.74),
-      t = q * q * (3 - 2 * q),
-      arc = Math.sin(Math.PI * q) * 45;
-    const w = from.width + (target.width - from.width) * t,
-      h = from.height + (target.height - from.height) * t;
-    const x = from.left + (target.left - from.left) * t,
-      y = from.top + (target.top - from.top) * t - arc - lift * (1 - t);
-    left.set(x);
-    top.set(y);
-    width.set(w);
-    height.set(h);
-    rotation.set(target.rotation * t - 8 * Math.sin(Math.PI * q));
-    tilt.set(-14 * Math.sin(Math.PI * q));
+    const pose = sampleInvitation(from, target, p, back);
+    left.set(pose.left);
+    top.set(pose.top);
+    width.set(pose.width);
+    height.set(pose.height);
+    rotation.set(pose.rotation);
+    tilt.set(pose.tilt);
+    frontOpacity.set(pose.showBack ? 0 : 1);
+    // Solitaire dims the opponent's entire half. Match the table on the last glide.
+    if (p > 0.87 && sleeve) {
+      const area = sleeve.element.closest('[data-perspective-surface="desktop-opponent"]');
+      if (area) opacity.set(mix(1, Number(getComputedStyle(area).opacity), ease(0.87, 1, p)));
+    }
+    const invite = ease(0, 0.27, p);
     const startX = source ? source.left + source.width / 2 : from.left + from.width / 2;
-    const startY = source ? source.top + source.height * 0.25 : from.top - 35;
-    const tipX = p < 0.28 ? startX + (from.left + from.width / 2 - startX) * invite : x + w / 2;
-    const tipY =
-      p < 0.28
-        ? startY + (from.top - 15 - startY) * invite - Math.sin(Math.PI * invite) * 35
-        : y - 18;
+    const startY = source ? source.top + source.height * 0.48 : from.top - 35;
+    const tipX = mix(startX, pose.left + pose.width / 2, invite);
+    const tipY = mix(startY, pose.top - 8, invite) - Math.sin(Math.PI * invite) * 35;
     gx.set(tipX - 44);
-    gy.set(tipY - 30);
-    go.set(Math.min(1, p / 0.08, (1 - p) / 0.16));
-    gs.set(0.72 + 0.15 * Math.sin(Math.PI * p));
-    frontOpacity.set(
-      event.render.toSurface === 'BACK' ? Math.max(0, Math.min(1, (0.88 - p) / 0.08)) : 1
-    );
+    gy.set(Math.max(18, tipY) - 29);
+    go.set(ease(0, 0.09, p) * (1 - ease(0.67, 0.88, p)));
+    gs.set(0.78 + 0.15 * Math.sin(Math.PI * p) - 0.46 * ease(0.7, 0.88, p));
+    roll.set((back ? -1 : 1) * (13 * Math.sin(Math.PI * invite) - pose.lift * 9));
+    shine.set(ease(0.1, 0.27, p) * (1 - ease(0.49, 0.87, p)));
+    if (!folded && p > 0.68) setFolded(true);
     if (p >= 1) {
       if (landed.current) {
         ended.current = true;
@@ -111,15 +114,12 @@ export function AiInvitationMotion({
           height,
           rotate: rotation,
           rotateY: tilt,
+          opacity,
           transformPerspective: 700,
         }}
       >
-        {event.render.toSurface === 'BACK' && (
-          <img
-            src={getDeckBackUrl()}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover"
-          />
+        {back && (
+          <img src="/back.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
         )}
         <motion.img
           src={image}
@@ -128,12 +128,13 @@ export function AiInvitationMotion({
           className="absolute inset-0 h-full w-full object-cover"
           style={{ opacity: frontOpacity }}
         />
+        <motion.span className="ai-invitation-shine" style={{ opacity: shine }} />
       </motion.div>
       <motion.div
         className="ai-invitation-guide"
-        style={{ left: gx, top: gy, opacity: go, scale: gs }}
+        style={{ x: gx, y: gy, opacity: go, scale: gs, rotate: roll }}
       >
-        <AiWingedHeart />
+        <AiWingedHeart folded={folded} />
       </motion.div>
     </div>
   );

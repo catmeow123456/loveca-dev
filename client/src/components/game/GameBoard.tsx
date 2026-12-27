@@ -91,7 +91,7 @@ import { EffectChoiceActions, EffectChoicePanel } from './EffectChoicePanel';
 import { Card } from '@/components/card/Card';
 import { CardEffectText } from '@/components/card/CardEffectText';
 import { MulliganPanel } from './MulliganPanel';
-import { canPresentCardEntrance } from '@/lib/cardEntrancePolicy';
+import { canPresentCardEntrance, tracksOpponentCards } from '@/lib/cardEntrancePolicy';
 import {
   BattleEffectsContext,
   readBattleEffectsEnabled,
@@ -3037,6 +3037,9 @@ function GameBoardContent(props: GameBoardProps) {
   const primaryMobileLogCount = canShowPublicBattleLog ? publicLogUnreadCount : logCount;
   const primaryMobileLogBadge =
     primaryMobileLogCount > 99 ? '99+' : primaryMobileLogCount.toString();
+  const showMobilePanel =
+    mobilePanel &&
+    (!entranceWaiting || (mobilePanel === 'opponent' && tracksOpponentCards(playerViewState)));
   const mobilePanelTitle =
     mobilePanel === 'opponent' ? '对手战场' : mobilePanel === 'publicLog' ? '对局日志' : '调试日志';
   const mobileActionCount =
@@ -5072,7 +5075,7 @@ function GameBoardContent(props: GameBoardProps) {
               </div>
 
               <AnimatePresence>
-                {!entranceWaiting && mobilePanel && (
+                {showMobilePanel && (
                   <>
                     <motion.div
                       initial={{ opacity: 0 }}

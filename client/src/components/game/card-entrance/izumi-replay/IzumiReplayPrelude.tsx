@@ -5,7 +5,28 @@ import { getBattleWaitingRoomAnchor } from '@/lib/battleUiAnchors';
 import { OrientationState } from '@game/shared/types/enums';
 import { izumiReplayTiming as t, type IzumiReplaySource } from '@/lib/izumiReplay';
 import { arc, clamp, ease, paintIzumiMoonlight } from './izumiReplayDrawing';
+import { IzumiWhiteRose } from '../../izumi-protection/IzumiWhiteRose';
+import '../../izumi-protection/izumi-protection.css';
 import './izumiReplay.css';
+
+/** Project incoming light onto the near edge in the moving sleeve's local coordinates. */
+function reflect(
+  card: HTMLElement,
+  x: number,
+  y: number,
+  degrees: number,
+  light: number,
+  sweep: number
+) {
+  const angle = (-degrees * Math.PI) / 180;
+  const u = Math.cos(angle) * x - Math.sin(angle) * y;
+  const v = Math.sin(angle) * x + Math.cos(angle) * y;
+  const radius = Math.max(Math.abs(u), Math.abs(v), 20);
+  card.style.setProperty('--izumi-x', `${50 + (50 * u) / radius}%`);
+  card.style.setProperty('--izumi-y', `${50 + (50 * v) / radius}%`);
+  card.style.setProperty('--izumi-light', String(clamp(light)));
+  card.style.setProperty('--izumi-sweep', `${(1 - sweep) * 100}%`);
+}
 
 /** Rotation may still be transitioning after the atomic replay has already turned the member active. */
 function measureReplayCard(objectId: string, orientation: OrientationState) {
@@ -62,8 +83,18 @@ export function IzumiReplayPrelude({
   onInvalid: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const hostRose = useGameStore(
+    (s) =>
+      s.playerViewState?.objects[source.sourceObjectId]?.opponentWaitProtection === 'IZUMI_EDELNOTE'
+  );
+  const targetRose = useGameStore(
+    (s) =>
+      s.playerViewState?.objects[source.targetObjectId]?.opponentWaitProtection === 'IZUMI_EDELNOTE'
+  );
   const callbacks = useRef({ onDone, onInvalid });
-  callbacks.current = { onDone, onInvalid };
+  useLayoutEffect(() => {
+    callbacks.current = { onDone, onInvalid };
+  }, [onDone, onInvalid]);
   useLayoutEffect(() => {
     const layer = root.current!;
     const target = measureReplayCard(source.targetObjectId, source.target.orientation);
@@ -154,22 +185,36 @@ export function IzumiReplayPrelude({
       const rotation = returning
         ? 0
         : (source.previousOrientation === OrientationState.WAITING ? 90 : 0) * (1 - retreat);
-      const alpha = reduced ? 0 : portrait && returning ? 1 - ease((arrival - 0.55) / 0.45) : 1;
+      // Dissolve once into the light as the first portrait scene arrives, before two faces overlap.
+      const alpha = reduced
+        ? 0
+        : portrait && returning
+          ? 1 - ease((ms - (t.portraitAt - 46)) / 108)
+          : 1;
+      const invite = ease((ms - 24) / (t.bow - 24));
+      const incident = returning ? waiting : (host ?? target);
+      const light = returning
+        ? (0.85 + 0.15 * Math.sin(Math.PI * arrival)) * (portrait ? 1 : 1 - ease((ms - 940) / 60))
+        : invite * (1 - 0.36 * Math.sin(Math.PI * retreat));
+      reflect(
+        face,
+        incident.x - point.x,
+        incident.y - point.y,
+        rotation,
+        light,
+        returning ? arrival : ms >= t.bow ? 1 - retreat : invite
+      );
       Object.assign(face.style, {
-        left: `${point.x}px`,
-        top: `${point.y - bow * 8}px`,
         opacity: String(alpha),
-        transform: `translate(-50%,-50%) perspective(700px) rotate(${rotation}deg) rotateX(${bow * 12 - Math.sin(arrival * Math.PI) * 8}deg) rotateY(${-bow * 7}deg) scale(${scale})`,
+        transform: `translate3d(${point.x}px,${point.y - bow * 8}px,0) translate(-50%,-50%) perspective(700px) rotate(${rotation}deg) rotateX(${bow * 12 - Math.sin(arrival * Math.PI) * 8}deg) rotateY(${-bow * 7}deg) scale(${scale})`,
       });
       Object.assign(shadow.style, {
-        left: `${point.x + bow * 4}px`,
-        top: `${point.y + 8 + bow * 7}px`,
-        opacity: String(alpha * 0.24),
-        transform: `translate(-50%,-50%) rotate(${rotation}deg) scale(${scale * 0.95})`,
-        filter: `blur(${4 + bow * 5}px)`,
+        opacity: String(alpha * 0.36 * (1 - arrival)),
+        transform: `translate3d(${point.x + bow * 4}px,${point.y + 6 + bow * 8}px,0) translate(-50%,-50%) rotate(${rotation}deg) scale(${scale * 0.95})`,
       });
       if (sourceFace && host) {
         const lift = Math.sin(Math.PI * clamp(ms / t.bow));
+        reflect(sourceFace, target.x - host.x, target.y - host.y, host.rotation, lift, invite);
         sourceFace.style.opacity = startedAt !== null && !reduced && ms < t.bow ? '1' : '0';
         sourceFace.style.transform = `translate(-50%,calc(-50% - ${lift * 7}px)) perspective(700px) rotate(${host.rotation}deg) rotateX(${lift * 7}deg)`;
         if (ms >= t.bow || reduced) releaseHost();
@@ -205,9 +250,23 @@ export function IzumiReplayPrelude({
       <canvas aria-hidden="true" />
       <div className="izumi-replay-shadow" />
       {source.hostImagePath && (
-        <img className="izumi-replay-host" src={source.hostImagePath} alt="" />
+        <div className="izumi-replay-host" aria-hidden="true">
+          <img className="izumi-replay-face" decoding="sync" src={source.hostImagePath} alt="" />
+          {hostRose && (
+            <span className="izumi-protection-flower">
+              <IzumiWhiteRose />
+            </span>
+          )}
+        </div>
       )}
-      <img className="izumi-replay-target" src={source.imagePath} alt="" />
+      <div className="izumi-replay-target" aria-hidden="true">
+        <img className="izumi-replay-face" decoding="sync" src={source.imagePath} alt="" />
+        {targetRose && (
+          <span className="izumi-protection-flower">
+            <IzumiWhiteRose />
+          </span>
+        )}
+      </div>
     </div>
   );
 }

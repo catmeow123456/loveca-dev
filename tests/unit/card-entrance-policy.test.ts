@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { canPresentCardEntrance } from '../../client/src/lib/cardEntrancePolicy';
+import type { PlayerViewState } from '../../src/online/types';
+import {
+  canPresentCardEntrance,
+  tracksOpponentCards,
+} from '../../client/src/lib/cardEntrancePolicy';
 import {
   readBattleEffectsEnabled,
   saveBattleEffectsEnabled,
@@ -48,4 +52,28 @@ it('storage failures do not prevent entering a battle or toggling', () => {
   });
   expect(readBattleEffectsEnabled()).toBe(true);
   expect(() => saveBattleEffectsEnabled(false)).not.toThrow();
+});
+
+it('retains the opponent board only for public cues that measure an opponent card', () => {
+  function view(cue: object, surface = 'FRONT', viewerSeat = 'SECOND') {
+    return {
+      match: { viewerSeat, entrance: cue },
+      objects: { guest: { surface, ownerSeat: 'FIRST' } },
+    } as unknown as PlayerViewState;
+  }
+
+  for (const cue of [
+    { izumiReplay: { targetObjectId: 'guest' } },
+    { miraiReturn: { sourceObjectId: 'guest' } },
+    { solitudeRain: { targetObjectId: 'guest' } },
+    { rinaLiveSwap: { hostObjectId: 'guest' } },
+    { shizukuRole: { hostObjectId: 'guest' } },
+  ]) {
+    expect(tracksOpponentCards(view(cue))).toBe(true);
+    expect(tracksOpponentCards(view(cue, 'FRONT', 'FIRST'))).toBe(false);
+    expect(tracksOpponentCards(view(cue, 'BACK'))).toBe(false);
+  }
+  expect(tracksOpponentCards(view({ izumiReplay: { targetObjectId: 'gone' } }))).toBe(false);
+  expect(tracksOpponentCards(view({ setsushizuCannon: { sourceObjectId: 'guest' } }))).toBe(false);
+  expect(tracksOpponentCards(null)).toBe(false);
 });

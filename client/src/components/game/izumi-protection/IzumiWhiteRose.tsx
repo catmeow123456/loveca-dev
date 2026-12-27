@@ -1,86 +1,83 @@
 import { useId, type CSSProperties } from 'react';
 
-/** Layered white rose and silver leaves; code-drawn, with no external texture to load. */
+// Slightly uneven whorls keep the cupped petal edges readable at the smallest card size.
+const whorls = [
+  { angles: [-21, 58, 124, 193, 267], scale: 1, delay: 0 },
+  { angles: [17, 103, 202, 299], scale: 0.7, delay: 79 },
+  { angles: [54, 164, 287], scale: 0.43, delay: 130 },
+];
+
 export function IzumiWhiteRose() {
   const id = useId().replace(/:/g, '');
   return (
     <svg viewBox="0 0 88 100" fill="none" aria-hidden="true">
       <defs>
         <radialGradient id={`${id}-halo`}>
-          <stop stopColor="#f0edff" stopOpacity=".65" />
-          <stop offset=".55" stopColor="#d7d6ff" stopOpacity=".22" />
-          <stop offset="1" stopColor="#d7d6ff" stopOpacity="0" />
+          <stop stopColor="#fff3cc" stopOpacity=".9" />
+          <stop offset=".55" stopColor="#e6e5ff" stopOpacity=".45" />
+          <stop offset="1" stopColor="#ccccff" stopOpacity="0" />
         </radialGradient>
-        <linearGradient
-          id={`${id}-petal`}
-          x1="30"
-          y1="16"
-          x2="50"
-          y2="50"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#fffefa" />
-          <stop offset=".5" stopColor="#f1f1fc" />
-          <stop offset="1" stopColor="#a3a4ca" />
+        <linearGradient id={`${id}-petal`} x1=".28" y1=".12" x2=".5" y2="1">
+          <stop stopColor="#fffef4" />
+          <stop offset=".34" stopColor="#e2e6ff" />
+          <stop offset=".7" stopColor="#a5aad1" />
+          <stop offset="1" stopColor="#514e7c" />
         </linearGradient>
-        <linearGradient
-          id={`${id}-leaf`}
-          x1="20"
-          y1="65"
-          x2="51"
-          y2="85"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#dae2ef" />
-          <stop offset="1" stopColor="#6e7d9d" />
+        <linearGradient id={`${id}-fold`} x2=".27" y2="1">
+          <stop stopColor="#bcc3e5" />
+          <stop offset=".5" stopColor="#f3f1ff" />
+          <stop offset="1" stopColor="#fff3d9" />
+        </linearGradient>
+        <linearGradient id={`${id}-leaf`} x1=".1" y1=".08" x2=".38" y2="1">
+          <stop stopColor="#f7faf4" />
+          <stop offset=".52" stopColor="#adbfd6" />
+          <stop offset="1" stopColor="#414c76" />
         </linearGradient>
       </defs>
-      <ellipse
-        className="izumi-protection-halo"
-        cx="44"
-        cy="44"
-        rx="44"
-        ry="44"
-        fill={`url(#${id}-halo)`}
-      />
-      <g className="izumi-rose-leaves" fill={`url(#${id}-leaf)`} stroke="#ccd4e6" strokeWidth=".8">
-        <path d="M44 76C24 78 12 65 12 54C30 51 40 63 44 76Z" />
-        <path d="M45 80C62 76 75 63 73 53C54 56 45 68 45 80Z" />
-        <path d="M23 62Q39 72 44 84Q48 75 65 63" stroke="#f4f4ff" fill="none" />
+      <circle className="izumi-protection-halo" cx="44" cy="44" r="54" fill={`url(#${id}-halo)`} />
+      <g className="izumi-rose-leaves" fill={`url(#${id}-leaf)`} stroke="#eef5fc" strokeWidth="1.2">
+        <path d="M44 79C20 86 7 77 3 57C28 54 39 62 44 79Z M42 82C64 87 85 75 86 49C60 57 49 70 42 82Z" />
+        <path d="M43 83Q31 72 13 62M41 87Q52 74 75 60" fill="none" />
+        <path d="M39 78L44 92L49 78L44 72Z" />
       </g>
-      <g stroke="#b6b8d1" strokeWidth=".9" strokeLinejoin="round" fill={`url(#${id}-petal)`}>
-        {[0, 72, 144, 216, 288].map((angle, index) => (
-          <g key={angle} transform={`rotate(${angle} 44 43)`}>
-            <path
-              className="izumi-rose-petal"
-              style={{ '--petal-delay': `${index * 28}ms` } as CSSProperties}
-              d="M44 51C34 47 20 36 25 24C28 15 39 12 45 18C54 12 65 20 63 30C62 41 51 49 44 51Z"
-            />
-          </g>
-        ))}
-        {[36, 126, 216, 306].map((angle, index) => (
-          <g key={angle} transform={`rotate(${angle} 44 43)`}>
-            <path
-              className="izumi-rose-petal"
-              style={{ '--petal-delay': `${95 + index * 24}ms` } as CSSProperties}
-              d="M44 50C35 46 30 36 34 30C36 25 43 26 46 28C51 23 58 29 56 35C55 42 49 47 44 50Z"
-            />
-          </g>
-        ))}
+      <g stroke="#7876a0" strokeLinejoin="round" strokeWidth="2.4">
+        {whorls.map(({ angles, scale, delay }) =>
+          angles.map((angle, i) => (
+            <g
+              key={angle}
+              transform={`translate(44 43) rotate(${angle}) scale(${scale} ${scale * (i % 2 ? 0.86 : 1.05)})`}
+            >
+              <g
+                className="izumi-rose-petal"
+                style={{ '--petal-delay': `${delay + i * 17}ms` } as CSSProperties}
+              >
+                <path
+                  fill={`url(#${id}-petal)`}
+                  d="M2 7C-8 6-24-5-24-19C-24-32-16-36-7-34C2-34 7-40 17-34C25-28 22-15 14-8Q7-2 2 7Z"
+                />
+                <path
+                  d="M-24-19Q-23-35-9-34Q3-32 10-36Q5-28-6-29Q-19-29-24-19Z"
+                  fill={`url(#${id}-fold)`}
+                  stroke="#fffef3"
+                  strokeWidth="2.7"
+                />
+                <path d="M17-32Q25-22 8-7Q13-17 17-32Z" stroke="none" fill="#e1e0f7" />
+              </g>
+            </g>
+          ))
+        )}
       </g>
       <path
-        d="M40 48C33 43 37 34 45 35C53 35 54 45 47 48C40 50 38 42 43 40C48 38 50 44 46 44"
-        fill="#f8f6ff"
-        stroke="#a5a8c8"
-        strokeWidth="1.2"
+        d="M40 49C33 44 37 33 45 34C53 35 54 45 47 48C40 51 37 42 43 39C48 38 51 44 46 44"
+        fill="#ffeab7"
+        stroke="#987888"
+        strokeWidth="2.8"
         strokeLinecap="round"
       />
       <path
         className="izumi-rose-glint"
-        d="M44 33V38M41.5 35.5H46.5"
-        stroke="white"
-        strokeWidth="1.5"
-        strokeLinecap="round"
+        d="M34 15L35.8 24L43 26L35.8 28L34 37L32.2 28L25 26L32.2 24Z"
+        fill="#fff"
       />
     </svg>
   );

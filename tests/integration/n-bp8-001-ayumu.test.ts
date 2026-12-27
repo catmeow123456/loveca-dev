@@ -787,9 +787,14 @@ describe('步梦猫铃赠礼公开演出', () => {
         ['AYUMU_DRAW', CARE_MOVE_MS.AYUMU_RETURN],
       ]);
       expect(getBattleAnimationEventDurationMs(flights[0])).toBe(CARE_MOVE_MS.AYUMU_RETURN);
+      // The returning gift starts behind its public former host, for either player.
+      expect(flights[0].careMovement?.receiver?.objectId).toBe('obj_other');
+      expect(flights[0].careMovement?.receiver?.rect.width).toBeGreaterThan(0);
+      expect(flights[1].careMovement?.receiver).toBeUndefined();
       expect(flights[0].toRect.rotation).toBe(90); // waiting energy must land sideways
       expect(flights[1].careWindowGateId).toBe(getCareWindowGate(before, after)!.eventId);
       if (viewer === P2) {
+        expect(flights[1].anonymousHandSeat).toBe('FIRST');
         expect(flights[1].render.surface).toBe('BACK');
         expect(flights[1].render.cardCode).toBeUndefined();
         expect(JSON.stringify(flights)).not.toContain('obj_deck-0');
