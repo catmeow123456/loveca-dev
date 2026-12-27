@@ -901,11 +901,28 @@ export interface EffectFeedbackTarget {
   readonly changes: readonly EffectFeedbackChange[];
 }
 
+/** Public results that a numerical delta cannot identify. Never include hidden cards,
+ * a pending choice, ability payloads or private sequence IDs. */
+export type PublicFieldAction =
+  | {
+      readonly kind: 'REVEAL_MATCHES';
+      readonly color: HeartColor;
+      readonly matches: readonly boolean[];
+    }
+  | {
+      readonly kind: 'INVOKE_ON_ENTER';
+      readonly memberObjectId: string;
+      readonly fromObjectId?: string;
+    }
+  | { readonly kind: 'ACTIVATE_ENERGY'; readonly objectIds: readonly string[] }
+  | { readonly kind: 'WAIT_MEMBER' };
+
 export interface EffectFeedbackPublicEvent extends BasePublicEvent {
   readonly type: 'EffectFeedback';
   readonly mode: 'APPLIED' | 'UPDATE';
   readonly sourceObjectId?: string;
   readonly targets: readonly EffectFeedbackTarget[];
+  readonly fieldAction?: PublicFieldAction;
 }
 
 export type PublicEvent =

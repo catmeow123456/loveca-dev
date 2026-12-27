@@ -42,6 +42,7 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { fieldChoicePanelKey, publicFieldReveal } from '@/lib/bp67Sec';
 import { EffectFeedbackLayer } from './EffectFeedbackLayer';
 import { useShallow } from 'zustand/react/shallow';
 import { useGameStore, type VisibleCardPresentation } from '@/store/gameStore';
@@ -1604,6 +1605,19 @@ export function useBattleInteractionController({
     }
   }, [isJudgmentPanelRelevant, judgmentPanelOpen]);
 
+  const fieldChoiceKey =
+    !isReadOnly && currentSubPhase === SubPhase.PERFORMANCE_JUDGMENT
+      ? fieldChoicePanelKey(
+          activeEffect,
+          activeEffectSource?.cardCode ?? activeEffect?.sourceCardDisplayCode
+        )
+      : undefined;
+  useEffect(() => {
+    if (!fieldChoiceKey) return;
+    const timer = window.setTimeout(handleJudgmentPanelClose, 0);
+    return () => window.clearTimeout(timer);
+  }, [fieldChoiceKey, handleJudgmentPanelClose]);
+
   useEffect(() => {
     if (!isMobileBattlefield || !mobileJudgmentPanelCloseRequestKey) return;
     const timer = window.setTimeout(() => setJudgmentPanelOpen(false), 0);
@@ -3113,6 +3127,10 @@ function GameBoardContent(props: GameBoardProps) {
     isPublicRevealAutoAdvance &&
     isSetsushizuEffect(activeEffect) &&
     activeEffectRevealedCardIds.length > 0;
+  const fieldReveal =
+    !textOnly && battleEffectsEnabled && canShowCardEntrance && !prefersReducedMotion
+      ? publicFieldReveal(activeEffect, activeEffectSource?.cardCode ?? activeEffect?.sourceCardDisplayCode)
+      : undefined;
   const serasPhase = getSerasInspectionPhase(
     activeEffect,
     activeEffectSource?.cardCode ?? activeEffect?.sourceCardDisplayCode,
@@ -3464,6 +3482,7 @@ function GameBoardContent(props: GameBoardProps) {
               className={cn(
                 'touch-scroll cute-scrollbar min-h-0 flex-1 overflow-y-auto px-3 py-3 md:px-0 md:py-0',
                 showEnergyFirst && 'battle-setsushizu-reveal',
+                fieldReveal && 'bp67-reveal-scroll',
                 serasPhase && 'seras-panel-scroll'
               )}
             >
@@ -3751,6 +3770,7 @@ function GameBoardContent(props: GameBoardProps) {
                 !isPublicCardSelectionAutoAdvance &&
                 activeEffectRevealedCardIds.length > 0 && (
                   <div
+                    data-bp67-reveal={fieldReveal}
                     className={
                       showEnergyFirst ? 'max-md:order-first max-md:mb-3 md:mt-4' : 'mt-3 md:mt-4'
                     }

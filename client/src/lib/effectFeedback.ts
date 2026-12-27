@@ -42,6 +42,7 @@ export function consumeEffectFeedback(
   for (const event of [...input.events].sort((a, b) => a.seq - b.seq)) {
     if (
       event.type !== 'EffectFeedback' ||
+      event.fieldAction ||
       event.seq <= cursor.floor ||
       event.seq > input.currentPublicSeq ||
       seen.has(event.eventId)
