@@ -1,15 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { entranceTimeline } from '@/lib/cardEntranceTimeline';
-import {
-  getShizukuStackElement,
-  getShizukuStackFrame,
-  roleProgress as p,
-  type ShizukuRole,
-} from '@/lib/shizukuRole';
+import { getShizukuStackElement, roleProgress as p, type ShizukuRole } from '@/lib/shizukuRole';
 import { HEART_ICON_SOURCE_BY_COLOR } from '@/lib/modifierIconAssets';
 import { ShizukuRoleBookmark } from '@/components/card/ShizukuRoleMarker';
-import type { BattleAnimationRect } from '@/lib/battleAnimationEvents';
-import { getLandingCardGeometry } from '@/lib/cardEntranceLanding';
+import { getRoleCue, type ShizukuRoleLayout } from './shizukuRoleCue';
+export type { ShizukuRoleLayout } from './shizukuRoleCue';
 import './shizukuTheatre.css';
 
 type Point = { x: number; y: number };
@@ -132,13 +127,6 @@ export function ShizukuEntranceLight({
   return reduced ? null : <ShizukuEntranceLightScene elapsed={elapsed} />;
 }
 
-export interface ShizukuRoleLayout {
-  member: BattleAnimationRect;
-  waiting: BattleAnimationRect;
-  board: BattleAnimationRect;
-  stacked: BattleAnimationRect;
-}
-
 /** Only the public card's image travels; the successful rules result has already committed. */
 export function ShizukuRoleScene({
   source,
@@ -152,9 +140,9 @@ export function ShizukuRoleScene({
   reduced: boolean;
 }) {
   const uid = useId().replaceAll(':', '');
-  const { member, waiting, board, stacked } = layout;
-  const card = getLandingCardGeometry(member, source.target.orientation);
-  const stack = getShizukuStackFrame(member, stacked, source.target.orientation, t);
+  const { member, board, stacked } = layout;
+  const cue = getRoleCue(layout, source.target.orientation, t);
+  const { host: card, pile: stack, x, y, width, height, direction, shutter, sweep } = cue;
   const underCard = useRef<Animation | null>(null);
   useLayoutEffect(() => {
     if (reduced) return;
@@ -191,44 +179,49 @@ export function ShizukuRoleScene({
     source.sourceObjectId,
     reduced,
   ]);
-  const w = Math.min(112, Math.max(58, card.width * 0.92)),
-    h = w * 1.4;
-  const clampX = (x: number) =>
-    Math.max(board.left + w * 0.6, Math.min(board.left + board.width - w * 0.6, x));
-  const clampY = (y: number) =>
-    Math.max(board.top + h * 0.6, Math.min(board.top + board.height - h * 0.6, y));
-  const from = { x: clampX(waiting.left + waiting.width / 2), y: clampY(waiting.top - h * 0.22) };
-  const direction = from.x > card.x ? 1 : -1;
-  const rise = p(t, 0, 300),
-    travel = p(t, 340, 660),
-    sweep = p(t, 1080, 410);
-  const arc = Math.sin(travel * Math.PI);
-  const image = {
-    x: mix(from.x, stack.x, travel),
-    y: mix(from.y, stack.y, travel) - arc * Math.min(90, card.height * 0.48),
+  const lamp = {
+    x: card.x + direction * Math.min(board.width * 0.3, card.width * 3),
+    y: board.top - Math.min(260, board.height * 0.32),
   };
-  const imageW = mix(w, stack.width, travel),
-    imageH = mix(h, stack.height, travel);
-  const imageRotation = mix(-7 * direction, stack.rotation, travel);
-  const coneOrigin = { x: from.x - direction * 115, y: Math.max(board.top - 20, from.y - 290) };
-  const lightFade = p(t, 0, 190) * (1 - p(t, 1490, 250));
+  const arcSheen = Math.sin(Math.PI * shutter);
+  const receive = p(t, 800, 190) * (1 - p(t, 1480, 290));
+  const faceLeft = direction > 0 ? shutter * 100 : 0;
+  const faceRight = direction < 0 ? shutter * 100 : 0;
   const hearts = source.hearts.flatMap((heart) =>
     Array.from({ length: heart.count }, () => heart.color)
   );
-  const markerW = Math.min(34, Math.max(20, card.width * 0.3));
+  const columns = hearts.length > 6 ? Math.ceil(hearts.length / 2) : Math.max(1, hearts.length);
+  const rows = Math.ceil(hearts.length / columns);
+  const size = Math.min(23, card.width * 0.19, (card.width * 0.85) / columns);
+  // On the smallest upright cards the stack counter reaches the lower third.
+  const heartY = Math.min(
+    card.height * 0.67,
+    card.height - (card.rotation ? 0 : 32) - size * (0.57 + (rows - 1) * 1.1)
+  );
+  const slot = layout.bookmark;
+  const markerW = slot
+    ? card.rotation
+      ? slot.height
+      : slot.width
+    : Math.min(34, Math.max(20, card.width * 0.3));
   const r = (card.rotation * Math.PI) / 180;
   const dx = card.width * 0.47 - markerW / 2,
-    dy = card.height * 0.46 - markerW * 0.45;
-  const bookmark = {
-    x: card.x + dx * Math.cos(r) - dy * Math.sin(r),
-    y: card.y + dx * Math.sin(r) + dy * Math.cos(r),
-  };
+    dy = card.height * 0.5 - (card.rotation ? card.height * 0.04 : 36) - markerW * 0.45;
+  const bookmark = slot
+    ? { x: slot.left + slot.width / 2, y: slot.top + slot.height / 2 }
+    : {
+        x: card.x + dx * Math.cos(r) - dy * Math.sin(r),
+        y: card.y + dx * Math.sin(r) + dy * Math.cos(r),
+      };
   if (reduced)
     return (
       <div
         className="shizuku-role-static"
         role="status"
-        style={{ left: clampX(card.x), top: member.top - 34 }}
+        style={{
+          left: Math.min(board.left + board.width - 96, Math.max(board.left + 96, card.x)),
+          top: Math.max(board.top + 36, member.top - 10),
+        }}
       >
         <span>
           <ShizukuRoleBookmark />
@@ -244,74 +237,102 @@ export function ShizukuRoleScene({
         t < 340 ? 'source' : t < 1000 ? 'projection' : t < 1490 ? 'overlap' : 'settle'
       }
     >
-      <svg className="shizuku-role-spots" style={{ opacity: lightFade }}>
+      <div
+        className="shizuku-role-wings"
+        style={{
+          left: board.left,
+          top: board.top,
+          width: board.width,
+          height: board.height,
+          opacity: cue.glow,
+          background: `radial-gradient(ellipse ${card.width * 1.26}px ${card.height * 1.36}px at ${card.x - board.left}px ${card.y - board.top}px, #071a3606 14%, #071a3654 66%, #030a1e7d 100%)`,
+        }}
+      />
+      <svg className="shizuku-role-spots" style={{ opacity: cue.glow }}>
         <defs>
           <radialGradient id={`${uid}-pool`}>
-            <stop stopColor="#d4edff" stopOpacity=".18" />
-            <stop offset="1" stopColor="#bddff5" stopOpacity="0" />
+            <stop stopColor="#e4f9ff" stopOpacity=".59" />
+            <stop offset=".32" stopColor="#79cdff" stopOpacity=".34" />
+            <stop offset=".72" stopColor="#5a86e8" stopOpacity=".15" />
+            <stop offset="1" stopColor="#5276c2" stopOpacity="0" />
           </radialGradient>
         </defs>
         <TheatreBeam
-          from={coneOrigin}
-          to={{ x: image.x, y: image.y + imageH * 0.42 }}
-          width={imageW * 0.78}
+          from={lamp}
+          to={{ x, y: y + height * 0.8 }}
+          width={width * 2.35}
+          opacity={1 - 0.48 * receive}
+        />
+        <TheatreBeam
+          from={lamp}
+          to={{ x, y: y + height * 0.64 }}
+          width={width * 0.65}
+          opacity={0.52 + 0.48 * cue.arc}
         />
         <ellipse
-          cx={image.x}
-          cy={image.y + imageH * 0.35}
-          rx={imageW * 0.7}
-          ry={imageW * 0.23}
+          cx={x}
+          cy={y + height * 0.43}
+          rx={width * 1.6}
+          ry={width * 0.46}
+          opacity={1 - 0.55 * receive}
           fill={`url(#${uid}-pool)`}
+        />
+        <ellipse
+          cx={card.x}
+          cy={card.y}
+          rx={card.width * 1.46}
+          ry={card.height * 1.25}
+          fill={`url(#${uid}-pool)`}
+          opacity={receive * 0.17}
         />
       </svg>
       <div
         className="shizuku-role-source-shadow"
         style={{
-          left: from.x,
-          top: from.y + h * 0.35,
-          width: w,
-          height: h * 0.18,
-          opacity: p(t, 0, 140) * (1 - p(t, 350, 300)),
-          transform: `translate(-50%,-50%) scale(${mix(0.8, 1.16, rise)})`,
+          left: x,
+          top: y + height * 0.49,
+          width,
+          height: height * 0.14,
+          opacity: cue.projection * (1 - cue.arc * 0.65),
+          transform: `translate(-50%,-50%) scale(${mix(0.8, 1.16, cue.rise)})`,
         }}
       />
       <div
-        className="shizuku-role-source"
-        style={{
-          left: from.x,
-          top: from.y,
-          width: w,
-          height: h,
-          opacity: p(t, 0, 140) * (1 - p(t, 340, 300)),
-          transform: `translate(-50%,-50%) perspective(650px) rotateX(${mix(42, -7, rise)}deg) rotateY(${-12 * direction * rise}deg) rotateZ(${-7 * direction}deg) scale(${mix(0.84, 1, rise)})`,
-        }}
-      >
-        <img src={source.imagePath} alt="" />
-        <div
-          className="shizuku-source-sheen"
-          style={{ opacity: Math.sin(rise * Math.PI) * 0.55 }}
-        />
-      </div>
-      <div
         className="shizuku-role-projection"
         style={{
-          left: image.x,
-          top: image.y,
-          width: imageW,
-          height: imageH,
-          opacity: p(t, 270, 180) * mix(0.65, 0.5, p(t, 1000, 300)) * (1 - stack.opacity),
-          transform: `translate(-50%,-50%) perspective(700px) rotateY(${direction * (arc * 27 - (1 - travel) * 12)}deg) rotateZ(${imageRotation}deg) scale(${1 + arc * 0.1})`,
+          left: x,
+          top: y,
+          width,
+          height,
+          transform: `translate(-50%,-50%) perspective(720px) rotateZ(${cue.rotation}deg) rotateY(${cue.yaw}deg) rotateX(${cue.pitch}deg)`,
         }}
       >
-        <div
-          className="shizuku-projection-image"
-          style={{
-            maskImage: `linear-gradient(90deg, #0005 ${sweep * 104 - 4}%, #000 ${sweep * 104}%)`,
-          }}
-        >
-          <img src={source.imagePath} alt="" />
-          <div className="shizuku-projection-light" />
-        </div>
+        {cue.projection > 0 && (
+          <div className="shizuku-role-source" style={{ opacity: cue.projection }}>
+            {shutter < 1 && (
+              <img
+                src={source.imagePath}
+                alt=""
+                style={{ clipPath: `inset(0 ${faceRight}% 0 ${faceLeft}%)` }}
+              />
+            )}
+            <div
+              className="shizuku-source-sheen"
+              style={{
+                left: `${(direction > 0 ? shutter : 1 - shutter) * 100}%`,
+                opacity: arcSheen,
+              }}
+            />
+            <div
+              className="shizuku-source-reflection"
+              style={{
+                opacity: 0.25 + Math.sin(cue.rise * Math.PI) * 0.68,
+                transform: `translateX(${(cue.rise - 0.5) * 100}%)`,
+              }}
+            />
+          </div>
+        )}
+        <div className="shizuku-role-sleeve" style={{ opacity: cue.rim }} />
       </div>
       <div
         className="shizuku-role-receive"
@@ -320,13 +341,13 @@ export function ShizukuRoleScene({
           top: card.y,
           width: card.width,
           height: card.height,
-          opacity: p(t, 990, 200) * (1 - p(t, 1530, 230)),
-          transform: `translate(-50%,-50%) rotate(${card.rotation}deg)`,
+          opacity: receive,
+          transform: `translate(-50%,-50%) rotate(${card.rotation}deg) scaleX(${direction})`,
         }}
       >
         <div
           className="shizuku-role-scan"
-          style={{ left: `${-30 + sweep * 160}%`, opacity: Math.sin(sweep * Math.PI) }}
+          style={{ left: `${110 - sweep * 155}%`, opacity: Math.sin(sweep * Math.PI) }}
         />
       </div>
       <div
@@ -340,11 +361,13 @@ export function ShizukuRoleScene({
         }}
       >
         {hearts.map((color, i) => {
-          const columns = Math.min(6, hearts.length),
-            row = Math.floor(i / columns);
-          const inRow = Math.min(columns, hearts.length - row * columns),
-            size = Math.min(18, card.width * 0.14);
-          const show = p(t, 1150 + i * 25, 110);
+          const row = Math.floor(i / columns);
+          const inRow = Math.min(columns, hearts.length - row * columns);
+          const order = direction > 0 ? row * columns + inRow - 1 - (i % columns) : i;
+          const cueAt = 1030 + order * Math.min(60, 260 / Math.max(1, hearts.length - 1));
+          const show = p(t, cueAt, 148);
+          const catchLight = Math.sin(Math.PI * show);
+          const startX = card.width / 2 + ((i % columns) - (inRow - 1) / 2) * size * 1.1;
           return (
             <img
               key={i}
@@ -352,12 +375,12 @@ export function ShizukuRoleScene({
               src={HEART_ICON_SOURCE_BY_COLOR[color]}
               alt=""
               style={{
-                left: card.width / 2 + ((i % columns) - (inRow - 1) / 2) * size * 1.1,
-                top: card.height * 0.7 + row * size * 1.15,
+                left: startX,
+                top: heartY + row * size * 1.1,
                 width: size,
                 height: size,
-                opacity: show * (1 - p(t, 1510 + i * 12, 180)),
-                transform: `translate(-50%,-50%) scale(${mix(0.6, 1, show)})`,
+                opacity: show * (1 - p(t, 1530 + row * 26, 176)),
+                transform: `translate(-50%,${-50 - catchLight * 27}%) scale(${mix(0.56, 1, show) + 0.38 * catchLight})`,
               }}
             />
           );
@@ -370,7 +393,7 @@ export function ShizukuRoleScene({
           top: bookmark.y,
           width: markerW,
           height: markerW * 0.9,
-          opacity: p(t, 1530, 250),
+          opacity: p(t, 1600, 160),
           transform: `translate(-50%,-50%) rotate(${card.rotation}deg)`,
         }}
       >

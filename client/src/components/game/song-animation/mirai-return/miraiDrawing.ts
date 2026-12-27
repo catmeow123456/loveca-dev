@@ -1,270 +1,355 @@
-import { clamp, ease } from '@/lib/miraiReturn';
+import { ease, MIRAI_DURATION } from '@/lib/miraiReturn';
+import { drawMiraiStage, gleam } from './miraiStage';
+
 export type Rect = { x: number; y: number; width: number; height: number };
-export type Point = { x: number; y: number };
+type Point = { x: number; y: number };
+type Context = CanvasRenderingContext2D;
 export interface MiraiLayout {
   board: Rect;
+  song?: Rect;
   waiting: Rect;
   deck: Rect;
   targets: Rect[];
 }
-export const center = (r: Rect): Point => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+const center = (r: Rect): Point => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const curve = (a: Point, b: Point, c: Point, d: Point, t: number): Point => ({
   x: (1 - t) ** 3 * a.x + 3 * (1 - t) ** 2 * t * b.x + 3 * (1 - t) * t * t * c.x + t ** 3 * d.x,
   y: (1 - t) ** 3 * a.y + 3 * (1 - t) ** 2 * t * b.y + 3 * (1 - t) * t * t * c.y + t ** 3 * d.y,
 });
-function note(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  size: number,
-  alpha: number,
-  tilt = 0
-) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(tilt);
-  ctx.globalAlpha *= alpha;
-  ctx.fillStyle = '#fff3bc';
-  ctx.strokeStyle = '#fff3bc';
-  ctx.lineWidth = size * 0.12;
-  ctx.lineCap = 'round';
-  ctx.shadowColor = '#d9aaff';
-  ctx.shadowBlur = 12;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, size * 0.37, size * 0.25, -0.35, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(size * 0.32, -size * 0.1);
-  ctx.lineTo(size * 0.32, -size * 1.12);
-  ctx.bezierCurveTo(size * 0.45, -size * 0.78, size * 0.9, -size * 0.86, size * 0.63, -size * 0.4);
-  ctx.stroke();
-  ctx.restore();
+
+export function miraiComposition(board: Rect) {
+  const mid = center(board);
+  return {
+    x: mid.x,
+    y: mid.y - board.height * 0.026,
+    unit: Math.min(1.13, (board.width * 0.9) / 600, board.height / 740),
+  };
 }
-/** Deterministic drawing only. All nine faces come from the authority's public pre-shuffle set. */
+
+// The nine faces stop being identifiable before any path leads to the deck.
+// Both collections travel as a phrase; the return makes no assertion about order.
+export function miraiTiming(t: number, index: number) {
+  return {
+    arrive: ease((t - 72 - index * 17) / 335),
+    turn: ease((t - 646 - index * 19) / 182),
+    mix: ease((t - 1097) / 199),
+    release: ease((t - 1296 - index * 15) / 337),
+  };
+}
+function note(g: Context, x: number, y: number, size: number, alpha: number, tilt: number) {
+  if (alpha <= 0) return;
+  g.save();
+  g.globalAlpha *= alpha;
+  g.translate(x, y);
+  g.rotate(tilt);
+  g.scale(size, size);
+  gleam(g, 0, -0.35, 1.04, 1.18, '#ffd186', 0.64);
+  g.fillStyle = '#fff8de';
+  g.beginPath();
+  g.ellipse(0, 0, 0.36, 0.247, -0.37, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.moveTo(0.25, -0.12);
+  g.lineTo(0.25, -1.24);
+  g.lineTo(0.346, -1.24);
+  g.bezierCurveTo(0.46, -0.9, 1, -0.83, 0.615, -0.34);
+  g.bezierCurveTo(0.71, -0.68, 0.46, -0.72, 0.346, -0.81);
+  g.lineTo(0.346, -0.05);
+  g.fill();
+  g.restore();
+}
+const staveY = (p: number, t: number) =>
+  109 + 20 * Math.cos(p * Math.PI * 1.74 + 0.6 - t / 620) + Math.pow(p - 0.5, 2) * 38;
+function stave(g: Context, t: number) {
+  const pulse = ease((t - 120) / 320) * (1 - ease((t - 1120) / 245));
+  if (!pulse) return;
+  g.save();
+  const color = g.createLinearGradient(-410, 0, 410, 0);
+  color.addColorStop(0, '#ffdaff00');
+  color.addColorStop(0.18, '#ffd293');
+  color.addColorStop(0.55, '#fff7f3');
+  color.addColorStop(0.83, '#b7edff');
+  color.addColorStop(1, '#aeccff00');
+  g.strokeStyle = color;
+  for (let i = -2; i <= 2; i++) {
+    g.beginPath();
+    for (let j = 0; j <= 44; j++) {
+      const u = j / 44;
+      const x = (u - 0.5) * 820,
+        y = staveY((x + 292) / 584, t) + i * 10;
+      if (j === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.globalAlpha = pulse * 0.11;
+    g.lineWidth = 6;
+    g.stroke();
+    g.globalAlpha = pulse * 0.61;
+    g.lineWidth = 1.35;
+    g.stroke();
+  }
+  g.restore();
+}
+/** Traverse the wings first when a narrow board puts the pile above the stage.
+ * The reverse trip uses the same corridor, with the shared pool as its start. */
+export function miraiPath(pile: Point, end: Point, progress: number) {
+  const dir = pile.x < 0 ? -1 : 1;
+  if (pile.y < 36) {
+    const wing = { x: dir * Math.max(294, Math.abs(pile.x) * 0.78), y: 44 };
+    const bend = 0.35;
+    if (progress < bend) {
+      return curve(pile, { x: wing.x, y: pile.y }, { x: wing.x, y: 6 }, wing, progress / bend);
+    }
+    return curve(
+      wing,
+      { x: wing.x, y: 113 },
+      { x: mix(wing.x, end.x, 0.72), y: end.y + 16 },
+      end,
+      (progress - bend) / (1 - bend)
+    );
+  }
+  return curve(
+    pile,
+    { x: mix(pile.x, end.x, 0.19), y: Math.max(18, pile.y - 124) },
+    {
+      x: end.x + Math.sign(pile.x - end.x) * Math.min(64, Math.abs(pile.x - end.x) * 0.41),
+      y: end.y - 46,
+    },
+    end,
+    progress
+  );
+}
+
+function drawCards(g: Context, t: number, origin: Point, cards: readonly HTMLImageElement[]) {
+  for (let i = 0; i < cards.length; i++) {
+    const { arrive, turn, mix: mixing } = miraiTiming(t, i);
+    if (!arrive || mixing === 1) continue;
+    const u = origin.x >= 0 ? i / 8 : 1 - i / 8;
+    const x = (u - 0.5) * 584;
+    const end = { x, y: staveY(u, t) };
+    const pos = miraiPath(origin, end, arrive);
+    const unfold = ease((pos.y + 18) / 72);
+    g.save();
+    g.globalAlpha = ease(arrive * 5) * (1 - ease((mixing - 0.64) / 0.36));
+    if (turn < 1) {
+      if (unfold < 1) gleam(g, pos.x, pos.y, 19, 36, '#ffe0a9', 1 - unfold);
+      g.save();
+      g.globalAlpha *= unfold;
+      g.translate(pos.x, pos.y);
+      const size = (0.55 + 0.45 * ease(arrive * 1.65)) * (0.44 + 0.56 * unfold);
+      g.scale(size, size);
+      g.rotate((1 - arrive) * (origin.x > 0 ? 0.3 : -0.3) + (u - 0.5) * 0.29);
+      // The corner catches the footlights, then the face turns edge-on. No image
+      // is stretched into a note and no face remains visible in the return stream.
+      const height = 85.4 * (1 - 0.72 * turn * turn);
+      const width = (height / 1.4) * Math.cos((turn * Math.PI) / 2);
+      g.beginPath();
+      g.roundRect(-width / 2, -height / 2 + 4, width, height, 5);
+      g.fillStyle = '#0a07198c';
+      g.fill();
+      g.beginPath();
+      g.roundRect(-width / 2, -height / 2, width, height, 5);
+      g.clip();
+      g.drawImage(cards[i], -width / 2, -height / 2, width, height);
+      const edge = width * (0.76 - 1.4 * turn);
+      const glint = g.createLinearGradient(edge - 22, -8, edge + 22, 8);
+      glint.addColorStop(0, '#ffd08200');
+      glint.addColorStop(0.5, '#fffaec');
+      glint.addColorStop(1, '#ffd08200');
+      g.globalAlpha *= ease(turn * 2);
+      g.fillStyle = glint;
+      g.fill();
+      g.restore();
+      gleam(g, pos.x, pos.y, 44, 60, '#ffce7b', Math.sin(turn * Math.PI) * 0.74);
+    }
+    if (turn > 0) {
+      const angle = i * 2.4 + t / 133;
+      note(
+        g,
+        mix(pos.x, Math.cos(angle) * 42, mixing),
+        mix(pos.y, 96 + Math.sin(angle) * 17, mixing),
+        34 - 7 * mixing,
+        ease((turn - 0.5) * 2),
+        (u - 0.5) * 0.25
+      );
+    }
+    g.restore();
+  }
+}
+
+function returnToDeck(g: Context, t: number, deck: Point) {
+  if (t < 1110 || t > 1830) return;
+  const strength = ease((t - 1150) / 160) * (1 - ease((t - 1650) / 180));
+  const pool = { x: 0, y: 96 };
+  g.save();
+  g.globalCompositeOperation = 'screen';
+  gleam(g, 0, 96, 137, 71, '#ffe5ac', strength * (1 - ease((t - 1250) / 220)));
+  for (let i = -2; i <= 2; i++) {
+    g.globalAlpha = strength * (i === 0 ? 0.82 : 0.48);
+    g.strokeStyle = ['#acdeff', '#f7bdea', '#fff4dc', '#ffc1a1', '#9edcff'][i + 2];
+    g.lineWidth = i === 0 ? 2.4 : 1.1;
+    g.beginPath();
+    for (let j = 0; j <= 40; j++) {
+      const u = j / 40;
+      const point = miraiPath(deck, pool, 1 - u);
+      const offset = i * Math.sin(u * Math.PI) * 12 * Math.cos(u * 6 + t / 205);
+      const y = point.y + offset;
+      if (j === 0) g.moveTo(point.x, y);
+      else g.lineTo(point.x, y);
+    }
+    g.stroke();
+  }
+  g.globalAlpha = strength;
+  for (let i = 0; i < 9; i++) {
+    const u = miraiTiming(t, i).release;
+    if (!u) continue;
+    const p = miraiPath(deck, pool, 1 - u);
+    note(
+      g,
+      p.x,
+      p.y + ((i % 3) - 1) * Math.sin(u * Math.PI) * 17,
+      29 - u * 14,
+      1 - ease((u - 0.91) / 0.09),
+      0.14 * Math.sin(i + u * 6)
+    );
+  }
+  g.restore();
+}
+function reward(g: Context, t: number, layout: MiraiLayout, blade: HTMLImageElement) {
+  if (t < 1520) return;
+  const { deck, targets, board } = layout;
+  const glow = ease((t - 1520) / 125) * (1 - ease((t - 1750) / 255));
+  const from = center(deck);
+  g.save();
+  g.globalCompositeOperation = 'screen';
+  gleam(
+    g,
+    from.x,
+    deck.y + deck.height * 0.86,
+    deck.width * 1.34,
+    deck.height * 0.88,
+    '#ffbe80',
+    glow * 0.95
+  );
+  gleam(g, from.x, deck.y + deck.height * 0.91, deck.width * 0.89, 4, '#fffadc', glow);
+  g.restore();
+  for (const r of targets) {
+    const x = center(r).x;
+    const distance = Math.abs(x - from.x) / Math.max(board.width, 1);
+    const wave = 172 * distance;
+    const power = ease((t - 1585 - wave) / 121) * (1 - ease((t - 1940) / (MIRAI_DURATION - 1940)));
+    if (!power) continue;
+    const size = Math.max(0.69, Math.min(r.width / 95, 1.16, board.height / 600));
+    const y = Math.max(board.y + 16 * size, r.y - 5 * size);
+    const halfHeight = r.height / 2;
+    const side = from.x > x ? 1 : -1;
+    g.save();
+    gleam(
+      g,
+      x + side * r.width * 0.52,
+      r.y + halfHeight,
+      r.width * 0.42,
+      r.height * 0.81,
+      '#ffb15d',
+      power * 0.44
+    );
+    g.beginPath();
+    g.roundRect(r.x, r.y, r.width, r.height, 5);
+    g.save();
+    g.clip();
+    gleam(
+      g,
+      x + side * r.width * 0.5,
+      r.y + halfHeight,
+      r.width * 0.63,
+      r.height,
+      '#ffcd79',
+      power * 0.43
+    );
+    g.restore();
+    g.lineWidth = 2.1 * size;
+    g.strokeStyle = '#ffeac1';
+    g.globalAlpha = power;
+    g.stroke();
+    gleam(g, x, r.y, r.width * 0.79, 15 * size, '#ffdb8b', 0.85);
+    g.translate(x, y);
+    g.scale(size, size);
+    g.beginPath();
+    g.roundRect(-32, -14, 64, 28, 9);
+    g.fillStyle = '#241832f5';
+    g.fill();
+    g.lineWidth = 1;
+    g.strokeStyle = '#ffe7b4';
+    g.stroke();
+    g.drawImage(blade, -25, -10, 20, 20);
+    g.fillStyle = '#fffaea';
+    g.textAlign = 'center';
+    g.font = 'bold 17px sans-serif';
+    g.fillText('+1', 11, 6);
+    g.restore();
+  }
+}
+
 export function drawMirai(
-  ctx: CanvasRenderingContext2D,
-  elapsed: number,
+  g: Context,
+  t: number,
   layout: MiraiLayout,
-  cover: HTMLImageElement,
+  sheet: HTMLCanvasElement | null,
   cards: HTMLImageElement[],
-  blade: HTMLImageElement,
+  blade: HTMLImageElement | undefined,
   reduced: boolean
 ) {
-  const { board, waiting, deck, targets } = layout;
-  const c = center(board),
-    w = Math.min(board.width * 0.7, 440, board.height * 0.78);
-  const y = board.y + board.height * 0.5,
-    scale = w / 540;
-  const reveal = ease(elapsed / 280),
-    fade = 1 - ease((elapsed - 1650) / 450);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(board.x, board.y, board.width, board.height);
-  ctx.clip();
-  if (reduced) {
+  const { board, waiting, deck, targets, song } = layout;
+  const c = miraiComposition(board);
+  if (!c.unit) return;
+  g.save();
+  g.beginPath();
+  g.rect(board.x, board.y, board.width, board.height);
+  g.clip();
+  if (reduced || !sheet || !blade) {
     for (const r of targets) {
-      ctx.strokeStyle = '#ddc5ff';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(r.x - 2, r.y - 2, r.width + 4, r.height + 4);
+      g.strokeStyle = '#ddc5ff';
+      g.lineWidth = 2;
+      g.strokeRect(r.x - 2, r.y - 2, r.width + 4, r.height + 4);
     }
-    ctx.fillStyle = '#201b3de8';
-    ctx.beginPath();
-    ctx.roundRect(c.x - 120, y - 24, 240, 48, 12);
-    ctx.fill();
-    ctx.fillStyle = '#fff3d4';
-    ctx.font = '16px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('9 张回到卡组底 · BLADE +1', c.x, y + 5);
-    ctx.restore();
+    g.fillStyle = '#201b3de8';
+    g.beginPath();
+    g.roundRect(c.x - 120, c.y - 24, 240, 48, 12);
+    g.fill();
+    g.fillStyle = '#fff3d4';
+    g.font = '16px sans-serif';
+    g.textAlign = 'center';
+    g.fillText('9 张回到卡组底 · BLADE +1', c.x, c.y + 5);
+    g.restore();
     return;
   }
-  // A soft night-sky aperture keeps the five-person jacket composition intact.
-  const haze = ctx.createRadialGradient(c.x, y, w * 0.08, c.x, y, w * 0.68);
-  haze.addColorStop(0, `rgba(15,13,40,${0.9 * reveal * fade})`);
-  haze.addColorStop(0.75, `rgba(15,13,40,${0.65 * reveal * fade})`);
-  haze.addColorStop(1, 'rgba(15,13,40,0)');
-  ctx.fillStyle = haze;
-  ctx.fillRect(c.x - w * 0.9, y - w * 0.7, w * 1.8, w * 1.5);
-  const artY = y - w * 0.52 + Math.sin(elapsed / 700) * 1.2 * scale;
-  ctx.save();
-  ctx.globalAlpha = reveal * fade;
-  ctx.beginPath();
-  ctx.roundRect(c.x - w / 2, artY, w, w * 0.74, 18 * scale);
-  ctx.clip();
-  // Crop only the jacket's upper title area; never repaint or separate occluded hands.
-  const sy = cover.height * 0.26;
-  ctx.drawImage(cover, 0, sy, cover.width, cover.height - sy, c.x - w / 2, artY, w, w * 0.74);
-  const veil = ctx.createLinearGradient(0, artY, 0, artY + w * 0.74);
-  veil.addColorStop(0, '#131428a8');
-  veil.addColorStop(0.22, '#13142800');
-  veil.addColorStop(0.76, '#13142800');
-  veil.addColorStop(1, '#131428');
-  ctx.fillStyle = veil;
-  ctx.fillRect(c.x - w / 2, artY, w, w * 0.74);
-  ctx.restore();
-  // Five origin voices form a shallow luminous score below the singers, with no head replacement.
-  const scoreY = y + w * 0.17;
-  for (let line = 0; line < 5; line++) {
-    ctx.save();
-    ctx.globalAlpha = reveal * fade * 0.4;
-    ctx.lineWidth = 0.8 * scale;
-    ctx.strokeStyle = line % 2 ? '#c5b7ff' : '#bdeaff';
-    ctx.beginPath();
-    for (let i = 0; i <= 80; i++) {
-      const u = i / 80;
-      const px = c.x - w * 0.48 + u * w * 0.96;
-      const py = scoreY + line * 6 * scale + Math.sin(u * Math.PI * 2 - elapsed / 600) * 8 * scale;
-      if (!i) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
-  for (let i = 0; i < 5; i++) {
-    const px = c.x + w * (i - 2) * 0.19,
-      py = scoreY;
-    const a = ease((elapsed - 110 - i * 25) / 240) * (1 - ease((elapsed - 900) / 350));
-    ctx.save();
-    ctx.globalAlpha = a * 0.55;
-    ctx.strokeStyle = '#f4d5ff';
-    ctx.lineWidth = 1.5 * scale;
-    ctx.beginPath();
-    ctx.moveTo(px, y - w * 0.1);
-    ctx.bezierCurveTo(px - 12 * scale, y + w * 0.02, px + 20 * scale, py - 22 * scale, px, py);
-    ctx.stroke();
-    ctx.restore();
-  }
-  const origin = center(waiting),
-    dest = { x: deck.x + deck.width * 0.5, y: deck.y + deck.height * 0.83 };
-  // Public card -> rounded note head, with a curling corner becoming the stem.
-  for (let i = 0; i < 9; i++) {
-    const age = elapsed - 190 - i * 36;
-    if (age < 0 || elapsed >= 1210) continue;
-    const rise = ease(age / 390),
-      morph = ease((age - 280) / 320),
-      mixing = ease((elapsed - 940) / 270);
-    const lane = (i - 4) / 4,
-      end = { x: c.x + lane * w * 0.4, y: scoreY + Math.abs(lane) * w * 0.055 };
-    let p = curve(
-      origin,
-      { x: origin.x + (end.x - origin.x) * 0.18, y: origin.y - w * 0.28 },
-      { x: end.x, y: end.y - w * 0.24 },
-      end,
-      rise
+  const exposure = ease(t / 190) * (1 - ease((t - 1340) / 680));
+  g.save();
+  g.globalAlpha = 0.62 * exposure;
+  g.fillStyle = '#080923';
+  g.fillRect(board.x, board.y, board.width, board.height);
+  g.restore();
+  if (song) {
+    const p = center(song);
+    gleam(
+      g,
+      p.x,
+      p.y,
+      song.width * 1.25,
+      song.height * 1.46,
+      '#ffc995',
+      ease(t / 125) * (1 - ease((t - 240) / 330))
     );
-    p = {
-      x: mix(p.x, c.x + Math.sin(i * 2.4 + elapsed / 130) * w * 0.085, mixing),
-      y: mix(p.y, scoreY + Math.cos(i * 2.4 + elapsed / 130) * w * 0.045, mixing),
-    };
-    const cw = mix(62 * scale, 22 * scale, morph),
-      ch = mix(86 * scale, 14 * scale, morph);
-    ctx.save();
-    ctx.globalAlpha = ease(age / 90) * (1 - ease((elapsed - 1140) / 70));
-    ctx.translate(p.x, p.y);
-    ctx.rotate(mix(lane * 0.15 + Math.sin(age / 160) * 0.07, -0.3, morph));
-    ctx.shadowColor = '#dec2ff';
-    ctx.shadowBlur = 8 * morph;
-    ctx.beginPath();
-    ctx.roundRect(-cw / 2, -ch / 2, cw, ch, mix(5 * scale, ch * 0.5, morph));
-    ctx.save();
-    ctx.clip();
-    ctx.drawImage(cards[i], -cw / 2, -ch / 2, cw, ch);
-    ctx.fillStyle = `rgba(255,239,188,${morph * 0.98})`;
-    ctx.fillRect(-cw / 2, -ch / 2, cw, ch);
-    ctx.restore();
-    ctx.strokeStyle = `rgba(255,239,210,${0.8})`;
-    ctx.lineWidth = 1 * scale;
-    ctx.stroke();
-    if (morph > 0) {
-      ctx.strokeStyle = '#fff1bf';
-      ctx.lineWidth = 2.4 * scale * morph;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(cw * 0.4, 0);
-      ctx.bezierCurveTo(
-        cw * 0.48,
-        -12 * scale * morph,
-        cw * 0.48,
-        -24 * scale * morph,
-        cw * 0.48,
-        -35 * scale * morph
-      );
-      ctx.bezierCurveTo(
-        cw * 0.8,
-        -25 * scale * morph,
-        cw * 1.2,
-        -25 * scale * morph,
-        cw * 0.85,
-        -15 * scale * morph
-      );
-      ctx.stroke();
-    }
-    ctx.restore();
   }
-  // A separate, anonymous phrase emerges only after all card identities have dissolved.
-  if (elapsed > 1100) {
-    const start = { x: c.x, y: scoreY };
-    const b = { x: c.x + w * 0.4, y: scoreY - w * 0.25 },
-      d = { x: dest.x - w * 0.2, y: dest.y - w * 0.2 };
-    const presence = ease((elapsed - 1100) / 100) * (1 - ease((elapsed - 1730) / 180));
-    for (let line = 0; line < 5; line++) {
-      ctx.save();
-      ctx.globalAlpha = presence * 0.28;
-      ctx.strokeStyle = '#cec3ff';
-      ctx.lineWidth = 0.8 * scale;
-      ctx.beginPath();
-      for (let s = 0; s <= 60; s++) {
-        const p = curve(start, b, d, dest, s / 60);
-        const off = Math.sin((s / 60) * Math.PI) * (line - 2) * 5 * scale;
-        if (!s) ctx.moveTo(p.x, p.y + off);
-        else ctx.lineTo(p.x, p.y + off);
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
-    for (let i = 0; i < 9; i++) {
-      const progress = clamp((elapsed - 1150 - i * 25) / 530),
-        p = curve(start, b, d, dest, ease(progress));
-      const a = ease((elapsed - 1120 - i * 25) / 100) * (1 - ease((progress - 0.84) / 0.16));
-      note(
-        ctx,
-        p.x,
-        p.y + Math.sin(progress * Math.PI) * ((i % 3) - 1) * 12 * scale,
-        27 * scale * (1 - progress * 0.45),
-        a,
-        Math.sin(progress * 5 + i) * 0.14
-      );
-    }
-    ctx.save();
-    ctx.globalAlpha = presence * 0.7;
-    ctx.strokeStyle = '#e9d4ff';
-    ctx.lineWidth = 2 * scale;
-    ctx.beginPath();
-    ctx.moveTo(deck.x, dest.y);
-    ctx.quadraticCurveTo(dest.x, dest.y + 5 * scale, deck.x + deck.width, dest.y);
-    ctx.stroke();
-    ctx.restore();
-  }
-  const reward = ease((elapsed - 1650) / 180) * (1 - ease((elapsed - 1920) / 180));
-  for (const r of targets) {
-    const p = center(r),
-      bw = Math.min(72, r.width * 0.85);
-    ctx.save();
-    ctx.globalAlpha = reward;
-    ctx.shadowColor = '#cab7ff';
-    ctx.shadowBlur = 12;
-    ctx.fillStyle = '#18152ae8';
-    ctx.beginPath();
-    ctx.roundRect(p.x - bw / 2, r.y - 19, bw, 32, 9);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.drawImage(blade, p.x - bw / 2 + 7, r.y - 15, 24, 24);
-    ctx.fillStyle = '#fff4d8';
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 19px sans-serif';
-    ctx.fillText('+1', p.x + 13, r.y + 8);
-    ctx.restore();
-  }
-  ctx.restore();
+  g.save();
+  g.translate(c.x, c.y);
+  g.scale(c.unit, c.unit);
+  const local = (p: Point) => ({ x: (p.x - c.x) / c.unit, y: (p.y - c.y) / c.unit });
+  drawMiraiStage(g, sheet, t);
+  stave(g, t);
+  drawCards(g, t, local(center(waiting)), cards);
+  returnToDeck(g, t, local({ x: center(deck).x, y: deck.y + deck.height * 0.9 }));
+  g.restore();
+  reward(g, t, layout, blade);
+  g.restore();
 }

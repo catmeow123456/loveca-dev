@@ -14,7 +14,9 @@ import {
 } from '@/lib/solitudeRain';
 import { EffectFeedbackValue } from '../../EffectFeedbackLayer';
 import { prepareSolitudeRainImages } from './solitudeRainLoading';
-import { createRainRenderer, ease, type Rect } from './solitudeRainRenderer';
+import { BATTLE_UI_ANCHORS } from '@/lib/battleUiAnchors';
+import { createRainRenderer } from './solitudeRainRenderer';
+import { ease, type Rect } from './rainField';
 import './solitudeRain.css';
 
 export type SolitudeRainFrameStats = {
@@ -48,9 +50,12 @@ export function SolitudeRainPlayback({
   const motion = useContext(MotionConfigContext);
   const reduced = deviceReduced || motion.reducedMotion === 'always';
   const done = useRef(onDone);
-  done.current = onDone;
   const statsReceiver = useRef(onFrameStats);
-  statsReceiver.current = onFrameStats;
+  useLayoutEffect(() => {
+    done.current = onDone;
+    statsReceiver.current = onFrameStats;
+  }, [onDone, onFrameStats]);
+  const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [loaded, setLoaded] = useState<HTMLImageElement[] | null>(null);
   const [frame, setFrame] = useState<{
@@ -94,7 +99,21 @@ export function SolitudeRainPlayback({
       return;
     }
     const surface = canvas.current;
-    const renderer = reduced ? null : createRainRenderer(surface);
+    const board = document
+      .querySelector(`[data-battle-ui-anchor="${BATTLE_UI_ANCHORS.BOARD}"]`)
+      ?.getBoundingClientRect() ?? { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    const nearby = reduced
+      ? []
+      : Array.from(
+          document.querySelectorAll<HTMLElement>(
+            '[data-battle-ui-anchor*="-stage-"] [data-card-surface][data-object-id]'
+          )
+        ).flatMap((el) => {
+          const id = el.dataset.objectId;
+          const rect = id && id !== source.target.objectId ? anchors.get(id) : null;
+          return rect?.width && rect.height ? [rect] : [];
+        });
+    const renderer = reduced ? null : createRainRenderer(surface, board, target, song, nearby);
     const minimal = reduced || !renderer;
     // Lighting follows the real public card; its face is never substituted or occluded.
     const start = performance.now();
@@ -128,13 +147,19 @@ export function SolitudeRainPlayback({
       }
       const t = minimal ? SOLITUDE_RAIN_SCORE_AT + 80 : elapsed;
       const drawStart = measuring ? performance.now() : 0;
-      renderer?.draw(t, target, song, source.convertedHeartCount, source.scoreBonus);
+      renderer?.draw(t, source.convertedHeartCount, source.scoreBonus);
       if (measuring) {
         draws.push(performance.now() - drawStart);
         if (previousFrame) intervals.push(now - previousFrame);
         previousFrame = now;
       }
-      setFrame({ t, target, song, minimal });
+      if (root.current) root.current.dataset.elapsed = String(Math.round(t));
+      // Pre-impact rain needs no React commits. A reduced cue is a single still.
+      if (t >= SOLITUDE_RAIN_HEART_AT && (source.convertedHeartCount || source.scoreBonus)) {
+        if (!minimal || now === start) setFrame({ t, target, song, minimal });
+      } else if (now === start) {
+        setFrame(null);
+      }
       if (holdAt === undefined) raf = requestAnimationFrame(tick);
     };
     tick(start);
@@ -164,7 +189,9 @@ export function SolitudeRainPlayback({
           left: Math.max(38, Math.min(innerWidth - 38, rect.left + rect.width / 2)),
           top: Math.max(
             8,
-            rect.top + rect.height * 0.27 - (minimal ? 0 : ease((frame.t - start) / 400) * 10)
+            rect.top +
+              rect.height * (kind === 'HEART' ? 0.63 : 0.14) -
+              (minimal ? 0 : ease((frame.t - start) / 400) * 7)
           ),
           opacity: alpha,
           transform: `translateX(-50%) scale(${minimal ? 1 : 0.9 + 0.1 * ease((frame.t - start) / 110)})`,
@@ -180,7 +207,7 @@ export function SolitudeRainPlayback({
     <div
       className="solitude-rain-layer"
       data-solitude-rain
-      data-elapsed={frame ? Math.round(frame.t) : 'loading'}
+      ref={root}
       role="status"
       aria-label="Solitude Rain · 雨幕追光"
     >

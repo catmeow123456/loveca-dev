@@ -34,9 +34,9 @@ export function readRinaBattleLayout(
     memberRotation: target.orientation === OrientationState.WAITING ? Math.PI / 2 : 0,
   };
   if (liveIndex === undefined) return { ...common, live: member, deck: member, waiting: member };
-  const slot = anchor(getBattleLiveZoneAnchor(side))?.querySelector<HTMLElement>(
-    `[data-battle-live-slot="${liveIndex}"]`
-  );
+  const zone = anchor(getBattleLiveZoneAnchor(side));
+  if (!zone) return null;
+  const slot = zone.querySelector<HTMLElement>(`[data-battle-live-slot="${liveIndex}"]`);
   const bounds = rect(slot ?? null);
   const deck = rect(
     anchor(getBattleDeckAnchor(side, 'main'))?.querySelector('[data-animation-zone-id]') ?? null
@@ -67,6 +67,10 @@ export function readRinaBattleLayout(
       width: size.width,
       height: size.height,
     },
+    otherLives: Array.from(zone.querySelectorAll('[data-battle-live-slot] [data-object-id]'))
+      .filter((e) => !slot.contains(e))
+      .map(rect)
+      .filter((r): r is Rect => r !== null),
     deck,
     waiting,
   };
