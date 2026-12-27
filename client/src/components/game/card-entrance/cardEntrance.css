@@ -365,6 +365,22 @@
   object-fit: cover;
   border-radius: inherit;
 }
+.card-entrance-presentation[data-profile='natsumi'] .card-landing-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    transparent calc(var(--entrance-cut) - 13%),
+    #ffe49c55 calc(var(--entrance-cut) - 4%),
+    #fffdeb var(--entrance-cut),
+    transparent var(--entrance-cut)
+  );
+}
+/* Tint just the ground light. The actual card and the neighbor materials keep their colors. */
+.card-entrance-presentation[data-profile='natsumi'] .card-landing-impact canvas {
+  filter: sepia(0.93) saturate(1.85) hue-rotate(-21deg);
+}
 .card-landing-impact {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -419,6 +435,10 @@
 }
 
 @media (max-width: 600px) {
+  .card-entrance-presentation[data-profile='natsumi'] > .card-entrance-skip {
+    top: auto;
+    bottom: max(64px, 9%);
+  }
   .card-entrance--lower-skip ~ .card-entrance-skip {
     top: auto;
     bottom: 16%;

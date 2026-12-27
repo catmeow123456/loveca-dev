@@ -1,4 +1,8 @@
-import { entranceCards } from '../../src/shared/card-entrance';
+import {
+  entranceCards,
+  isEntranceCard,
+  collectEntranceAssetIds,
+} from '../../src/shared/card-entrance';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   prepareEntranceAssets,
@@ -61,10 +65,29 @@ describe('entrance registration and resources', () => {
     expect(() => defineEntranceProfiles([first, { ...first, id: 'another' }])).toThrow();
     expect(() => defineEntranceProfiles([first, { ...first, baseCode: 'OTHER' }])).toThrow();
     for (const p of cardEntranceProfiles) {
-      expect(getCardEntranceProfile(`${p.baseCode}-FUTURE`)).toBe(p);
+      expect(getCardEntranceProfile(`${p.baseCode}-SEC`)).toBe(p);
+      if (p.baseCode !== entranceCards.natsumi)
+        expect(getCardEntranceProfile(`${p.baseCode}-FUTURE`)).toBe(p);
       expect(getCardEntranceProfile(`${p.baseCode}0-PP`)).toBeUndefined();
       expect((await p.loadArt()).default).toMatch(/\.png(?:\?|$)/);
       if (p.blink) expect((await p.blink.loadArt()).default).toMatch(/\.png(?:\?|$)/);
+    }
+  });
+  it('keeps BP9 Natsumi SEC-only in authority, preload and the stage lookup', () => {
+    const code = 'PL!SP-bp9-009-SEC';
+    expect(isEntranceCard(code)).toBe(true);
+    expect(collectEntranceAssetIds([code, code])).toEqual(['natsumi']);
+    expect(getCardEntranceProfile(code)?.id).toBe('natsumi');
+    for (const other of [
+      'PL!SP-bp9-009',
+      'PL!SP-bp9-009-R',
+      'PL!SP-bp9-009-P',
+      code + '-ALT',
+      'PL!SP-bp9-009-FUTURE',
+    ]) {
+      expect(isEntranceCard(other)).toBe(false);
+      expect(collectEntranceAssetIds([other])).toEqual([]);
+      expect(getCardEntranceProfile(other)).toBeUndefined();
     }
   });
   it('waits for both images to decode, without loading other registered art', async () => {

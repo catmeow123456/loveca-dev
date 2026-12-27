@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useShallow } from 'zustand/react/shallow';
@@ -28,6 +35,7 @@ import {
   HEART_REQUIREMENT_ICON_SOURCE_BY_COLOR,
   MODIFIER_ICON_SOURCE,
 } from '@/lib/modifierIconAssets';
+import { useBp9FieldEffects, type Bp9Badge } from './bp9-sec/Bp9FieldEffects';
 import { EffectResultArt } from './EffectResultArt';
 import './effectFeedback.css';
 
@@ -103,6 +111,29 @@ function hasGain(item: FeedbackPresentation) {
   return item.target.changes.some(isEffectFeedbackGain);
 }
 
+function FeedbackFrame({
+  item,
+  badge,
+  children,
+}: {
+  item: MountedFeedback;
+  badge?: Bp9Badge;
+  children: ReactNode;
+}) {
+  // Preserve the offset through the native label's final fade, which outlives
+  // the canvas. Only a live gather can replace the regular yellow heart badge.
+  const [initial] = useState(badge);
+  return (
+    <div
+      data-effect-feedback={item.event.mode}
+      data-effect-feedback-space="card"
+      data-bp9-badge={initial === 'gather' ? badge : initial}
+    >
+      {children}
+    </div>
+  );
+}
+
 /** A single active-frame sampler validates identity; card-local portals inherit all transforms. */
 export function EffectFeedbackLayer({ enabled: requested = true }: { readonly enabled?: boolean }) {
   const effectsEnabled = useBattleEffectsEnabled();
@@ -115,6 +146,7 @@ export function EffectFeedbackLayer({ enabled: requested = true }: { readonly en
       readOnly: s.getBattleSurfaceCapabilities().isReadOnly,
     }))
   );
+  const bp9 = useBp9FieldEffects(enabled && !readOnly && !reduced);
   const cursor = useRef<EffectFeedbackCursor | null>(null);
   const active = useRef<MountedFeedback[]>([]);
   const frame = useRef(0);
@@ -225,14 +257,14 @@ export function EffectFeedbackLayer({ enabled: requested = true }: { readonly en
     cancelAnimationFrame(frame.current);
     tick();
   }, [view, log, enabled, readOnly, reduced]);
-  return (
+  const feedback = (
     <div
       aria-hidden="true"
       data-effect-feedback-layer
       className="pointer-events-none fixed inset-0 z-[48] overflow-hidden"
     >
       {playing.map((item) => (
-        <div key={item.id} data-effect-feedback={item.event.mode} data-effect-feedback-space="card">
+        <FeedbackFrame key={item.id} item={item} badge={bp9.badge(item)}>
           {!reduced &&
             createPortal(<EffectResultArt item={item} colorFor={colorFor} />, item.host, item.id)}
           {!item.source && (
@@ -266,9 +298,15 @@ export function EffectFeedbackLayer({ enabled: requested = true }: { readonly en
               </motion.div>
             </div>
           )}
-        </div>
+        </FeedbackFrame>
       ))}
     </div>
+  );
+  return (
+    <>
+      {bp9.overlay}
+      {feedback}
+    </>
   );
 }
 /** Shared standard number/icon treatment, also timed by dedicated successful-effect scenes. */

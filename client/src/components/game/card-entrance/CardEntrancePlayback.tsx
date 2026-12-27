@@ -14,6 +14,7 @@ import { waitingReturnTimeline, type WaitingReturnSource } from '@/lib/waitingRe
 import { getCardBackUrl } from '@/lib/imageService';
 import { WaitingRoomReturn } from './WaitingRoomReturn';
 import type { LandingLeadIn } from './landingSite';
+import { NatsumiViewfinder } from './natsumi/NatsumiViewfinder';
 import { MiaSummer } from './mia/MiaSummer';
 import { KanataSunset } from './kanata/KanataSunset';
 import { ScenicPortrait } from './scenic/ScenicPortrait';
@@ -54,6 +55,7 @@ export function CardEntrancePlayback({
   const rina = profile.id === 'rina';
   const sunset = profile.id === 'kanata' && !reduced;
   const summer = profile.id === 'mia' && !reduced;
+  const viewfinder = profile.id === 'natsumi' && !reduced;
   const scenic = !reduced && isScenicPortrait(profile.id) ? profile.id : null;
   const leadInRef = useRef<LandingLeadIn>(null);
   const fusion = !reduced && relaySources.length === 2;
@@ -225,7 +227,16 @@ export function CardEntrancePlayback({
           />
         ) : (
           <>
-            {scenic ? (
+            {viewfinder ? (
+              <NatsumiViewfinder
+                image={ready.portrait}
+                name={profile.name}
+                startedAt={ready.startedAt + portraitOffset}
+                target={presentation.target}
+                leadInRef={leadInRef}
+                onDone={onDone}
+              />
+            ) : scenic ? (
               <ScenicPortrait
                 id={scenic}
                 afterFusion={fusion && !returning}
@@ -271,7 +282,7 @@ export function CardEntrancePlayback({
             )}
             {!reduced && (
               <CardLanding
-                leadInRef={scenic || sunset || summer ? leadInRef : undefined}
+                leadInRef={viewfinder || scenic || sunset || summer ? leadInRef : undefined}
                 presentation={presentation}
                 startedAt={ready.startedAt + portraitOffset}
                 onImpact={onImpact}

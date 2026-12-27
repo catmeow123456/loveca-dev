@@ -99,3 +99,22 @@
   max-height: 100%;
   transform: translate(-50%, -50%);
 }
+
+/* Only the matching event/target yields to a dedicated gain. Keep other badges and permanent values. */
+[data-bp9-badge='gather'] .effect-result-label-anchor {
+  visibility: hidden;
+}
+:is([data-bp9-badge='color'], [data-bp9-badge='blade']) .effect-result-label-anchor {
+  translate: 0 calc(var(--feedback-target-width) * 0.27);
+}
+[data-bp9-badge='color'] .effect-result-label-anchor {
+  animation: bp9-heart-arrival 90ms linear 700ms backwards;
+}
+@keyframes bp9-heart-arrival {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

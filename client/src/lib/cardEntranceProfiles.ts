@@ -1,4 +1,4 @@
-import { entranceCards } from '@game/shared/card-entrance';
+import { entranceCards, matchesEntrancePrint } from '@game/shared/card-entrance';
 import type { EntranceBlinkProfile } from './cardEntranceBlink';
 import type { EntranceMotionTiming } from './cardEntranceArticulation';
 import type { EntranceArmJoint } from './cardEntranceArmJoints';
@@ -2587,11 +2587,25 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       },
     },
   },
+  {
+    id: 'natsumi',
+    baseCode: entranceCards.natsumi,
+    name: '鬼冢夏美',
+    loadArt: () => import('../components/game/card-entrance/natsumi/viewfinder.png'),
+    center: '-50%',
+    mobileHeight: 'min(74%, 93vw)',
+    desktopHeight: 'min(78%, 65vw)',
+    artAspectRatio: '1062 / 1480',
+    light: '#ffc59188',
+    // Static portrait for reduced motion. The moving shot uses the same decoded artwork.
+    mesh: {
+      hair: [0, 0.25, 0.85, 1],
+      hairEnd: [0.94, 1],
+      hem: [0, 0.1, 0.9, 1],
+      strength: [0, 0, 0],
+    },
+  },
 ]);
 export function getCardEntranceProfile(code: string): CardEntranceProfile | undefined {
-  return cardEntranceProfiles.find(
-    ({ baseCode }) =>
-      code === baseCode ||
-      (code.startsWith(`${baseCode}-`) && /^[^-]+$/.test(code.slice(baseCode.length + 1)))
-  );
+  return cardEntranceProfiles.find(({ baseCode }) => matchesEntrancePrint(baseCode, code));
 }

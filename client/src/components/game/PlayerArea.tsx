@@ -1109,6 +1109,9 @@ export const PlayerArea = memo(function PlayerArea({
 
     // 该槽位主成员下方由卡牌效果堆叠的成员卡
     const memberBelowIds = getSeatMemberBelowCardIds(playerSeat, position);
+    // The leftmost slot's outside badges would be clipped by the mobile scrollport.
+    const insetModifiers =
+      isMobileBoard && position === (isOpponent ? SlotPosition.RIGHT : SlotPosition.LEFT);
 
     // 能量卡偏移量：每张能量卡向左下方偏移 10% 的卡牌尺寸
     const energyOffsetPercent = 10;
@@ -1433,13 +1436,21 @@ export const PlayerArea = memo(function PlayerArea({
             {card && (
               <CardModifierBadgeStack
                 modifierDelta={card.modifierDelta}
-                className={
+                className={cn(
+                  insetModifiers &&
+                    'right-auto -left-1 top-auto gap-0.5 [&>div]:min-w-0 [&>div]:px-0.5',
+                  // Keep the stack counter clear on both sides of the table.
+                  insetModifiers &&
+                    (memberBelowIds.length === 0
+                      ? '-bottom-1.5'
+                      : isOpponent
+                        ? 'bottom-full mb-1'
+                        : 'top-full mt-1'),
                   showSpecialSeals &&
-                  matchView?.entrance?.solitudeRain?.targetObjectId ===
-                    cardViewObject?.publicObjectId
-                    ? 'invisible'
-                    : undefined
-                }
+                    matchView?.entrance?.solitudeRain?.targetObjectId ===
+                      cardViewObject?.publicObjectId &&
+                    'invisible'
+                )}
               />
             )}
             {card && canActivateAbility && (
@@ -1691,7 +1702,13 @@ export const PlayerArea = memo(function PlayerArea({
                 return (
                   <div
                     key={cardId}
-                    className="absolute flex h-full w-full items-center justify-center overflow-hidden battle-card-mini border border-[var(--border-default)] bg-[var(--bg-overlay)] shadow-[var(--shadow-sm)]"
+                    data-battle-waiting-card={`obj_${cardId}`}
+                    className={cn(
+                      'absolute flex h-full w-full items-center justify-center overflow-hidden battle-card-mini border border-[var(--border-default)] bg-[var(--bg-overlay)] shadow-[var(--shadow-sm)]',
+                      battleAnimationOcclusions.some(
+                        (o) => o.suppressDefaultMovement && o.objectId === `obj_${cardId}`
+                      ) && 'invisible'
+                    )}
                     style={{
                       left: Math.min(idx * 2, 8),
                       top: Math.min(idx * 1.5, 6),
