@@ -1,0 +1,16 @@
+float foldLight=1.-smoothstep(.057,.35,abs(p.x+.54*p.y-mix(1.31,.554,smoothstep(.181,1.219,t))));
+float pair=1.-smoothstep(.09,.214,length((p-vec2(.601,.216))*unit));
+float fur=smoothstep(.57,.698,p.x)*smoothstep(.012,.118,col.g-col.b);
+float fleece=smoothstep(.001,.117,col.b-col.r)*chalk;
+float down=sin(177.*p.y+cos(p.x*148.))+cos(263.*p.x+sin(p.y*173.));
+float autumn=1.-smoothstep(.02,.318,abs(t-.615));
+vec3 amber=vec3(1.,.588,.127);
+col*=mix(vec3(.58,.494,.453),vec3(.971,.949,.919),appear);
+col=mix(col,color.rgb,pair*.787*appear);
+col+=ivory*(ne*.593+halo*.143+.224*nw);
+col+=amber*(.074+.116*warm+.148*thread+.128*fur)*foldLight*(1.-pair*.45);
+col+=ivory*(.181+.048*down)*fur*autumn;
+col+=vec3(.413,.755,1.)*(.19*fleece+.206*sw+.25*se);
+col+=amber*badge*.326;
+alpha*=1.-smoothstep(.804,.984,p.y)*(1.-finish);
+col*=1.-.417*bottom;

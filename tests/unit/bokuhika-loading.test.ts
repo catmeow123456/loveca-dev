@@ -37,18 +37,18 @@ afterEach(() => {
 });
 const flush = () => vi.advanceTimersByTimeAsync(0);
 const prepare = (signal = new AbortController().signal) =>
-  prepareBokuhikaImages(cache, bokuhikaImageUrls, signal, Promise.resolve());
+  prepareBokuhikaImages(cache, bokuhikaImageUrls, signal, Promise.resolve(null));
 
 describe('Bokuhika full-scene preparation', () => {
-  it('also waits for the rendered SVG portraits, within the same two-second budget', async () => {
-    let rendered!: () => void;
+  it('waits for the renderer and all ten decoded textures within the same two-second budget', async () => {
+    let rendererReady!: () => void;
     const ready = vi.fn();
     const pending = prepareBokuhikaImages(
       cache,
       bokuhikaImageUrls,
       new AbortController().signal,
-      new Promise<void>((resolve) => {
-        rendered = resolve;
+      new Promise<null>((resolve) => {
+        rendererReady = () => resolve(null);
       })
     ).then(ready);
     for (let i = 0; i < 10; i++) {
@@ -56,18 +56,18 @@ describe('Bokuhika full-scene preparation', () => {
       await flush();
     }
     expect(ready).not.toHaveBeenCalled();
-    rendered();
+    rendererReady();
     await pending;
     expect(ready).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('cannot exceed the deadline when decoded images are ready but a rendered portrait stalls', async () => {
+  it('cannot exceed the deadline when decoded images are ready but the renderer import stalls', async () => {
     const pending = prepareBokuhikaImages(
       cache,
       bokuhikaImageUrls,
       new AbortController().signal,
-      new Promise<void>(() => {})
+      new Promise<null>(() => {})
     );
     const failed = expect(pending).rejects.toThrow('timeout');
     for (let i = 0; i < 10; i++) {
@@ -92,7 +92,7 @@ describe('Bokuhika full-scene preparation', () => {
     requests[9].resolve();
     await pending;
     expect(ready).toHaveBeenCalledOnce();
-    expect(ready.mock.calls[0][0][0]).toBe(requests[0]);
+    expect(ready.mock.calls[0][0].images[0]).toBe(requests[0]);
     await prepare();
     expect(requests).toHaveLength(10);
     expect(requests.every((image) => image.decode.mock.calls.length === 1)).toBe(true);
@@ -145,7 +145,7 @@ describe('Bokuhika full-scene preparation', () => {
       await flush();
     }
     await cancelled;
-    expect(await next).toHaveLength(10);
+    expect((await next).images).toHaveLength(10);
     expect(
       requests.slice(old.length).every((image) => !image.removeAttribute.mock.calls.length)
     ).toBe(true);

@@ -5481,7 +5481,8 @@ export class GameSession {
                 deadlineAt:
                   runtime.pending.deadlineAt ||
                   this.now() +
-                    ENTRANCE_WAIT_LIMIT_MS * runtime.pending.cardIds.length +
+                    ENTRANCE_WAIT_LIMIT_MS *
+                      (runtime.pending.snowHalationSuccess ? 1 : runtime.pending.cardIds.length) +
                     DOUBLE_RELAY_ENTRANCE_EXTRA_MS * (runtime.pending.doubleRelays?.length ?? 0) +
                     KAHO_RELAY_ENTRANCE_EXTRA_MS * (runtime.pending.kahoRelays?.length ?? 0) +
                     WAITING_RETURN_ENTRANCE_EXTRA_MS *

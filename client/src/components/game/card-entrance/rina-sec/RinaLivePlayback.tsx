@@ -1,3 +1,4 @@
+import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { getEntranceStageTarget, sameEntranceTarget } from '@/lib/cardEntranceLanding';
@@ -87,7 +88,7 @@ export function RinaLivePlayback({
       paint.drawImage(face, 0, 0);
       liveFace = rotated;
     }
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = effectPixelRatio(innerWidth, innerHeight, 'card');
     c.width = Math.round(innerWidth * dpr);
     c.height = Math.round(innerHeight * dpr);
     ctx.scale(dpr, dpr);

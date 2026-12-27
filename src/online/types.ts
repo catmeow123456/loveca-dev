@@ -213,6 +213,7 @@ export interface MatchViewState {
       readonly shizukuCode?: string;
       readonly energyCount: number;
     };
+    readonly snowHalationSuccess?: { readonly scoreBonus: number; readonly afterglow?: true };
     readonly solitudeRain?: {
       readonly sourceObjectId: string;
       readonly targetObjectId: string;

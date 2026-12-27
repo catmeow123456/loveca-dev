@@ -1,3 +1,4 @@
+import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { MotionConfigContext } from 'framer-motion';
 import { EffectImageCache } from '@/lib/effectImageCache';
@@ -81,7 +82,7 @@ export function MiraiReturnPlayback({
         const r = rect(anchors.get(id));
         return r ? [r] : [];
       });
-      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const dpr = effectPixelRatio(innerWidth, innerHeight, 'card');
       el.width = innerWidth * dpr;
       el.height = innerHeight * dpr;
       const start = performance.now();

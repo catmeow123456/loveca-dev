@@ -1,0 +1,9 @@
+float sun=1.-smoothstep(.029,.195,abs(p.x+.52*p.y-1.156*(t-.254)));
+float foam=pow(.5+.5*cos(22.*p.y+8.*p.x+2.*sin(t*3.7+p.x*13.)),5.)*smoothstep(.52,.77,p.y);
+vec3 sea=vec3(.32,.835,1.);
+col*=mix(vec3(.412,.523,.772),vec3(.971,.969,.958),appear);
+col+=ivory*(.544*nw+.197*halo+.24*thread+.081*warm)*(.64+.5*appear);
+col+=sea*(.58*ne+.311*sw+.39*se+.211*blue+.17*foam+.054*ink);
+col+=ivory*(.42*thread+.112*chalk+.097)*sun+.271*sea*badge;
+col*=1.-.611*bottom;
+alpha*=1.-smoothstep(.681,.966,p.y)*(1.-finish);

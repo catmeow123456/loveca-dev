@@ -1,3 +1,4 @@
+import { drawMarquee, drawConverted, type RinCheer, type RinCheerRef } from './bp8-sec/cheer';
 import { hasSnowHalationIgnition } from '@/lib/snowHalation';
 import {
   drawSnowHeartIgnition,
@@ -61,6 +62,9 @@ type Token = {
   arrived: boolean;
   sourceX: number;
   emitted: boolean;
+  rinFrom?: HeartColor;
+  objectId: string;
+  heartIndex: number;
   snowIgnition: boolean;
   sourceCard: SnowRect;
 };
@@ -89,6 +93,7 @@ function position(token: Token, p: number) {
 
 /** Presentation of already-resolved public cheer cards. Never delays or changes rule state. */
 export function playCheerMotion(options: {
+  rinCheer?: RinCheerRef;
   panel: HTMLElement;
   cards: CheerMotionCard[];
   members: Map<HeartColor, number>;
@@ -260,7 +265,7 @@ export function playCheerMotion(options: {
     root.append(progress);
   }
 
-  options.cards.forEach(({ id, hearts, grantedByAbilityId }, i) => {
+  options.cards.forEach(({ id, objectId, hearts, grantedByAbilityId }, i) => {
     const node = panel?.querySelector<HTMLElement>(`[data-cheer-card-id="${CSS.escape(id)}"]`);
     if (!node) return;
     const rect = localRect(node);
@@ -359,6 +364,8 @@ export function playCheerMotion(options: {
         sx: rect.x + sourceOffset,
         sourceX: rect.x + initialScroll + sourceOffset,
         emitted: false,
+        objectId,
+        heartIndex: j,
         snowIgnition,
         sourceCard: {
           x: rect.x + initialScroll,
@@ -418,12 +425,17 @@ export function playCheerMotion(options: {
     );
     if (requirementMask) requirementMask.copy.textContent = '需求满足';
   };
+  let rin: RinCheer | undefined;
   const preparedAt = performance.now();
   let start: number | null = null;
   const matchAtStart = useGameStore.getState().playerViewState?.match;
   const finish = () => {
     if (stopped) return;
     stopped = true;
+    if (rin) {
+      rin.done = true;
+      rin.finish = undefined;
+    }
     cancelAnimationFrame(raf);
     animations.forEach((a) => a.cancel());
     restores.forEach((r) => r());
@@ -473,6 +485,29 @@ export function playCheerMotion(options: {
       root.dataset.cheerMotionState = 'playing';
     }
     const time = (now - start) * options.speed;
+    // Public events may follow the snapshot. Bind the batch before any heart
+    // emerges, without waiting for a late event or replaying an already-lit card.
+    const batch = options.rinCheer?.current;
+    if (!rin && batch && !reduced && time < emergeAt) {
+      let converted = 0;
+      for (const token of tokens) {
+        if (token.snowIgnition || token.color !== HeartColor.YELLOW) continue;
+        const mark = batch.marks.find(
+          (m) => m.id === token.objectId && m.index === token.heartIndex
+        );
+        if (!mark) continue;
+        token.rinFrom = mark.from;
+        token.sourceX = token.sourceCard.x + token.sourceCard.width * 0.5;
+        token.sy = token.sourceCard.y + token.sourceCard.height * 0.48;
+        converted++;
+      }
+      if (converted) {
+        rin = batch;
+        rin.startedAt = start;
+        rin.finish = finish;
+        root.dataset.rinHearts = String(converted);
+      }
+    }
     root.dataset.cheerMotionTime = String(Math.round(time));
     const phase = reduced ? '心数已更新' : time < endAt - 80 ? '翻牌 · 光棒心同步汇入' : '汇入完成';
     if (phase !== lastPhase) {
@@ -507,9 +542,16 @@ export function playCheerMotion(options: {
       }
     }
     progress.textContent = `翻牌 ${flipped}/${options.cards.length}`;
+    if (rin) drawMarquee(ctx, tokens, time, strip, expectedScroll, emergeAt, options.speed);
     for (const token of tokens) {
       const local = time - token.delay;
-      const departAt = emergeAt + (token.snowIgnition ? snowFormationDuration : 0);
+      const departAt =
+        emergeAt +
+        (token.snowIgnition
+          ? snowFormationDuration
+          : token.rinFrom
+            ? Math.min(122, 235 * options.speed)
+            : 0);
       if (!token.emitted) {
         token.sx = token.sourceX - expectedScroll;
         if (reduced || local >= departAt) token.emitted = true;
@@ -522,6 +564,22 @@ export function playCheerMotion(options: {
           : clamp((local - emergeAt) / 60);
         const point = position(token, p);
         point.y -= (1 - p) * (token.snowIgnition ? 6 : 10) * smooth(emerge);
+        if (token.rinFrom) {
+          ctx.save();
+          drawConverted(
+            ctx,
+            token,
+            ageMs,
+            p,
+            point,
+            expectedScroll,
+            strip,
+            images.get(HEART_ICON_SOURCE_BY_COLOR[token.color]),
+            position
+          );
+          ctx.restore();
+          continue;
+        }
         if (token.snowIgnition) {
           ctx.save();
           if (strip) {

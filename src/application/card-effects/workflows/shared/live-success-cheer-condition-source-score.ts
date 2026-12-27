@@ -1,3 +1,4 @@
+import { presentSnowHalationScore } from '../cards/pl-bp8-023-snow-halation.js';
 import {
   addAction,
   getCardById,
@@ -105,20 +106,39 @@ export function registerLiveSuccessCheerConditionSourceScoreWorkflowHandlers(): 
         if (result.sourceValid) {
           state = replaceSourceLiveCardScoreModifierAndRefresh(state, ability, result.scoreBonus);
         }
-        return runtime.continuePendingCardEffects(
-          addAction(state, 'RESOLVE_ABILITY', ability.controllerId, {
-            pendingAbilityId: ability.id,
-            abilityId: ability.abilityId,
-            sourceCardId: ability.sourceCardId,
-            sourceLifecycleId: result.sourceLifecycleId,
-            step: 'CHEER_CONDITION_SOURCE_LIVE_SCORE',
-            matchingCardIds: result.matchingCardIds,
-            matchingCount: result.matchingCardIds.length,
-            conditionMet: result.conditionMet,
-            scoreBonus: result.scoreBonus,
-          }),
-          options.orderedResolution === true
-        );
+        state = addAction(state, 'RESOLVE_ABILITY', ability.controllerId, {
+          pendingAbilityId: ability.id,
+          abilityId: ability.abilityId,
+          sourceCardId: ability.sourceCardId,
+          sourceLifecycleId: result.sourceLifecycleId,
+          step: 'CHEER_CONDITION_SOURCE_LIVE_SCORE',
+          matchingCardIds: result.matchingCardIds,
+          matchingCount: result.matchingCardIds.length,
+          conditionMet: result.conditionMet,
+          scoreBonus: result.scoreBonus,
+        });
+        const ordered = options.orderedResolution === true;
+        if (config.abilityId === PL_BP8_023_LIVE_SUCCESS_SIX_ORANGE_CHEER_SCORE_ABILITY_ID) {
+          const scoreDelta =
+            (state.liveResolution.playerScores.get(ability.controllerId) ?? 0) -
+            (game.liveResolution.playerScores.get(ability.controllerId) ?? 0);
+          if (
+            result.scoreBonus > 0 &&
+            scoreDelta === result.scoreBonus &&
+            state.entranceRuntime &&
+            !state.entranceRuntime.pending &&
+            !state.isEnded
+          ) {
+            return presentSnowHalationScore(
+              state,
+              ability,
+              scoreDelta,
+              ordered,
+              runtime.continuePendingCardEffects
+            );
+          }
+        }
+        return runtime.continuePendingCardEffects(state, ordered);
       },
       (game, ability) => {
         const result = evaluate(game, ability, config);

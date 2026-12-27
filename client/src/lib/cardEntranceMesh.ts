@@ -6,14 +6,32 @@ import {
 import type { EntranceMeshProfile, EntrancePortraitMotion } from './cardEntranceProfiles';
 import { entranceLayerFrame } from './cardEntranceArticulation';
 import { entranceArmJointPose, entranceArmJointRotationPose } from './cardEntranceArmJoints';
+
+/** The ordinary path still finishes synchronously. Idle preparation can yield between
+ * context creation, shader linking, geometry and the two texture uploads. */
+export function createCardEntranceMesh(...args: Parameters<typeof entranceMeshSteps>) {
+  return finishEntranceMesh(entranceMeshSteps(...args));
+}
+
+export function finishEntranceMesh(steps: ReturnType<typeof entranceMeshSteps>) {
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
 // Shared portrait mesh; optional atlas layers articulate intact hands and props.
 // Coordinates are specific to this card-framing concept, not card rules.
-export function createCardEntranceMesh(
+export function* entranceMeshSteps(
   canvas: HTMLCanvasElement,
   image: HTMLImageElement,
   profile: EntranceMeshProfile,
-  blink?: { image: HTMLImageElement; faces: readonly EntranceBlinkProfile[] }
+  blink?: { image: HTMLImageElement; faces: readonly EntranceBlinkProfile[] },
+  // Optional local GLSL for portrait illumination, after the eye pose is composited.
+  fragmentLight = '',
+  // Optional framing after the intact portrait layers and their motions have been placed.
+  portraitProjection = ''
 ) {
+  const portraitCoordinates = fragmentLight ? 'varying mediump vec2 portraitUV;' : '';
   const rig = profile.armLayers;
   const joints = rig?.joints ?? [];
   if (
@@ -30,12 +48,12 @@ export function createCardEntranceMesh(
     throw new Error('Attached portrait region requires 3–8 vertices and a positive feather');
   const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: atlas });
   if (!gl) return null;
+  yield;
   const shader = (type: number, source: string) => {
     const s = gl.createShader(type)!;
     gl.shaderSource(s, source);
     gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
-      throw new Error(gl.getShaderInfoLog(s) ?? 'Shader compilation failed');
+    // Let both shaders compile before checking link status to avoid two GPU stalls.
     return s;
   };
   const program = gl.createProgram()!;
@@ -45,6 +63,7 @@ export function createCardEntranceMesh(
       gl.VERTEX_SHADER,
       `
     attribute vec2 uv; varying vec2 tex; uniform float time; uniform float amount;
+    ${portraitCoordinates}
     uniform vec4 rightHairRegion; uniform vec2 rightHairEnd; uniform float hasRightHair;
     uniform vec4 hairRegion; uniform vec2 hairEnd; uniform vec4 hemRegion; uniform vec2 hemEnd; uniform vec3 strength;
     uniform float hasGroupSway; uniform vec4 groupColumns;
@@ -221,7 +240,9 @@ export function createCardEntranceMesh(
       `
           : ''
       }
+      ${portraitProjection}
       p=.045+p*.91;
+      ${fragmentLight ? 'portraitUV=p;' : ''}
       gl_Position=vec4(p.x*2.0-1.0,1.0-p.y*2.0,0,1);
     }`
     )
@@ -231,7 +252,8 @@ export function createCardEntranceMesh(
     shader(
       gl.FRAGMENT_SHADER,
       `
-    precision mediump float; varying vec2 tex; uniform sampler2D art;
+    precision mediump float; ${fragmentLight ? 'uniform highp float time;' : ''} varying vec2 tex; uniform sampler2D art;
+    ${portraitCoordinates}
     uniform sampler2D blinkArt; uniform float blinkAmount;
     uniform vec4 eyeTarget[2]; uniform vec4 eyeHalf[2]; uniform vec4 eyeClosed[2];
     void main(){
@@ -250,13 +272,19 @@ export function createCardEntranceMesh(
           }
         }
       }
+      ${fragmentLight}
       gl_FragColor=color;
     }`
     )
   );
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS))
-    throw new Error(gl.getProgramInfoLog(program) ?? 'Shader link failed');
+  yield;
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    const details = (gl.getAttachedShaders(program) ?? [])
+      .map((s) => gl.getShaderInfoLog(s))
+      .filter(Boolean);
+    throw new Error(details.join('\n') || gl.getProgramInfoLog(program) || 'Shader link failed');
+  }
   gl.useProgram(program);
   gl.uniform1i(gl.getUniformLocation(program, 'partCount'), part?.region.length ?? 0);
   gl.uniform2fv(
@@ -413,6 +441,7 @@ export function createCardEntranceMesh(
   const uv = gl.getAttribLocation(program, 'uv');
   gl.enableVertexAttribArray(uv);
   gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 0, 0);
+  yield;
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -427,6 +456,7 @@ export function createCardEntranceMesh(
   // WebGL requires a complete texture even on an inactive sampler branch.
   gl.activeTexture(gl.TEXTURE1);
   if (blink) {
+    yield;
     blinkTexture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, blinkTexture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -528,7 +558,8 @@ export function createCardEntranceMesh(
       part ? part.angles[0] + (part.angles[1] - part.angles[0]) * partProgress : 0
     );
     if (portraits?.length) {
-      for (const panel of portraits) {
+      for (const [index, panel] of portraits.entries()) {
+        if (portraitProjection) gl.uniform1f(layer, index);
         const frame = entranceLayerFrame(seconds, panel.motion, reduced);
         setPortrait(panel.motion);
         gl.uniform1f(bodyProgress, frame.body);

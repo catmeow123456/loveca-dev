@@ -1,0 +1,160 @@
+.ren-back,
+.ren-front {
+  position: fixed;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+}
+.ren-back {
+  z-index: 55;
+}
+.ren-front {
+  z-index: 62;
+}
+.ren-back > *:not(.ren-window),
+.ren-window,
+.ren-front > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.ren-window {
+  will-change: opacity, transform;
+  transform-origin: 50% 40%;
+  filter: blur(1.1px);
+}
+.ren-night {
+  background: radial-gradient(
+    ellipse 61% 77% at 50% 41%,
+    #090e2a 12%,
+    #060b23f0 60%,
+    #05081da6 100%
+  );
+}
+.ren-plate,
+.ren-matte,
+.ren-coat {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.ren-matte {
+  background: radial-gradient(ellipse 77% 57% at 40% 42%, #f8ede2, #cbc6ea 67%, #6979b8 100%);
+  box-shadow:
+    inset 0 0 0 1.8px #fff6dc,
+    inset 0 0 0 4.8px #a89065,
+    inset 0 0 0 7px #fff3b6;
+}
+.ren-figure {
+  position: absolute;
+  inset: -4.9451%;
+  height: 109.89011%;
+  width: 109.89011%;
+  max-width: none;
+  pointer-events: none;
+}
+.ren-plate canvas {
+  display: block;
+}
+.ren-coat {
+  border: 1.5px solid #ffeab8a8;
+  box-shadow:
+    inset 0 0 14px #ffebd57d,
+    0 0 6px #ffddc342;
+}
+.ren-coat:before {
+  position: absolute;
+  content: '';
+  inset: -6% -30%;
+  background: linear-gradient(
+    121deg,
+    transparent 26%,
+    #b9bfff10 31%,
+    #ddf1ff6e 41%,
+    #fff6ccce 47.5%,
+    #fff9f0eb 48%,
+    #fcd4bb7a 52%,
+    #fce4f028 65%,
+    transparent 74%
+  );
+  transform: translateX(var(--sheen));
+}
+.ren-name {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(87%, 9.6em);
+  text-align: center;
+  color: #fff7ed;
+  font:
+    900 clamp(31px, 5.9vh, 65px)/1.32 'Loveca Entrance',
+    'Songti SC',
+    serif;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  white-space: nowrap;
+  text-shadow:
+    0 0.05em 0.13em #191027ef,
+    0 0 0.6em #0b103f,
+    0 0.03em 0 #d8ae70;
+  isolation: isolate;
+}
+.ren-name:before {
+  content: '';
+  position: absolute;
+  inset: -1.3em -28% -1.05em;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse closest-side,
+    #0c1134f5 2%,
+    #171639e6 32%,
+    #0f103997 57%,
+    #03132d00
+  );
+}
+.ren-name svg {
+  position: absolute;
+  inset: -0.1em 0 auto;
+  width: 100%;
+  height: 1.66em;
+  overflow: visible;
+  filter: drop-shadow(0 0 5px #ffdb95af);
+}
+.card-entrance-presentation[data-profile='ren']:has(.ren-front) > .card-entrance-skip {
+  z-index: 65;
+}
+@media (max-width: 590px) {
+  .ren-name {
+    font-size: clamp(28px, 9.2vw, 46px);
+  }
+  .card-entrance-presentation[data-profile='ren']:has(.ren-front) > .card-entrance-skip {
+    top: 12px;
+    right: 10px;
+  }
+}
+
+.ren-plate > img.ren-figure {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ren-relay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 61;
+  pointer-events: none;
+}
+
+/* Paint the counter on contact, leaving the actual viewer usable throughout. */
+[data-ren-inbound] > button:not(:focus-visible):not(:hover) {
+  opacity: 0;
+}

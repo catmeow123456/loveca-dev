@@ -1,4 +1,4 @@
-// Small card faces only. Large entrance portraits keep their existing download-only policy.
+// Per-cache limits. Portraits use a separate working set so they cannot evict public card faces.
 export const EFFECT_IMAGE_CACHE_LIMIT = 16;
 export const EFFECT_IMAGE_CACHE_BYTES = 32 * 1024 * 1024;
 export const EFFECT_IMAGE_LOAD_TIMEOUT_MS = 120_000;
@@ -34,6 +34,19 @@ export class EffectImageCache {
 
   load(url: string): Promise<HTMLImageElement> {
     return this.request(url, true);
+  }
+
+  warm(url: string): Promise<HTMLImageElement> {
+    return this.request(url, false);
+  }
+
+  /** Borrow a decoded image without tying the foreground deadline to a speculative fetch. */
+  ready(url: string): HTMLImageElement | undefined {
+    const entry = this.entries.get(url);
+    if (entry?.state !== 'ready') return;
+    this.entries.delete(url);
+    this.entries.set(url, entry);
+    return entry.image;
   }
 
   clear() {

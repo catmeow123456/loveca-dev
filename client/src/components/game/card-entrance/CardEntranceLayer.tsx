@@ -1,3 +1,5 @@
+import { getSnowHalationPresentation } from '@/lib/snowHalation';
+import { SnowHalationPlayback } from '../song-animation/snow-halation/SnowHalationPlayback';
 import { getSetsushizuCannon } from '@/lib/setsushizuCannon';
 import { SetsushizuPlayback } from './setsushizu/SetsushizuPlayback';
 import { getSolitudeRain, solitudeRainPreloadUrls } from '@/lib/solitudeRain';
@@ -8,15 +10,23 @@ import { getRinaLiveSwapSource } from '@/lib/rinaLiveSwap';
 import { RinaLivePlayback } from './rina-sec/RinaLivePlayback';
 import { useCardEntranceBarrier, useWindowVisualEligibility } from '../BattleRuntime';
 import { useTextPresentation } from '@/lib/appPresentation';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { useGameStore } from '@/store/gameStore';
 import { cardEntranceProfiles, getCardEntranceProfile } from '@/lib/cardEntranceProfiles';
 import { EffectImageCache } from '@/lib/effectImageCache';
 import { collectSpecialEffectImageUrls } from '@/lib/specialEffectPreload';
 import { preloadEntranceProfiles } from '@/lib/cardEntrancePreload';
+import { onEffectIdle } from '@/lib/effectIdle';
+import { PortraitStandbyContext } from './PortraitCanvas';
+import { PortraitStandby } from './portraitStandby';
+import { warmSunsetReflections } from './kanata/sunsetField';
+import { prepareLandingImpactTextures } from './landingImpactTextures';
+import { entranceLoadingPlan, type EntranceLoadingPlan } from '@/lib/entranceLoadingPlan';
+import { EffectLoadingContext } from '../EffectLoadingProvider';
 import { getEntranceStageTarget, sameEntranceTarget } from '@/lib/cardEntranceLanding';
 import { CardEntrancePlayback } from './CardEntrancePlayback';
+import { RenRelay, type RenLanding } from './ren/RenRelay';
 import { EntranceWaitNotice } from './EntranceWaitNotice';
 import type { PlayerViewState } from '@game/online/types';
 import { getDoubleRelaySources } from '@/lib/doubleRelayEntrance';
@@ -36,145 +46,208 @@ import './cardEntrance.css';
 import { getBokuhikaPresentation, shouldPreloadBokuhika } from '@/lib/bokuhikaPresentation';
 import { BokuhikaPlayback } from '../song-animation/BokuhikaPlayback';
 import { bokuhikaImageUrls } from '../song-animation/bokuhikaAssets';
+import { loadBokuhikaRenderer } from '../song-animation/bokuhikaLoading';
 import { getIzumiReplaySource } from '@/lib/izumiReplay';
 import { IzumiReplayPlayback } from './izumi-replay/IzumiReplayPlayback';
 
-export function CardEntranceLayer({ enabled }: { enabled: boolean }) {
+function usePreloadImages(cache: EffectImageCache, urls: readonly string[]) {
+  const key = JSON.stringify(urls);
+  useEffect(() => {
+    const timer = setTimeout(() => cache.preload(JSON.parse(key)), 0);
+    return () => clearTimeout(timer);
+  }, [cache, key]);
+}
+
+export function CardEntranceLayer({
+  enabled,
+  opponentTableVisible,
+}: {
+  enabled: boolean;
+  opponentTableVisible: boolean;
+}) {
   const view = useGameStore((s) => s.playerViewState);
-  const wait = view?.match.entrance;
-  const contextKey = `${view?.match.matchId}:${view?.match.viewerSeat}`;
+  if (!view) return null;
+  // A pending receipt and its image caches must never survive a match or viewer change.
+  return (
+    <ViewerEntrances
+      key={`${view.match.matchId}:${view.match.viewerSeat}`}
+      view={view}
+      enabled={enabled}
+      opponentTableVisible={opponentTableVisible}
+    />
+  );
+}
+
+function ViewerEntrances({
+  view,
+  enabled,
+  opponentTableVisible,
+}: {
+  view: PlayerViewState;
+  enabled: boolean;
+  opponentTableVisible: boolean;
+}) {
+  const wait = view.match.entrance;
+  const { mode, paused, hidden } = useContext(EffectLoadingContext);
+  const active = enabled && !hidden && !view.match.endInfo;
+  // Keep independent queues for portraits, public faces and songs so one stalled image
+  // can never occupy another effect's foreground slots.
+  const [{ images, portraits, standby, downloaded, songImages, miraiImages, rainImages }] =
+    useState(() => ({
+      images: new EffectImageCache(),
+      portraits: new EffectImageCache(),
+      standby: new PortraitStandby(),
+      downloaded: new Set<(typeof cardEntranceProfiles)[number]['loadArt']>(),
+      songImages: new EffectImageCache(),
+      miraiImages: new EffectImageCache(),
+      rainImages: new EffectImageCache(),
+    }));
+  const speculate = active && !paused;
+  const smart = speculate && mode === 'smart';
   // A content key avoids restarting on every snapshot/ACK. The board already gates eligible modes.
-  const preloadKey =
-    enabled && view && !view.match.endInfo
-      ? JSON.stringify(view.match.entranceAssetIds ?? [])
-      : '[]';
-  const matchId = view?.match.matchId;
   const reduced = !!useReducedMotion();
+  const preloadKey =
+    speculate && !wait ? JSON.stringify(entranceLoadingPlan(view, mode, undefined, reduced)) : '';
+  const [renLanding, setRenLanding] = useState<RenLanding | null>(null);
+  const finishRen = useCallback(() => setRenLanding(null), []);
   const [notice, setNotice] = useState<{
-    contextKey: string;
     windowId: string;
     source: AbilityTransferSource;
   } | null>(null);
   const dismissNotice = useCallback(() => setNotice(null), []);
   const showNotice =
     enabled &&
-    view &&
     !view.match.endInfo &&
     notice &&
-    notice.contextKey === contextKey &&
     (!wait || wait.id === notice.windowId) &&
     view.objects[notice.source.hostObjectId]?.hasTemporaryOnEnterAbility &&
     sameEntranceTarget(
       notice.source.target,
       getEntranceStageTarget(view, notice.source.hostObjectId)
     );
-  useEffect(() => {
-    if (!showNotice) dismissNotice();
-  }, [showNotice, dismissNotice]);
+  if (notice && !showNotice) setNotice(null);
   const imagePath = useGameStore((s) => s.getCardImagePath);
-  const images = useMemo(() => new EffectImageCache(), [contextKey]);
-  // The ten fixed song images have their own bounded queue; a stall cannot starve card effects.
-  const songImages = useMemo(() => new EffectImageCache(), [contextKey]);
-  const miraiImages = useMemo(() => new EffectImageCache(), [contextKey]);
-  const miraiKey =
-    enabled && view && !view.match.endInfo
-      ? JSON.stringify(miraiPreloadUrls(view, imagePath))
-      : '[]';
-  useEffect(() => () => miraiImages.clear(), [miraiImages]);
+  usePreloadImages(miraiImages, smart ? miraiPreloadUrls(view, imagePath) : []);
+  usePreloadImages(rainImages, smart ? solitudeRainPreloadUrls(view) : []);
+  const warmSong = smart && shouldPreloadBokuhika(view);
+  usePreloadImages(songImages, warmSong ? bokuhikaImageUrls : []);
   useEffect(() => {
-    const urls: string[] = JSON.parse(miraiKey);
-    if (!urls.length) {
-      miraiImages.clear();
-      return;
-    }
-    const timer = setTimeout(() => miraiImages.preload(urls), 0);
-    return () => clearTimeout(timer);
-  }, [miraiImages, miraiKey]);
-  const rainImages = useMemo(() => new EffectImageCache(), [contextKey]);
-  const rainKey =
-    enabled && view && !view.match.endInfo ? JSON.stringify(solitudeRainPreloadUrls(view)) : '[]';
-  useEffect(() => () => rainImages.clear(), [rainImages]);
-  useEffect(() => {
-    const urls: string[] = JSON.parse(rainKey);
-    if (!urls.length) {
-      rainImages.clear();
-      return;
-    }
-    const timer = setTimeout(() => rainImages.preload(urls), 0);
-    return () => clearTimeout(timer);
-  }, [rainImages, rainKey]);
-  const warmImages = enabled && !!view && !view.match.endInfo;
-  const warmSong = warmImages && shouldPreloadBokuhika(view);
-  const imageKey = warmImages
-    ? JSON.stringify(collectSpecialEffectImageUrls(view, imagePath, reduced))
-    : '[]';
-  useEffect(() => () => images.clear(), [images]);
-  useEffect(() => {
-    const timer = warmSong ? setTimeout(() => songImages.preload(bokuhikaImageUrls), 0) : null;
-    return () => {
-      if (timer !== null) clearTimeout(timer);
-      songImages.clear();
-    };
-  }, [songImages, warmSong]);
-  useEffect(() => {
-    if (!warmImages) {
+    if (warmSong && !reduced) void loadBokuhikaRenderer();
+  }, [warmSong, reduced]);
+  usePreloadImages(images, smart ? collectSpecialEffectImageUrls(view, imagePath, reduced) : []);
+  useEffect(
+    () => () => {
       images.clear();
-      return;
-    }
-    // Yield to the initial board paint; future snapshots only update changed public candidates.
-    const timer = setTimeout(() => images.preload(JSON.parse(imageKey)), 0);
-    return () => clearTimeout(timer);
-  }, [images, imageKey, warmImages]);
+      songImages.clear();
+      miraiImages.clear();
+      rainImages.clear();
+    },
+    [active, images, songImages, miraiImages, rainImages]
+  );
+  useEffect(
+    () => () => {
+      portraits.clear();
+      downloaded.clear();
+    },
+    [speculate, portraits, downloaded]
+  );
+  useEffect(() => () => standby.clear(), [standby, smart, reduced]);
   useEffect(() => {
-    const ids = new Set<string>(JSON.parse(preloadKey));
-    if (!ids.size) return;
-    return preloadEntranceProfiles(cardEntranceProfiles.filter((profile) => ids.has(profile.id)));
-  }, [matchId, preloadKey]);
+    if (!preloadKey) return;
+    const plan: EntranceLoadingPlan = JSON.parse(preloadKey);
+    const first = plan.decode[0];
+    // The LED prelude now hands off to an ordinary scene mesh.
+    // The viewfinder still owns its renderer.
+    const stage = smart && !reduced && first && first !== 'natsumi';
+    standby.retain(stage ? first : undefined);
+    if (!plan.immediate.length) return;
+    let stopReflections: (() => void) | undefined;
+    const stop = preloadEntranceProfiles(cardEntranceProfiles, reduced, {
+      plan,
+      portraits,
+      downloaded,
+      prepare: stage
+        ? (profile, image, blink) => {
+            standby.prepare(profile, image, blink);
+            if (profile.id === 'kanata') stopReflections = warmSunsetReflections();
+          }
+        : undefined,
+    });
+    const stopImpact =
+      !reduced && plan.decode.length
+        ? onEffectIdle(() => {
+            void prepareLandingImpactTextures();
+          })
+        : undefined;
+    return () => {
+      stop();
+      standby.pause();
+      stopReflections?.();
+      stopImpact?.();
+    };
+  }, [preloadKey, portraits, downloaded, reduced, smart, standby]);
   // These siblings overlap while the receipt outlives the playback; their keys must differ.
   return (
-    <>
-      {view && wait && !view.match.endInfo && (
+    <PortraitStandbyContext.Provider value={standby}>
+      {wait && !view.match.endInfo && (
         <SynchronizedEntrance
-          key={`entrance:${contextKey}:${wait.id}`}
+          key={`entrance:${wait.id}`}
           view={view}
           enabled={enabled}
+          opponentTableVisible={opponentTableVisible}
           images={images}
+          portraits={portraits}
           songImages={songImages}
           miraiImages={miraiImages}
           rainImages={rainImages}
-          onTransferReceived={(source) => setNotice({ contextKey, windowId: wait.id, source })}
+          onTransferReceived={(source) => setNotice({ windowId: wait.id, source })}
+          onRenLanded={setRenLanding}
           onDismissNotice={dismissNotice}
+        />
+      )}
+      {renLanding && (
+        <RenRelay
+          landing={renLanding}
+          view={view}
+          enabled={enabled && !reduced}
+          onDone={finishRen}
         />
       )}
       {showNotice && notice && (
         <GinkoTransferNotice
-          key={`notice:${notice.contextKey}:${notice.windowId}`}
+          key={`notice:${notice.windowId}`}
           source={notice.source}
           reduced={reduced}
           onDone={dismissNotice}
         />
       )}
-    </>
+    </PortraitStandbyContext.Provider>
   );
 }
 
 function SynchronizedEntrance({
   view,
+  portraits,
   enabled,
+  opponentTableVisible,
   images,
   songImages,
   miraiImages,
   rainImages,
   onTransferReceived,
+  onRenLanded,
   onDismissNotice,
 }: {
   view: PlayerViewState;
+  portraits: EffectImageCache;
   enabled: boolean;
+  opponentTableVisible: boolean;
   images: EffectImageCache;
   songImages: EffectImageCache;
   miraiImages: EffectImageCache;
   rainImages: EffectImageCache;
   onTransferReceived: (source: AbilityTransferSource) => void;
+  onRenLanded: (landing: RenLanding) => void;
   onDismissNotice: () => void;
 }) {
   const wait = view.match.entrance!;
@@ -191,6 +264,10 @@ function SynchronizedEntrance({
   const [cannonDone, setCannonDone] = useState(false);
   const finishCannon = useCallback(() => setCannonDone(true), []);
   const activeCannon = playVisuals && viewerWaiting && !reduced && !cannonDone ? cannon : undefined;
+  const [snow] = useState(() => getSnowHalationPresentation(view));
+  const [snowDone, setSnowDone] = useState(false);
+  const finishSnow = useCallback(() => setSnowDone(true), []);
+  const activeSnow = playVisuals && viewerWaiting && !snowDone ? snow : null;
   const [rain] = useState(() => getSolitudeRain(view));
   const [rainDone, setRainDone] = useState(false);
   const activeRain = playVisuals && viewerWaiting && !rainDone ? rain : null;
@@ -229,6 +306,7 @@ function SynchronizedEntrance({
     wait.rinaLiveSwap ||
     wait.honokaMemory ||
     wait.shizukuRole ||
+    wait.snowHalationSuccess ||
     wait.bokuhikaSuccess ||
     wait.miraiReturn ||
     wait.setsushizuCannon ||
@@ -281,6 +359,7 @@ function SynchronizedEntrance({
     !activeMemory &&
     !activeRole &&
     !activeSong &&
+    !activeSnow &&
     !activeCannon &&
     !activeRain &&
     !activeMirai &&
@@ -335,7 +414,14 @@ function SynchronizedEntrance({
   return (
     <>
       <div className="absolute inset-0 z-[59]" aria-hidden="true" />
-      {activeCannon ? (
+      {activeSnow ? (
+        <SnowHalationPlayback
+          awards={activeSnow}
+          afterglow={wait.snowHalationSuccess?.afterglow === true}
+          reduced={reduced}
+          onDone={finishSnow}
+        />
+      ) : activeCannon ? (
         <SetsushizuPlayback source={activeCannon} images={images} onDone={finishCannon} />
       ) : activeRain ? (
         <SolitudeRainPlayback
@@ -362,6 +448,7 @@ function SynchronizedEntrance({
         <BokuhikaPlayback
           images={songImages}
           contribution={activeSong}
+          sourceObjectId={wait.bokuhikaSuccess?.sourceObjectId}
           reduced={reduced}
           onDone={() => setSongDone(true)}
         />
@@ -397,16 +484,44 @@ function SynchronizedEntrance({
       ) : active ? (
         <CardEntrancePlayback
           key={active.id}
+          portraits={portraits}
           presentation={active}
           profile={active.profile}
-          relaySources={active.relaySources}
-          waitingReturn={active.waitingReturn}
+          // A collapsed stage has no anchors for beams or ribbons. Omit the
+          // prelude before loading its faces and start the public portrait once.
+          relaySources={
+            !opponentTableVisible &&
+            active.relaySources.some((source) => source.side === 'opponent')
+              ? undefined
+              : active.relaySources
+          }
+          // Mobile closes the opponent drawer during an entrance. Keep the public
+          // portrait, but don't start a return between two unmounted zones.
+          waitingReturn={
+            !opponentTableVisible && active.waitingReturn?.side === 'opponent'
+              ? undefined
+              : active.waitingReturn
+          }
           kahoSource={active.kahoSource}
           izumiReplay={active.izumiReplay}
           onPreludeDone={() => setReleasedPreludeId(active.id)}
           reduced={reduced}
           onImpact={() => setLandedId(active.id)}
-          onDone={() => setIndex((current) => (current === index ? current + 1 : current))}
+          onDone={(outcome) => {
+            if (
+              outcome === 'played' &&
+              active.profile.id === 'ren' &&
+              landedId === active.id &&
+              !reduced
+            ) {
+              onRenLanded({
+                before: view,
+                host: active.target.objectId,
+                epoch: useGameStore.getState().publicBattleLog.presentationEpoch,
+              });
+            }
+            setIndex((current) => (current === index ? current + 1 : current));
+          }}
         />
       ) : (
         <EntranceWaitNotice viewerWaiting={viewerWaiting} />

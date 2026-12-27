@@ -2,7 +2,7 @@ import type { SlotPosition, OrientationState } from './types/enums.js';
 import type { PendingAbilityState } from '../domain/entities/game.js';
 import type { HeartIcon } from '../domain/entities/card.js';
 
-/** Only the new theatre presentation is print-specific; rules remain shared by base code. */
+/** Theatre presentation only; rules remain shared by base code. */
 export const isShizukuSec = (code: string) => code === 'PL!N-bp7-003-SEC';
 
 /** Public entrance identity shared by authority and cosmetic registry. */
@@ -54,28 +54,34 @@ export const entranceCards = {
   'royal-trio': 'LL-bp6-001',
   mari: 'PL!S-bp6-008',
   kosuzu: 'PL!HS-bp6-013',
+  natsumi: 'PL!SP-bp9-009',
+  'dia-pb2': 'PL!S-pb2-013',
+  'ruby-pb2': 'PL!S-pb2-018',
+  'chika-pb2': 'PL!S-pb2-019',
+  'kanan-pb2': 'PL!S-pb2-030',
+  'yoshiko-pb2': 'PL!S-pb2-033',
 } as const;
 export type EntranceAssetId = keyof typeof entranceCards;
+
+/** Authority, cosmetic preload and player lookup must agree on print-limited entrances. */
+export const natsumiSec = `${entranceCards.natsumi}-SEC`;
+export function matchesEntrancePrint(base: string, code: string): boolean {
+  if (base === entranceCards.natsumi) return code === natsumiSec;
+  return (
+    code === base || (code.startsWith(`${base}-`) && /^[^-]+$/.test(code.slice(base.length + 1)))
+  );
+}
 
 /** Cosmetic manifest only: no ownership, quantities, card instances or deck order. */
 export function collectEntranceAssetIds(cardCodes: Iterable<string>): EntranceAssetId[] {
   const codes = [...new Set(cardCodes)];
   return (Object.entries(entranceCards) as [EntranceAssetId, string][]).flatMap(([id, base]) =>
-    codes.some(
-      (code) =>
-        code === base ||
-        (code.startsWith(`${base}-`) && /^[^-]+$/.test(code.slice(base.length + 1)))
-    )
-      ? [id]
-      : []
+    codes.some((code) => matchesEntrancePrint(base, code)) ? [id] : []
   );
 }
 
 export function isEntranceCard(code: string): boolean {
-  return Object.values(entranceCards).some(
-    (base) =>
-      code === base || (code.startsWith(`${base}-`) && /^[^-]+$/.test(code.slice(base.length + 1)))
-  );
+  return Object.values(entranceCards).some((base) => matchesEntrancePrint(base, code));
 }
 /** Per-card budget: bounded asset loading + playback + transport margin. */
 export const ENTRANCE_WAIT_LIMIT_MS = 6000;
@@ -96,6 +102,8 @@ export interface EntranceWait {
     readonly shizukuCode?: string;
     readonly energyCount: number;
   };
+  /** Each listed LIVE card already received this bonus. One window covers the batch. */
+  readonly snowHalationSuccess?: { readonly scoreBonus: number; readonly afterglow?: true };
   /** Completed, fixed conversion. Counts are authority results, not client eligibility inputs. */
   readonly solitudeRain?: {
     readonly sourceCardId: string;

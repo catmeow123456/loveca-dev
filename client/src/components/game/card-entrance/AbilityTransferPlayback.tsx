@@ -1,3 +1,4 @@
+import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { getEntranceStageTarget, sameEntranceTarget } from '@/lib/cardEntranceLanding';
@@ -14,7 +15,7 @@ import {
   type AbilityTransferSource,
 } from '@/lib/ginkoFlowerTransfer';
 
-import { paintAbilityKnot } from '@/lib/ginkoKnotTransfer';
+import { paintAbilityKnot } from './ginko/abilityKnot';
 
 /** Public grant feedback, with the host always visible and the paid card staying in waiting. */
 export function AbilityTransferPlayback({
@@ -32,17 +33,22 @@ export function AbilityTransferPlayback({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const done = useRef(onDone);
-  done.current = onDone;
   const received = useRef(onReceived);
-  received.current = onReceived;
   const dismissNotice = useRef(onDismissNotice);
-  dismissNotice.current = onDismissNotice;
+  useLayoutEffect(() => {
+    done.current = onDone;
+    received.current = onReceived;
+    dismissNotice.current = onDismissNotice;
+  }, [onDone, onReceived, onDismissNotice]);
   const announced = useRef(false);
   const [ready, setReady] = useState<{
     startedAt: number;
     from?: { x: number; y: number };
     releaseAfter: number;
-  } | null>(null);
+  } | null>(() =>
+    // After a multi-ability choice the discarded card is already in the pile.
+    source.afterDiscard ? null : { startedAt: performance.now(), releaseAfter: 0 }
+  );
   const valid = useGameStore((s) =>
     sameEntranceTarget(
       source.target,
@@ -53,17 +59,23 @@ export function AbilityTransferPlayback({
     if (!valid) done.current();
   }, [valid]);
   useEffect(() => {
-    if (!source.afterDiscard) {
-      // A multi-ability choice may finish after the discard has already collected.
-      // Emit from the actual pile in that case; never create another copy of the face.
-      setReady({ startedAt: performance.now(), releaseAfter: 0 });
-      return;
+    if (!source.afterDiscard) return;
+    // During an entrance the mobile opponent drawer unmounts. There is no
+    // visible host to embroider, so don't wait for an unreachable discard.
+    if (source.side === 'opponent') {
+      const slot = document.querySelector(
+        `[data-battle-ui-anchor^="opponent-stage-"] [data-object-id="${CSS.escape(source.hostObjectId)}"]`
+      );
+      if (!slot || slot.closest('.battle-mobile-drawer')) {
+        done.current();
+        return;
+      }
     }
     let raf = 0;
     const deadline = performance.now() + ENTRANCE_LOAD_TIMEOUT_MS;
     const findReveal = (now: number) => {
       const card = document.querySelector<HTMLElement>(
-        `[data-discard-presentation-object-id="${source.sourceObjectId}"]`
+        `[data-discard-presentation-object-id="${CSS.escape(source.sourceObjectId)}"]`
       );
       const revealAt = Number(
         card?.closest('[data-discard-reveal-at]')?.getAttribute('data-discard-reveal-at')
@@ -91,7 +103,7 @@ export function AbilityTransferPlayback({
     };
     raf = requestAnimationFrame(findReveal);
     return () => cancelAnimationFrame(raf);
-  }, [source.afterDiscard, source.sourceObjectId, reduced]);
+  }, [source.afterDiscard, source.sourceObjectId, source.hostObjectId, source.side, reduced]);
   useLayoutEffect(() => {
     if (!ready) return;
     const { startedAt } = ready;
@@ -119,9 +131,10 @@ export function AbilityTransferPlayback({
       width: `${target.width}px`,
       height: `${target.height}px`,
     });
-    canvas.width = window.innerWidth * devicePixelRatio;
-    canvas.height = window.innerHeight * devicePixelRatio;
-    ctx.scale(devicePixelRatio, devicePixelRatio);
+    const ratio = effectPixelRatio(window.innerWidth, window.innerHeight);
+    canvas.width = Math.round(window.innerWidth * ratio);
+    canvas.height = Math.round(window.innerHeight * ratio);
+    ctx.scale(ratio, ratio);
     const cancel = () => {
       dismissNotice.current();
       done.current();

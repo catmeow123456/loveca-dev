@@ -1,0 +1,32 @@
+in vec2 st;
+uniform vec4 card;
+out vec4 result;
+void main(){
+ vec2 px=vec2(st.x,1.-st.y)*S;
+ vec2 v=(px-C)/unit;
+ float r=length(v);
+ float early=edge(195.,701.,T)*(1.-edge(300.,773.,R));
+ float heat=shine.y*(.14+.86*closeCup());
+ float sun=shine.z;
+ vec3 col=vec3(.0);
+ float h=.041+.057*heat+.091*sun;
+ float hot=exp(-r*r/(h*h));
+ col+=ivory*hot*(.65+heat*.656)*early;
+ col+=vec3(1.,.429,.135)*gauss(r/(h*2.43))*early*(.147+heat*.107);
+ float finish=edge(-29.,214.,R)*(1.-edge(251.,760.,R));
+ float band=gauss(v.y/(.013+.039*sun))*gauss(v.x/(.217+.543*sun));
+ col+=ivory*band*(.185+.24*heat)*early;
+ vec2 rel=abs(px-card.xy)-card.zw*.5;
+ float rd=card.w*.058;rel+=rd;
+ float d=length(max(rel,0.))+min(max(rel.x,rel.y),0.)-rd;
+ float margin=max(card.w/.71,.01);
+ float tail=edge(299.+112.*nine,401.+112.*nine,wave.w);
+ float halo=gauss(d/(margin*.133));
+ float contour=gauss(d/max(margin*.008,.97));
+ float shadow=tail*shine.w*.399*gauss((d-2.)/(margin*.066));
+ col+=ivory*tail*(halo*(.085+.106*sun)+contour*.82)*shine.w;
+ col+=pearl*finish*gauss((d+2.)/(margin*.343))*.066;
+ float contraction=shine.y*gauss((R-135.)/92.);
+ col+=vec3(1.,.832,.564)*contraction*(.3*gauss(v.x/.652)*gauss(v.y/.025)+.265*gauss(r/.422));
+ result=vec4(col,shadow);
+}

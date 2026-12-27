@@ -1,3 +1,4 @@
+import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { useLayoutEffect, useRef } from 'react';
 import { entranceTimeline } from '@/lib/cardEntranceTimeline';
 import { getLandingImpactRadius, getLandingSpreadProgress } from '@/lib/cardEntranceLanding';
@@ -65,7 +66,7 @@ export function LandingGroundLight({
     const element = canvas.current;
     const ctx = element?.getContext('2d');
     if (!element || !ctx) return;
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    const ratio = effectPixelRatio(extent * 2, extent * 2);
     element.width = Math.ceil(extent * 2 * ratio);
     element.height = Math.ceil(extent * 2 * ratio);
     const cards = Array.from(

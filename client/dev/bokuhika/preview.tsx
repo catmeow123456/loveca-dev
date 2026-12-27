@@ -4,14 +4,13 @@ import { EffectImageCache } from '@/lib/effectImageCache';
 import { GameBoard } from '@/components/game/GameBoard';
 import { applyTheme } from '@/lib/theme';
 import { BokuhikaScene } from '@/components/game/song-animation/BokuhikaScene';
-import { setup } from './fixture';
+import { setup, type Lineup } from './fixture';
 import {
-  bokuhikaSongImage,
-  bokuhikaPortraitImage,
-} from '@/components/game/song-animation/bokuhikaAssets';
+  BOKUHIKA_STILL_MS,
+  bokuhikaTiming,
+} from '@/components/game/song-animation/bokuhika/timing';
 import {
   BOKUHIKA_CAST,
-  BOKUHIKA_SUCCESS_DURATION,
   type BokuhikaContribution,
   type BokuhikaMemberId,
 } from '@/components/game/song-animation/bokuhikaCast';
@@ -44,7 +43,8 @@ function App() {
     members,
     scoreBonus: members.length,
   });
-  const duration = BOKUHIKA_SUCCESS_DURATION;
+  const timing = bokuhikaTiming(members.length);
+  const duration = reduced ? BOKUHIKA_STILL_MS : timing.duration;
   const start = (result: BokuhikaContribution) => {
     time.current = 0;
     setElapsed(0);
@@ -74,14 +74,14 @@ function App() {
     setPlaying(false);
     setActive(false);
   };
-  const reset = (ready: boolean, multiple = false) => {
+  const reset = (lineup: Lineup) => {
     stop();
-    setup(ready, opponent, multiple);
+    setup(lineup, opponent);
   };
   const seek = (n: number) => {
     setContribution({ members, scoreBonus: members.length });
-    time.current = n;
-    setElapsed(n);
+    time.current = Math.min(n, duration);
+    setElapsed(time.current);
     setPlaying(false);
     setActive(true);
   };
@@ -102,15 +102,16 @@ function App() {
           <details>
             <summary>测试控制</summary>
             <div className="song-qa-controls">
-              <button onClick={() => reset(false)}>重置 · 自由拖牌</button>
-              <button onClick={() => reset(true)}>准备 LIVE 阵容</button>
-              <button onClick={() => reset(true, true)}>准备双 LIVE · 选择顺序</button>
+              <button onClick={() => reset('free')}>重置 · 自由拖牌</button>
+              <button onClick={() => reset('six')}>准备 LIVE 阵容</button>
+              <button onClick={() => reset('nine')}>准备九人阵容</button>
+              <button onClick={() => reset('dual')}>准备双 LIVE · 选择顺序</button>
               <button
                 onClick={() => {
                   stop();
                   const next = !opponent;
                   setOpponent(next);
-                  setup(false, next);
+                  setup('free', next);
                 }}
               >
                 切换{opponent ? '己方' : '对手'}视角
@@ -152,7 +153,7 @@ function App() {
                   aria-label="动画时间"
                   type="range"
                   min={0}
-                  max={BOKUHIKA_SUCCESS_DURATION}
+                  max={duration}
                   step={10}
                   value={elapsed}
                   onChange={(e) => seek(Number(e.target.value))}
@@ -162,8 +163,13 @@ function App() {
               <div className="song-frames">
                 <button onClick={() => seek(480)}>花苞</button>
                 <button onClick={() => seek(1050)}>展开</button>
-                <button onClick={() => seek(1950)}>盛开</button>
-                <button onClick={() => seek(2450)}>汇光</button>
+                <button onClick={() => seek(timing.last - 270)}>汇光</button>
+                <button onClick={() => seek(timing.release - 70)}>
+                  {timing.all ? '九人齐聚' : '会合'}
+                </button>
+                <button onClick={() => seek(timing.release + (timing.all ? 425 : 308))}>
+                  合一
+                </button>
               </div>
               <fieldset className="song-cast-options">
                 <legend>仅重播用的计入成员 · +{members.length}</legend>
@@ -217,11 +223,9 @@ function App() {
             images={images}
             onUnavailable={stop}
             key={serial}
-            imageUrl={bokuhikaSongImage}
             elapsed={elapsed}
             reducedMotion={reduced}
             contribution={contribution}
-            portraitUrl={bokuhikaPortraitImage}
             onReady={() => setLoaded(true)}
           />
           <button className="song-skip" onClick={stop}>

@@ -6,6 +6,11 @@ import {
   type EntranceBlinkProfile,
 } from '../../client/src/lib/cardEntranceBlink';
 import { cardEntranceProfiles } from '../../client/src/lib/cardEntranceProfiles';
+import {
+  isSummerProfile,
+  summerPortrait,
+} from '../../client/src/components/game/card-entrance/summer/stage';
+import { renPortrait } from '../../client/src/components/game/card-entrance/ren/timeline';
 import { entranceTimeline } from '../../client/src/lib/cardEntranceTimeline';
 
 const blink = cardEntranceProfiles.find((p) => p.id === 'rurino')!.blink!.faces[0]!;
@@ -59,11 +64,17 @@ describe('group portrait blink', () => {
   });
   it('keeps registered face windows separate and inside the clear portrait phase', () => {
     for (const profile of cardEntranceProfiles) {
-      let previousEnd = entranceTimeline.portrait.enter / 1000;
+      const portrait =
+        profile.id === 'ren'
+          ? renPortrait
+          : isSummerProfile(profile)
+            ? summerPortrait
+            : entranceTimeline.portrait;
+      let previousEnd = portrait.enter / 1000;
       for (const face of profile.blink?.faces ?? []) {
         expect(face.start).toBeGreaterThanOrEqual(previousEnd);
         previousEnd = face.start + face.close + face.hold + face.open;
-        expect(previousEnd * 1000).toBeLessThan(entranceTimeline.portrait.fadeAt);
+        expect(previousEnd * 1000).toBeLessThan(portrait.fadeAt);
       }
     }
   });

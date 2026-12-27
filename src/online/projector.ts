@@ -480,6 +480,16 @@ export function projectPlayerViewState(
                   },
                 }
               : {}),
+            ...(game.entranceRuntime.pending.snowHalationSuccess
+              ? {
+                  snowHalationSuccess: {
+                    scoreBonus: game.entranceRuntime.pending.snowHalationSuccess.scoreBonus,
+                    ...(game.entranceRuntime.pending.snowHalationSuccess.afterglow
+                      ? { afterglow: true as const }
+                      : {}),
+                  },
+                }
+              : {}),
             ...(game.entranceRuntime.pending.solitudeRain
               ? {
                   solitudeRain: {

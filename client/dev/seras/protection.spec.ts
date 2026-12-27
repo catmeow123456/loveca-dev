@@ -57,7 +57,9 @@ test('existing protection is static on load, perspective switch and reload', asy
   await page.goto('/?lock&active');
   const badge = page.locator(badgeSelector);
   await expect(badge).toHaveAttribute('data-phase', 'protected');
-  await page.getByRole('button', { name: /切换至 对手/ }).click();
+  const opponent = page.getByRole('radio', { name: 'P2 视角：对手', exact: true });
+  await opponent.click();
+  await expect(opponent).toBeChecked();
   await expect(badge).toHaveAttribute('data-phase', 'protected');
   await expect(page.locator('.izumi-protection-forming')).toHaveCount(0);
   await page.reload();

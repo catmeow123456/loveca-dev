@@ -7,6 +7,33 @@ import {
 import { cardCodeMatchesBase } from '@game/shared/utils/card-code';
 import { ZoneType } from '@game/shared/types/enums';
 
+/** A cosmetic choice only. The projected bonus and completed effect steps remain authoritative. */
+export function getKotoriSecSourceId(view: PlayerViewState, id: string): string | undefined {
+  const card = view.objects[id];
+  return card?.surface === 'FRONT' &&
+    !card.abilitiesSuppressed &&
+    card.frontInfo?.cardCode === 'PL!-bp8-003-SEC'
+    ? id
+    : undefined;
+}
+
+export function hasKotoriSecRelaySource(
+  view: PlayerViewState | null,
+  recipientId: string
+): boolean {
+  const recipient = view?.objects[recipientId];
+  return (
+    !!view &&
+    !!recipient?.kotoriMuseRelayBonus &&
+    Object.values(view.table.zones).some(
+      (z) =>
+        z.zone === ZoneType.MEMBER_SLOT &&
+        z.ownerSeat === recipient.ownerSeat &&
+        Object.values(z.slotMap ?? {}).some((id) => id && getKotoriSecSourceId(view, id))
+    )
+  );
+}
+
 export type CareEffectKind = 'KOTORI_INSPECT' | 'KOTORI_KEEP' | 'AYUMU_GIVE' | 'AYUMU_RETURN';
 export interface CareEffectCue {
   key: string;
@@ -24,6 +51,28 @@ const stage = (view: PlayerViewState, id: string) =>
     (z) => z.zone === ZoneType.MEMBER_SLOT && Object.values(z.slotMap ?? {}).includes(id)
   );
 const energies = (z: ViewZoneState | undefined) => Object.values(z?.overlays ?? {}).flat();
+
+/** Resolve a selection only on the acting seat and only if it actually reached the hand. */
+export function getVisibleKotoriKeep(
+  before: PlayerViewState,
+  after: PlayerViewState,
+  ownerSeat: string
+) {
+  if (
+    ownerSeat !== after.match.viewerSeat ||
+    ownerSeat !== before.match.viewerSeat ||
+    before.match.matchId !== after.match.matchId
+  )
+    return undefined;
+  const inspected = before.activeEffect?.inspectionObjectIds;
+  return zone(after, ownerSeat, ZoneType.HAND)?.objectIds?.find(
+    (id) =>
+      inspected?.includes(id) &&
+      before.objects[id]?.surface === 'FRONT' &&
+      after.objects[id]?.surface === 'FRONT' &&
+      after.objects[id].ownerSeat === ownerSeat
+  );
+}
 
 /** Observe completed, public movements inside the existing ability's selection boundary.
  * These cues contain no card faces or private inspection identities and never drive rules.

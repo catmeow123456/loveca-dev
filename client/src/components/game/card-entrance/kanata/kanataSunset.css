@@ -1,0 +1,163 @@
+.kanata-sunset {
+  position: fixed;
+  z-index: 60;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+}
+.kanata-sunset-veil,
+.kanata-sunset-field,
+.kanata-sunset-print,
+.kanata-sunset-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.kanata-sunset-veil {
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 63% 89% at 52% 40%, #34223efa, #1b1831ed 65%, #101127c2),
+    linear-gradient(170deg, #28132d50, #381f3044 48%, #0e112a9a);
+}
+.kanata-sunset-crop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  opacity: 0;
+  will-change: transform;
+}
+.kanata-sunset-art {
+  display: block;
+  mask-image: linear-gradient(
+    #000 58%,
+    rgba(0, 0, 0, calc(0.64 + var(--tuck, 0) * 0.36)) 72%,
+    rgba(0, 0, 0, var(--tuck, 0)) 92%
+  );
+}
+.kanata-sunset-print {
+  opacity: var(--tuck, 0);
+  background:
+    radial-gradient(ellipse 60% 43% at 85% 42%, #fff5c6, #ffbc93a1 58%, transparent),
+    linear-gradient(#604775, #ed9e88 40%, #edc0b1 52%, #83688e);
+  box-shadow: inset 0 0 0 2px #ffd8b4;
+}
+.kanata-sunset-lens {
+  position: absolute;
+  left: 66.98%;
+  top: 5.7%;
+  width: 20%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    circle,
+    #fff 1%,
+    #fffcd9 4%,
+    #ffc55c75 11%,
+    #ffad5633 23%,
+    transparent 55%
+  );
+  mix-blend-mode: screen;
+  opacity: var(--glint, 0);
+}
+.kanata-sunset-lens:before,
+.kanata-sunset-lens:after {
+  content: '';
+  position: absolute;
+  inset: 48.8% -18%;
+  background: linear-gradient(90deg, transparent, #ffedaf7a, #ffffff, #fff6b2a6, transparent);
+  clip-path: polygon(0 50%, 47% 8%, 53% 8%, 100% 50%, 53% 100%, 47% 100%);
+  transform: rotate(12deg);
+}
+.kanata-sunset-lens:after {
+  transform: rotate(102deg) scale(0.64, 0.9);
+}
+.kanata-sunset-crop:after,
+.kanata-sunset ~ .card-landing .card-landing-card:after {
+  position: absolute;
+  content: '';
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    170deg,
+    transparent 43%,
+    #ffc06347 47%,
+    #fff8c8b5 49.6%,
+    #fffde7ef 50%,
+    #ffda904f 51%,
+    transparent 55%
+  );
+  background-size: 100% 300%;
+  background-position: 50% calc(81.65% - var(--entrance-cut, -1) * 64%);
+  mix-blend-mode: screen;
+}
+.kanata-sunset-crop:after {
+  opacity: 0.75;
+}
+.kanata-sunset-title {
+  position: absolute;
+  z-index: 1;
+  bottom: 17%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.21em;
+  opacity: 0;
+  width: max-content;
+  font:
+    900 clamp(34px, min(4.3vw, 6.6vh), 74px)/1.18 'Loveca Entrance',
+    serif;
+  color: white;
+  letter-spacing: 0.115em;
+  padding-left: 0.115em;
+  filter: drop-shadow(0 2px 3px #311225bb);
+}
+.kanata-sunset-title:before {
+  content: '';
+  position: absolute;
+  inset: -50% -57%;
+  z-index: -1;
+  background: radial-gradient(ellipse, #210f24de, #2b162a95 36%, transparent 70%);
+}
+.kanata-sunset-title span {
+  background: linear-gradient(#fff 20%, #fff8ea 55%, #ffe0b1);
+  color: transparent;
+  background-clip: text;
+}
+.kanata-sunset-line {
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+  transform: scaleX(var(--reveal));
+  margin-left: -0.115em;
+}
+.kanata-sunset-line i {
+  width: 2.86em;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #f2ae72 72%, #fff0bc);
+}
+.kanata-sunset-line i:last-child {
+  transform: scaleX(-1);
+}
+.kanata-sunset-line b {
+  width: 0.18em;
+  aspect-ratio: 1;
+  background: #fff4be;
+  transform: rotate(45deg);
+  box-shadow:
+    0 0 0.22em #ffa14b,
+    0 0 0 0.035em #70432e,
+    0 0 0 0.047em #ffdfa6;
+}
+@media (max-width: 679px) {
+  .kanata-sunset-title {
+    bottom: 19%;
+    font-size: min(10.4vw, 5.7vh);
+  }
+  .card-entrance-presentation > .kanata-sunset ~ .card-entrance-skip {
+    top: 10px;
+    bottom: auto;
+    right: 10px;
+  }
+}

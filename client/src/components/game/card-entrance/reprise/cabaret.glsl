@@ -1,0 +1,11 @@
+float cue=1.-smoothstep(.018,.184,abs(t-.706));
+float sweep=1.-smoothstep(.02,.142,abs(p.x+.453*p.y-1.91*(t-.459)));
+vec3 ruby=vec3(1.,.137,.253);
+float red=warm*(1.-chalk)*smoothstep(.18,.39,p.y);
+col*=mix(vec3(.471,.366,.536),vec3(1.,.956,.973),appear);
+col+=vec3(.921,.264,.722)*(.721*ne+.291*se+.292*ink*thread)*(.518+.72*appear);
+col+=ivory*(.724*nw+.481*sw+.166*halo+.072*warm+.148*ink*thread)*(.666+.611*cue+.37*sweep);
+col+=ivory*sweep*(.334*red+.156*chalk+.095);
+col+=ruby*red*.367+ivory*(.104*cue+.381*badge);
+col*=1.-.495*bottom;
+alpha*=1.-smoothstep(.767,.993,p.y)*(1.-finish);

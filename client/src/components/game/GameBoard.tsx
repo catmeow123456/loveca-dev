@@ -72,6 +72,9 @@ import { readAskMemberOverwrite, saveAskMemberOverwrite } from '@/lib/memberOver
 import { useMemberOverwriteChoice } from '@/hooks/useMemberOverwriteChoice';
 import { CardDetailOverlay } from './CardDetailOverlay';
 import { CardDetailPressTarget } from './CardDetailPressTarget';
+import { isRinYoshikoChoice } from '@/lib/bp8Sec';
+import { useBp8FieldEffects } from './bp8-sec/useBp8FieldEffects';
+import { EffectLoadingProvider } from './EffectLoadingProvider';
 import { JudgmentPanel } from './JudgmentPanel';
 import { ScoreConfirmModal } from './ScoreConfirmModal';
 import { BattleAnimationLayer } from './BattleAnimationLayer';
@@ -2745,6 +2748,14 @@ export function useBattleInteractionController({
 }
 
 export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
+  return (
+    <EffectLoadingProvider>
+      <GameBoardContent {...props} />
+    </EffectLoadingProvider>
+  );
+});
+
+function GameBoardContent(props: GameBoardProps) {
   const [hextechAbilityInstanceId, setHextechAbilityInstanceId] = useState<string | null>(null);
   const {
     matchView,
@@ -2957,6 +2968,9 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
     buildDragBattleActionIntents,
     executeBattleActionPayload,
   } = useBattleInteractionController(props);
+  const bp8Enabled =
+    !textOnly && battleEffectsEnabled && canShowCardEntrance && !prefersReducedMotion;
+  const rinCheer = useBp8FieldEffects(boardRoot, bp8Enabled);
 
   if (!matchView) {
     return (
@@ -2972,6 +2986,13 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
 
   const showAiRecoveryDecor =
     !textOnly && battleEffectsEnabled && canShowCardEntrance && isAiRecoveryEffect(playerViewState);
+  // Keep the existing chooser clear of the drawer after the flip. On mobile
+  // the drawer makes the table inert, so reopen it after the selection.
+  const choosingGrant =
+    bp8Enabled &&
+    !isActiveEffectUiSuspended &&
+    !activeEffectCollapsed &&
+    isRinYoshikoChoice(playerViewState);
   const selfSeat: Seat = viewerSeat;
   const showDesktopPublicLog = !entranceWaiting && canShowPublicBattleLog && publicLogOpen;
   const showDesktopDebugLog = canShowDebugLog && desktopDebugLogOpen;
@@ -3336,6 +3357,9 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
       {!isActiveEffectUiSuspended && activeEffect && !activeEffectCollapsed && (
         <div
           data-battle-animation-ignore="true"
+          data-rin-grant-choice={
+            (!isMobileBattlefield && choosingGrant && showDesktopJudgment) || undefined
+          }
           className="pointer-events-none fixed inset-x-2 bottom-[var(--battle-mobile-overlay-bottom)] top-[max(0.75rem,env(safe-area-inset-top))] z-[95] flex items-end justify-center sm:inset-x-4 md:left-1/2 md:right-auto md:top-1/2 md:bottom-auto md:w-[min(94vw,900px)] md:-translate-x-1/2 md:-translate-y-1/2"
         >
           <motion.div
@@ -4591,6 +4615,7 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
           entranceWaiting ||
           (isMobileBattlefield &&
             !entranceWaiting &&
+            !choosingGrant &&
             judgmentPanelVisible &&
             isJudgmentPanelRelevant &&
             judgmentPanelOpen)
@@ -4691,9 +4716,11 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
             }
           >
             <JudgmentPanel
+              rinCheer={rinCheer}
               isOpen={
                 isMobileBattlefield
                   ? !entranceWaiting &&
+                    !choosingGrant &&
                     judgmentPanelVisible &&
                     isJudgmentPanelRelevant &&
                     judgmentPanelOpen
@@ -5365,7 +5392,10 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
           {canShowCardEntrance &&
             createPortal(
               <Suspense fallback={null}>
-                <CardEntranceLayer enabled={!textOnly && battleEffectsEnabled} />
+                <CardEntranceLayer
+                  enabled={!textOnly && battleEffectsEnabled}
+                  opponentTableVisible={!isMobileBattlefield}
+                />
               </Suspense>,
               entranceContainer
             )}
@@ -5406,7 +5436,7 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
       </AbilityActivationProvider>
     </BattleEffectsContext.Provider>
   );
-});
+}
 
 function resolveSpecialDragTarget(targetId: string): SpecialDragTarget | null {
   if (targetId.startsWith(INSPECTION_TARGET_PREFIX)) {

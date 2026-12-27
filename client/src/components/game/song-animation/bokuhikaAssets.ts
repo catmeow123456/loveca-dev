@@ -1,3 +1,4 @@
+import { BOKUHIKA_CAST } from './bokuhikaCast';
 import song from './assets/bokuhika.png';
 import honoka from './assets/PL!-bp5-001-P.webp';
 import eli from './assets/PL!-bp5-002-P.webp';
@@ -9,7 +10,6 @@ import nozomi from './assets/PL!-bp5-007-P.webp';
 import hanayo from './assets/PL!-bp5-008-P.webp';
 import nico from './assets/PL!-bp5-009-P.webp';
 
-export const bokuhikaSongImage = song;
 const portraits: Readonly<Record<string, string>> = {
   'PL!-bp5-001-P': honoka,
   'PL!-bp5-002-P': eli,
@@ -21,5 +21,9 @@ const portraits: Readonly<Record<string, string>> = {
   'PL!-bp5-008-P': hanayo,
   'PL!-bp5-009-P': nico,
 };
-export const bokuhikaPortraitImage = (code: string): string => portraits[code];
-export const bokuhikaImageUrls = [song, ...Object.values(portraits)];
+
+// Tile index, shader seat and optional static fallback must address the same print.
+export const bokuhikaImageUrls = [
+  song,
+  ...BOKUHIKA_CAST.map((member) => portraits[member.cardCode]),
+];

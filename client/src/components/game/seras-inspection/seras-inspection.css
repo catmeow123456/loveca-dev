@@ -1,8 +1,4 @@
 .seras-theatre.battle-overlay-surface {
-  --seras-curtain-width: 28px;
-  --seras-backdrop-feather: 32px;
-  --text-primary: #f6eee2;
-  --text-secondary: #c6b8bc;
   --text-muted: #b5a6af;
   --accent-primary: #dac19a;
   --border-active: #c3a0e2;
@@ -18,26 +14,12 @@
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   overflow: visible;
-  padding: 44px 44px 28px;
 }
-/* Fade the backdrop independently so controls and card art keep their full opacity. */
 .seras-theatre::before {
   content: '';
   position: absolute;
-  inset: -8px -8px -36px;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 22%, #241525, #140d19 65%, #100b16);
-  mask-image:
-    linear-gradient(
-      to right,
-      transparent,
-      #000 var(--seras-backdrop-feather),
-      #000 calc(100% - var(--seras-backdrop-feather)),
-      transparent
-    ),
-    linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 64px), transparent);
-  mask-composite: intersect;
 }
 .seras-theatre > :not(.seras-decor) {
   position: relative;
@@ -51,100 +33,23 @@
   border-radius: 18px 18px 0 0;
   z-index: 2;
 }
-.seras-curtain {
-  position: absolute;
-  top: 12px;
-  height: 76%;
-  width: var(--seras-curtain-width);
-  opacity: 0.95;
-  background: repeating-linear-gradient(
-    90deg,
-    #240d19 0px,
-    #572037 18px,
-    #7a334b 32px,
-    #48182d 48px,
-    #260c1a 64px
-  );
-  transform: none;
-  border-right: 1px solid #96704699;
-  border-radius: 0 0 70% 0;
-  mask-image: linear-gradient(to bottom, #000 0%, #000 24%, transparent 100%);
-}
-.seras-curtain--left {
-  left: 0;
-  transform-origin: left top;
-}
-.seras-curtain--right {
-  right: 0;
-  transform-origin: right top;
-  border-radius: 0 0 0 70%;
-  border-right: 0;
-  border-left: 1px solid #96704699;
-}
-.seras-valance {
-  position: absolute;
-  top: -70px;
-  left: -10%;
-  width: 120%;
-  height: 106px;
-  border-radius: 0 0 50% 50%;
-  border-bottom: 2px solid #b68c59;
-  background: repeating-linear-gradient(100deg, #300d1b, #772039 6%, #431024 10%);
-  box-shadow:
-    0 4px 0 #281721,
-    0 5px 0 #77604a;
-}
-.seras-arch {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 44px;
-  fill: none;
-  stroke: #b99566;
-  stroke-width: 0.65;
-  opacity: 0.55;
-}
-.seras-mask {
-  position: absolute;
-  top: 10px;
-  right: 4px;
-  width: 124px;
-  height: 108px;
-  filter: drop-shadow(-2px 5px 3px #0009);
-  opacity: 0.88;
-}
 .seras-theatre .seras-panel-header {
-  min-height: 76px;
   padding-right: 84px;
   border: 0;
-}
-.seras-theatre [aria-label='当前效果步骤'] {
-  background: #1b121bc9;
-  border: 1px solid #695044;
-  border-left: 2px solid #c3a0e2;
 }
 .seras-theatre .seras-panel-scroll {
   padding: 0;
 }
 .seras-effect-description {
-  padding: 12px 14px;
   margin-bottom: 8px;
   border-top: 1px solid #9d795e66;
   border-bottom: 1px solid #9d795e66;
-  background: linear-gradient(100deg, #b28c5910, transparent 85%);
-  color: #f1e3cf;
   font-family: 'Baskerville', 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'SimSun', serif;
-  font-size: 15px;
   font-weight: 500;
-  line-height: 1.85;
   letter-spacing: 0.025em;
 }
 .seras-theatre .seras-panel-footer {
   background: transparent;
-  border-color: #685144;
-  margin-top: 14px;
-  padding: 12px 0 0;
 }
 .seras-theatre .button-primary {
   background: #d9c3a1;
@@ -153,8 +58,6 @@
   box-shadow: 0 2px 12px #ac718333;
 }
 .seras-theatre .button-secondary {
-  background: #291c29;
-  color: #f1dfe2;
   border: 1px solid #8b737d;
 }
 .seras-theatre .button-primary:disabled {
@@ -164,13 +67,11 @@
   font-size: 12px;
   line-height: 1.65;
   margin-top: 14px;
-  color: #c6b8bc;
 }
 .seras-rules summary {
   cursor: pointer;
   width: fit-content;
   padding: 5px 0;
-  color: #ddc7a8;
 }
 .seras-rules p {
   margin: 8px 0;
@@ -239,10 +140,6 @@
   border-radius: 6px;
   object-fit: cover;
 }
-.seras-score[data-eligible='true'] .seras-score-card {
-  outline: 1px solid #c2a0e1;
-  outline-offset: 4px;
-}
 .seras-score[data-selected='true'] .seras-score-card {
   outline: 2px solid #ead1ff;
   box-shadow: 0 4px 30px #a877b64d;
@@ -258,11 +155,8 @@
   outline-offset: 5px;
 }
 .seras-score-label {
-  font-size: 12px;
   line-height: 1.5;
   margin-top: 8px;
-  min-height: 36px;
-  color: #ede4e7;
   overflow-wrap: anywhere;
 }
 button.seras-score-label {
@@ -288,85 +182,18 @@ button.seras-score-label:hover {
   margin-top: 12px;
 }
 .seras-score-status {
-  color: #ad9ca9;
   font-size: 11px;
   margin-top: 4px;
-}
-.seras-score[data-eligible='true'] .seras-score-status {
-  color: #dfc6fa;
-}
-.seras-decor[data-selected='true'] .seras-mask-lens {
-  filter: brightness(1.25);
 }
 .seras-theatre[data-seras-phase='reveal'] .seras-score-gallery {
   grid-template-columns: 1fr;
   padding: 12px 0;
 }
 .seras-theatre[data-seras-phase='reveal'] .seras-score-art {
-  height: 230px;
   perspective: 900px;
-}
-.seras-theatre[data-seras-phase='reveal'] .seras-score-card--live {
-  width: 300px;
-  height: 214.29px;
-  outline: 1px solid #ddc49b;
-  outline-offset: 5px;
-}
-.seras-theatre[data-seras-phase='reveal'] .seras-card-orientation {
-  width: 214.29px;
-  height: 300px;
 }
 .seras-theatre[data-seras-phase='reveal'] .seras-score-label {
   min-height: 0;
-  font-size: 14px;
-  color: #e6cda6;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .seras-theatre:not([data-reduced='true'])[data-seras-phase='inspection'] .seras-curtain {
-    animation: seras-curtain-open 0.65s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-  .seras-theatre:not([data-reduced='true'])[data-seras-phase='inspection'] > :not(.seras-decor) {
-    animation: seras-content-reveal 0.65s ease-out both;
-  }
-  .seras-theatre:not([data-reduced='true'])[data-seras-phase='reveal'] .seras-score-art {
-    animation: seras-reveal 0.8s cubic-bezier(0.2, 0.7, 0.25, 1) both;
-    animation-delay: var(--seras-reveal-offset, 0ms);
-  }
-}
-@keyframes seras-curtain-open {
-  from {
-    width: 50%;
-    height: 100%;
-  }
-  to {
-    width: var(--seras-curtain-width);
-    height: 76%;
-  }
-}
-@keyframes seras-content-reveal {
-  0%,
-  70% {
-    opacity: 0;
-    pointer-events: none;
-  }
-  100% {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-@keyframes seras-reveal {
-  0% {
-    opacity: 0.35;
-    transform: translateY(15px) rotateY(-12deg) scale(0.94);
-  }
-  55% {
-    opacity: 1;
-    transform: translateY(-4px) rotateY(3deg) scale(1.025);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .seras-score-card {
@@ -378,10 +205,6 @@ button.seras-score-label:hover {
   }
 }
 @media (max-width: 900px) {
-  .seras-theatre.battle-overlay-surface {
-    --seras-curtain-width: 18px;
-    padding: 44px 30px 24px;
-  }
   .seras-theatre .seras-panel-header {
     padding-right: 98px;
   }
@@ -394,31 +217,11 @@ button.seras-score-label:hover {
   }
 }
 @media (max-width: 560px) {
-  .seras-theatre.battle-overlay-surface {
-    --seras-curtain-width: 10px;
-    --seras-backdrop-feather: 20px;
-    padding: 42px 18px 20px;
-  }
-  .seras-theatre .seras-panel-header {
-    min-height: 82px;
-    padding: 6px 68px 8px 0;
-    gap: 6px;
-  }
   .seras-panel-title {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
-  }
-  .seras-effect-description {
-    padding: 10px;
-    font-size: 14px;
-  }
-  .seras-mask {
-    right: 3px;
-    top: 10px;
-    width: 80px;
-    height: 70px;
   }
   .seras-score-gallery {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -444,15 +247,962 @@ button.seras-score-label:hover {
     width: calc(var(--seras-live-width) / 1.4);
     height: var(--seras-live-width);
   }
-  .seras-theatre[data-seras-phase='reveal'] .seras-score-card--live {
-    width: 260px;
-    height: 185.71px;
+}
+
+/* Proscenium. The backdrop is the already shipped Seras stage. */
+.seras-theatre[data-seras-phase].battle-overlay-surface {
+  --seras-curtain-width: 24px;
+  --brass: #f8d9a7;
+  --mask-size: 125px;
+  padding: 47px 50px 21px;
+  color: #fff7e8;
+  --text-primary: #fff4e4;
+  --text-secondary: #e2cbbc;
+}
+.seras-theatre[data-seras-phase]::before {
+  inset: -2px -4px -24px;
+  border-radius: 21px;
+  background:
+    linear-gradient(180deg, #1a0715a6, #0e0714a6 21%, #1806116e 47%, #0e0711b8 81%, #110610eb 94%),
+    radial-gradient(ellipse at 48% 25%, #240d1b8c 0%, #10071346 52%, transparent 75%),
+    url('../card-entrance/velour-roses.webp') center / 100% 100% no-repeat,
+    #190914;
+  mask-image: linear-gradient(#000 0%, #000 89%, transparent);
+}
+.seras-theatre[data-seras-phase]::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: -4px 5% 13%;
+  z-index: -2;
+  background: #100410ef;
+  box-shadow: 0 20px 70px 25px #0a0412aa;
+  border-radius: 15%;
+}
+.loge {
+  --masked: calc(var(--mask-size) * 0.886);
+  overflow: hidden;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.loge-wings {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 0 40%, #000b 78%, transparent 99%);
+}
+.loge-cloth {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 50.1%;
+  transform: translate3d(calc(-100% + var(--seras-curtain-width)), 0, 0);
+  transform-origin: top right;
+  box-shadow: 10px 3px 15px #0c020d9c;
+}
+.loge-cloth svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.loge-cloth.opposite {
+  left: auto;
+  right: 0;
+  transform: translate3d(calc(100% - var(--seras-curtain-width)), 0, 0);
+  transform-origin: top left;
+}
+.loge-cloth.opposite svg {
+  transform: scaleX(-1);
+}
+.loge-swag {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 44px;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 22%,
+    92% 52%,
+    84% 67%,
+    76% 70%,
+    65% 67%,
+    50% 53%,
+    34% 67%,
+    24% 70%,
+    16% 67%,
+    8% 52%,
+    0 22%
+  );
+  background:
+    linear-gradient(180deg, #190413ad, transparent 60%, #e2865880 98%),
+    radial-gradient(ellipse 47% 110% at 50% 12%, #37122166, #0e020885 55%, #6d071b08 80%),
+    repeating-linear-gradient(
+      104deg,
+      #20030b,
+      #730d27 4%,
+      #a22b42 6%,
+      #710c1f 7.8%,
+      #230617 10%,
+      #330414 11%
+    );
+}
+.loge-braid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 46px;
+}
+.loge-keystone {
+  position: absolute;
+  top: 2px;
+  width: 91px;
+  left: 50%;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 3px 3px #090205c0);
+}
+.loge-pendant {
+  position: absolute;
+  top: 9px;
+  right: calc(var(--seras-curtain-width) * 0.72);
+  width: var(--mask-size);
+  transform-origin: 65% 9%;
+  filter: drop-shadow(2px 6px 3px #050311ab);
+}
+.loge-tiny-rose {
+  opacity: 0.28;
+}
+.loge-coal {
+  opacity: 0.14;
+}
+.loge-light {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 14% 24% at 3% 22%, #ff9b3938, transparent),
+    radial-gradient(ellipse 30% 29% at 87% 12%, #b4d4ff25, transparent);
+}
+.loge-flare {
+  position: absolute;
+  right: calc(var(--seras-curtain-width) * 0.72 + var(--mask-size) * 0.451);
+  top: calc(9px + var(--mask-size) * 0.435);
+  width: calc(var(--mask-size) * 0.93);
+  aspect-ratio: 1;
+  transform: translate(50%, -50%);
+  opacity: 0;
+  background: radial-gradient(
+    circle,
+    #fffacf 1%,
+    #ff8a72 3%,
+    #ff2c5c69 16%,
+    #ff2f4c24 31%,
+    transparent 65%
+  );
+}
+.loge-flare:before,
+.loge-flare:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(
+    0 50%,
+    48% 48.6%,
+    50% 22%,
+    51.5% 48.6%,
+    100% 50%,
+    51.5% 51.4%,
+    50% 78%,
+    48% 51.4%
+  );
+  transform: rotate(-13deg);
+  background: linear-gradient(90deg, transparent, #ffeee1 43%, #fff, #fff0d3 56%, transparent);
+}
+.loge-flare:after {
+  transform: scale(0.45) rotate(39deg);
+}
+.seras-theatre[data-seras-phase] .seras-panel-header {
+  min-height: 62px;
+  margin: 0;
+  padding: 0 calc(var(--mask-size) - 16px) 8px 5px;
+  gap: 5px;
+  text-shadow: 0 2px 5px #070108;
+}
+.seras-theatre[data-seras-phase] .seras-panel-title {
+  letter-spacing: 0.035em;
+  font-weight: 650;
+}
+.seras-theatre[data-seras-phase] [aria-label='当前效果步骤'] {
+  background: linear-gradient(100deg, #210b18c9, #3c1a27da 60%, #1a0c19c4);
+  border: 1px solid #e2bc7a59;
+  border-left: 2px solid var(--brass);
+  margin: 0 0 8px;
+  border-radius: 3px;
+  box-shadow: 0 4px 14px #08000743;
+}
+.seras-theatre[data-seras-phase] [aria-label='当前效果步骤'] [role='status'] {
+  color: var(--brass);
+}
+.seras-theatre .seras-effect-description {
+  background: linear-gradient(90deg, #28131bc4, #22121a7a, #140c1cb6);
+  font-size: 14px;
+  line-height: 1.77;
+  margin: 0 0 8px;
+  padding: 10px 13px;
+  color: #ffecd4;
+  text-shadow: 0 1px 3px #0d040a;
+}
+.seras-theatre[data-seras-phase] .seras-panel-footer {
+  border-color: #dab57262;
+  margin-top: 7px;
+  padding: 11px 0 0;
+}
+.seras-theatre[data-seras-phase] .button-secondary {
+  background: #27141bde;
+  color: #fff1da;
+  border-color: #b29376a8;
+}
+.seras-theatre[data-seras-phase] .button-secondary:hover {
+  background: #52202c;
+  border-color: #fbdbb5;
+}
+.seras-theatre .seras-rules {
+  color: #e5d3ca;
+  margin: 6px 4px 0;
+  text-shadow: 0 2px 4px #12060f;
+}
+.seras-theatre .seras-rules summary {
+  color: #e9c69b;
+}
+.seras-theatre[data-seras-phase] .seras-score-gallery {
+  position: relative;
+}
+.seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score-gallery {
+  padding: 9px 7px;
+  gap: 12px;
+}
+.seras-theatre .seras-score-label {
+  color: #fff1dc;
+  text-shadow: 0 1px 5px #130516;
+  min-height: 19px;
+  font-size: 12px;
+}
+.seras-theatre .seras-score-status {
+  color: #c8b3bb;
+  letter-spacing: 0.04em;
+}
+.seras-theatre .seras-score[data-eligible='true'] .seras-score-status {
+  color: #f4d9ff;
+  letter-spacing: 0.15em;
+  font-weight: 700;
+  text-shadow: 0 0 8px #e684ff;
+}
+.seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score-art {
+  height: 171px;
+}
+.seras-theatre .seras-score[data-eligible='true'] .seras-score-card {
+  outline: 1px solid #e4bcff;
+  outline-offset: 3px;
+  box-shadow:
+    0 0 1px 1px #5c3774,
+    0 3px 12px 1px #6a2974,
+    0 0 30px 5px #a268e142;
+}
+.seras-theatre .seras-score[data-eligible='true'] .seras-score-card:focus-visible {
+  outline: 3px solid #fff2c4;
+  outline-offset: 5px;
+}
+.seras-theatre .seras-score[data-eligible='true'] .seras-score-card:before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -6px;
+  z-index: 2;
+  background: linear-gradient(118deg, #fee5a2, #fff8e7, #c897f0, #ffe3a0);
+  clip-path: polygon(
+    0 0,
+    17% 0,
+    6% 2%,
+    2% 5%,
+    0 23%,
+    0 77%,
+    2% 94%,
+    6% 98%,
+    17% 100%,
+    0 100%,
+    0 0,
+    100% 0,
+    100% 100%,
+    82% 100%,
+    94% 98%,
+    98% 95%,
+    100% 77%,
+    100% 23%,
+    98% 5%,
+    94% 2%,
+    82% 0
+  );
+}
+.seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] :is(.loge-tiny-rose, .loge-coal) {
+  opacity: 1;
+}
+.seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-art {
+  position: relative;
+  height: 246px;
+}
+.seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-position {
+  color: #ffe3a8;
+  letter-spacing: 0.54em;
+  font: 12px/1.2 Georgia;
+  font-weight: 700;
+  letter-spacing: 0.36em;
+  text-shadow: 0 1px 5px #331424;
+}
+.seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-label {
+  color: #ffebbe;
+  letter-spacing: 0.1em;
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: 17px;
+  font-weight: 600;
+}
+.seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-card--live {
+  width: var(--sheet);
+  height: calc(var(--sheet) / 1.4);
+  outline: 1px solid #ffe0a4;
+  outline-offset: 4px;
+  box-shadow:
+    0 3px 0 #4c2638,
+    0 13px 16px #110311cf,
+    0 0 28px #d4905399,
+    0 0 44px #ffbd681f;
+}
+.seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-card-orientation {
+  width: calc(var(--sheet) / 1.4);
+  height: var(--sheet);
+}
+.seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] {
+  --sheet: min(320px, calc(100vw - 100px));
+}
+.seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-card--live:before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  pointer-events: none;
+  z-index: 3;
+  border-radius: 10px;
+  background: linear-gradient(123deg, #ff99692e, transparent 26% 79%, #fffed52e);
+  box-shadow:
+    inset 0 1px 1px #fef8d7,
+    0 -2px 8px #fff3e069;
+}
+.seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-gallery:before {
+  content: '';
+  position: absolute;
+  inset: -36px -12% -22px;
+  background:
+    radial-gradient(ellipse 11% 39% at 50% 96%, #ffc1806b, transparent),
+    radial-gradient(ellipse 58% 55% at 51% 83%, #b7373459, transparent),
+    radial-gradient(ellipse 45% 55% at 53% 34%, #ecd4e56b, transparent);
+  pointer-events: none;
+}
+.seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-gallery:after {
+  content: '';
+  position: absolute;
+  bottom: 17%;
+  top: -8%;
+  left: 26%;
+  width: 68%;
+  z-index: -1;
+  pointer-events: none;
+  background: conic-gradient(
+    from 176deg at 85% -24%,
+    transparent 20deg,
+    #a1abfa47 21deg,
+    #d5e8ff66 31deg,
+    #e2ebff38 34deg,
+    #e2ebff44 38deg,
+    #e2ebff0c 43deg,
+    #c1d6f84d 47deg,
+    transparent 49deg
+  );
+  mask-image: linear-gradient(transparent, #000 18%, #0008 68%, transparent);
+}
+.seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-card--live:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    114deg,
+    transparent 22%,
+    #fcf4e336 35%,
+    #fffffff0 46%,
+    #bafbff61 49%,
+    #ffccc322 51%,
+    #fff5de5e 53%,
+    transparent 67%
+  );
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection']:not([data-reduced='true'])
+    .loge-cloth {
+    animation: loge-open 645ms cubic-bezier(0.31, 0.03, 0.2, 1) both;
   }
-  .seras-theatre[data-seras-phase='reveal'] .seras-card-orientation {
-    width: 185.71px;
-    height: 260px;
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection']:not([data-reduced='true'])
+    .loge-pendant {
+    animation: loge-swing 820ms ease-in-out both;
   }
-  .seras-theatre[data-seras-phase='reveal'] .seras-score-art {
-    height: 208px;
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection']:not([data-reduced='true'])
+    > :not(.seras-decor) {
+    animation: loge-house 650ms ease-out both;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal']:not([data-reduced='true'])
+    .seras-score-art {
+    animation: loge-lift 800ms cubic-bezier(0.22, 0.64, 0.22, 1) var(--seras-reveal-offset, 0ms)
+      both;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal']:not([data-reduced='true'])
+    .seras-score-card--live:after {
+    animation: loge-silver 800ms ease-out var(--seras-reveal-offset, 0ms) both;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal']:not([data-reduced='true'])
+    .loge-flare {
+    animation: loge-signal 800ms ease-out var(--seras-reveal-offset, 0ms) both;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal']:not([data-reduced='true'])
+    .seras-score-gallery:before {
+    animation: loge-floor 800ms ease-out var(--seras-reveal-offset, 0ms) both;
+  }
+}
+@keyframes loge-signal {
+  0% {
+    opacity: 0;
+    transform: translate(50%, -50%) scale(0.28);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(50%, -50%) scale(1.06);
+  }
+  46% {
+    opacity: 0.41;
+    transform: translate(50%, -50%) scale(0.82);
+  }
+  100% {
+    opacity: 0.27;
+    transform: translate(50%, -50%) scale(0.65);
+  }
+}
+@keyframes loge-house {
+  0%,
+  25% {
+    opacity: 0;
+    pointer-events: none;
+  }
+  62% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@keyframes loge-open {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes loge-swing {
+  0% {
+    opacity: 0;
+    transform: rotate(-8deg);
+  }
+  28% {
+    opacity: 1;
+  }
+  53% {
+    transform: rotate(5deg);
+  }
+  81% {
+    transform: rotate(-1.3deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes loge-lift {
+  0% {
+    opacity: 0.28;
+    transform: perspective(900px) translateY(17px) rotateY(24deg) rotateX(13deg) scale(0.81);
+  }
+  49% {
+    opacity: 1;
+    transform: perspective(900px) translateY(-4px) rotateY(-4deg) rotateX(1deg) scale(1.025);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes loge-silver {
+  0%,
+  16% {
+    opacity: 0;
+    transform: translateX(65%);
+  }
+  41% {
+    opacity: 0.65;
+  }
+  72%,
+  100% {
+    opacity: 0;
+    transform: translateX(-64%);
+  }
+}
+@keyframes loge-floor {
+  0% {
+    opacity: 0.1;
+    transform: scaleX(0.51);
+  }
+  49% {
+    opacity: 1;
+    transform: scaleX(1.12);
+  }
+  100% {
+    opacity: 0.78;
+    transform: scaleX(1);
+  }
+}
+@media (max-width: 965px) {
+  .seras-theatre[data-seras-phase].battle-overlay-surface {
+    --seras-curtain-width: 16px;
+    --mask-size: 108px;
+    padding: 44px 30px 20px;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-header {
+    padding-right: 104px;
+    min-height: 56px;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score-gallery {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px 9px;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score {
+    grid-column: span 2;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score:nth-child(4) {
+    grid-column: 2 / span 2;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score-art {
+    height: 128px;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] {
+    --high: 87px;
+    --song: min(128px, calc((100vw - 157px) / 3));
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection']
+    :is(.seras-card-orientation, .seras-score-card) {
+    height: calc(1.4 * var(--high));
+    width: var(--high);
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score-card--live {
+    width: var(--song);
+    height: calc(var(--song) / 1.4);
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection']
+    .seras-score-card--live
+    .seras-card-orientation {
+    width: calc(var(--song) / 1.4);
+    height: var(--song);
+  }
+}
+@media (max-width: 580px) {
+  .seras-theatre[data-seras-phase].battle-overlay-surface {
+    --seras-curtain-width: 9px;
+    --mask-size: 78px;
+    padding: 35px 16px 14px;
+  }
+  .loge-swag,
+  .loge-braid {
+    height: 32px;
+  }
+  .loge-keystone {
+    width: 72px;
+    top: 0;
+  }
+  .loge-pendant {
+    top: 6px;
+    right: 7px;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-header {
+    padding: 2px 68px 4px 0;
+    gap: 5px;
+    min-height: 57px;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-title {
+    font-size: 12px;
+    line-height: 1.4;
+    margin-top: 0;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-header button {
+    padding-inline: 7px;
+    gap: 3px;
+  }
+  .seras-theatre[data-seras-phase] [aria-label='当前效果步骤'] {
+    padding: 6px 9px;
+    margin-bottom: 5px;
+  }
+  .seras-theatre[data-seras-phase] [aria-label='当前效果步骤'] .mt-1 {
+    margin-top: 0;
+  }
+  .seras-theatre .seras-effect-description {
+    padding: 5px 6px;
+    margin-bottom: 5px;
+    font-size: 12px;
+    line-height: 1.54;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] {
+    --high: clamp(59px, 8.11dvh, 81px);
+    --song: min(123px, calc((100vw - 105px) / 3));
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score-gallery {
+    padding: 7px 5px;
+    gap: 6px 9px;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score-art {
+    height: calc(var(--high) * 1.4 + 3px);
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score-label {
+    min-height: 0;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.2;
+    font-size: 11px;
+    margin-top: 5px;
+    padding: 2px 0;
+  }
+  .seras-theatre .seras-score-status {
+    font-size: 10px;
+    margin-top: 1px;
+  }
+  .seras-theatre .seras-rules {
+    margin-top: 0;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-footer {
+    margin-top: 5px;
+    padding: 7px 0 0;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-art {
+    height: calc(var(--sheet) / 1.4 + 20px);
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-gallery {
+    padding: 9px 0;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-label {
+    font-size: 15px;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] {
+    --sheet: min(272px, calc(100vw - 100px));
+  }
+}
+@media (max-height: 520px) {
+  .seras-theatre[data-seras-phase].battle-overlay-surface {
+    --mask-size: 77px;
+    --seras-curtain-width: 11px;
+    padding: 23px 20px 6px;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-header {
+    min-height: 30px;
+    align-items: center;
+    padding: 0 72px 5px 0;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-header > div:first-child {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-header [aria-label] {
+    white-space: nowrap;
+  }
+  .seras-theatre[data-seras-phase] [aria-label='当前效果步骤'] {
+    padding: 4px 6px;
+    margin: 0;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-footer {
+    padding: 3px 0 0;
+    margin-top: 3px;
+  }
+  .loge-swag,
+  .loge-braid {
+    height: 24px;
+  }
+  .loge-keystone {
+    width: 56px;
+    top: -2px;
+  }
+}
+/* Same proscenium in both phases, so the prop doesn't jump when five seats
+   give way to one shared LIVE. The two player views never share their DOM. */
+@media (min-width: 966px) {
+  .seras-theatre[data-seras-phase].battle-overlay-surface {
+    height: 632px;
+  }
+}
+@media (min-width: 581px) and (max-width: 965px) and (min-height: 521px) {
+  .seras-theatre[data-seras-phase].battle-overlay-surface {
+    height: 633px;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score-gallery {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    padding: 13px 9px;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score:nth-child(n) {
+    grid-column: auto;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] {
+    --high: clamp(65px, 10.6vw, 106px);
+    --song: min(138px, calc((94vw - 167px) / 5));
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score-art {
+    height: calc(1.4 * var(--high) + 10px);
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-scroll {
+    display: flex;
+    flex-direction: column;
+  }
+  .seras-theatre[data-seras-phase] .seras-score-gallery {
+    margin-block: auto;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-scroll > * {
+    flex: none;
+  }
+}
+@media (max-width: 580px) and (min-height: 521px) {
+  .seras-theatre[data-seras-phase].battle-overlay-surface {
+    height: 625px;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-panel-scroll {
+    display: flex;
+    flex-direction: column;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-gallery {
+    margin-block: auto;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-scroll > * {
+    flex: none;
+  }
+}
+@media (max-width: 580px) and (max-height: 767px) {
+  .seras-theatre[data-seras-phase].battle-overlay-surface {
+    --mask-size: 63px;
+    --seras-curtain-width: 7px;
+    padding: 26px 14px 7px;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-header {
+    min-height: 42px;
+    padding: 1px 54px 4px 0;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-header [aria-label] {
+    margin-top: 0;
+    font-size: 10px;
+    line-height: 1.35;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-title {
+    font-size: 11.5px;
+    line-height: 1.32;
+  }
+  .seras-theatre[data-seras-phase] [aria-label='当前效果步骤'] {
+    padding: 3px 6px;
+    margin-bottom: 3px;
+  }
+  .seras-theatre[data-seras-phase] [aria-label='当前效果步骤'] [class*='text-'] {
+    font-size: 11px;
+    line-height: 1.46;
+  }
+  .seras-theatre[data-seras-phase] [aria-label='当前效果步骤'] [class*='basis-'] {
+    flex-basis: 110px;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-scroll {
+    display: flex;
+    flex-direction: column;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-scroll .seras-score-gallery {
+    order: -1;
+    margin-block: auto;
+    gap: 5px 9px;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-footer {
+    padding: 4px 0 0;
+    margin-top: 2px;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-footer button {
+    min-height: 34px;
+    height: 35px;
+    font-size: 12px;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] {
+    --high: clamp(44px, calc(9.2dvh - 6px), 60px);
+    --song: min(103px, calc((100vw - 99px) / 3));
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score-label {
+    margin-top: 2px;
+    padding: 1px 0;
+    font-size: 10.5px;
+  }
+  .seras-theatre[data-seras-phase] .seras-score-status {
+    line-height: 1.28;
+  }
+  .seras-theatre[data-seras-phase] .seras-effect-description {
+    margin: 9px 0 2px;
+  }
+  .loge-swag,
+  .loge-braid {
+    height: 22px;
+  }
+  .loge-keystone {
+    width: 51px;
+    top: 0;
+  }
+  .loge-pendant {
+    top: 2px;
+  }
+}
+@media (max-height: 520px) and (min-width: 555px) {
+  .seras-theatre[data-seras-phase].battle-overlay-surface {
+    padding: 25px 17px 8px;
+    display: grid;
+    grid-template-columns: 28% minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    height: min(385px, 100vh);
+    column-gap: 14px;
+    --mask-size: 50px;
+    --seras-curtain-width: 7px;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-header {
+    grid-area: 1/1;
+    padding: 0 0 5px;
+    gap: 2px;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-header > div:first-child {
+    display: block;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 11.5px;
+    line-height: 1.29;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-header button {
+    padding: 3px 4px;
+    gap: 1px;
+    font-size: 11px;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-header [aria-label] {
+    font-size: 10px;
+    line-height: 1.3;
+    margin: 0;
+  }
+  .seras-theatre[data-seras-phase] [aria-label='当前效果步骤'] {
+    grid-area: 2/1;
+    overflow: auto;
+    align-self: center;
+    padding: 5px;
+    max-height: 100%;
+    min-height: 0;
+  }
+  .seras-theatre[data-seras-phase] [aria-label='当前效果步骤'] [class*='text-'] {
+    font-size: 11px;
+    line-height: 1.32;
+  }
+  .seras-theatre[data-seras-phase] [aria-label='当前效果步骤'] [class*='basis-'] {
+    flex-basis: 95px;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-scroll {
+    grid-area: 1/2/-1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-scroll > * {
+    flex: none;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-footer {
+    grid-area: 3/1;
+    justify-content: center;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-footer button {
+    max-width: 100%;
+    min-height: 32px;
+    height: 32px;
+    padding: 3px;
+    font-size: 11px;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] {
+    --high: min(19dvh, 10vw);
+    --song: min(124px, calc(13vw - 17px));
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score-gallery {
+    gap: 10px;
+    padding: 9px 7px;
+  }
+  .seras-theatre[data-seras-phase] .seras-panel-scroll .seras-score-gallery {
+    margin-block: auto;
+    order: -1;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score:nth-child(n) {
+    grid-column: auto;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='inspection'] .seras-score-art {
+    height: calc(var(--high) * 1.4 + 4px);
+  }
+  .seras-theatre[data-seras-phase] .seras-score-label {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    font-size: 10.5px;
+    line-height: 1.3;
+    min-height: 0;
+    margin-top: 3px;
+  }
+  .seras-theatre[data-seras-phase] .seras-score-status {
+    font-size: 10px;
+    letter-spacing: 0;
+    margin: 1px 0;
+  }
+  .seras-theatre[data-seras-phase] .seras-effect-description {
+    font-size: 12px;
+    margin: 6px 0 2px;
+    padding: 4px;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-gallery {
+    grid-template-columns: 1fr;
+    padding: 3px 0;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] {
+    --sheet: min(42dvh, 260px);
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-position {
+    font-size: 9px;
+    margin-bottom: 2px;
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-art {
+    height: calc(var(--sheet) / 1.4 + 16px);
+  }
+  .seras-theatre.battle-overlay-surface[data-seras-phase='reveal'] .seras-score-label {
+    font-size: 12px;
+  }
+  .loge-pendant {
+    top: 0;
+    right: 1px;
   }
 }

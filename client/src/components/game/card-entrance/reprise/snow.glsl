@@ -1,0 +1,32 @@
+// A cold platform, one brass lamp. Slow the snow and catch its light at
+// the hands. Two warm panes cross the folds when the station clock resumes.
+float face=1.-smoothstep(.059,.149,length((p-vec2(.485,.207))*unit));
+float hands=1.-smoothstep(.029,.106,length((p-vec2(.34,.324))*unit));
+float bracelet=1.-smoothstep(.007,.063,length((p-vec2(.446,.417))*unit));
+float flake=1.-smoothstep(.012,.103,length((p-vec2(.301,.25))*unit));
+float star=1.-smoothstep(.016,.047,length((p-vec2(.707,.426))*unit));
+float hush=smoothstep(.293,.601,t)*(1.-smoothstep(.816,1.133,t));
+float catchLight=1.-smoothstep(.015,.204,abs(t-.706));
+float on=smoothstep(.795,1.108,t);
+float stripe=p.x-.247*p.y;
+float shift=stripe-mix(.949,-.541,smoothstep(.795,1.414,t));
+float glass=1.-smoothstep(.005,.138,abs(shift));
+float glass2=1.-smoothstep(.0,.072,abs(shift-.226));
+float rail=1.-smoothstep(.003,.147,abs(p.y-.267*p.x-mix(-.31,.834,smoothstep(.132,.903,t))));
+float teal=smoothstep(.038,.236,col.g-col.r);
+vec3 ice=vec3(.44,.858,1.),lilac=vec3(.79,.582,1.),brass=vec3(1.,.545,.205);
+col*=mix(vec3(.31,.395,.622),vec3(.82,.937,.995),appear);
+col*=1.-vec3(.137,.101,.051)*hush;
+col=mix(col,color.rgb*vec3(.998,.975,1.),appear*face*(.865-.138*hush));
+col+=ice*(.562+rail*.367+.529*hush)*rim;
+col+=lilac*(.185*sw+.214*se);
+col+=vec3(.854,.935,1.)*(rail*.148*(.55+.53*teal)+.057*chalk)*(1.-face);
+col+=ice*(.13+.314*hush+.466*catchLight)*flake*(1.-.894*face);
+col+=vec3(.79,.906,1.)*hands*(.065+.14*hush);
+col+=ice*bracelet*(.161+.563*hush)+ivory*star*(.54*on);
+col+=brass*ne*(.478-.316*hush+.746*on);
+col+=brass*(glass*.563+glass2*.296)*(.276+.418*chalk+.45*thread+.24*teal)*(1.-.877*face)*on;
+col+=brass*on*(p.x*.139+.117*teal)*(.78+.26*face);
+col+=lilac*ink*.08;
+alpha*=1.-bottom*bottom*.935;
+col*=1.-bottom*.49;

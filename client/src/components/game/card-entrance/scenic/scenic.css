@@ -1,0 +1,349 @@
+.scenic-portrait {
+  --focus: 0;
+  position: fixed;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+  contain: layout paint;
+}
+.scenic-back,
+.scenic-front,
+.scenic-veil,
+.scenic-paper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.scenic-veil {
+  opacity: var(--focus);
+}
+.scenic-portrait[data-piece='rin-hanayo'] .scenic-veil {
+  background:
+    radial-gradient(
+      ellipse 58% 81% at 50% 43%,
+      #202a4b,
+      #10233afb 42%,
+      #14213bc9 84%,
+      #04142f8a 126%
+    ),
+    linear-gradient(156deg, #1c2c55ab, #222e4d53 55%, #050f27a6);
+}
+.scenic-portrait[data-piece='royal-trio'] .scenic-veil {
+  background:
+    radial-gradient(
+      ellipse 60% 72% at 50% 44%,
+      #331125,
+      #260a21fb 46%,
+      #1c0818cc 87%,
+      #1d0d2289 129%
+    ),
+    linear-gradient(166deg, #1e0f1694, #320e2030 42%, #130c2cba);
+}
+.scenic-panel {
+  --close: 0;
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  will-change: transform;
+}
+.scenic-paper {
+  opacity: var(--close);
+  background:
+    radial-gradient(
+      ellipse 84% 62% at 60% 11%,
+      color-mix(in srgb, var(--ink) 82%, var(--tint)),
+      transparent 86%
+    ),
+    linear-gradient(155deg, var(--shadow), var(--tint) 30%, var(--shadow) 97%);
+  border-radius: 4.6% / 3.34%;
+  overflow: hidden;
+}
+.scenic-paper canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  mask-image: linear-gradient(#0009, #000 18%, #000 77%, #0008);
+}
+.scenic-paper::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--glint);
+  opacity: var(--close);
+}
+.scenic-art {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  display: block;
+}
+.scenic-portrait[data-piece='rin-hanayo'] .scenic-art {
+  mask-image:
+    linear-gradient(transparent 4.22%, #000 11.2%, #000 61%, #0009 78%, transparent 95%),
+    linear-gradient(90deg, transparent 3%, #000 14%, #000 84%, transparent 96%);
+  mask-composite: intersect;
+}
+.scenic-portrait[data-piece='royal-trio'] .scenic-art {
+  mask-image:
+    linear-gradient(#000 59%, #000b 72%, transparent 94%),
+    linear-gradient(90deg, transparent 3.5%, #000 11%, #000 86%, transparent 94.5%);
+  mask-composite: intersect;
+}
+.scenic-name {
+  --line: 0;
+  color: var(--ink);
+  left: 50%;
+  width: max-content;
+  opacity: 0;
+  position: absolute;
+  font:
+    900 46px/1.19 'Loveca Entrance',
+    'Songti SC',
+    serif;
+  white-space: nowrap;
+  text-align: center;
+  isolation: isolate;
+}
+.scenic-script {
+  filter: drop-shadow(0 2px 2px var(--shadow)) drop-shadow(0 3px 12px var(--shadow));
+}
+.scenic-name:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -74% -31% -66%;
+  background: radial-gradient(
+    ellipse closest-side at 50% 49%,
+    color-mix(in srgb, var(--shadow) 84%, transparent),
+    transparent
+  );
+}
+.scenic-name b {
+  font-weight: 900;
+  letter-spacing: 0.061em;
+  padding-left: 0.061em;
+  background: linear-gradient(#fff 14%, #fff 46%, var(--ink) 80%, var(--tint));
+  color: transparent;
+  background-clip: text;
+}
+.scenic-name i {
+  font:
+    italic 400 0.628em/1 Georgia,
+    serif;
+  margin: 0 0.286em;
+  vertical-align: 0.073em;
+  color: var(--ink);
+}
+.scenic-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.105em;
+  color: var(--tint);
+  filter: drop-shadow(0 0 0.07em var(--shadow));
+}
+.scenic-ornament i {
+  width: min(36%, 5.56em);
+  height: 1px;
+  transform: scaleX(var(--line));
+  transform-origin: 100% 0;
+  background: linear-gradient(90deg, transparent, var(--tint) 72%, var(--ink));
+}
+.scenic-ornament i:last-child {
+  transform-origin: 0 0;
+  background: linear-gradient(90deg, var(--ink), var(--tint) 28%, transparent);
+}
+.scenic-ornament svg {
+  width: 0.681em;
+  height: 0.41em;
+  fill: currentColor;
+}
+.scenic-shine,
+.scenic-streak {
+  position: absolute;
+  width: 165%;
+  left: -32.5%;
+  height: 25%;
+  background: linear-gradient(
+    0deg,
+    transparent,
+    #fffdde36 29%,
+    #fff4cc85 44%,
+    #fffef5 49.7%,
+    #fff6bfdf 50.5%,
+    #faefbb63 55%,
+    transparent 91%
+  );
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.scenic-shine {
+  top: var(--edge);
+  transform: translateY(-50%) rotate(var(--angle));
+  opacity: var(--shine);
+}
+.scenic-streak {
+  z-index: 2;
+}
+.card-landing-card.scenic-physical {
+  overflow: visible;
+  box-shadow: none;
+  border-radius: 4.62% / 3.34%;
+  isolation: isolate;
+}
+.scenic-cover {
+  position: absolute;
+  inset: 0;
+  border-radius: 4.6% / 3.3%;
+  background: linear-gradient(118deg, #ffc8ab, #ffedcc 37%, #fffdf1 51%, #ffe3c2 58%, #f4b9af);
+  opacity: var(--reflection, 0);
+  pointer-events: none;
+}
+.scenic-physical .scenic-sleeve {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+  border: 1.4px solid #fff6daeb;
+  box-shadow:
+    inset 0 0 0 0.7px #61496750,
+    inset 1px 2px 0.4px #fffdfb40,
+    var(--lip) 1px 0.21px var(--spark),
+    calc(var(--lip) * 1.45) 2px 0.73px #161025cf,
+    0 3px 7px #120e277a;
+}
+.scenic-reflection {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    116deg,
+    transparent 28%,
+    #d6f8ff24 39%,
+    #fff9ed87 44.6%,
+    #fff7ea27 45.8%,
+    #fff7ed3b 48.8%,
+    #dbfffbaa 49%,
+    #fff6d910 49.45%,
+    #ffe5af25 53%,
+    transparent 63%
+  );
+  background-size: 306% 100%;
+  mix-blend-mode: screen;
+}
+.scenic-portrait[data-piece='kosuzu'] ~ .card-landing .card-landing-impact {
+  filter: hue-rotate(-42deg);
+  opacity: 0.7;
+}
+.scenic-portrait[data-piece='rin-hanayo'] ~ .card-landing .card-landing-impact {
+  filter: hue-rotate(92deg);
+  opacity: 0.85;
+}
+.scenic-portrait[data-piece='royal-trio'] ~ .card-landing .card-landing-impact {
+  filter: sepia(0.9) saturate(1.7);
+  opacity: 0.85;
+}
+@media (max-width: 767px) {
+  .card-entrance-presentation > .scenic-portrait ~ .card-entrance-skip {
+    top: 12px;
+    bottom: auto;
+    right: 10px;
+  }
+}
+@media (min-width: 768px) and (max-height: 640px) {
+  .card-entrance-presentation > .scenic-portrait ~ .card-entrance-skip {
+    top: 60px;
+    bottom: auto;
+  }
+}
+
+.scenic-portrait[data-piece='kosuzu'] .scenic-veil {
+  background:
+    radial-gradient(
+      ellipse 63% 73% at 60% 26%,
+      #234943cb,
+      #0a3330c4 44%,
+      #042127b5 75%,
+      #031523c7 118%
+    ),
+    linear-gradient(143deg, #251c38a8, #1128226b 48%, #0c324a9e);
+}
+.scenic-portrait[data-piece='kosuzu'] .scenic-panel {
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 4.55% / 3.24%;
+  box-shadow:
+    -2px 4px 1px #0a2d33d9,
+    -4px 8px 14px #001d2761,
+    -18px 26px 35px #0012156e;
+}
+.scenic-portrait[data-piece='kosuzu'] .scenic-art,
+.scenic-portrait[data-piece='kosuzu'] .scenic-paper canvas {
+  mask-image: none;
+}
+.scenic-portrait[data-piece='kosuzu'] .scenic-paper {
+  background: #c8dabb;
+}
+.scenic-portrait[data-piece='kosuzu'] .scenic-paper canvas {
+  position: absolute;
+  left: -12%;
+  width: 124%;
+  max-width: none;
+  transform: translate3d(calc(var(--seal) * 8.5%), calc(var(--seal) * 17%), 0);
+}
+.scenic-portrait[data-piece='kosuzu'] .scenic-paper:after {
+  display: none;
+}
+.scenic-portrait[data-piece='kosuzu'] .scenic-panel:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  border: 1.75px solid #fffbea;
+  box-shadow:
+    inset 0 0 0 2.6px #65857b86,
+    inset 0 -2px 0 4px #f9e5b590,
+    inset 0 2px 19px #ffd9874f;
+  background: linear-gradient(
+      115deg,
+      #fff4ce0b 0%,
+      transparent 26%,
+      #fff9cf0f 35%,
+      #fffacb1c 40%,
+      transparent 44%,
+      #fff4c61f 44.4%,
+      transparent 45%,
+      transparent 67%,
+      #e2fffb32 69%,
+      #e4fffc1b 71%,
+      transparent 79%
+    )
+    calc(var(--gloss) * 156% - 19%) 0 / 235% 100%;
+}
+.scenic-portrait[data-piece='kosuzu'] .scenic-name {
+  --ink: #fff5c9;
+  --tint: #abedd0;
+  --shadow: #003330;
+}
+.scenic-portrait[data-piece='kosuzu'] .scenic-script b {
+  letter-spacing: 0.096em;
+}
+.scenic-portrait[data-piece='kosuzu'] .scenic-ornament {
+  margin-top: 0.18em;
+}
+.scenic-portrait[data-piece='kosuzu'] .scenic-ornament i {
+  width: 31%;
+}
+.scenic-portrait[data-piece='kosuzu'] .scenic-name:before {
+  background: radial-gradient(ellipse closest-side at 50% 52%, #002c2fd4, transparent);
+}
+.scenic-portrait[data-piece='kosuzu'] .scenic-panel .scenic-shine {
+  height: 21%;
+}

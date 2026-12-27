@@ -1,4 +1,8 @@
-import { entranceCards } from '../../src/shared/card-entrance';
+import {
+  entranceCards,
+  isEntranceCard,
+  collectEntranceAssetIds,
+} from '../../src/shared/card-entrance';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   prepareEntranceAssets,
@@ -14,8 +18,11 @@ import {
   entrancePortraitFrame,
   entranceRemaining,
 } from '../../client/src/lib/cardEntranceTimeline';
+import { EffectImageCache } from '../../client/src/lib/effectImageCache';
 // Explicitly exercise the no-eye-art path; registrations may gain blinking later.
-const plainProfile = { ...cardEntranceProfiles[0]!, blink: undefined };
+const plainProfile = { ...cardEntranceProfiles[0]!, blink: undefined, loadBackdrop: undefined };
+const art = (url: string) => () => Promise.resolve({ default: url });
+type Ready = (assets: Awaited<ReturnType<typeof prepareEntranceAssets>>) => void;
 function deferred<T>() {
   let resolve!: (value: T) => void, reject!: (error: Error) => void;
   const promise = new Promise<T>((yes, no) => {
@@ -61,16 +68,129 @@ describe('entrance registration and resources', () => {
     expect(() => defineEntranceProfiles([first, { ...first, id: 'another' }])).toThrow();
     expect(() => defineEntranceProfiles([first, { ...first, baseCode: 'OTHER' }])).toThrow();
     for (const p of cardEntranceProfiles) {
-      expect(getCardEntranceProfile(`${p.baseCode}-FUTURE`)).toBe(p);
+      expect(getCardEntranceProfile(`${p.baseCode}-SEC`)).toBe(p);
+      if (p.baseCode !== entranceCards.natsumi)
+        expect(getCardEntranceProfile(`${p.baseCode}-FUTURE`)).toBe(p);
       expect(getCardEntranceProfile(`${p.baseCode}0-PP`)).toBeUndefined();
       expect((await p.loadArt()).default).toMatch(/\.png(?:\?|$)/);
       if (p.blink) expect((await p.blink.loadArt()).default).toMatch(/\.png(?:\?|$)/);
+      if (p.loadBackdrop)
+        expect((await p.loadBackdrop()).default).toMatch(/\.(?:png|webp)(?:\?|$)/);
     }
+  });
+  it('reuses ready art, skips reduced eye imports and leaves a borrowed portrait intact on abort', async () => {
+    const { images, make } = imageFactory();
+    const cache = new EffectImageCache(make);
+    const profile = cardEntranceProfiles.find((p) => p.id === 'kanata')!;
+    const url = (await profile.loadArt()).default;
+    const preloaded = cache.warm(url);
+    images[0]!.gate.resolve();
+    const art = await preloaded;
+    const eye = vi.fn(profile.blink!.loadArt);
+    const reduced = await prepareEntranceAssets(
+      { ...profile, blink: { ...profile.blink!, loadArt: eye } },
+      null,
+      new AbortController().signal,
+      make,
+      [],
+      cache,
+      true
+    );
+    expect(reduced).toEqual({ portrait: art, card: null, blink: null, backdrop: null });
+    expect(eye).not.toHaveBeenCalled();
+    expect(images).toHaveLength(1);
+    const controller = new AbortController();
+    const foreground = prepareEntranceAssets(
+      { ...profile, blink: undefined },
+      'card',
+      controller.signal,
+      make,
+      [],
+      cache
+    );
+    controller.abort();
+    await expect(foreground).rejects.toMatchObject({ name: 'AbortError' });
+    expect(cache.ready(url)).toBe(art);
+    expect(images[0]!.removeAttribute).not.toHaveBeenCalled();
+    expect(images[1]!.removeAttribute).toHaveBeenCalledWith('src');
+    cache.clear();
+  });
+  it('keeps BP9 Natsumi SEC-only in authority, preload and the stage lookup', () => {
+    const code = 'PL!SP-bp9-009-SEC';
+    expect(isEntranceCard(code)).toBe(true);
+    expect(collectEntranceAssetIds([code, code])).toEqual(['natsumi']);
+    expect(getCardEntranceProfile(code)?.id).toBe('natsumi');
+    for (const other of [
+      'PL!SP-bp9-009',
+      'PL!SP-bp9-009-R',
+      'PL!SP-bp9-009-P',
+      code + '-ALT',
+      'PL!SP-bp9-009-FUTURE',
+    ]) {
+      expect(isEntranceCard(other)).toBe(false);
+      expect(collectEntranceAssetIds([other])).toEqual([]);
+      expect(getCardEntranceProfile(other)).toBeUndefined();
+    }
+  });
+
+  it('shares one optional moon scene across all four Ginko prints', async () => {
+    const profiles = ['R+', 'P', 'P+', 'SEC'].map((rarity) =>
+      getCardEntranceProfile(`${entranceCards.ginko}-${rarity}`)
+    );
+    expect(profiles[0]?.id).toBe('ginko');
+    for (const profile of profiles) expect(profile).toBe(profiles[0]);
+    expect((await profiles[0]?.loadBackdrop?.())?.default).toMatch(/moon\.webp(?:\?|$)/);
+  });
+
+  it.each(['ok', 'corrupt', 'missing', 'reduced'] as const)(
+    'treats scenery as optional and avoids requesting it in reduced motion (%s)',
+    async (mode) => {
+      const { images, make } = imageFactory();
+      const loadBackdrop = vi.fn(art('scene.png'));
+      if (mode === 'missing') loadBackdrop.mockRejectedValue(new Error('missing scene'));
+      const work = prepareEntranceAssets(
+        { ...plainProfile, loadArt: art('portrait.png'), loadBackdrop },
+        mode === 'reduced' ? null : 'card.png',
+        new AbortController().signal,
+        make
+      );
+      await vi.waitFor(() =>
+        expect(images).toHaveLength(mode === 'reduced' ? 1 : mode === 'missing' ? 2 : 3)
+      );
+      for (const image of images) {
+        if (mode === 'corrupt' && image.src === 'scene.png')
+          image.gate.reject(new Error('bad PNG'));
+        else image.gate.resolve();
+      }
+      const ready = await work;
+      expect(loadBackdrop).toHaveBeenCalledTimes(mode === 'reduced' ? 0 : 1);
+      expect(ready.portrait.src).toBe('portrait.png');
+      expect(ready.backdrop?.src ?? null).toBe(mode === 'ok' ? 'scene.png' : null);
+    }
+  );
+  it('never starts a late scene download after skipping a ready portrait', async () => {
+    const { images, make } = imageFactory();
+    const scene = deferred<{ default: string }>();
+    const controller = new AbortController();
+    const result = prepareEntranceAssets(
+      { ...plainProfile, loadBackdrop: () => scene.promise },
+      'card.png',
+      controller.signal,
+      make
+    );
+    await vi.waitFor(() => expect(images).toHaveLength(2));
+    for (const image of images) image.gate.resolve();
+    controller.abort();
+    await expect(result).rejects.toMatchObject({ name: 'AbortError' });
+    scene.resolve({ default: 'late.png' });
+    await Promise.resolve();
+    expect(images).toHaveLength(2);
+    for (const image of images) expect(image.removeAttribute).toHaveBeenCalledWith('src');
   });
   it('waits for both images to decode, without loading other registered art', async () => {
     const { images, make } = imageFactory();
-    const loadArt = vi.fn(async () => ({ default: 'portrait.png' }));
-    const ready = vi.fn();
+    const loadArt = vi.fn(art('portrait.png'));
+    const ready = vi.fn<Ready>();
     const work = prepareEntranceAssets(
       { ...plainProfile, loadArt },
       'card.png',
@@ -85,14 +205,14 @@ describe('entrance registration and resources', () => {
     await work;
     expect(loadArt).toHaveBeenCalledTimes(1);
     expect(ready.mock.calls[0]![0].portrait.src).toBe('portrait.png');
-    expect(ready.mock.calls[0]![0].card.src).toBe('card.png');
+    expect(ready.mock.calls[0]![0].card?.src).toBe('card.png');
   });
   it('waits for both public relay faces under the same cancellation deadline', async () => {
     const { images, make } = imageFactory();
     const controller = new AbortController();
-    const ready = vi.fn();
+    const ready = vi.fn<Ready>();
     const result = prepareEntranceAssets(
-      { ...plainProfile, loadArt: async () => ({ default: 'portrait.png' }) },
+      { ...plainProfile, loadArt: art('portrait.png') },
       'card.png',
       controller.signal,
       make,
@@ -116,10 +236,10 @@ describe('entrance registration and resources', () => {
       const rurino = cardEntranceProfiles.find((p) => p.id === 'rurino')!;
       const profile = {
         ...rurino,
-        loadArt: async () => ({ default: 'portrait.png' }),
-        blink: { ...rurino.blink!, loadArt: async () => ({ default: 'eyes.png' }) },
+        loadArt: art('portrait.png'),
+        blink: { ...rurino.blink!, loadArt: art('eyes.png') },
       };
-      const ready = vi.fn();
+      const ready = vi.fn<Ready>();
       const work = prepareEntranceAssets(profile, null, new AbortController().signal, make).then(
         ready
       );
@@ -141,12 +261,10 @@ describe('entrance registration and resources', () => {
     const work = prepareEntranceAssets(
       {
         ...original,
-        loadArt: async () => ({ default: 'portrait.png' }),
+        loadArt: art('portrait.png'),
         blink: {
           ...original.blink!,
-          loadArt: async () => {
-            throw new Error('chunk offline');
-          },
+          loadArt: () => Promise.reject(new Error('chunk offline')),
         },
       },
       null,
@@ -161,12 +279,12 @@ describe('entrance registration and resources', () => {
     vi.useFakeTimers();
     const { images, make } = imageFactory();
     const original = cardEntranceProfiles[0]!;
-    const ready = vi.fn();
+    const ready = vi.fn<Ready>();
     const work = prepareEntranceAssets(
       {
         ...original,
-        loadArt: async () => ({ default: 'portrait.png' }),
-        blink: { ...original.blink!, loadArt: async () => ({ default: 'eyes.png' }) },
+        loadArt: art('portrait.png'),
+        blink: { ...original.blink!, loadArt: art('eyes.png') },
       },
       null,
       new AbortController().signal,
@@ -190,7 +308,7 @@ describe('entrance registration and resources', () => {
     const work = prepareEntranceAssets(
       {
         ...rurino,
-        loadArt: async () => ({ default: 'portrait.png' }),
+        loadArt: art('portrait.png'),
         blink: { ...rurino.blink!, loadArt: () => gate.promise },
       },
       null,
@@ -214,7 +332,7 @@ describe('entrance registration and resources', () => {
     });
     const { images, make } = imageFactory();
     const work = prepareEntranceAssets(
-      { ...plainProfile, loadArt: async () => ({ default: 'portrait.png' }) },
+      { ...plainProfile, loadArt: art('portrait.png') },
       null,
       new AbortController().signal,
       make
@@ -229,7 +347,7 @@ describe('entrance registration and resources', () => {
     vi.stubGlobal('document', { fonts: { load: () => font.promise } });
     const { images, make } = imageFactory();
     const work = prepareEntranceAssets(
-      { ...plainProfile, loadArt: async () => ({ default: 'portrait.png' }) },
+      { ...plainProfile, loadArt: art('portrait.png') },
       null,
       new AbortController().signal,
       make
@@ -263,7 +381,7 @@ describe('entrance registration and resources', () => {
     vi.useFakeTimers();
     const { images, make } = imageFactory();
     const result = prepareEntranceAssets(
-      { ...plainProfile, loadArt: async () => ({ default: 'slow.png' }) },
+      { ...plainProfile, loadArt: art('slow.png') },
       'card.png',
       new AbortController().signal,
       make
@@ -274,7 +392,7 @@ describe('entrance registration and resources', () => {
     expect(images.every((i) => i.removeAttribute.mock.calls[0]?.[0] === 'src')).toBe(true);
   });
   it('rejects decode failures and permits a fresh later attempt', async () => {
-    const p = { ...plainProfile, loadArt: async () => ({ default: 'portrait.png' }) };
+    const p = { ...plainProfile, loadArt: art('portrait.png') };
     const first = imageFactory();
     const result = prepareEntranceAssets(p, null, new AbortController().signal, first.make);
     const rejected = expect(result).rejects.toThrow('decode failed');

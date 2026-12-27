@@ -38,32 +38,17 @@
     animation: none;
   }
 }
-.ginko-flower-prelude,
 .ginko-ability-transfer {
   position: fixed;
   inset: 0;
   z-index: 61;
   pointer-events: none;
 }
-.ginko-flower-prelude canvas,
 .ginko-ability-transfer canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-}
-.ginko-relay-backdrop {
-  position: absolute;
-  inset: 0;
-  background: #091b2566;
-}
-.ginko-flower-prelude img {
-  position: absolute;
-  border-radius: 5px;
-  opacity: 0;
-  object-fit: contain;
-  transform: translate(-50%, -50%);
-  box-shadow: 0 0 16px #8ee5c077;
 }
 .ginko-transfer-halo {
   position: absolute;
@@ -93,9 +78,6 @@
 }
 .ginko-transfer-received span {
   color: #bcecd8;
-}
-.ginko-portrait-flowers {
-  pointer-events: none;
 }
 @media (max-width: 600px) {
   .ginko-transfer-received {
@@ -365,6 +347,22 @@
   object-fit: cover;
   border-radius: inherit;
 }
+.card-entrance-presentation[data-profile='natsumi'] .card-landing-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    transparent calc(var(--entrance-cut) - 13%),
+    #ffe49c55 calc(var(--entrance-cut) - 4%),
+    #fffdeb var(--entrance-cut),
+    transparent var(--entrance-cut)
+  );
+}
+/* Tint just the ground light. The actual card and the neighbor materials keep their colors. */
+.card-entrance-presentation[data-profile='natsumi'] .card-landing-impact canvas {
+  filter: sepia(0.93) saturate(1.85) hue-rotate(-21deg);
+}
 .card-landing-impact {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -419,6 +417,10 @@
 }
 
 @media (max-width: 600px) {
+  .card-entrance-presentation[data-profile='natsumi'] > .card-entrance-skip {
+    top: auto;
+    bottom: max(64px, 9%);
+  }
   .card-entrance--lower-skip ~ .card-entrance-skip {
     top: auto;
     bottom: 16%;

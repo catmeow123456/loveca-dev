@@ -1,3 +1,4 @@
+import type { RinCheerRef } from './bp8-sec/cheer';
 import { MotionConfigContext } from 'framer-motion';
 import { useTextPresentation } from '@/lib/appPresentation';
 import { useBattleEffectsEnabled } from '@/lib/battleEffects';
@@ -41,6 +42,7 @@ interface Cursor {
 }
 
 export function useCheerRevealMotion(input: {
+  rinCheer?: RinCheerRef;
   panel: RefObject<HTMLElement | null>;
   isOpen: boolean;
   isReadOnly: boolean;
@@ -179,6 +181,7 @@ export function useCheerRevealMotion(input: {
       cancel.current = playCheerMotion({
         panel: input.panel.current,
         cards: batch.cards,
+        rinCheer: input.rinCheer,
         before: batch.before,
         judgmentBefore: batch.judgmentBefore,
         labels: batch.labels,

@@ -2,7 +2,7 @@ import { normalizeMemberName } from '@game/shared/utils/card-identity';
 import { PL_PB2_039_LIVE_SUCCESS_DISTINCT_MUSE_STAGE_CHEER_SCORE_ABILITY_ID } from '@game/application/card-effects/ability-ids';
 import type { ActiveEffectViewState } from '@game/online/types';
 
-/** Fixed BP5 P portraits wear the song costume; identities never look up a deck/hand. */
+/** Public BP5 P prints in cast order. Square crops [x, y, side] use a 1000 × 1400 print. */
 export const BOKUHIKA_CAST = [
   {
     id: 'honoka',
@@ -10,7 +10,7 @@ export const BOKUHIKA_CAST = [
     label: '穗乃果',
     color: '#ffac55',
     cardCode: 'PL!-bp5-001-P',
-    crop: [225, 115, 540],
+    crop: [185.75, 74.25, 621.5],
   },
   {
     id: 'eli',
@@ -18,7 +18,7 @@ export const BOKUHIKA_CAST = [
     label: '绘里',
     color: '#8de3ff',
     cardCode: 'PL!-bp5-002-P',
-    crop: [220, 80, 520],
+    crop: [184.25, 69.75, 615.5],
   },
   {
     id: 'kotori',
@@ -26,7 +26,7 @@ export const BOKUHIKA_CAST = [
     label: '小鸟',
     color: '#e9ebd8',
     cardCode: 'PL!-bp5-003-P',
-    crop: [240, 70, 570],
+    crop: [211.75, 55.25, 639.5],
   },
   {
     id: 'umi',
@@ -34,7 +34,7 @@ export const BOKUHIKA_CAST = [
     label: '海未',
     color: '#82a5ff',
     cardCode: 'PL!-bp5-004-P',
-    crop: [225, 110, 530],
+    crop: [212.75, 89.25, 589.5],
   },
   {
     id: 'rin',
@@ -42,7 +42,7 @@ export const BOKUHIKA_CAST = [
     label: '凛',
     color: '#ffe477',
     cardCode: 'PL!-bp5-005-P',
-    crop: [400, 50, 470],
+    crop: [336.5, 52.5, 604],
   },
   {
     id: 'maki',
@@ -50,7 +50,7 @@ export const BOKUHIKA_CAST = [
     label: '真姬',
     color: '#ec6987',
     cardCode: 'PL!-bp5-006-P',
-    crop: [155, 60, 560],
+    crop: [127, 59, 615],
   },
   {
     id: 'nozomi',
@@ -58,7 +58,7 @@ export const BOKUHIKA_CAST = [
     label: '希',
     color: '#bb97ed',
     cardCode: 'PL!-bp5-007-P',
-    crop: [240, 60, 540],
+    crop: [195.75, 50.25, 636.5],
   },
   {
     id: 'hanayo',
@@ -66,7 +66,7 @@ export const BOKUHIKA_CAST = [
     label: '花阳',
     color: '#9bdd9a',
     cardCode: 'PL!-bp5-008-P',
-    crop: [145, 115, 550],
+    crop: [141.5, 64.5, 624],
   },
   {
     id: 'nico',
@@ -74,7 +74,7 @@ export const BOKUHIKA_CAST = [
     label: '妮可',
     color: '#ff9dcb',
     cardCode: 'PL!-bp5-009-P',
-    crop: [315, 80, 600],
+    crop: [287.5, 44.5, 646],
   },
 ] as const;
 
@@ -116,6 +116,3 @@ export function bokuhikaSuccessCueKey(
     return null;
   return `${effect.id}:${effect.sourceObjectId}:${effect.stepId}`;
 }
-
-export const BOKUHIKA_SUCCESS_DURATION = 3200;
-export const castAngle = (index: number) => (index * Math.PI * 2) / 9 - Math.PI / 2;
