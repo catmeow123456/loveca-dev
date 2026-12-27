@@ -753,10 +753,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/seras-blink.png'),
       faces: [
         {
-          start: 1.04,
+          start: 0.761,
           close: 0.055,
-          hold: 0.035,
-          open: 0.11,
+          hold: 0.069,
+          open: 0.131,
           eyes: [
             {
               target: [390 / 1536, 287 / 1024, 103 / 1536, 77 / 1024],
@@ -775,6 +775,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards.seras,
     name: '赛拉丝·柳田·利林费尔德',
     loadArt: () => import('../components/game/card-entrance/seras-layers.png'),
+    loadBackdrop: backdrop(
+      'seras-arcade',
+      () => import('../components/game/card-entrance/seras-arcade.webp')
+    ),
     artAspectRatio: '1136.64 / 1024',
     center: '-50%',
     mobileHeight: 'min(74%, 94vw)',
@@ -785,7 +789,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hairEnd: [0.63, 0.69],
       rightHair: [0.66, 0.74, 0.36, 0.45, 0.62, 0.69],
       hem: [0.75, 0.95, 0.77, 0.9],
-      strength: [0, 0.4, 0.3],
+      strength: [0, 0.94, 0.29],
       armLayers: {
         bodyCrop: [0, 0, 0.74, 1],
         armCrop: [0.79, 0.34, 0.19, 0.53],
@@ -793,14 +797,14 @@ export const cardEntranceProfiles = defineEntranceProfiles([
         pivot: [0.646, 0.805],
         offset: [0, 0],
         // Keep the support hand near the chin; the upper body leads a small lean.
-        angles: [-0.04, 0.012],
-        start: 0.19,
-        duration: 1.12,
+        angles: [-0.047, 0.013],
+        start: 0.109,
+        duration: 0.612,
         easing: 'smoothstep',
-        bodyMotion: { start: 0.04, duration: 1.15, easing: 'smoothstep' },
+        bodyMotion: { start: 0.017, duration: 0.502, easing: 'smoothstep' },
         bodyPivot: [0.52, 0.84],
         bodyBlendY: [0.88, 1.06],
-        bodyAngle: -0.022,
+        bodyAngle: -0.032,
         bodyLift: 0.001,
         rigidBodyFollow: true,
       },
@@ -2090,9 +2094,9 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/kasumi-blink.png'),
       faces: [
         {
-          start: 1.03,
+          start: 0.697,
           close: 0.055,
-          hold: 0.04,
+          hold: 0.055,
           open: 0.11,
           eyes: [
             {
@@ -2114,6 +2118,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     loadArt: () => import('../components/game/card-entrance/kasumi.png'),
     center: '-50%',
     mobileHeight: 'min(76%, 110vw)',
+    loadBackdrop: backdrop(
+      'kasumi-gallery',
+      () => import('../components/game/card-entrance/kasumi-gallery.webp')
+    ),
     artAspectRatio: '1060 / 1484',
     light: '#ffc58a88',
     mesh: {
@@ -2121,15 +2129,15 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hairEnd: [0.34, 0.36],
       hem: [0.17, 0.3, 0.68, 0.78],
       hemEnd: [0.96, 1],
-      strength: [0, 0.15, 0.25],
+      strength: [0, 0.22, 0.39],
       portraitMotion: {
-        start: 0.25,
-        duration: 1.2,
+        start: 0.06,
+        duration: 0.519,
         easing: 'smoothstep',
-        pivot: [0.5, 0.57],
-        blendY: [0.57, 0.8],
-        angle: -0.033,
-        travel: [0, 0.002],
+        pivot: [0.512, 0.57],
+        blendY: [0.592, 0.744],
+        angle: -0.044,
+        travel: [-0.002, 0.0008],
       },
     },
   },
@@ -2369,9 +2377,9 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/sumire-pb2-blink.png'),
       faces: [
         {
-          start: 1.03,
+          start: 0.835,
           close: 0.055,
-          hold: 0.04,
+          hold: 0.046,
           open: 0.11,
           eyes: [
             {
@@ -2393,6 +2401,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     loadArt: () => import('../components/game/card-entrance/sumire-pb2.png'),
     center: '-50%',
     mobileHeight: 'min(76%, 110vw)',
+    loadBackdrop: backdrop(
+      'sumire-veranda',
+      () => import('../components/game/card-entrance/sumire-veranda.webp')
+    ),
     artAspectRatio: '1060 / 1484',
     light: '#cce88888',
     mesh: {
@@ -2400,17 +2412,17 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hairEnd: [0.6, 0.67],
       hem: [0.24, 0.38, 0.72, 0.82],
       hemEnd: [0.95, 0.99],
-      strength: [0, 0.2, 0.35],
+      strength: [0, 1.38, 0.765],
       portraitMotion: {
-        start: 0.2,
-        duration: 1.23,
+        start: 0.045,
+        duration: 0.633,
         easing: 'smoothstep',
-        pivot: [0.52, 0.63],
+        pivot: [0.501, 0.625],
         blendY: [0.64, 0.79],
-        angle: 0.031,
-        travel: [0.002, 0],
+        angle: 0.041,
+        travel: [0.003, -0.002],
       },
-      rightHair: [0.87, 0.94, 0.43, 0.49, 0.7, 0.75],
+      rightHair: [0.823, 0.927, 0.41, 0.504, 0.701, 0.77],
     },
   },
   {

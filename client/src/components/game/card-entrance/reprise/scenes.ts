@@ -11,6 +11,9 @@ import { meadow } from './meadow';
 import { aurora } from './aurora';
 import { petals } from './petals';
 import { fireworks } from './fireworks';
+import { regalia } from './regalia';
+import { veranda } from './veranda';
+import { silk } from './silk';
 export const shows: Record<Role, (r: Room) => Stage> = {
   kaho: lake,
   maki: harbor,
@@ -23,4 +26,7 @@ export const shows: Record<Role, (r: Room) => Stage> = {
   nozomi: aurora,
   hanayo: petals,
   nico: fireworks,
+  kasumi: regalia,
+  'sumire-pb2': veranda,
+  seras: silk,
 };

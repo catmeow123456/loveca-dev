@@ -51,6 +51,9 @@ const lens: Record<Role, readonly [number, number, number, number, number, numbe
   nozomi: [0.042, 0.084, 0.958, 0.917, 0.548, 3324],
   hanayo: [0.042, 0.081, 0.956, 0.928, 0.553, 4015],
   nico: [0.042, 0.072, 0.957, 0.943, 0.554, 4706],
+  kasumi: [0.246, 0.065, 0.891, 0.946, 0.206, 5213],
+  'sumire-pb2': [0.237, 0.147, 0.781, 0.886, 0.186, 5981],
+  seras: [0.202, 0.109, 0.81, 0.852, 0.242, 6105],
 };
 export function layout(c: C, w: number, h: number, k: Role, plate: HTMLImageElement | null): Room {
   const ratio = w / h;

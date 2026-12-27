@@ -279,6 +279,67 @@ export const themes = {
     match: '-P+',
     art: 1062 / 1482,
   },
+  kasumi: {
+    ...closeUp,
+    accent: '#ffc15e',
+    gold: '#fff4ac',
+    bounce: '#ffc458',
+    ink: '#140a18',
+    base: '#094a51',
+    aim: [0.958, 0.522, 0.536],
+    enter: 477,
+    dx: 0.015,
+    zoom: -0.068,
+    tilt: -9,
+    size: 0.921,
+    mobile: 0.94,
+    x: 0.004,
+    y: 0.043,
+    caption: 0.287,
+    match: '-P',
+    art: 1060 / 1484,
+  },
+  'sumire-pb2': {
+    ...closeUp,
+    accent: '#b7fb79',
+    gold: '#fff3ae',
+    bounce: '#f3eb95',
+    ink: '#061c2b',
+    base: '#628b81',
+    aim: [0.983, 0.504, 0.533],
+    enter: 478,
+    dx: 0.053,
+    zoom: -0.084,
+    tilt: -11,
+    size: 0.956,
+    mobile: 0.893,
+    x: -0.018,
+    y: 0.021,
+    caption: 0.276,
+    match: '-N',
+    art: 1060 / 1484,
+  },
+  seras: {
+    ...closeUp,
+    framing: { ...closeUp.framing, focus: 0.521, margin: 0.476 },
+    accent: '#fc848b',
+    gold: '#ffe2ae',
+    bounce: '#ffa783',
+    ink: '#210613',
+    base: '#7f2b3a',
+    aim: [0.91, 0.512, 0.52],
+    enter: 527,
+    dx: -0.049,
+    zoom: -0.092,
+    tilt: -8,
+    size: 0.928,
+    mobile: 0.995,
+    x: 0.003,
+    y: 0.044,
+    caption: 0.303,
+    match: null,
+    art: 1136.64 / 1024,
+  },
 } as const;
 
 export function composition(k: Role, w: number, h: number) {
@@ -311,5 +372,6 @@ export function composition(k: Role, w: number, h: number) {
 
 /** The known print shares the illustration. All other compositions change edge-on. */
 export function usesPrintedArt(role: Role, code: string) {
-  return code.endsWith(themes[role].match);
+  const match = themes[role].match;
+  return match !== null && code.endsWith(match);
 }

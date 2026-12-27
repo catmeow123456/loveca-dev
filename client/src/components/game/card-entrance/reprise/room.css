@@ -137,6 +137,21 @@
     transparent
   );
 }
+[data-studio='kasumi'] .rp-matte::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 43% 28%, #317878, #0a535b 43%, #0c2228);
+  box-shadow:
+    inset 0 0 0 3px #deaa56,
+    inset 0 0 25px #08131f99;
+  opacity: 0.93;
+}
+.rp-name-seras {
+  width: min(94%, 14em);
+  letter-spacing: calc(0.045em + var(--space) * 0.047em);
+  text-indent: 0.045em;
+}
 .rp-name-duo {
   width: min(94%, 13em);
   letter-spacing: calc(0.059em + var(--space) * 0.066em);

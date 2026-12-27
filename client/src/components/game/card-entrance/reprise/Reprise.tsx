@@ -91,7 +91,10 @@ export function Reprise({
       Math.min(
         h * (k === 'duo' ? 0.052 : 0.062),
         w * (k === 'duo' ? 0.071 : 0.094),
-        k === 'duo' ? 49 : 64
+        k === 'duo' ? 49 : 64,
+        profile.nameLayout === 'long'
+          ? Math.min(48, (w * 0.835) / (Array.from(profile.name).length * 1.09))
+          : Infinity
       ) + 'px';
     let portrait: ReturnType<typeof openPortrait> | undefined;
     let stopped = false,
@@ -121,6 +124,7 @@ export function Reprise({
         presentation.target.cardCode,
         takeRig,
         image,
+        profile.mesh,
         backdrop,
         double,
         lost
@@ -209,7 +213,7 @@ export function Reprise({
       stop();
       mq.removeEventListener('change', pref);
     };
-  }, [presentation, image, k, backdrop, startedAt, takeRig, leadInRef, sources]);
+  }, [presentation, profile, image, k, backdrop, startedAt, takeRig, leadInRef, sources]);
   return (
     <>
       <div

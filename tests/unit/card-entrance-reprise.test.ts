@@ -23,6 +23,8 @@ const prints = [
   ['PL!-pb2-016', 'nozomi', 'P+', ['R'], 'bay-stage.webp'],
   ['PL!-pb2-017', 'hanayo', 'P+', ['R'], 'bay-stage.webp'],
   ['PL!-pb2-018', 'nico', 'P+', ['R'], 'bay-stage.webp'],
+  ['PL!N-bp8-002', 'kasumi', 'P', ['R'], 'kasumi-gallery.webp'],
+  ['PL!SP-pb2-026', 'sumire-pb2', 'N', [], 'sumire-veranda.webp'],
 ] as const;
 
 describe('scenic entrances and their physical prints', () => {
@@ -45,6 +47,18 @@ describe('scenic entrances and their physical prints', () => {
       expect(handoff).toBe(entranceTimeline.landingAt);
     }
   );
+
+  it('changes both Seras prints edge-on because the seated art has a different pose', async () => {
+    for (const suffix of ['P', 'R', 'FUTURE']) {
+      const print = 'PL!HS-bp6-007-' + suffix;
+      const profile = getCardEntranceProfile(print)!;
+      expect(getRepriseRole(profile.id)).toBe('seras');
+      expect(profile.loadBackdrop?.assetId).toBe('seras-arcade');
+      expect((await profile.loadBackdrop?.())?.default.split('?')[0]).toMatch('/seras-arcade.webp');
+      expect(usesPrintedArt('seras', print)).toBe(false);
+      expect(profile.mesh.armLayers?.rigidBodyFollow).toBe(true);
+    }
+  });
 
   it('shares one backdrop loader across the three prints at the bay', () => {
     const trio = ['PL!-pb2-016-P+', 'PL!-pb2-017-P+', 'PL!-pb2-018-P+'].map((code) =>
@@ -70,6 +84,6 @@ describe('scenic entrances and their physical prints', () => {
     const selected = cardEntranceProfiles
       .filter((p) => getRepriseRole(p.id))
       .map((p) => p.baseCode);
-    expect(selected.sort()).toEqual(prints.map((row) => row[0]).sort());
+    expect(selected.sort()).toEqual([...prints.map((row) => row[0]), 'PL!HS-bp6-007'].sort());
   });
 });
