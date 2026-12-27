@@ -1,0 +1,11 @@
+float light=1.-smoothstep(.016,.322,abs(t-.746));
+float pane=1.-smoothstep(.045,.204,abs(p.x+p.y*.247-(t-.18)*1.407));
+vec3 berry=vec3(1.,.123,.219),aqua=vec3(.289,.866,1.);
+float red=smoothstep(.107,.476,col.r-col.g);
+col*=mix(vec3(.492,.395,.615),vec3(1.,.969,.928),appear);
+col+=ivory*(.676*nw+.275*sw+.154*halo+.08*warm+.144*thread)*(.384+.829*appear);
+col+=aqua*(.569*ne+.298*se+.227*halo+.058*ink)*(.79+.532*light);
+col+=berry*.172*red+ivory*pane*(.088+.14*ink+.231*thread+.145*red);
+col+=ivory*.281*badge;
+col*=1.-.41*bottom;
+alpha*=1.-smoothstep(.688,.971,p.y)*(1.-smoothstep(1.49,1.604,t));

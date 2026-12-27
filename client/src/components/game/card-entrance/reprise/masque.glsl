@@ -1,0 +1,11 @@
+float moon=1.-smoothstep(.044,.294,abs(t-.844));
+float silk=1.-smoothstep(.042,.246,abs(p.x+p.y*.476+1.166*t-1.898));
+float lace=ink*(.61*thread+.208*smoothstep(.072,.299,lum));
+vec3 wine=vec3(1.,.089,.212),silver=vec3(.447,.72,1.);
+col*=mix(vec3(.594,.373,.54),vec3(.972,.925,.941),appear);
+col+=wine*(.418*nw+.454*sw+.133*halo+.071*ink)*(.691+.36*appear);
+col+=silver*(.571*ne+.325*se+.21*halo+.47*lace+.081*chalk)*(.712+.416*moon);
+col+=silver*(.46*lace+.119*thread+.131*ink+.066)*silk;
+col+=wine*.54*warm*ink+ivory*.22*badge;
+col*=1.-.442*bottom;
+alpha*=1.-smoothstep(.762,.979,p.y)*(1.-finish);

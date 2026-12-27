@@ -1,0 +1,12 @@
+vec3 mint=vec3(.3,1.,.8);
+float shine=1.-smoothstep(.012,.172,abs(p.x+p.y*.38-((t-.34)*1.47+.02)));
+float star=1.-smoothstep(.016,.27,abs(t-.817));
+float emerald=smoothstep(.023,.179,col.g-col.r);
+float jewels=chalk*(1.-smoothstep(.0,.14,abs(p.y-.57))+.74*smoothstep(.38,.58,p.y));
+col*=mix(vec3(.512,.562,.745),vec3(.982,.971,.937),appear);
+col+=ivory*(.645*nw+.23*halo+.093*warm+.169*sw)*(.43+.88*appear);
+col+=mint*(.42*ne+.26*se+.29*emerald+.084*ink)*(.5+.51*star);
+col+=ivory*(.348*thread+.346*emerald+.171*ink+.063+.478*jewels)*shine;
+col+=ivory*jewels*star*.36+mint*.315*badge;
+col*=1.-.511*bottom;
+alpha*=1.-smoothstep(.771,.979,p.y)*(1.-finish);

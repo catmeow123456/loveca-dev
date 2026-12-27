@@ -8,13 +8,14 @@ import {
   type Point,
   seed,
 } from '@/components/game/card-entrance/ren/light';
-import { themes, type Role } from './roles';
+import { composition, themes, type Role } from './roles';
 import type { Pose } from './portrait';
 export type Room = {
   phone: number;
   scale: number;
   lightScale: number;
   hasPlate: boolean;
+  original: HTMLImageElement | null;
   w: number;
   h: number;
   map: (x: number, y: number) => Point;
@@ -51,6 +52,35 @@ const lens: Record<Role, readonly [number, number, number, number, number, numbe
   nozomi: [0.042, 0.084, 0.958, 0.917, 0.548, 3324],
   hanayo: [0.042, 0.081, 0.956, 0.928, 0.553, 4015],
   nico: [0.042, 0.072, 0.957, 0.943, 0.554, 4706],
+  kasumi: [0.246, 0.065, 0.891, 0.946, 0.206, 5213],
+  'sumire-pb2': [0.237, 0.147, 0.781, 0.886, 0.186, 5981],
+  seras: [0.202, 0.109, 0.81, 0.852, 0.242, 6105],
+  you: [0.15, 0.133, 0.85, 0.935, 0.49, 6888],
+  kinako: [0.038, 0.061, 0.757, 0.888, 0.303, 6921],
+  mei: [0.125, 0.062, 0.867, 0.9, 0.338, 7252],
+  emma: [0.108, 0.102, 0.961, 0.937, 0.52, 7943],
+  rurino: [0.092, 0.06, 0.912, 0.954, 0.29, 8314],
+  kotori: [0.177, 0.125, 0.932, 0.911, 0.26, 8739],
+  riko: [0.146, 0.085, 0.85, 0.887, 0.456, 9226],
+  hime: [0.128, 0.115, 0.928, 0.927, 0.429, 9330],
+  'hime-bp6': [0.121, 0.08, 0.895, 0.94, 0.628, 10424],
+  'maki-bp8': [0.196, 0.062, 0.84, 0.91, 0.347, 11119],
+  lanzhu: [0.117, 0.121, 0.88, 0.932, 0.25, 11942],
+  eli: [0.165, 0.079, 0.852, 0.898, 0.415, 12216],
+  'dia-cl1': [0.112, 0.088, 0.903, 0.89, 0.461, 12857],
+  kanan: [0.095, 0.104, 0.932, 0.902, 0.479, 13014],
+  hanamaru: [0.146, 0.101, 0.928, 0.906, 0.47, 14552],
+  'next-step-trio': [0.186, 0.113, 0.823, 0.91, 0.372, 16019],
+  'festival-trio': [0.141, 0.093, 0.846, 0.93, 0.309, 17476],
+  'nico-ai-seras': [0.244, 0.103, 0.739, 0.902, 0.316, 18233],
+  'sumire-double': [0.151, 0.088, 0.849, 0.912, 0.434, 5711],
+  'chisato-natsumi': [0.126, 0.034, 0.917, 0.962, 0.236, 7351],
+  mari: [0.135, 0.024, 0.865, 0.976, 0.351, 13514],
+  yoshiko: [0.135, 0.024, 0.865, 0.976, 0.351, 13514],
+  'seras-bp8': [0.076, 0.052, 0.864, 0.934, 0.392, 4235],
+  honoka: [0.176, 0.037, 0.83, 0.963, 0.26, 6149],
+  shizuku: [0.124, 0.069, 0.913, 0.956, 0.383, 4517],
+  rina: [0.13, 0.043, 0.872, 0.957, 0.247, 9502],
 };
 export function layout(c: C, w: number, h: number, k: Role, plate: HTMLImageElement | null): Room {
   const ratio = w / h;
@@ -101,6 +131,30 @@ export function layout(c: C, w: number, h: number, k: Role, plate: HTMLImageElem
       rightView.fillRect(0, 0, w, h);
       c.drawImage(sidePlate, 0, 0, w, h);
       sidePlate.width = sidePlate.height = 1;
+    }
+    if (k === 'hime-bp6') {
+      // Seat the actual tablecloth under the cut-out saucer at every
+      // breakpoint. Do this once before grading the room for the title.
+      const actor = composition(k, w, h);
+      const y = actor.y + 0.172 * actor.h;
+      const sx = plate.naturalWidth,
+        sy = plate.naturalHeight;
+      const depth = Math.max(h - y, h * 0.22);
+      c.save();
+      c.beginPath();
+      c.ellipse(
+        actor.x,
+        y + depth * 0.725,
+        Math.max(w * 0.591, actor.w * 0.872),
+        depth * 0.725,
+        0,
+        0,
+        6.284
+      );
+      c.clip();
+      c.drawImage(plate, 0.089 * sx, 0.781 * sy, 0.822 * sx, 0.218 * sy, 0, y, w, depth);
+      c.restore();
+      glow(c, actor.x, actor.labelY, w * 0.473, h * 0.214, tone.ink, 0.601);
     }
   }
   if (crop.inset) {
@@ -160,6 +214,7 @@ export function layout(c: C, w: number, h: number, k: Role, plate: HTMLImageElem
     surface: c.canvas,
     map,
     hasPlate: !!plate,
+    original: plate,
   };
 }
 export function shaft(

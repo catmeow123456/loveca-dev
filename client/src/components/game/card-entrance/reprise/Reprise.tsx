@@ -71,7 +71,8 @@ export function Reprise({
     const veil = b.querySelector<HTMLElement>('.rp-veil')!;
     const palette = themes[k];
     const hero = composition(k, w, h),
-      double = k === 'duo' && sources.length === 2;
+      double = sources.length === 2,
+      twoNames = k === 'duo' || k === 'chisato-natsumi';
     for (const el of [b, f]) {
       Object.assign(el.style, {
         top: top + 'px',
@@ -86,12 +87,28 @@ export function Reprise({
     }
     const host = f.closest<HTMLElement>('.card-entrance-presentation');
     host?.style.setProperty('--rp-skip-clearance', hero.clearance + 'px');
+    if (k === 'rina' && site) {
+      host?.style.setProperty('--rina-slot-width', site.rect.width + 'px');
+      host?.style.setProperty('--rina-slot-height', site.rect.height + 'px');
+    }
     title.style.top = hero.labelY + 'px';
+    const names = profile.name.split('&');
+    const longTrio = names.length === 3 && k === 'nico-ai-seras' && w < 681;
+    const lineLength = longTrio
+      ? Array.from('&' + names[2]).length
+      : Array.from(profile.name).length;
+    title.classList.toggle('rp-two-lines', longTrio);
     title.style.fontSize =
       Math.min(
-        h * (k === 'duo' ? 0.052 : 0.062),
-        w * (k === 'duo' ? 0.071 : 0.094),
-        k === 'duo' ? 49 : 64
+        names.length === 3
+          ? Math.min(43, (w * 0.876) / (lineLength * 1.066), h * (longTrio ? 0.047 : 0.059))
+          : Infinity,
+        h * (twoNames ? 0.052 : 0.062),
+        w * (twoNames ? 0.071 : 0.094),
+        twoNames ? 49 : 64,
+        profile.nameLayout === 'long'
+          ? Math.min(48, (w * 0.835) / (Array.from(profile.name).length * 1.09))
+          : Infinity
       ) + 'px';
     let portrait: ReturnType<typeof openPortrait> | undefined;
     let stopped = false,
@@ -121,6 +138,7 @@ export function Reprise({
         presentation.target.cardCode,
         takeRig,
         image,
+        profile.mesh,
         backdrop,
         double,
         lost
@@ -129,8 +147,16 @@ export function Reprise({
       const behind = scaleCanvas(b.querySelector<HTMLCanvasElement>('.rp-mid')!, w, h, 1.32);
       const fore = scaleCanvas(f.querySelector('canvas')!, w, h, 1.67);
       const edges = cardEdges(board, box, presentation.target.objectId);
-      const play = shows[k](room);
-      const deliver = double ? doubleRibbons(box, b, sources, hero) : null;
+      const play = shows[k](room, profile.mesh);
+      const deliver = double
+        ? doubleRibbons(
+            box,
+            b,
+            sources,
+            hero,
+            k === 'sumire-double' ? 'star' : k === 'chisato-natsumi' ? 'water' : 'gift'
+          )
+        : null;
       const open = double ? -doubleRelayTimeline.portraitAt : 0;
       const light = palette.bounce;
       const tick = (now: number) => {
@@ -209,7 +235,7 @@ export function Reprise({
       stop();
       mq.removeEventListener('change', pref);
     };
-  }, [presentation, image, k, backdrop, startedAt, takeRig, leadInRef, sources]);
+  }, [presentation, profile, image, k, backdrop, startedAt, takeRig, leadInRef, sources]);
   return (
     <>
       <div

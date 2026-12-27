@@ -1,3 +1,4 @@
+import type { EntranceMeshProfile } from '@/lib/cardEntranceProfiles';
 import type { TakeScenePortrait } from '../scenePortrait';
 import { landingTransform, type LandingSite } from '@/components/game/card-entrance/landingSite';
 import { mix, clamp, fade, pulse } from '@/components/game/card-entrance/ren/light';
@@ -9,24 +10,48 @@ function node(n: string, parent: HTMLElement) {
   parent.appendChild(el);
   return el;
 }
-function still(k: Role, source: HTMLImageElement) {
+// No WebGL. Draw only the registered illustration panels, in the same
+// order as the mesh. A raw atlas would expose a second arm beside the face.
+function still(k: Role, source: HTMLImageElement, mesh: EntranceMeshProfile) {
   const canvas = document.createElement('canvas');
-  const W = (canvas.width = 1060),
-    H = (canvas.height = k === 'kaho' ? 1138 : 1482);
+  const H = (canvas.height = Math.min(1484, Math.round(1200 / themes[k].art))),
+    W = (canvas.width = Math.round(H * themes[k].art));
   const c = canvas.getContext('2d')!;
-  if (k === 'kaho') {
-    c.drawImage(source, 0, 0, 0.69 * 1536, 1024, 0, H * 0.1, W, H * 0.9);
+  type Box = readonly [number, number, number, number];
+  const blit = ([u, v, s, t]: Box, [x, y, w, h]: Box = [0, 0, 1, 1]) => {
     c.drawImage(
       source,
-      1536 * 0.7,
-      1024 * 0.05,
-      1536 * 0.3,
-      1024 * 0.24,
-      W * 0.488,
-      H * 0.067,
-      0.434783 * W,
-      0.216 * H
+      u * source.naturalWidth,
+      v * source.naturalHeight,
+      s * source.naturalWidth,
+      t * source.naturalHeight,
+      x * W,
+      y * H,
+      w * W,
+      h * H
     );
+  };
+  const a = mesh.armLayers;
+  if (a) {
+    const arm = () => {
+      c.save();
+      const px = a.pivot[0] * W,
+        py = a.pivot[1] * H;
+      c.translate(
+        px + (a.offset[0] + (a.armTravelStart?.[0] ?? 0)) * W,
+        py + (a.offset[1] + (a.armTravelStart?.[1] ?? 0)) * H
+      );
+      c.rotate(a.angles[0]);
+      c.translate(-px, -py);
+      blit(a.armCrop, a.armPlacement);
+      c.restore();
+    };
+    if (a.behindBody) arm();
+    blit(a.bodyCrop, a.bodyPlacement);
+    if (!a.behindBody) arm();
+    if (a.foreground) blit(a.foreground.crop, a.foreground.placement);
+  } else if (mesh.portraitLayers) {
+    for (const layer of mesh.portraitLayers) blit(layer.crop, layer.placement);
   } else c.drawImage(source, 0, 0, W, H);
   return canvas;
 }
@@ -46,6 +71,7 @@ export function openPortrait(
   code: string,
   take: TakeScenePortrait,
   art: HTMLImageElement,
+  mesh: EntranceMeshProfile,
   scene: HTMLImageElement | null,
   duet: boolean,
   lost: () => void
@@ -55,11 +81,26 @@ export function openPortrait(
   const role = themes[k],
     match = usesPrintedArt(k, code);
   const hero = composition(k, w, h);
+  const rises =
+    k === 'kaho' ||
+    k === 'rurino' ||
+    k === 'hime-bp6' ||
+    k === 'eli' ||
+    k === 'festival-trio' ||
+    k === 'honoka';
+  const sideMask =
+    k === 'kaho' ||
+    k === 'rurino' ||
+    k === 'maki' ||
+    k === 'kanon' ||
+    k === 'tomari' ||
+    k === 'next-step-trio' ||
+    k === 'nico-ai-seras';
   const rig = take();
   const image = flight.querySelector('img')!;
   const frame = node('frame', flight),
     matte = node('matte', frame);
-  const canvas = rig?.canvas ?? still(k, art);
+  const canvas = rig?.canvas ?? still(k, art, mesh);
   const film = node('film', flight);
   frame.appendChild(canvas);
   canvas.className = 'rp-art';
@@ -200,9 +241,9 @@ export function openPortrait(
           if (!rig) {
             canvas.style.maskImage =
               'linear-gradient(#000 68%,rgba(0,0,0,' +
-              (k === 'kaho' ? fade(1484, 1602, t) : align) +
+              (rises ? fade(1484, 1602, t) : align) +
               ') 99%)' +
-              (k === 'kaho' || k === 'maki' || k === 'kanon' || k === 'tomari'
+              (sideMask
                 ? ',linear-gradient(to right,rgba(0,0,0,' +
                   align +
                   '),black 8%, black 83%,rgba(0,0,0,' +
@@ -233,7 +274,6 @@ export function openPortrait(
           film.style.setProperty('--line', yawRate * 150 - 25 + '%');
         } else {
           const amount = clamp((yawRate - 0.05) / 0.895);
-          const rises = k === 'kaho';
           const rim = (rises ? 1 - amount : amount) * 149 - 24;
           const p = rim + 13,
             q = rim - 13;

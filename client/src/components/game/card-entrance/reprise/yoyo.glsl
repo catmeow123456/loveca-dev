@@ -1,0 +1,12 @@
+float lift=.476+.524*appear;
+float sun=1.-smoothstep(.05,.304,abs(t-.937));
+vec3 pool=vec3(.217,.859,1.);
+vec3 gold=vec3(1.,.68,.273);
+float poolLight=sin(p.x*19.+p.y*31.+sin(17.*p.x-5.43*t)*2.53-5.*t);
+float wave=smoothstep(.45,.952,poolLight)*smoothstep(.514,.711,p.y);
+col*=mix(vec3(.579,.614,.801),vec3(.984,.956,.919),appear);
+col+=gold*(ne*.583+halo*.117+.127*chalk+.183*thread)*(.51+.79*p.x+.38*sun);
+col+=pool*(nw*.46+sw*.483+se*.276+.072*ink+.227*blue+.22*wave)*lift;
+col+=ivory*(.074*sun+.068*wave+.304*badge);
+col*=1.-bottom*.478;
+alpha*=1.-smoothstep(.75,.972,p.y)*(1.-finish);

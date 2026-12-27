@@ -156,8 +156,9 @@ function ViewerEntrances({
     if (!preloadKey) return;
     const plan: EntranceLoadingPlan = JSON.parse(preloadKey);
     const first = plan.decode[0];
-    // The viewfinder and LED board use separate renderers. Only stage a compatible mesh.
-    const stage = smart && !reduced && first && first !== 'natsumi' && first !== 'rina';
+    // The LED prelude now hands off to an ordinary scene mesh.
+    // The viewfinder still owns its renderer.
+    const stage = smart && !reduced && first && first !== 'natsumi';
     standby.retain(stage ? first : undefined);
     if (!plan.immediate.length) return;
     let stopReflections: (() => void) | undefined;

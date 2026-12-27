@@ -313,6 +313,40 @@ function cornerMarks(ctx: CanvasRenderingContext2D, rect: Rect, color: string, o
   ctx.restore();
 }
 
+/** Identical LED lead-in on the legacy and the staged portraits. */
+export function drawRinaConnection(ctx: CanvasRenderingContext2D, board: Rect, time: number) {
+  const c = { x: board.x + board.width * 0.5, y: board.y + board.height * 0.42 };
+  const size = Math.min(235, board.width * 0.44);
+  if (time < 1050) {
+    const open = easeOut(progress(time, 0, 220)),
+      dissolve = smooth(progress(time, 550, 980));
+    ctx.save();
+    ctx.fillStyle = `rgba(12,17,31,${0.38 * open * (1 - dissolve)})`;
+    ctx.fillRect(board.x, board.y, board.width, board.height);
+    ctx.restore();
+    glow(ctx, c, size, '#d795d94d', open * (1 - dissolve));
+    faceBoard(
+      ctx,
+      c,
+      size * (0.94 + open * 0.06),
+      time < 330 ? 'work' : 'happy',
+      progress(time, 80, 300),
+      open * (1 - dissolve)
+    );
+    for (let i = 0; i < 30; i++) {
+      const p = progress(time, 510 + (i % 6) * 15, 1020 + (i % 6) * 15);
+      const side = i % 2 ? -1 : 1,
+        row = Math.floor(i / 2) - 7;
+      const x = c.x + side * (size * 0.46 + easeOut(p) * size * 0.52);
+      const y = c.y + row * size * 0.04 + Math.sin(p * Math.PI) * row * 2;
+      ctx.save();
+      ctx.globalAlpha = Math.sin(p * Math.PI) * 0.72;
+      ctx.fillStyle = i % 3 ? pink : mint;
+      ctx.fillRect(x, y, 3 + (i % 3), 3 + (i % 3));
+      ctx.restore();
+    }
+  }
+}
 export function drawRinaSec(
   ctx: CanvasRenderingContext2D,
   scene: RinaSecScene,
@@ -331,36 +365,7 @@ export function drawRinaSec(
   }
   if (scene === 'entrance') {
     const c = { x: board.x + board.width * 0.5, y: board.y + board.height * 0.42 };
-    const size = Math.min(235, board.width * 0.44);
-    if (time < 1050) {
-      const open = easeOut(progress(time, 0, 220)),
-        dissolve = smooth(progress(time, 550, 980));
-      ctx.save();
-      ctx.fillStyle = `rgba(12,17,31,${0.38 * open * (1 - dissolve)})`;
-      ctx.fillRect(board.x, board.y, board.width, board.height);
-      ctx.restore();
-      glow(ctx, c, size, '#d795d94d', open * (1 - dissolve));
-      faceBoard(
-        ctx,
-        c,
-        size * (0.94 + open * 0.06),
-        time < 330 ? 'work' : 'happy',
-        progress(time, 80, 300),
-        open * (1 - dissolve)
-      );
-      for (let i = 0; i < 30; i++) {
-        const p = progress(time, 510 + (i % 6) * 15, 1020 + (i % 6) * 15);
-        const side = i % 2 ? -1 : 1,
-          row = Math.floor(i / 2) - 7;
-        const x = c.x + side * (size * 0.46 + easeOut(p) * size * 0.52);
-        const y = c.y + row * size * 0.04 + Math.sin(p * Math.PI) * row * 2;
-        ctx.save();
-        ctx.globalAlpha = Math.sin(p * Math.PI) * 0.72;
-        ctx.fillStyle = i % 3 ? pink : mint;
-        ctx.fillRect(x, y, 3 + (i % 3), 3 + (i % 3));
-        ctx.restore();
-      }
-    }
+    drawRinaConnection(ctx, board, time);
     const flightStart = timing.portraitAt + entranceTimeline.landingAt;
     if (time >= flightStart && !frame.memberVisible) {
       const f = getLandingFlightFrame(

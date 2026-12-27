@@ -113,27 +113,35 @@ describe('one staged portrait per viewer', () => {
     expect(gpu.loseContext).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['ren', 'ruby-pb2', 'ginko', 'kanan-mari', 'nozomi', 'nico'])(
-    'transfers the staged scene material for %s and leaves release to its owner',
-    (id) => {
-      const scene = cardEntranceProfiles.find((p) => p.id === id)!;
-      standby.prepare(scene, art, null);
-      vi.runAllTimers();
-      expect(gpu.light).toHaveBeenCalledTimes(1);
-      expect(gpu.light.mock.calls[0]![0].length).toBeGreaterThan(50);
-      const controller = new AbortController();
-      const take = prepareScenePortrait(standby, scene, art, null, controller.signal, false);
-      const rig = take()!;
-      expect(rig.mesh).toBeTruthy();
-      expect(gpu.light).toHaveBeenCalledTimes(1);
-      controller.abort();
-      standby.clear();
-      expect(gpu.dispose).not.toHaveBeenCalled();
-      rig.dispose();
-      expect(gpu.dispose).toHaveBeenCalledTimes(1);
-      expect(take()).toBeNull();
-    }
-  );
+  it.each([
+    'ren',
+    'ruby-pb2',
+    'ginko',
+    'kanan-mari',
+    'nozomi',
+    'nico',
+    'rina',
+    'seras-bp8',
+    'shizuku',
+    'honoka',
+  ])('transfers the staged scene material for %s and leaves release to its owner', (id) => {
+    const scene = cardEntranceProfiles.find((p) => p.id === id)!;
+    standby.prepare(scene, art, null);
+    vi.runAllTimers();
+    expect(gpu.light).toHaveBeenCalledTimes(1);
+    expect(gpu.light.mock.calls[0]![0].length).toBeGreaterThan(50);
+    const controller = new AbortController();
+    const take = prepareScenePortrait(standby, scene, art, null, controller.signal, false);
+    const rig = take()!;
+    expect(rig.mesh).toBeTruthy();
+    expect(gpu.light).toHaveBeenCalledTimes(1);
+    controller.abort();
+    standby.clear();
+    expect(gpu.dispose).not.toHaveBeenCalled();
+    rig.dispose();
+    expect(gpu.dispose).toHaveBeenCalledTimes(1);
+    expect(take()).toBeNull();
+  });
   it('drops an aborted, unclaimed scene and builds the public Ginko relay with the right material', () => {
     const moon = cardEntranceProfiles.find((p) => p.id === 'ginko')!;
     standby.prepare(moon, art, null);
