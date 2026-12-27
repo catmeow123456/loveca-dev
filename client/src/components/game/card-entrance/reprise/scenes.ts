@@ -33,6 +33,10 @@ import { splash } from './splash';
 import { bouquet } from './bouquet';
 import { shores } from './shores';
 import { souvenir } from './souvenir';
+import { pier } from './pier';
+import { yoyo } from './yoyo';
+import { cabaret } from './cabaret';
+import { nocturne } from './nocturne';
 export const shows: Record<Role, (r: Room, mesh: EntranceMeshProfile) => Stage> = {
   kaho: lake,
   maki: harbor,
@@ -66,4 +70,8 @@ export const shows: Record<Role, (r: Room, mesh: EntranceMeshProfile) => Stage> 
   'next-step-trio': bouquet,
   'festival-trio': shores,
   'nico-ai-seras': souvenir,
+  'sumire-double': pier,
+  'chisato-natsumi': yoyo,
+  mari: cabaret,
+  yoshiko: nocturne,
 };

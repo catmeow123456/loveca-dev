@@ -1,0 +1,14 @@
+float cut=smoothstep(.376,.536,t)*(1.-smoothstep(.597,.813,t));
+float cue=1.-smoothstep(.024,.184,abs(t-.791));
+float V=(1.-smoothstep(.024,.109,abs(p.y+.087*p.x-.29)))*(1.-smoothstep(.048,.227,abs(p.x+1.423*(t-.474)-.83)));
+vec3 magenta=vec3(1.,.207,.513);
+vec3 violet=vec3(.419,.327,1.);
+float ruby=smoothstep(.093,.341,col.r-col.g)*warm*(1.-chalk);
+col*=mix(vec3(.478,.363,.568),vec3(.971,.947,1.),appear);
+col*=1.-cut*vec3(.46,.482,.264)*(1.-.649*V);
+col+=magenta*(.646*ne+.246*se+.201*halo+.142*thread+.274*ruby)*(.496+.884*cue);
+col+=violet*(nw*.719+sw*.363+blue*.167+thread*.194+ink*.069)*(1.+cut*.51);
+col+=vec3(1.,.57,.718)*(.36*thread+.197*ink+.183)*V*cut;
+col+=ivory*(.434*badge+.136*cue);
+col*=1.-bottom*.483;
+alpha*=1.-smoothstep(.766,.993,p.y)*(1.-finish);

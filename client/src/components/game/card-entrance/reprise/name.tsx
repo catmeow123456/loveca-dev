@@ -113,6 +113,22 @@ const marks: Partial<Record<Role, { line: string; main: string }>> = {
     line: 'M0 24H67L92 17H143L159 24H221 M39 30H101L110 26H134 M144 21H96 M158 24Q164 11 175 17L166 23',
     main: 'M0-17L5-6 17-5 8 4 10 16 0 10-10 16-8 4-17-5-5-6ZM0-8L7 2 0 7-7 2Z',
   },
+  'sumire-double': {
+    line: 'M0 25H129L147 16H168L180 24H219 M82 29H129L148 19H164M187 22L192 15 197 22 192 29Z',
+    main: 'M0-17L4-6L17-6L7 2L10 15L0 8L-10 15L-7 2L-17-6L-4-6Z M0-9L-4 1L0 4L5 1Z',
+  },
+  'chisato-natsumi': {
+    line: 'M0 24Q86 14 121 27T195 23Q209 20 220 24M52 28Q88 20 119 30T189 29M181 22Q165 18 158 21',
+    main: 'M-1-11C13-22 24 2 8 10L2 15Q3 9-5 10C-20 8-23-17-1-11ZM-3-8Q-14-5-11 1Q-10-5-3-4ZM6 14q6-3 5 2Z',
+  },
+  mari: {
+    line: 'M0 23H128L156 16 182 23 155 30 124 23M189 23H220M143 23H168',
+    main: 'M0-16L10 0L0 16L-10 0Z M0-8L-5 0L0 6L4 0Z',
+  },
+  yoshiko: {
+    line: 'M0 23H124L155 29 181 23 155 16 124 23M189 23H220 M155 12L150 23 155 35 161 23Z',
+    main: 'M0-7 C9-20 20-10 12 0L0 14L-12 0C-21-12-6-18 0-7Z M0-1L-7-4L0 6L7-4Z',
+  },
 };
 export function Caption({ name, k }: { name: string; k: Role }) {
   const id = useId().replace(/:/g, '');

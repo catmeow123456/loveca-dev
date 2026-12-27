@@ -71,7 +71,8 @@ export function Reprise({
     const veil = b.querySelector<HTMLElement>('.rp-veil')!;
     const palette = themes[k];
     const hero = composition(k, w, h),
-      double = k === 'duo' && sources.length === 2;
+      double = sources.length === 2,
+      twoNames = k === 'duo' || k === 'chisato-natsumi';
     for (const el of [b, f]) {
       Object.assign(el.style, {
         top: top + 'px',
@@ -98,9 +99,9 @@ export function Reprise({
         names.length === 3
           ? Math.min(43, (w * 0.876) / (lineLength * 1.066), h * (longTrio ? 0.047 : 0.059))
           : Infinity,
-        h * (k === 'duo' ? 0.052 : 0.062),
-        w * (k === 'duo' ? 0.071 : 0.094),
-        k === 'duo' ? 49 : 64,
+        h * (twoNames ? 0.052 : 0.062),
+        w * (twoNames ? 0.071 : 0.094),
+        twoNames ? 49 : 64,
         profile.nameLayout === 'long'
           ? Math.min(48, (w * 0.835) / (Array.from(profile.name).length * 1.09))
           : Infinity
@@ -143,7 +144,15 @@ export function Reprise({
       const fore = scaleCanvas(f.querySelector('canvas')!, w, h, 1.67);
       const edges = cardEdges(board, box, presentation.target.objectId);
       const play = shows[k](room, profile.mesh);
-      const deliver = double ? doubleRibbons(box, b, sources, hero) : null;
+      const deliver = double
+        ? doubleRibbons(
+            box,
+            b,
+            sources,
+            hero,
+            k === 'sumire-double' ? 'star' : k === 'chisato-natsumi' ? 'water' : 'gift'
+          )
+        : null;
       const open = double ? -doubleRelayTimeline.portraitAt : 0;
       const light = palette.bounce;
       const tick = (now: number) => {

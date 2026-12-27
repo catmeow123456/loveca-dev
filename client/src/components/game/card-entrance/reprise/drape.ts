@@ -73,6 +73,10 @@ const lens: Record<Role, readonly [number, number, number, number, number, numbe
   'next-step-trio': [0.186, 0.113, 0.823, 0.91, 0.372, 16019],
   'festival-trio': [0.141, 0.093, 0.846, 0.93, 0.309, 17476],
   'nico-ai-seras': [0.244, 0.103, 0.739, 0.902, 0.316, 18233],
+  'sumire-double': [0.151, 0.088, 0.849, 0.912, 0.434, 5711],
+  'chisato-natsumi': [0.126, 0.034, 0.917, 0.962, 0.236, 7351],
+  mari: [0.135, 0.024, 0.865, 0.976, 0.351, 13514],
+  yoshiko: [0.135, 0.024, 0.865, 0.976, 0.351, 13514],
 };
 export function layout(c: C, w: number, h: number, k: Role, plate: HTMLImageElement | null): Room {
   const ratio = w / h;

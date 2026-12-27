@@ -5,6 +5,15 @@
   isolation: isolate;
   pointer-events: none;
 }
+/* A waiting-room Yoshiko can arrive in the same update as two draws.
+   Keep those normal flights behind the portrait and above the rail as
+   they enter the hand. Do not elevate fallback or reduced presentations. */
+.card-entrance-presentation[data-profile='yoshiko']:has(.rp-front:not([hidden])) {
+  z-index: 97;
+}
+.rp-back[data-stage='yoshiko'] {
+  mask-image: linear-gradient(#000a, #000 22%, #000 68%, #000a 82%, #0003 93%, #0001);
+}
 .rp-back {
   z-index: 55;
 }
@@ -155,7 +164,8 @@
   letter-spacing: calc(0.045em + var(--space) * 0.047em);
   text-indent: 0.045em;
 }
-.rp-name-duo {
+.rp-name-duo,
+.rp-name-chisato-natsumi {
   width: min(94%, 13em);
   letter-spacing: calc(0.059em + var(--space) * 0.066em);
   text-indent: 0.059em;
@@ -200,7 +210,8 @@
   width: 95%;
   left: 2.5%;
 }
-.rp-name-duo svg {
+.rp-name-duo svg,
+.rp-name-chisato-natsumi svg {
   width: 82%;
   left: 9%;
 }

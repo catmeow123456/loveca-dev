@@ -706,6 +706,86 @@ export const themes = {
     art: 1061 / 1482,
     framing: { ...closeUp.framing, focus: 0.452, margin: 0.431, phoneLabel: 0.751, label: 0.789 },
   },
+  'sumire-double': {
+    ...closeUp,
+    accent: '#69ffca',
+    gold: '#ffe697',
+    bounce: '#9fffb9',
+    ink: '#061437',
+    base: '#1e507e',
+    aim: [1.001, 0.5, 0.496],
+    enter: 561,
+    dx: -0.113,
+    zoom: -0.215,
+    tilt: 12,
+    size: 0.984,
+    mobile: 0.918,
+    x: -0.027,
+    y: 0.023,
+    caption: 0.286,
+    match: '-SEC',
+    art: 1061 / 1483,
+  },
+  'chisato-natsumi': {
+    ...closeUp,
+    accent: '#ffaf6f',
+    gold: '#fff4ac',
+    bounce: '#ffaf9e',
+    ink: '#132057',
+    base: '#1c7ac7',
+    aim: [1.002, 0.5, 0.499],
+    enter: 507,
+    dx: 0.029,
+    zoom: 0.145,
+    tilt: -11,
+    size: 1.031,
+    mobile: 0.988,
+    x: 0.006,
+    y: -0.01,
+    caption: 0.288,
+    match: '-DUO',
+    art: 1061 / 1483,
+  },
+  mari: {
+    ...closeUp,
+    accent: '#f984d7',
+    gold: '#ffe0aa',
+    bounce: '#ff99cd',
+    ink: '#250c25',
+    base: '#533169',
+    aim: [0.977, 0.503, 0.51],
+    enter: 488,
+    dx: 0.058,
+    zoom: -0.131,
+    tilt: 11,
+    size: 0.987,
+    mobile: 0.991,
+    x: 0.029,
+    y: 0.013,
+    caption: 0.287,
+    match: '-P',
+    art: 749 / 1050,
+  },
+  yoshiko: {
+    ...closeUp,
+    accent: '#ba9aff',
+    gold: '#ffd3e8',
+    bounce: '#aa97fc',
+    ink: '#130d2b',
+    base: '#441953',
+    aim: [0.992, 0.505, 0.503],
+    enter: 408,
+    dx: -0.034,
+    zoom: 0.13,
+    tilt: -13,
+    size: 0.957,
+    mobile: 0.96,
+    x: -0.025,
+    y: 0.035,
+    caption: 0.293,
+    match: '-P',
+    art: 1062 / 1480,
+  },
 } as const;
 
 export function composition(k: Role, w: number, h: number) {
@@ -736,8 +816,10 @@ export function composition(k: Role, w: number, h: number) {
   return { x, y, w: width, h: height, labelY, narrow, clearance };
 }
 
-/** The known print shares the illustration. All other compositions change edge-on. */
+/** Known matches keep the same pose. A different composition changes edge-on. */
 export function usesPrintedArt(role: Role, code: string) {
+  // Both summer prints use the same joined portrait, unlike the winter duo.
+  if (role === 'chisato-natsumi' && code.endsWith('-R')) return true;
   const match = themes[role].match;
   return match !== null && code.endsWith(match);
 }

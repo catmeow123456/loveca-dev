@@ -9,6 +9,7 @@ import {
   fold,
   handoff,
 } from '../../client/src/components/game/card-entrance/reprise/roles';
+import { fingertip } from '../../client/src/components/game/card-entrance/reprise/cabaret';
 import { nozzle } from '../../client/src/components/game/card-entrance/reprise/jet';
 import { entranceTimeline } from '../../client/src/lib/cardEntranceTimeline';
 
@@ -44,6 +45,10 @@ const prints = [
   ['LL-bp2-001', 'next-step-trio', 'R+', [], 'lily-terrace.webp'],
   ['LL-bp7-001', 'festival-trio', 'R+', [], 'night-tide.webp'],
   ['LL-bp8-001', 'nico-ai-seras', 'R+', [], 'carnival-parlor.webp'],
+  ['PL!SP-bp4-004', 'sumire-double', 'SEC', ['P', 'P+', 'R+'], 'galaxy-pier.webp'],
+  ['PL!SP-pb2-000', 'chisato-natsumi', 'DUO', [], 'summer-scoop.webp'],
+  ['PL!S-bp6-008', 'mari', 'P', ['R'], 'velvet-circuit.webp'],
+  ['PL!S-bp6-006', 'yoshiko', 'P', ['R'], 'velvet-circuit.webp'],
 ] as const;
 
 describe('scenic entrances and their physical prints', () => {
@@ -67,6 +72,28 @@ describe('scenic entrances and their physical prints', () => {
     }
   );
 
+  it('uses the same summer portrait on R and DUO but changes the winter R edge-on', () => {
+    const key = 'PL!SP-pb2-000-';
+    expect(getCardEntranceProfile(key + 'R')).toBe(getCardEntranceProfile(key + 'DUO'));
+    expect(usesPrintedArt('chisato-natsumi', key + 'R')).toBe(true);
+    expect(usesPrintedArt('duo', 'PL!S-pb2-000-R')).toBe(false);
+    expect(getCardEntranceProfile('PL!S-bp6-008-P')?.loadBackdrop).toBe(
+      getCardEntranceProfile('PL!S-bp6-006-P')?.loadBackdrop
+    );
+  });
+  it('holds the light on Mari’s fingertip in both the still and articulated pose', () => {
+    const arm = getCardEntranceProfile('PL!S-bp6-008-P')!.mesh;
+    const pose = { x: 749 / 2, y: 525, w: 749, h: 1050, animated: true };
+    const start = fingertip(arm, pose, 0);
+    const cue = fingertip(arm, pose, 712);
+    expect(cue.x - start.x).toBeGreaterThan(38);
+    expect(cue.y).toBeLessThan(start.y);
+    expect(cue).toEqual(fingertip(arm, pose, 1200));
+    expect(start).toEqual(fingertip(arm, { ...pose, animated: false }, 900));
+    expect(fingertip(arm, { ...pose, w: 374.5, h: 525, x: 749 / 4, y: 262.5 }, 712).x).toBeCloseTo(
+      cue.x / 2
+    );
+  });
   it('changes both Seras prints edge-on because the seated art has a different pose', async () => {
     for (const suffix of ['P', 'R', 'FUTURE']) {
       const print = 'PL!HS-bp6-007-' + suffix;

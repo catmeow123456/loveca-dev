@@ -39,6 +39,10 @@ import splashLight from './splash.glsl?raw';
 import bouquetLight from './bouquet.glsl?raw';
 import shoresLight from './shores.glsl?raw';
 import souvenirLight from './souvenir.glsl?raw';
+import pierLight from './pier.glsl?raw';
+import yoyoLight from './yoyo.glsl?raw';
+import cabaretLight from './cabaret.glsl?raw';
+import nocturneLight from './nocturne.glsl?raw';
 const material: Record<Role, string> = {
   kaho: lake,
   maki: bay,
@@ -72,6 +76,10 @@ const material: Record<Role, string> = {
   'next-step-trio': bouquetLight,
   'festival-trio': shoresLight,
   'nico-ai-seras': souvenirLight,
+  'sumire-double': pierLight,
+  'chisato-natsumi': yoyoLight,
+  mari: posed + cabaretLight,
+  yoshiko: nocturneLight,
 };
 // Lift midtones on the lit side. Preserve the ink and avoid clipping pale
 // fabric, skin, the iris and the glass to the same solid white value.

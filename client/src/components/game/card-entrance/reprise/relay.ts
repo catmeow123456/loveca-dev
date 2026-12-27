@@ -19,13 +19,14 @@ import {
 } from '@/components/game/card-entrance/ren/light';
 import type { composition } from './roles';
 import { OrientationState } from '@game/shared/types/enums';
-// Curves meet at the red velvet knot. The carriers retain their original orientation
-// until the departing cards have disappeared entirely, then the light crosses.
+// All three duets share the source geometry and charge clock. Each catch
+// belongs to its actual portrait: a velvet knot, a star pin or a ripple.
 export function doubleRibbons(
   bounds: DOMRect,
   root: HTMLDivElement,
   sources: readonly DoubleRelaySource[],
-  p: ReturnType<typeof composition>
+  p: ReturnType<typeof composition>,
+  kind: 'gift' | 'star' | 'water'
 ) {
   const holders = sources.map((s, index) => {
     const holder = root.querySelector<HTMLImageElement>('[data-pass="' + index + '"]')!;
@@ -52,7 +53,12 @@ export function doubleRibbons(
     return null;
   }
   const { width: w, height: h } = bounds;
-  const end = { x: p.x + 0.05 * p.w, y: p.y + 0.023 * p.h };
+  const end =
+    kind === 'star'
+      ? { x: p.x - 0.087 * p.w, y: p.y + 0.013 * p.h }
+      : kind === 'water'
+        ? { x: p.x - 0.043 * p.w, y: p.y + 0.099 * p.h }
+        : { x: p.x + 0.05 * p.w, y: p.y + 0.023 * p.h };
   const reach = Math.min(h * 0.47, w * 0.39);
   const random = seed(499);
   const specks = Array.from({ length: 30 }, () => ({
@@ -69,9 +75,17 @@ export function doubleRibbons(
       const start = { x: v.x, y: v.y };
       // Palette follows the two public replacements, independent of print and camera.
       const palette =
-        v.index === 0
-          ? ['#014a6180', '#2ca38e', '#e3ffbf', '#69e3dd', '#b6ffef']
-          : ['#570c3680', '#c4164d', '#ffc179', '#ec4377', '#fff5a5'];
+        kind === 'star'
+          ? v.index === 0
+            ? ['#00345611', '#04b49a', '#f8ffb6', '#7dffb7', '#bafffc']
+            : ['#48800e00', '#ffb33f', '#fffccc', '#ffc248', '#fff7b7']
+          : kind === 'water'
+            ? v.index === 0
+              ? ['#0c66aa20', '#0cb8db', '#c6ffff', '#72dcff', '#e4fffa']
+              : ['#c7526000', '#ff817d', '#fff4d1', '#ffa44d', '#fff9e5']
+            : v.index === 0
+              ? ['#014a6180', '#2ca38e', '#e3ffbf', '#69e3dd', '#b6ffef']
+              : ['#570c3680', '#c4164d', '#ffc179', '#ec4377', '#fff5a5'];
       const high = i ? -0.92 : -0.78;
       // A side slot on the near rail can sit only a few pixels from the phone edge.
       // Bend the cubic's controls, never clamp a moving tip or change its speed.
@@ -128,7 +142,10 @@ export function doubleRibbons(
       if (sweep > start) {
         const head = arch(sweep);
         const size = Math.min(1.11, reach / 218);
-        const thick = (8 + 11 * Math.sin(travel * 3.14)) * size;
+        const thick =
+          (8 + 11 * Math.sin(travel * 3.14)) *
+          size *
+          (kind === 'gift' ? 1 : kind === 'star' ? 0.581 : 0.764);
         ribbon(front, arch, start, sweep, thick * 2.9, palette, 0.095);
         ribbon(front, arch, start, sweep, thick * 0.61, palette, 0.9);
         for (const sign of [-1, 1]) {
@@ -172,6 +189,63 @@ export function doubleRibbons(
           sweep * dir
         );
       }
+    }
+    if (kind !== 'gift') {
+      const catchAt = fade(862, 1011, dt) * (1 - fade(1240, 1476, dt));
+      if (catchAt < 0.002) return;
+      const beat = pulse(dt, 1031, 122),
+        u = Math.min(p.w, reach * 1.5);
+      const burst = fade(936, 1519, dt);
+      front.save();
+      front.translate(end.x, end.y);
+      front.globalAlpha *= catchAt;
+      if (kind === 'star') {
+        glow(front, 0, 0, u * 0.459, u * 0.443, '#46ffb5', 0.74 * beat);
+        const radius = u * (0.066 + 0.089 * beat);
+        front.rotate(-0.092 + burst * 0.359);
+        front.beginPath();
+        for (let j = 0; j < 10; j++) {
+          const a = (Math.PI * j) / 5 - 0.5 * Math.PI;
+          const d = radius * (j % 2 ? 0.476 : 1);
+          front.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+        }
+        front.closePath();
+        front.fillStyle = '#d3ffe945';
+        front.fill();
+        front.strokeStyle = '#fff3c5';
+        front.lineWidth = u * 0.006;
+        front.stroke();
+        spark(front, 0, 0, radius * 0.72, '#fffdd7', 0.824);
+        for (const q of specks) {
+          const a = 6.28 * q.s,
+            r = u * burst * (0.21 + 0.617 * q.a);
+          const x = Math.cos(a) * r,
+            y = Math.sin(a) * r;
+          spark(front, x, y, (2 + 11 * q.f) * burst, q.r > 0.48 ? '#fff5c6' : '#9dfff5', 0.91);
+        }
+      } else {
+        glow(front, 0, 0, u * 0.538, u * 0.335, '#73faff', 0.71 * beat);
+        for (const q of specks) {
+          const x = (q.s - 0.5) * u * 1.267 * burst;
+          const y = u * (-burst * (0.335 + q.r * 0.494) + 0.658 * burst * burst);
+          const r = (0.006 + 0.02 * q.a) * u;
+          glow(front, x, y, r * 2, r * 2, '#79ffff', 0.64);
+          glow(front, x - r * 0.38, y - r * 0.26, r, r, '#fffbe8', 0.939);
+        }
+        front.scale(1, 0.371);
+        front.rotate(-0.179);
+        for (let i = 0; i < 3; i++) {
+          const a = fade(938 + 89 * i, 1514, dt);
+          if (a === 0) continue;
+          front.beginPath();
+          front.arc(0, 0, u * (0.11 + 0.74 * a), 0, 6.29);
+          front.strokeStyle = i === 1 ? '#ffecbaba' : '#adffffd9';
+          front.lineWidth = 1.94 + u * 0.009 * (1 - a);
+          front.stroke();
+        }
+      }
+      front.restore();
+      return;
     }
     const hit = pulse(dt, 1009, 116);
     const seal = fade(855, 1017, dt) * (1 - fade(1220, 1410, dt));
