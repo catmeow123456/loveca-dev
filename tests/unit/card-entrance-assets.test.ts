@@ -18,6 +18,7 @@ import {
   entrancePortraitFrame,
   entranceRemaining,
 } from '../../client/src/lib/cardEntranceTimeline';
+import { EffectImageCache } from '../../client/src/lib/effectImageCache';
 // Explicitly exercise the no-eye-art path; registrations may gain blinking later.
 const plainProfile = { ...cardEntranceProfiles[0]!, blink: undefined };
 function deferred<T>() {
@@ -72,6 +73,43 @@ describe('entrance registration and resources', () => {
       expect((await p.loadArt()).default).toMatch(/\.png(?:\?|$)/);
       if (p.blink) expect((await p.blink.loadArt()).default).toMatch(/\.png(?:\?|$)/);
     }
+  });
+  it('reuses ready art, skips reduced eye imports and leaves a borrowed portrait intact on abort', async () => {
+    const { images, make } = imageFactory();
+    const cache = new EffectImageCache(make);
+    const profile = cardEntranceProfiles.find((p) => p.id === 'kanata')!;
+    const url = (await profile.loadArt()).default;
+    const preloaded = cache.warm(url);
+    images[0]!.gate.resolve();
+    const art = await preloaded;
+    const eye = vi.fn(profile.blink!.loadArt);
+    const reduced = await prepareEntranceAssets(
+      { ...profile, blink: { ...profile.blink!, loadArt: eye } },
+      null,
+      new AbortController().signal,
+      make,
+      [],
+      cache,
+      true
+    );
+    expect(reduced).toEqual({ portrait: art, card: null, blink: null });
+    expect(eye).not.toHaveBeenCalled();
+    expect(images).toHaveLength(1);
+    const controller = new AbortController();
+    const foreground = prepareEntranceAssets(
+      { ...profile, blink: undefined },
+      'card',
+      controller.signal,
+      make,
+      [],
+      cache
+    );
+    controller.abort();
+    await expect(foreground).rejects.toMatchObject({ name: 'AbortError' });
+    expect(cache.ready(url)).toBe(art);
+    expect(images[0]!.removeAttribute).not.toHaveBeenCalled();
+    expect(images[1]!.removeAttribute).toHaveBeenCalledWith('src');
+    cache.clear();
   });
   it('keeps BP9 Natsumi SEC-only in authority, preload and the stage lookup', () => {
     const code = 'PL!SP-bp9-009-SEC';

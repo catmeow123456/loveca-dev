@@ -10,13 +10,20 @@ import { getRinaLiveSwapSource } from '@/lib/rinaLiveSwap';
 import { RinaLivePlayback } from './rina-sec/RinaLivePlayback';
 import { useCardEntranceBarrier, useWindowVisualEligibility } from '../BattleRuntime';
 import { useTextPresentation } from '@/lib/appPresentation';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { useGameStore } from '@/store/gameStore';
 import { cardEntranceProfiles, getCardEntranceProfile } from '@/lib/cardEntranceProfiles';
 import { EffectImageCache } from '@/lib/effectImageCache';
 import { collectSpecialEffectImageUrls } from '@/lib/specialEffectPreload';
 import { preloadEntranceProfiles } from '@/lib/cardEntrancePreload';
+import { onEffectIdle } from '@/lib/effectIdle';
+import { PortraitStandbyContext } from './PortraitCanvas';
+import { PortraitStandby } from './portraitStandby';
+import { warmSunsetReflections } from './kanata/sunsetField';
+import { prepareLandingImpactTextures } from './landingImpactTextures';
+import { entranceLoadingPlan, type EntranceLoadingPlan } from '@/lib/entranceLoadingPlan';
+import { EffectLoadingContext } from '../EffectLoadingProvider';
 import { getEntranceStageTarget, sameEntranceTarget } from '@/lib/cardEntranceLanding';
 import { CardEntrancePlayback } from './CardEntrancePlayback';
 import { EntranceWaitNotice } from './EntranceWaitNotice';
@@ -41,6 +48,14 @@ import { bokuhikaImageUrls } from '../song-animation/bokuhikaAssets';
 import { getIzumiReplaySource } from '@/lib/izumiReplay';
 import { IzumiReplayPlayback } from './izumi-replay/IzumiReplayPlayback';
 
+function usePreloadImages(cache: EffectImageCache, urls: readonly string[]) {
+  const key = JSON.stringify(urls);
+  useEffect(() => {
+    const timer = setTimeout(() => cache.preload(JSON.parse(key)), 0);
+    return () => clearTimeout(timer);
+  }, [cache, key]);
+}
+
 export function CardEntranceLayer({
   enabled,
   opponentTableVisible,
@@ -50,13 +65,38 @@ export function CardEntranceLayer({
 }) {
   const view = useGameStore((s) => s.playerViewState);
   const wait = view?.match.entrance;
-  const contextKey = `${view?.match.matchId}:${view?.match.viewerSeat}`;
-  // A content key avoids restarting on every snapshot/ACK. The board already gates eligible modes.
-  const preloadKey =
-    enabled && view && !view.match.endInfo
-      ? JSON.stringify(view.match.entranceAssetIds ?? [])
-      : '[]';
   const matchId = view?.match.matchId;
+  const seat = view?.match.viewerSeat;
+  const { mode, paused, hidden } = useContext(EffectLoadingContext);
+  const active = enabled && !hidden && !!view && !view.match.endInfo;
+  // Keep independent queues for portraits, public faces and songs so one stalled image
+  // can never occupy another effect's foreground slots.
+  const {
+    contextKey,
+    images,
+    portraits,
+    standby,
+    downloaded,
+    songImages,
+    miraiImages,
+    rainImages,
+  } = useMemo(
+    () => ({
+      contextKey: matchId + ':' + seat,
+      images: new EffectImageCache(),
+      portraits: new EffectImageCache(),
+      standby: new PortraitStandby(),
+      downloaded: new Set<(typeof cardEntranceProfiles)[number]['loadArt']>(),
+      songImages: new EffectImageCache(),
+      miraiImages: new EffectImageCache(),
+      rainImages: new EffectImageCache(),
+    }),
+    [matchId, seat]
+  );
+  const speculate = active && !paused;
+  const smart = speculate && mode === 'smart';
+  // A content key avoids restarting on every snapshot/ACK. The board already gates eligible modes.
+  const preloadKey = speculate && !wait ? JSON.stringify(entranceLoadingPlan(view, mode)) : '';
   const reduced = !!useReducedMotion();
   const [notice, setNotice] = useState<{
     contextKey: string;
@@ -80,67 +120,63 @@ export function CardEntranceLayer({
     if (!showNotice) dismissNotice();
   }, [showNotice, dismissNotice]);
   const imagePath = useGameStore((s) => s.getCardImagePath);
-  const images = useMemo(() => new EffectImageCache(), [contextKey]);
-  // The ten fixed song images have their own bounded queue; a stall cannot starve card effects.
-  const songImages = useMemo(() => new EffectImageCache(), [contextKey]);
-  const miraiImages = useMemo(() => new EffectImageCache(), [contextKey]);
-  const miraiKey =
-    enabled && view && !view.match.endInfo
-      ? JSON.stringify(miraiPreloadUrls(view, imagePath))
-      : '[]';
-  useEffect(() => () => miraiImages.clear(), [miraiImages]);
-  useEffect(() => {
-    const urls: string[] = JSON.parse(miraiKey);
-    if (!urls.length) {
-      miraiImages.clear();
-      return;
-    }
-    const timer = setTimeout(() => miraiImages.preload(urls), 0);
-    return () => clearTimeout(timer);
-  }, [miraiImages, miraiKey]);
-  const rainImages = useMemo(() => new EffectImageCache(), [contextKey]);
-  const rainKey =
-    enabled && view && !view.match.endInfo ? JSON.stringify(solitudeRainPreloadUrls(view)) : '[]';
-  useEffect(() => () => rainImages.clear(), [rainImages]);
-  useEffect(() => {
-    const urls: string[] = JSON.parse(rainKey);
-    if (!urls.length) {
-      rainImages.clear();
-      return;
-    }
-    const timer = setTimeout(() => rainImages.preload(urls), 0);
-    return () => clearTimeout(timer);
-  }, [rainImages, rainKey]);
-  const warmImages = enabled && !!view && !view.match.endInfo;
-  const warmSong = warmImages && shouldPreloadBokuhika(view);
-  const imageKey = warmImages
-    ? JSON.stringify(collectSpecialEffectImageUrls(view, imagePath, reduced))
-    : '[]';
-  useEffect(() => () => images.clear(), [images]);
-  useEffect(() => {
-    const timer = warmSong ? setTimeout(() => songImages.preload(bokuhikaImageUrls), 0) : null;
-    return () => {
-      if (timer !== null) clearTimeout(timer);
-      songImages.clear();
-    };
-  }, [songImages, warmSong]);
-  useEffect(() => {
-    if (!warmImages) {
+  usePreloadImages(miraiImages, smart ? miraiPreloadUrls(view, imagePath) : []);
+  usePreloadImages(rainImages, smart ? solitudeRainPreloadUrls(view) : []);
+  usePreloadImages(songImages, smart && shouldPreloadBokuhika(view) ? bokuhikaImageUrls : []);
+  usePreloadImages(images, smart ? collectSpecialEffectImageUrls(view, imagePath, reduced) : []);
+  useEffect(
+    () => () => {
       images.clear();
-      return;
-    }
-    // Yield to the initial board paint; future snapshots only update changed public candidates.
-    const timer = setTimeout(() => images.preload(JSON.parse(imageKey)), 0);
-    return () => clearTimeout(timer);
-  }, [images, imageKey, warmImages]);
+      songImages.clear();
+      miraiImages.clear();
+      rainImages.clear();
+    },
+    [active, images, songImages, miraiImages, rainImages]
+  );
+  useEffect(
+    () => () => {
+      portraits.clear();
+      downloaded.clear();
+    },
+    [speculate, portraits, downloaded]
+  );
+  useEffect(() => () => standby.clear(), [standby, smart, reduced]);
   useEffect(() => {
-    const ids = new Set<string>(JSON.parse(preloadKey));
-    if (!ids.size) return;
-    return preloadEntranceProfiles(cardEntranceProfiles.filter((profile) => ids.has(profile.id)));
-  }, [matchId, preloadKey]);
+    if (!preloadKey) return;
+    const plan: EntranceLoadingPlan = JSON.parse(preloadKey);
+    const first = plan.decode[0];
+    // The viewfinder and LED board use separate renderers. Only stage a compatible mesh.
+    const stage = smart && !reduced && first && first !== 'natsumi' && first !== 'rina';
+    standby.retain(stage ? first : undefined);
+    if (!plan.immediate.length) return;
+    let stopReflections: (() => void) | undefined;
+    const stop = preloadEntranceProfiles(cardEntranceProfiles, reduced, {
+      plan,
+      portraits,
+      downloaded,
+      prepare: stage
+        ? (profile, image, blink) => {
+            standby.prepare(profile, image, blink);
+            if (profile.id === 'kanata') stopReflections = warmSunsetReflections();
+          }
+        : undefined,
+    });
+    const stopImpact =
+      !reduced && plan.decode.length
+        ? onEffectIdle(() => {
+            void prepareLandingImpactTextures();
+          })
+        : undefined;
+    return () => {
+      stop();
+      standby.pause();
+      stopReflections?.();
+      stopImpact?.();
+    };
+  }, [preloadKey, portraits, downloaded, reduced, smart, standby]);
   // These siblings overlap while the receipt outlives the playback; their keys must differ.
   return (
-    <>
+    <PortraitStandbyContext.Provider value={standby}>
       {view && wait && !view.match.endInfo && (
         <SynchronizedEntrance
           key={`entrance:${contextKey}:${wait.id}`}
@@ -148,6 +184,7 @@ export function CardEntranceLayer({
           enabled={enabled}
           opponentTableVisible={opponentTableVisible}
           images={images}
+          portraits={portraits}
           songImages={songImages}
           miraiImages={miraiImages}
           rainImages={rainImages}
@@ -163,12 +200,13 @@ export function CardEntranceLayer({
           onDone={dismissNotice}
         />
       )}
-    </>
+    </PortraitStandbyContext.Provider>
   );
 }
 
 function SynchronizedEntrance({
   view,
+  portraits,
   enabled,
   opponentTableVisible,
   images,
@@ -179,6 +217,7 @@ function SynchronizedEntrance({
   onDismissNotice,
 }: {
   view: PlayerViewState;
+  portraits: EffectImageCache;
   enabled: boolean;
   opponentTableVisible: boolean;
   images: EffectImageCache;
@@ -421,6 +460,7 @@ function SynchronizedEntrance({
       ) : active ? (
         <CardEntrancePlayback
           key={active.id}
+          portraits={portraits}
           presentation={active}
           profile={active.profile}
           // A collapsed opponent stage has no source slots for the two beams.

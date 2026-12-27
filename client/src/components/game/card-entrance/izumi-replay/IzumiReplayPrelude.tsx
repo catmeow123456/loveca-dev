@@ -1,3 +1,4 @@
+import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { useLayoutEffect, useRef } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { getBattleWaitingRoomAnchor } from '@/lib/battleUiAnchors';
@@ -91,7 +92,7 @@ export function IzumiReplayPrelude({
     const sourceFace = layer.querySelector<HTMLElement>('.izumi-replay-host');
     const shadow = layer.querySelector<HTMLElement>('.izumi-replay-shadow')!;
     const size = original.height;
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = effectPixelRatio(innerWidth, innerHeight);
     ctx.canvas.width = Math.round(innerWidth * dpr);
     ctx.canvas.height = Math.round(innerHeight * dpr);
     ctx.scale(dpr, dpr);

@@ -11,6 +11,7 @@ import {
 const rin = 'PL!-bp8-005-SEC';
 const karin = 'PL!N-bp8-004-SEC';
 const yoshiko = 'PL!S-bp9-006-SEC';
+export const bp8FieldPrints = { rin, karin };
 const slots = ['LEFT', 'CENTER', 'RIGHT'] as const;
 
 function front(v: View, id: string) {

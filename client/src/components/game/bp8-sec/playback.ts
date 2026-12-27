@@ -1,7 +1,7 @@
+import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import type { PlayerViewState } from '@game/online';
 import { useGameStore, type BattleAnimationOcclusion } from '@/store/gameStore';
 import { isRinYoshikoChoice, type Bp8Cue } from '@/lib/bp8Sec';
-import { getStaticAssetUrl } from '@/lib/imageService';
 import type { EffectImageCache } from '@/lib/effectImageCache';
 import { focusTargets, handDestination, judgment, measure, stageCards } from './field';
 import type { RinCheer, RinCheerRef } from './cheer';
@@ -134,12 +134,13 @@ export function playBp8Cue(
     void cache.load(store.getCardImagePath(cue.print)).then((image) => {
       art = image;
     }, finish);
-    void cache.load(getStaticAssetUrl('back.jpg')).then(
-      (image) => {
-        back = image;
-      },
-      () => {}
-    );
+    if (needsBack)
+      void cache.load('/back.jpg').then(
+        (image) => {
+          back = image;
+        },
+        () => {}
+      );
   }
   if (cue.kind === 'cost' || cue.kind === 'tint' || ('actor' in cue && cue.actor === 'karin'))
     warmSea();
@@ -167,7 +168,7 @@ export function playBp8Cue(
     s.art = art;
     s.back = back;
     if (previousLift) s.heldMs = start - previousLift.startedAt;
-    const scale = Math.min(devicePixelRatio || 1, 2);
+    const scale = effectPixelRatio(s.w, s.h, 'print' in cue ? 'card' : 'light');
     layer.width = Math.round(s.w * scale);
     layer.height = Math.round(s.h * scale);
     c.setTransform(scale, 0, 0, scale, 0, 0);

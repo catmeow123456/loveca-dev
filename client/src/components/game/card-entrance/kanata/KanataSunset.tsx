@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
-import { createCardEntranceMesh } from '@/lib/cardEntranceMesh';
+import { PortraitCanvas, type PortraitSurface, type PortraitMesh } from '../PortraitCanvas';
 import type { CardEntranceProfile } from '@/lib/cardEntranceProfiles';
 import type { EntranceStageTarget } from '@/lib/cardEntranceLanding';
 import { landingTransform, readLandingSite, type LandingLeadIn } from '../landingSite';
@@ -31,7 +31,7 @@ export function KanataSunset({
   const veilRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLCanvasElement>(null);
   const portraitRef = useRef<HTMLDivElement>(null);
-  const artRef = useRef<HTMLCanvasElement>(null);
+  const artRef = useRef<PortraitSurface>(null);
   const titleRef = useRef<HTMLDivElement>(null);
   const done = useRef(onDone);
   useLayoutEffect(() => {
@@ -42,11 +42,11 @@ export function KanataSunset({
     const veil = veilRef.current;
     const field = fieldRef.current;
     const portrait = portraitRef.current;
-    const art = artRef.current;
+    const art = artRef.current?.canvas;
     const title = titleRef.current;
     if (!stage || !veil || !field || !portrait || !art || !title) return done.current();
     let frame = 0;
-    let mesh: ReturnType<typeof createCardEntranceMesh> = null;
+    let mesh: PortraitMesh = null;
     let disposed = false;
     const abort = () => {
       if (!disposed) done.current();
@@ -74,12 +74,7 @@ export function KanataSunset({
       });
       Object.assign(portrait.style, { width: px(width), height: px(height) });
       const drawSun = sunsetField(field, box, desktop, board, target.objectId);
-      mesh = createCardEntranceMesh(
-        art,
-        image,
-        profile.mesh,
-        profile.blink && blinkImage ? { image: blinkImage, faces: profile.blink.faces } : undefined
-      );
+      mesh = artRef.current?.renderer() ?? null;
       if (!mesh) throw new Error('Missing portrait renderer');
       const centerX = w * 0.5;
       const fullY = h * (desktop ? 0.511 : 0.5);
@@ -173,7 +168,6 @@ export function KanataSunset({
       cancelAnimationFrame(frame);
       motion.removeEventListener('change', abort);
       art.removeEventListener('webglcontextlost', abort);
-      mesh?.dispose();
     };
   }, [image, profile, blinkImage, target, startedAt, leadInRef]);
   return (
@@ -187,7 +181,13 @@ export function KanataSunset({
       <canvas ref={fieldRef} className="kanata-sunset-field" />
       <div ref={portraitRef} className="kanata-sunset-crop">
         <div className="kanata-sunset-print" />
-        <canvas ref={artRef} className="kanata-sunset-art" />
+        <PortraitCanvas
+          target={artRef}
+          profile={profile}
+          image={image}
+          blink={blinkImage}
+          className="kanata-sunset-art"
+        />
         <div className="kanata-sunset-lens" />
       </div>
       <div ref={titleRef} className="kanata-sunset-title">

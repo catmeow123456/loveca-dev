@@ -74,6 +74,7 @@ import { CardDetailOverlay } from './CardDetailOverlay';
 import { CardDetailPressTarget } from './CardDetailPressTarget';
 import { isRinYoshikoChoice } from '@/lib/bp8Sec';
 import { useBp8FieldEffects } from './bp8-sec/useBp8FieldEffects';
+import { EffectLoadingProvider } from './EffectLoadingProvider';
 import { JudgmentPanel } from './JudgmentPanel';
 import { ScoreConfirmModal } from './ScoreConfirmModal';
 import { BattleAnimationLayer } from './BattleAnimationLayer';
@@ -2747,6 +2748,14 @@ export function useBattleInteractionController({
 }
 
 export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
+  return (
+    <EffectLoadingProvider>
+      <GameBoardContent {...props} />
+    </EffectLoadingProvider>
+  );
+});
+
+function GameBoardContent(props: GameBoardProps) {
   const [hextechAbilityInstanceId, setHextechAbilityInstanceId] = useState<string | null>(null);
   const {
     matchView,
@@ -5427,7 +5436,7 @@ export const GameBoard = memo(function GameBoard(props: GameBoardProps) {
       </AbilityActivationProvider>
     </BattleEffectsContext.Provider>
   );
-});
+}
 
 function resolveSpecialDragTarget(targetId: string): SpecialDragTarget | null {
   if (targetId.startsWith(INSPECTION_TARGET_PREFIX)) {

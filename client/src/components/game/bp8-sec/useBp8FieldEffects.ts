@@ -1,22 +1,21 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { canPresentCardEntrance } from '@/lib/cardEntrancePolicy';
-import { EffectImageCache } from '@/lib/effectImageCache';
+import { useFieldEffectAssets } from '../useFieldEffectAssets';
 import { collectBp8Cues, pendingBp8Return, type Bp8Sources } from '@/lib/bp8Sec';
 import { consumePublicTransition } from '@/lib/publicTransition';
 import type { RinCheer } from './cheer';
 import { playBp8Cue, type PublicLift } from './playback';
-import { releaseSea } from './sea';
 import './bp8.css';
 
 /** Share the ordinary board's visibility, movement ownership and flip clock.
  * No command dispatch, acknowledgment or access to the underlying GameSession. */
 export function useBp8FieldEffects(board: HTMLElement | null, enabled: boolean) {
   const rinCheer = useRef<RinCheer | null>(null);
+  const cache = useFieldEffectAssets('bp8', enabled && !!board);
   useLayoutEffect(() => {
     if (!enabled || !board) return;
     const media = matchMedia('(prefers-reduced-motion: reduce)');
-    const cache = new EffectImageCache();
     const initial = useGameStore.getState();
     let cursor =
       initial.playerViewState &&
@@ -127,12 +126,11 @@ export function useBp8FieldEffects(board: HTMLElement | null, enabled: boolean) 
     return () => {
       unsubscribe();
       reset();
-      releaseSea();
       media.removeEventListener('change', stop);
       window.removeEventListener('resize', stop);
       document.removeEventListener('visibilitychange', interrupt);
       window.removeEventListener('keydown', escape);
     };
-  }, [board, enabled]);
+  }, [board, enabled, cache]);
   return rinCheer;
 }

@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import type { CardEntranceProfile } from '@/lib/cardEntranceProfiles';
 import type { EntranceStageTarget } from '@/lib/cardEntranceLanding';
-import { createCardEntranceMesh } from '@/lib/cardEntranceMesh';
+import { PortraitCanvas, type PortraitSurface, type PortraitMesh } from '../PortraitCanvas';
 import { entranceTimeline as time } from '@/lib/cardEntranceTimeline';
 import { readLandingSite, type LandingLeadIn } from '../landingSite';
 import { lighting } from './light';
-import { portraitLight, trioProjection } from './portraitLight';
 import { dressPrint } from './sleeve';
 import {
   layout,
@@ -48,7 +47,7 @@ export function ScenicPortrait({
 }: Props) {
   const framed = id === 'kosuzu';
   const root = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const canvas = useRef<PortraitSurface>(null);
   const panel = useRef<HTMLDivElement>(null);
   const paper = useRef<HTMLCanvasElement>(null);
   const under = useRef<HTMLCanvasElement>(null);
@@ -60,7 +59,7 @@ export function ScenicPortrait({
   }, [onDone]);
   useEffect(() => {
     const stage = root.current,
-      art = canvas.current,
+      art = canvas.current?.canvas,
       shell = panel.current,
       back = under.current,
       front = over.current,
@@ -85,7 +84,7 @@ export function ScenicPortrait({
     )
       return done.current();
 
-    let mesh: ReturnType<typeof createCardEntranceMesh> = null;
+    let mesh: PortraitMesh = null;
     let print: ReturnType<typeof dressPrint> | undefined;
     let raf = 0,
       stopped = false;
@@ -104,14 +103,7 @@ export function ScenicPortrait({
       Object.assign(shell.style, { width: px(base * 0.715), height: px(base) });
       const factor = window.devicePixelRatio < 1.42 ? 1.32 : 1;
       Object.assign(art.style, { width: px(v.width * factor), height: px(v.height * factor) });
-      mesh = createCardEntranceMesh(
-        art,
-        image,
-        profile.mesh,
-        profile.blink && blink ? { image: blink, faces: profile.blink.faces } : undefined,
-        portraitLight(id),
-        id === 'royal-trio' ? trioProjection : ''
-      );
+      mesh = canvas.current?.renderer() ?? null;
       if (!mesh) return end();
       media.addEventListener('change', end);
       art.addEventListener('webglcontextlost', end);
@@ -204,7 +196,6 @@ export function ScenicPortrait({
       media.removeEventListener('change', end);
       art.removeEventListener('webglcontextlost', end);
       print?.dispose();
-      mesh?.dispose();
     };
   }, [id, afterFusion, profile, image, blink, startedAt, target, leadInRef, framed]);
   const details = (
@@ -254,7 +245,13 @@ export function ScenicPortrait({
         <div className="scenic-paper">
           <canvas ref={paper} />
         </div>
-        <canvas ref={canvas} className="scenic-art" />
+        <PortraitCanvas
+          target={canvas}
+          profile={profile}
+          image={image}
+          blink={blink}
+          className="scenic-art"
+        />
         {framed && details}
         <div className="scenic-shine" />
         <div className="scenic-cover" />

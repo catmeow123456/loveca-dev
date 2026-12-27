@@ -1,3 +1,4 @@
+import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { SOLITUDE_RAIN_DURATION, SOLITUDE_RAIN_SCORE_AT } from '@/lib/solitudeRain';
 export type Rect = { left: number; top: number; width: number; height: number; rotation?: number };
 export const ease = (t: number) => {
@@ -133,7 +134,7 @@ export function createRainRenderer(canvas: HTMLCanvasElement): RainRenderer | nu
   };
   return {
     draw(t, target, song, converted, score) {
-      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const dpr = effectPixelRatio(innerWidth, innerHeight);
       const width = Math.round(innerWidth * dpr),
         height = Math.round(innerHeight * dpr);
       if (canvas.width !== width || canvas.height !== height) {

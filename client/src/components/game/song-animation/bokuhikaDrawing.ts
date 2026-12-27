@@ -1,3 +1,4 @@
+import { effectPixelRatio } from '@/lib/effectPixelRatio';
 /** Presentation only. Coordinates describe a small flower stage, never game objects. */
 export const BOKUHIKA_FLOWER_DURATION = 2800;
 export const progress = (time: number, start: number, duration: number) =>
@@ -177,7 +178,7 @@ export function createBokuhikaRenderer(canvas: HTMLCanvasElement, image: HTMLIma
       scale: number
     ) {
       if (disposed) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = effectPixelRatio(width, height);
       if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
         canvas.width = Math.round(width * dpr);
         canvas.height = Math.round(height * dpr);

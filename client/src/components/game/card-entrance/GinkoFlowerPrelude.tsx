@@ -1,3 +1,4 @@
+import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { useLayoutEffect, useRef } from 'react';
 import { getBattleStageAnchor, getBattleWaitingRoomAnchor } from '@/lib/battleUiAnchors';
 import { getLandingCardGeometry } from '@/lib/cardEntranceLanding';
@@ -47,9 +48,10 @@ export function GinkoFlowerPrelude({
     const geometry = getLandingCardGeometry(stageRect, source.orientation);
     const from = { x: geometry.x, y: geometry.y };
     const petals = createKahoPetals();
-    canvas.width = window.innerWidth * devicePixelRatio;
-    canvas.height = window.innerHeight * devicePixelRatio;
-    ctx.scale(devicePixelRatio, devicePixelRatio);
+    const ratio = effectPixelRatio(window.innerWidth, window.innerHeight);
+    canvas.width = Math.round(window.innerWidth * ratio);
+    canvas.height = Math.round(window.innerHeight * ratio);
+    ctx.scale(ratio, ratio);
     Object.assign(face.style, { width: `${geometry.width}px`, height: `${geometry.height}px` });
     const invalid = () => callbacks.current.onInvalid();
     window.addEventListener('resize', invalid);

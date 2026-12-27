@@ -4,7 +4,9 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { execFileSync } from 'node:child_process';
 import path from 'path';
-import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from 'fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'fs';
+import { effectAssetManifest } from './effectAssets';
+import { EFFECT_ASSET_CACHE } from './src/lib/effectAssetPolicy';
 
 // 产品版本由仓库根目录 VERSION 维护，并通过 version:check 与 package 版本保持一致。
 const appVersion = readFileSync(path.resolve(__dirname, '../VERSION'), 'utf-8').trim();
@@ -26,16 +28,13 @@ const appBuildId =
   resolveGitCommitSha() ||
   `${appVersion}-${new Date().toISOString()}`;
 const localImagesDir = path.resolve(__dirname, '../assets/images');
-// Preserve existing hashed URLs; only cache requested entrance art, never precache the full set.
-const entranceAssetNames = [
-  ...readdirSync(path.resolve(__dirname, 'src/components/game/card-entrance'))
-    .filter((name) => name.endsWith('.png'))
-    .map((name) => path.parse(name).name),
-  'entrance-names-heavy',
-];
-const entranceAssetPattern = new RegExp(
-  `/assets/(?:${entranceAssetNames.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})-[\\w-]+\\.(?:png|woff2)(?:\\?.*)?$`
-);
+const { entranceBytes, pattern: effectAssetPattern } = effectAssetManifest(__dirname);
+
+// Workbox serializes the plugin functions into sw.js. Keep their state in that worker.
+type EffectWorker = {
+  effectGeneration?: number;
+  addEventListener(type: 'message', callback: (event: { data: unknown }) => void): void;
+};
 
 function localImagesFallbackPlugin(): Plugin {
   return {
@@ -131,6 +130,7 @@ export default defineConfig(({ mode }) => {
     // Independent browser review servers must not rewrite the active development cache.
     cacheDir: mode === 'excel-review' ? 'node_modules/.vite-excel-review' : undefined,
     define: {
+      __ENTRANCE_DOWNLOAD_BYTES__: JSON.stringify(entranceBytes),
       __APP_VERSION__: JSON.stringify(appVersion),
       __APP_BUILD_ID__: JSON.stringify(appBuildId),
     },
@@ -203,16 +203,39 @@ export default defineConfig(({ mode }) => {
           // 运行时缓存配置
           runtimeCaching: [
             {
-              urlPattern: entranceAssetPattern,
+              urlPattern: effectAssetPattern,
               handler: 'CacheFirst',
               options: {
                 // Content hashes invalidate changed art; app releases and new matches keep this cache.
-                cacheName: 'card-entrance-assets-v1',
+                cacheName: EFFECT_ASSET_CACHE,
                 expiration: {
                   maxEntries: 96,
                   maxAgeSeconds: 365 * 24 * 60 * 60,
                 },
-                cacheableResponse: { statuses: [200] },
+                plugins: [
+                  {
+                    // A slow response may still be needed on screen. After an explicit
+                    // clear, deliver it without repopulating the user's deleted cache.
+                    handlerWillStart: async ({ state }) => {
+                      const worker = globalThis as unknown as EffectWorker;
+                      if (worker.effectGeneration === undefined) {
+                        worker.effectGeneration = 0;
+                        worker.addEventListener('message', ({ data }) => {
+                          if (data === 'loveca:clear-effect-cache')
+                            worker.effectGeneration = (worker.effectGeneration ?? 0) + 1;
+                        });
+                      }
+                      if (state) state.generation = worker.effectGeneration;
+                    },
+                    cacheWillUpdate: async ({ state, response }) => {
+                      const worker = globalThis as unknown as EffectWorker;
+                      return response.status === 200 &&
+                        state?.generation === worker.effectGeneration
+                        ? response
+                        : null;
+                    },
+                  },
+                ],
               },
             },
             // Remote card images (Nginx proxy to MinIO)

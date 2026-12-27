@@ -1,13 +1,16 @@
 import type { CardEntranceProfile } from './cardEntranceProfiles';
+import type { EffectImageCache } from './effectImageCache';
 
 export const ENTRANCE_LOAD_TIMEOUT_MS = 2000;
-/** No permanent decoded-image cache: browsers cache URLs; each presentation releases its images. */
+/** A ready portrait can be borrowed. Cold requests keep the original deadline and abort path. */
 export async function prepareEntranceAssets(
   profile: CardEntranceProfile,
   cardUrl: string | null,
   signal: AbortSignal,
   makeImage: () => HTMLImageElement = () => new Image(),
-  preludeCardUrls: readonly string[] = []
+  preludeCardUrls: readonly string[] = [],
+  portraits?: EffectImageCache,
+  reduced = false
 ): Promise<{
   portrait: HTMLImageElement;
   card: HTMLImageElement | null;
@@ -23,6 +26,8 @@ export async function prepareEntranceAssets(
   };
   const load = async (url: string) => {
     guard();
+    const warm = portraits?.ready(url);
+    if (warm) return warm;
     const image = makeImage();
     pendingImages.push(image);
     image.src = url;
@@ -42,7 +47,7 @@ export async function prepareEntranceAssets(
       Promise.all([
         profile.loadArt().then(({ default: url }) => load(url)),
         cardUrl ? load(cardUrl) : Promise.resolve(null),
-        profile.blink
+        profile.blink && !reduced
           ? profile.blink
               .loadArt()
               .then(({ default: url }) => load(url))

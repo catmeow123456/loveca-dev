@@ -3,6 +3,7 @@ import { BookOpen, Settings2 } from 'lucide-react';
 import { ThemeToggle } from '@/components/common';
 import { PresentationModeButton } from '@/components/common/PresentationModeButton';
 import { BattleEffectsToggle } from './BattleEffectsToggle';
+import { EffectResourceSettings } from './EffectResourceSettings';
 import { MemberOverwriteToggle } from './MemberOverwriteToggle';
 
 export function BattleToolbarMenu({
@@ -138,6 +139,7 @@ export function BattleSettingsMenu({
                 />
               </div>
             )}
+            {showBattleEffects && <EffectResourceSettings enabled={battleEffectsEnabled} />}
             {onShowHelp && (
               <button
                 type="button"

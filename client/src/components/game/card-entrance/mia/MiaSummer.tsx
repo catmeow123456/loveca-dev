@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
-import { createCardEntranceMesh } from '@/lib/cardEntranceMesh';
+import { PortraitCanvas, type PortraitSurface, type PortraitMesh } from '../PortraitCanvas';
 import { entranceTimeline as timing } from '@/lib/cardEntranceTimeline';
 import type { CardEntranceProfile } from '@/lib/cardEntranceProfiles';
 import type { EntranceStageTarget } from '@/lib/cardEntranceLanding';
@@ -16,7 +16,6 @@ import {
   type Pose,
 } from './motion';
 import { createFestival } from './festival';
-import { rimLight } from './portraitLight';
 import { makeSleeve, paintFlightShadow } from './sleeve';
 import './summer.css';
 
@@ -42,7 +41,7 @@ export function MiaSummer({
   onDone,
 }: Props) {
   const scene = useRef<HTMLDivElement>(null);
-  const art = useRef<HTMLCanvasElement>(null);
+  const art = useRef<PortraitSurface>(null);
   const field = useRef<HTMLCanvasElement>(null);
   const costume = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLDivElement>(null);
@@ -52,7 +51,7 @@ export function MiaSummer({
   }, [onDone]);
   useEffect(() => {
     const root = scene.current;
-    const meshCanvas = art.current;
+    const meshCanvas = art.current?.canvas;
     const bg = field.current;
     const panel = costume.current;
     const label = title.current;
@@ -76,7 +75,7 @@ export function MiaSummer({
 
     let raf = 0;
     let disposed = false;
-    let mesh: ReturnType<typeof createCardEntranceMesh> = null;
+    let mesh: PortraitMesh = null;
     let sleeve: ReturnType<typeof makeSleeve> | undefined;
     const abort = () => {
       if (!disposed) done.current();
@@ -96,7 +95,7 @@ export function MiaSummer({
       Object.assign(root.style, { width: px(w), height: px(h), left: px(left), top: px(top) });
       Object.assign(panel.style, { width: px(artWidth), height: px(artHeight) });
       const paint = createFestival(bg, board, bounds, slot);
-      mesh = createCardEntranceMesh(meshCanvas, image, profile.mesh, undefined, rimLight);
+      mesh = art.current?.renderer() ?? null;
       if (!mesh) throw new Error('Cannot initialize portrait renderer');
       sleeve = makeSleeve(lead.card, print, bounds, target.cardCode);
       const evening = (t: number, pose: Pose) => {
@@ -160,7 +159,6 @@ export function MiaSummer({
       pref.removeEventListener('change', abort);
       meshCanvas.removeEventListener('webglcontextlost', abort);
       delete lead.paintFlight;
-      mesh?.dispose();
       sleeve?.dispose();
     };
   }, [profile, image, print, target, leadInRef, startedAt, hasReturn]);
@@ -175,7 +173,7 @@ export function MiaSummer({
       <canvas className="mia-festival" ref={field} />
       <div className="mia-costume" ref={costume}>
         <div className="mia-card-matte" />
-        <canvas className="mia-art" ref={art} />
+        <PortraitCanvas target={art} profile={profile} image={image} className="mia-art" />
       </div>
       <div ref={title} className="mia-title">
         <span>{profile.name}</span>

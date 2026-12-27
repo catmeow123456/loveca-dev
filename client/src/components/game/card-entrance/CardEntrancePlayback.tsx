@@ -5,6 +5,7 @@ import { rinaSecTiming } from './rina-sec/rinaSecTimeline';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { CardEntranceProfile } from '@/lib/cardEntranceProfiles';
 import { prepareEntranceAssets } from '@/lib/cardEntranceAssets';
+import type { EffectImageCache } from '@/lib/effectImageCache';
 import { entranceTimeline, entranceRemaining } from '@/lib/cardEntranceTimeline';
 import { DoubleRelayFusion } from './DoubleRelayFusion';
 import { GinkoFlowerPrelude } from './GinkoFlowerPrelude';
@@ -31,6 +32,7 @@ const NO_RELAY_SOURCES: readonly DoubleRelaySource[] = [];
 /** One cancellable resource preparation and one clock for portrait, landing and completion. */
 export function CardEntrancePlayback({
   presentation,
+  portraits,
   profile,
   reduced,
   relaySources = NO_RELAY_SOURCES,
@@ -42,6 +44,7 @@ export function CardEntrancePlayback({
   onDone,
 }: {
   presentation: LandingPresentation;
+  portraits: EffectImageCache;
   profile: CardEntranceProfile;
   reduced: boolean;
   relaySources?: readonly DoubleRelaySource[];
@@ -135,7 +138,9 @@ export function CardEntrancePlayback({
       request.cardUrl,
       controller.signal,
       undefined,
-      request.preludeUrls
+      request.preludeUrls,
+      portraits,
+      reduced
     )
       .then((assets) => {
         if (!controller.signal.aborted)
@@ -145,7 +150,7 @@ export function CardEntrancePlayback({
         if (!controller.signal.aborted) done.current();
       });
     return () => controller.abort();
-  }, [request, sourceValid]);
+  }, [request, sourceValid, portraits, reduced]);
   useEffect(() => {
     if (!ready) return;
     const timer = window.setTimeout(

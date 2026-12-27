@@ -16,6 +16,7 @@ import {
 const yoshiko = 'PL!S-bp9-006-SEC';
 const shizuku = 'PL!N-bp9-003-SEC';
 const rina = 'PL!N-bp9-009-SEC';
+export const bp9FieldPrints = [yoshiko, natsumiSec, rina, shizuku];
 const slots = ['LEFT', 'CENTER', 'RIGHT'] as const;
 type Slot = (typeof slots)[number];
 type Flight = { id: string; from: Slot; to: Slot; print: string; resting?: boolean };
@@ -110,9 +111,7 @@ export function collectBp9Cues(
       );
     if (!actions.length && !confirmedChoice) continue;
     const post = stage(after, seat);
-    const leads = post.filter((m) =>
-      [yoshiko, natsumiSec, rina, shizuku].includes(m.info.cardCode)
-    );
+    const leads = post.filter((m) => bp9FieldPrints.includes(m.info.cardCode));
     if (!leads.length) continue;
     const pre = stage(before, seat);
     const moves = actions.filter(

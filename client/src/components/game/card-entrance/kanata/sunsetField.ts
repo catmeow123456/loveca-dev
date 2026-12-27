@@ -1,7 +1,57 @@
 import { entranceTimeline as timing } from '@/lib/cardEntranceTimeline';
+import { onEffectIdle } from '@/lib/effectIdle';
 import { smooth } from './kanataTimeline';
 
 type C = CanvasRenderingContext2D;
+function tabletop(board: HTMLElement) {
+  return (
+    board.querySelector('[data-battle-tabletop]') ??
+    board.querySelector('[data-perspective-surface="mobile-self"]')
+  );
+}
+
+/** The first canvas copy can synchronously rasterize every face in the reflection
+ * at once, even for decoded <img>s. Prime one visible stage face per idle frame.
+ * Never request an image or reuse this scratch canvas as a snapshot of the board. */
+export function warmSunsetReflections() {
+  let stop = onEffectIdle(() => {
+    const board = document.querySelector<HTMLElement>('[data-battle-ui-anchor="battle-board"]');
+    const root = board && tabletop(board);
+    if (!root) return;
+    const faces = Array.from(
+      root.querySelectorAll<HTMLImageElement>(
+        '[data-battle-ui-anchor*="-stage-"] [data-card-surface] img'
+      )
+    );
+    if (!faces.length) return;
+    const tile = document.createElement('canvas');
+    tile.width = 24;
+    tile.height = 34;
+    const ctx = tile.getContext('2d');
+    if (!ctx) return;
+    const next = () => {
+      const img = faces.shift();
+      if (!img) return;
+      if (
+        img.isConnected &&
+        img.complete &&
+        img.naturalWidth &&
+        img.clientWidth &&
+        getComputedStyle(img).visibility === 'visible'
+      ) {
+        try {
+          ctx.drawImage(img, 0, 0, tile.width, tile.height);
+        } catch {
+          // A browser may discard a decoded face. The live scene samples it again.
+        }
+      }
+      if (faces.length) stop = onEffectIdle(next);
+    };
+    next();
+  });
+  return () => stop();
+}
+
 function context(canvas: HTMLCanvasElement) {
   const result = canvas.getContext('2d');
   if (!result) throw new Error('Canvas unavailable');
@@ -118,9 +168,7 @@ export function sunsetField(
       far,
     };
   });
-  const root =
-    board.querySelector('[data-battle-tabletop]') ??
-    board.querySelector('[data-perspective-surface="mobile-self"]');
+  const root = tabletop(board);
   // Keep the stationary tabletop out of the live blur pass. Use a small, soft
   // reflection plate baked once from only the visible public stage faces.
   const reflection = document.createElement('canvas');

@@ -1,3 +1,4 @@
+import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { BOKUHIKA_CAST, castAngle, type BokuhikaContribution } from './bokuhikaCast';
 import { progress, smooth } from './bokuhikaDrawing';
@@ -34,7 +35,7 @@ export function BokuhikaPortraitRing({
     const canvas = rays.current,
       ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = effectPixelRatio(viewport.width, viewport.height);
     const width = Math.round(viewport.width * dpr),
       height = Math.round(viewport.height * dpr);
     if (canvas.width !== width || canvas.height !== height) {

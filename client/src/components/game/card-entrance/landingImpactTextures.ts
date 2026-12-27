@@ -10,7 +10,7 @@ export interface LandingImpactTextures {
   ring: HTMLCanvasElement;
 }
 
-// These tiny shared textures are optional decoration. Decode during the portrait;
+// These tiny shared textures are optional decoration. Decode on idle or during the portrait;
 // they must never extend the entrance clock or the authority's acknowledgement.
 let prepared: Promise<LandingImpactTextures | null> | undefined;
 export function prepareLandingImpactTextures(): Promise<LandingImpactTextures | null> {
@@ -36,7 +36,9 @@ async function prepareSprite(url: string, tint: [number, number, number]) {
   const canvas = document.createElement('canvas');
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
-  const ctx = canvas.getContext('2d');
+  // These tiny sprites are read back immediately for tinting. A GPU upload and
+  // synchronous readback here would compete with the portrait on slow devices.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx || !canvas.width || !canvas.height) throw new Error('Impact texture unavailable');
   ctx.drawImage(image, 0, 0);
   // Original CC0 sprites store luminosity on opaque black, for additive blending.
@@ -57,30 +59,33 @@ async function prepareRingSprite() {
   // Effekseer's ring texture is a strip: its bright top is the outward edge,
   // the uneven fading tail points inward. Wrap it once during preparation.
   const strip = await prepareSprite(ringUrl, [182, 212, 255]);
-  const source = strip.getContext('2d')!.getImageData(0, 0, strip.width, strip.height).data;
+  const source = strip.getContext('2d')!.getImageData(0, 0, strip.width, strip.height);
   const ring = document.createElement('canvas');
   ring.width = ring.height = 512;
   const ctx = ring.getContext('2d');
   if (!ctx) throw new Error('Impact ring unavailable');
   const pixels = ctx.createImageData(ring.width, ring.height);
+  // Copy complete RGBA pixels without creating a typed-array view for every texel.
+  const from = new Uint32Array(source.data.buffer);
+  const to = new Uint32Array(pixels.data.buffer);
   const center = ring.width / 2;
   const outer = center - 8;
   const thickness = outer * 0.16;
+  const innerSquared = (outer - thickness) ** 2;
   for (let y = 0; y < ring.height; y++) {
+    const dy = y + 0.5 - center;
     for (let x = 0; x < ring.width; x++) {
-      const dx = x + 0.5 - center,
-        dy = y + 0.5 - center;
+      const dx = x + 0.5 - center;
+      const squared = dx * dx + dy * dy;
+      if (squared > outer * outer || squared < innerSquared) continue;
       const radius = Math.hypot(dx, dy);
-      if (radius > outer || radius < outer - thickness) continue;
       const turn = Math.atan2(dy, dx) / (Math.PI * 2) + 0.5;
       const sx = Math.floor(turn * strip.width * 4) % strip.width;
       const sy = Math.min(
         strip.height - 1,
         Math.floor(((outer - radius) / thickness) * strip.height)
       );
-      const from = (sy * strip.width + sx) * 4;
-      const to = (y * ring.width + x) * 4;
-      pixels.data.set(source.subarray(from, from + 4), to);
+      to[y * ring.width + x] = from[sy * strip.width + sx]!;
     }
   }
   ctx.putImageData(pixels, 0, 0);

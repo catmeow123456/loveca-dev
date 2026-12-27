@@ -1,3 +1,4 @@
+import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { createCardEntranceMesh } from '@/lib/cardEntranceMesh';
 import { entrancePortraitFrame } from '@/lib/cardEntranceTimeline';
@@ -69,7 +70,7 @@ export function RinaSecPresentation({
   useEffect(() => {
     if (!allowed || !canvas.current) return;
     const c = canvas.current,
-      dpr = Math.min(2, devicePixelRatio || 1);
+      dpr = effectPixelRatio(innerWidth, innerHeight, 'card');
     const width = innerWidth,
       height = innerHeight;
     if (c.width !== Math.round(width * dpr) || c.height !== Math.round(height * dpr)) {

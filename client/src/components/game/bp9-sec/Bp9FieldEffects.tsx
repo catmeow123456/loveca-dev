@@ -1,10 +1,12 @@
+import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useGameStore } from '@/store/gameStore';
 import { bp9Duration, consumeBp9Transition, type Bp9Cue } from '@/lib/bp9Sec';
 import type { FeedbackPresentation } from '@/lib/effectFeedbackPresentation';
 import { canPresentCardEntrance } from '@/lib/cardEntrancePolicy';
-import { EffectImageCache } from '@/lib/effectImageCache';
+import type { EffectImageCache } from '@/lib/effectImageCache';
+import { useFieldEffectAssets } from '../useFieldEffectAssets';
 import { type Box } from './drawing';
 import { measureField, revealedHandOrigin } from './field';
 
@@ -19,7 +21,15 @@ interface Play {
   feedback: string[];
 }
 
-function FieldCanvas({ play, finish }: { play: Play; finish: (key: string) => void }) {
+function FieldCanvas({
+  play,
+  finish,
+  cache,
+}: {
+  play: Play;
+  finish: (key: string) => void;
+  cache: EffectImageCache;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const end = useRef(finish);
   useLayoutEffect(() => {
@@ -43,8 +53,7 @@ function FieldCanvas({ play, finish }: { play: Play; finish: (key: string) => vo
       objectId: id,
       suppressDefaultMovement: true,
     }));
-    const cache = new EffectImageCache();
-    const d = Math.min(window.devicePixelRatio || 1, 2);
+    const d = effectPixelRatio(layout.w, layout.h, cards.length ? 'card' : 'light');
     layer.width = Math.round(layout.w * d);
     layer.height = Math.round(layout.h * d);
     c.setTransform(d, 0, 0, d, 0, 0);
@@ -110,10 +119,9 @@ function FieldCanvas({ play, finish }: { play: Play; finish: (key: string) => vo
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('visibilitychange', onVisibility);
       reduce.removeEventListener('change', stop);
-      cache.clear();
       for (const entry of owned) store.removeBattleAnimationOcclusion(entry.eventId);
     };
-  }, [play]);
+  }, [play, cache]);
   return (
     <canvas
       ref={canvas}
@@ -129,6 +137,7 @@ function FieldCanvas({ play, finish }: { play: Play; finish: (key: string) => vo
 export function useBp9FieldEffects(enabled: boolean) {
   const allowed = useGameStore((s) => canPresentCardEntrance(s.getBattleSurfaceCapabilities()));
   const [plays, setPlays] = useState<Play[]>([]);
+  const cache = useFieldEffectAssets('bp9', enabled && allowed);
   useLayoutEffect(() => {
     if (!enabled || !allowed) return;
     // Subscribe before the next board paint. This also lets us measure a publicly
@@ -223,7 +232,7 @@ export function useBp9FieldEffects(enabled: boolean) {
 
   const finish = (key: string) => setPlays((old) => old.filter((p) => p.key !== key));
   const overlay = plays.map((play) => {
-    const canvas = <FieldCanvas key={play.key} play={play} finish={finish} />;
+    const canvas = <FieldCanvas key={play.key} play={play} finish={finish} cache={cache} />;
     return play.cue.kind === 'grant' ? createPortal(canvas, document.body, play.key) : canvas;
   });
   const badge = (item: FeedbackPresentation): Bp9Badge | undefined => {

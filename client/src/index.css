@@ -928,6 +928,13 @@ html:has(.battle-viewport-shell) {
 .battle-toolbar-settings .battle-toolbar-menu {
   right: 0;
   left: auto;
+  width: min(18rem, calc(100vw - 2rem));
+  max-height: calc(
+    var(--battle-viewport-height, 100dvh) - 5rem - env(safe-area-inset-top) -
+      env(safe-area-inset-bottom)
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .battle-auxiliary-rail {

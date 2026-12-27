@@ -147,18 +147,25 @@ PL!N-PR-045-PR 费用 4「优木雪菜」在成功 LIVE 替代中完成宣言、
 
 桌面与手机共用同一条预加载链路，不按屏幕宽度或触屏能力分流。进入支持演出的对局且本机开关开启后，`CardEntranceLayer` 根据 `match.entranceAssetIds` 静默预取本局素材。权威 projector 从双方已登记卡牌筛选登记身份，按登记顺序去重；投影只包含双方合并后的动画 ID，不含归属、张数、实例或牌序。这是已明确接受的有限信息披露：仍可能根据素材清单／请求推测对手拥有某动画成员；不传对手卡组、手牌或其他隐藏身份。清单从现有权威状态推导，重连复水无需新增持久字段。
 
-`cardEntrancePreload.ts` 每次准备一个角色（人物与可选眼部并行），并准备共享姓名字体；不下载所有登记角色、不压缩或更换素材、不等待完成才开放对局。相同 URL 的在途后台请求跨局合并，已完成资源由浏览器 HTTP 缓存和生产 Service Worker 的 `card-entrance-assets-v1` CacheFirst 缓存复用。缓存名不随应用版本变化；内容哈希不变时沿用旧文件，素材变更才得到新 URL。最多保留96项、365天，浏览器仍可能因存储压力／用户清理而删除缓存；PNG／字体不加入安装预缓存。后台仅等待图片 load，不主动 decode、不保留常驻图片对象或 GPU 纹理；完成／失败后释放引用，避免把所有人物的解码内存长期留在应用中。
+「对战设置 → 对战特效」下的偏好保存在本机。两种模式都只从自己的正面手牌中挑选优先登场的成员，要求观看席位、手牌区、实例归属一致且角色在合并清单内。同一角色多张只排一次。
 
-关闭开关、离开或结束对局时停止尚未开始的队列，已开始的后台图片请求允许完成并缓存；模块请求与图片请求各有120秒上限，失败后继续下一个角色，不占用操作或规则等待。实际登场仍由原 `prepareEntranceAssets` 校验和解码：人物图与完整卡面完成 `decode()` 后才启动时间线，眼部／姓名字体沿用原准备逻辑；减少动态仅准备人物图。播放前最多等待2秒，失败或超时跳过当前条目并释放遮挡，不新增等待界面或替代演出。关闭、跳过或来源失效会取消本次播放准备，迟到结果不能重启；本次取消不会中断独立的后台预取。当前批次按权威 `objectIds` 依次播放，整批截止时间和双方 ACK 保持不变。
+- **智能加载（默认）** 优先手牌，其余按登记顺序。首批主图与眨眼贴图按原文件合计 8 MiB 预算排队。首个角色本身超限时先单独准备。每次只取一组，主图与眼部可并行。首批结束 5 秒后再取其余角色，之后每组间隔 2.5 秒。手牌变化会重排，已成功下载的延后项不再占用间隔。姓名字体、落场纹理、其他特效与普通卡图另计。预算用于错峰，整局下载量仍可超过 8 MiB。
+- **省流模式** 只提前准备自己手牌中第一组符合条件的登场图。没有候选时不按合并清单下载其他角色。歌曲等按需获取，场上已公开的行动仍可提前准备。弱网下首次遇到未准备的对方演出可能多等一段时间。
 
-吟子、璃奈、穗乃果、雫的特殊效果另用 `specialEffectPreload.ts` / `EffectImageCache` 提前下载并解码小卡面、穗乃果 ALL Heart 图标与雫实际采用的 HEART 图标。仅在上述角色出现在开局素材清单、特效启用且对局未结束时运行；候选来自当前视图的正面公开区域、公开展示及当前演出的公开移动快照，不读取手牌、牌库或隐藏身份。优先当前展示／候选和 LIVE／成功区，后台并发 2、最多保留 16 张且解码内存估算上限 32 MiB；当前播放优先于尚未使用的后台请求。璃奈换曲与穗乃果回忆复用已解码对象／资源；吟子的花瓣、丝线、绳结和璃奈板由代码绘制，无需额外下载纹理。减少动态不预解码卡面；关闭开关、结束、离开或切换玩家／对局会释放缓存及未完成请求，不改变大人物图的下载策略。浏览器仍可自行回收内部解码资源，因此预热降低首次等待，不能保证所有设备完全无卡顿。实际播放保留原 2 秒失败／超时放行及双方确认，不延长权威等待。
+`cardEntrancePreload.ts` 只为前两组手牌候选主动解码，省流最多一组。人物独立使用 `EffectImageCache`，按宽 × 高 × 4 估算，已解码条目最多 16 张且合计至多 32 MiB。上限不包含播放中的图片、显存、其他缓存或浏览器内部占用。智能模式在空闲帧为首位兼容候选分步创建一个 WebGL 画布、编译程序并上传贴图，等待时不循环绘制。实际演出接管同一画布，未准备完时立即完成剩余步骤。夏美取景器和璃奈板沿用专用绘制。减少动态跳过眼部、落场纹理与预备画布。页面隐藏、关闭特效、结束、离开或换席会停止排队并释放当前视角的预备资源。
+
+普通后台图片使用低优先级，模块和图片各有 120 秒上限，单项失败继续处理。已发出的普通下载可独立完成。实际登场借用已就绪的图，其余由 `prepareEntranceAssets` 单独准备。保留原有 2 秒截止时间、批次顺序和双方确认机制。失败、跳过与来源失效仍释放遮挡，迟到结果不能重启播放。没有新增开局或联机等待。
+
+`client/effectAssets.ts` 在构建时按素材目录生成角色字节数与带哈希的特效 URL 匹配规则。浏览器 HTTP 缓存和正式 Service Worker 的 `card-entrance-assets-v1` 专用缓存可以跨局复用。缓存名不随版本变化，内容变化才替换 URL。仅缓存成功响应，最多 96 项、最长 365 天，浏览器仍可提前回收。专用缓存只统计文件内容大小，首次打开未受 Service Worker 控制的页面及开发环境可能显示 0。清理会阻止旧下载写回并暂停本局预加载，点选模式或开始下一局可恢复。真实演出仍可重新缓存。清理不涉及普通卡图、账号、卡组、应用壳或浏览器的 HTTP 缓存。
+
+智能模式还沿用歌曲与 `specialEffectPreload.ts` 的独立准备队列。吟子、璃奈、穗乃果、雫的小卡面与心形图标仅依赖登记身份与公开信息，包括展示、LIVE、成功区和当前公开移动快照。各队列并发 2，播放请求优先。浏览器可自行回收解码结果，实际首帧时间受设备和网络影响。
 
 ## 共用验收
 
 自动检查：
 
 ```sh
-pnpm test:run tests/unit/card-entrance-preload.test.ts tests/integration/card-entrance-preload.test.ts
+pnpm test:run tests/unit/card-entrance-preload.test.ts tests/integration/card-entrance-preload.test.ts tests/unit/battle-effect-loading.test.ts tests/unit/portrait-standby.test.ts tests/unit/effect-assets.test.ts
 pnpm test:run tests/unit/card-entrance-articulation.test.ts tests/integration/duo-entrance-synchronization.test.ts tests/integration/kaho-entrance-synchronization.test.ts tests/integration/seras-entrance-synchronization.test.ts tests/integration/hime-entrance-synchronization.test.ts tests/integration/card-entrance-synchronization.test.ts tests/integration/online-card-entrance.test.ts tests/unit/card-entrance-policy.test.ts tests/unit/card-entrance-assets.test.ts tests/unit/card-entrance-events.test.ts tests/unit/card-entrance-landing.test.ts tests/integration/card-entrance-presentation.test.ts tests/unit/battle-animation-events.test.ts
 pnpm --dir client exec tsc -b
 ```

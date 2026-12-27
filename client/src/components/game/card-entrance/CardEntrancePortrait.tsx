@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { CardEntranceNameplate } from './CardEntranceNameplate';
-import { createCardEntranceMesh } from '../../../lib/cardEntranceMesh';
+import { PortraitCanvas, type PortraitSurface, type PortraitMesh } from './PortraitCanvas';
 import type { CardEntranceProfile } from '../../../lib/cardEntranceProfiles';
 import { entrancePortraitFrame } from '../../../lib/cardEntranceTimeline';
 import { paintPortraitFlowers } from '@/lib/ginkoFlowerTransfer';
@@ -22,29 +22,24 @@ export function CardEntrancePortrait({
   preludeRevealMs?: number;
   onDone: () => void;
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const canvas = useRef<PortraitSurface>(null);
   const flowers = useRef<HTMLCanvasElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const done = useRef(onDone);
-  done.current = onDone;
+  useLayoutEffect(() => {
+    done.current = onDone;
+  }, [onDone]);
   useEffect(() => {
-    const target = canvas.current;
+    const target = canvas.current?.canvas;
     const lost = () => done.current();
     target?.addEventListener('webglcontextlost', lost);
     let frame = 0,
       disposed = false;
-    let mesh: ReturnType<typeof createCardEntranceMesh> = null;
+    let mesh: PortraitMesh = null;
     const initialize = () => {
       if (disposed || !canvas.current) return;
       try {
-        mesh = createCardEntranceMesh(
-          canvas.current,
-          image,
-          profile.mesh,
-          profile.blink && blinkImage
-            ? { image: blinkImage, faces: profile.blink.faces }
-            : undefined
-        );
+        mesh = canvas.current?.renderer() ?? null;
       } catch {
         done.current();
         return;
@@ -92,7 +87,6 @@ export function CardEntrancePortrait({
       disposed = true;
       target?.removeEventListener('webglcontextlost', lost);
       cancelAnimationFrame(frame);
-      mesh?.dispose();
     };
   }, [reduced, profile, image, blinkImage, startedAt, preludeRevealMs]);
   return (
@@ -104,10 +98,14 @@ export function CardEntrancePortrait({
       style={{ opacity: 0 }}
     >
       <div className="card-entrance-light" />
-      <canvas
-        ref={canvas}
+      <PortraitCanvas
+        target={canvas}
+        profile={profile}
+        image={image}
+        blink={blinkImage}
+        reduced={reduced}
+        aspectRatio={profile.artAspectRatio}
         className="card-entrance-art"
-        style={{ aspectRatio: profile.artAspectRatio }}
       />
       <CardEntranceNameplate name={profile.name} />
       {profile.flowerLight && (

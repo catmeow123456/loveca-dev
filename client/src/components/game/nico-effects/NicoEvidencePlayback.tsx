@@ -1,3 +1,4 @@
+import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { useEffect, useRef } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import {
@@ -62,7 +63,7 @@ export function NicoEvidencePlayback({
       }
       const width = innerWidth,
         height = innerHeight,
-        dpr = Math.min(devicePixelRatio || 1, 2);
+        dpr = effectPixelRatio(width, height, 'card');
       if (
         element.width !== Math.round(width * dpr) ||
         element.height !== Math.round(height * dpr)
