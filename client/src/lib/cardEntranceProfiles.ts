@@ -1,4 +1,5 @@
 import { entranceCards } from '@game/shared/card-entrance';
+import { palette, type Artist } from '../components/game/card-entrance/summer/stage';
 import type { EntranceBlinkProfile } from './cardEntranceBlink';
 import type { EntranceMotionTiming } from './cardEntranceArticulation';
 import type { EntranceArmJoint } from './cardEntranceArmJoints';
@@ -104,6 +105,8 @@ export interface CardEntranceProfile {
   name: string;
   /** Loaded on demand by the match's cosmetic preload manifest or by actual playback. */
   loadArt: () => Promise<{ default: string }>;
+  /** Optional scenery. A failed import or decode still permits the portrait. */
+  loadBackdrop?: () => Promise<{ default: string }>;
   blink?: { loadArt: () => Promise<{ default: string }>; faces: readonly EntranceBlinkProfile[] };
   center: string;
   mobileHeight: string;
@@ -139,6 +142,19 @@ const royalTrioTiming: EntranceMotionTiming = {
   duration: 1.08,
   easing: 'smoothstep',
 };
+
+const loadStadium = () => import('../components/game/card-entrance/aqours-stadium.png');
+const loadFestival = () => import('../components/game/card-entrance/aqours-festival.png');
+function summer(id: Artist) {
+  return {
+    id,
+    baseCode: entranceCards[id],
+    center: '-50%',
+    mobileHeight: 'min(75%, 119vw)',
+    artAspectRatio: '2 / 3',
+    light: palette[id].rim + '85',
+  };
+}
 
 export const cardEntranceProfiles = defineEntranceProfiles([
   {
@@ -2583,6 +2599,157 @@ export const cardEntranceProfiles = defineEntranceProfiles([
         travel: [-0.012, -0.008],
         start: 0.18,
         duration: 1.5,
+      },
+    },
+  },
+  {
+    ...summer('dia-pb2'),
+    name: '黑泽黛雅',
+    loadArt: () => import('../components/game/card-entrance/dia-pb2.png'),
+    loadBackdrop: loadStadium,
+    mesh: {
+      // The hand and face share no motion weight. Only the outer windward locks move.
+      hair: [0.112, 0.167, 0.086, 0.24],
+      hairEnd: [0.59, 0.668],
+      rightHair: [0.68, 0.838, 0.443, 0.484, 0.599, 0.656],
+      hem: [0.365, 1.08, 0.636, 0.82],
+      strength: [0, 1.08, 0.78],
+    },
+  },
+  {
+    ...summer('ruby-pb2'),
+    name: '黑泽露比',
+    loadArt: () => import('../components/game/card-entrance/ruby-pb2.png'),
+    loadBackdrop: loadStadium,
+    mesh: {
+      hair: [0.24, 0.351, 0.187, 0.306],
+      hairEnd: [0.317, 0.349],
+      rightHair: [0.625, 0.739, 0.15, 0.277, 0.327, 0.355],
+      hem: [0.22, 0.86, 0.692, 0.854],
+      strength: [0, 0.64, 0.84],
+      clothBreath: {
+        region: [0.543, 0.578, 0.15, 0.066],
+        travel: [0.002, -0.005],
+        start: 0.21,
+        duration: 1.26,
+      },
+    },
+    blink: {
+      loadArt: () => import('../components/game/card-entrance/ruby-pb2-blink.png'),
+      faces: [
+        {
+          start: 0.409,
+          close: 0.05,
+          hold: 0.042,
+          open: 0.094,
+          eyes: [
+            {
+              target: [377 / 1024, 271 / 1536, 135 / 1024, 96 / 1536],
+              half: [136 / 1536, 62 / 1024, 534 / 1536, 378 / 1024],
+              closed: [142 / 1536, 509 / 1024, 536 / 1536, 383 / 1024],
+            },
+            {
+              target: [547 / 1024, 310 / 1536, 111 / 1024, 94 / 1536],
+              half: [922 / 1536, 126 / 1024, 422 / 1536, 354 / 1024],
+              closed: [930 / 1536, 581 / 1024, 418 / 1536, 355 / 1024],
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    ...summer('chika-pb2'),
+    name: '高海千歌',
+    loadArt: () => import('../components/game/card-entrance/chika-pb2.png'),
+    loadBackdrop: () => import('../components/game/card-entrance/aqours-garden.png'),
+    mesh: {
+      // The grip, stems, bow, wrapping and flowers travel as one unit. No
+      // weight on the cheek or the pointing hand. The soft join is inside the cuff.
+      attachedPart: {
+        pivot: [0.21, 0.483],
+        region: [
+          [0.012, 0.177],
+          [0.282, 0.175],
+          [0.359, 0.255],
+          [0.339, 0.379],
+          [0.301, 0.452],
+          [0.292, 0.504],
+          [0.122, 0.527],
+          [0.016, 0.395],
+        ],
+        feather: 0.022,
+        angles: [0.062, -0.018],
+        start: 0.115,
+        duration: 0.775,
+        easing: 'smoothstep',
+      },
+      hair: [0.031, 0.14, 0.03, 0.083],
+      hairEnd: [0.091, 0.101],
+      hem: [0.47, 0.987, 0.652, 0.85],
+      strength: [0, 0, 0.9],
+      clothBreath: {
+        region: [0.754, 0.477, 0.152, 0.042],
+        travel: [-0.003, -0.004],
+        start: 0.135,
+        duration: 1.22,
+      },
+    },
+  },
+  {
+    ...summer('kanan-pb2'),
+    name: '松浦果南',
+    loadArt: () => import('../components/game/card-entrance/kanan-pb2.png'),
+    loadBackdrop: loadFestival,
+    mesh: {
+      // The thumb passes within eight source pixels of the hair. Enter from
+      // outside and settle once; no reverse swing through that contour.
+      attachedPart: {
+        pivot: [0.733, 0.335],
+        region: [
+          [0.661, 0.104],
+          [0.935, 0.144],
+          [0.932, 0.315],
+          [0.817, 0.365],
+          [0.679, 0.35],
+          [0.66, 0.264],
+          [0.654, 0.202],
+        ],
+        feather: 0.007,
+        angles: [0.098, 0.002],
+        start: 0.124,
+        duration: 0.733,
+        easing: 'smoothstep',
+      },
+      hair: [0.236, 0.306, 0.185, 0.313],
+      hairEnd: [0.369, 0.445],
+      hem: [0.49, 0.946, 0.777, 0.94],
+      strength: [0, 0.768, 0.316],
+      clothBreath: {
+        region: [0.823, 0.486, 0.06, 0.14],
+        travel: [0.009, 0.003],
+        start: 0.19,
+        duration: 1.21,
+      },
+    },
+  },
+  {
+    ...summer('yoshiko-pb2'),
+    name: '津岛善子',
+    loadArt: () => import('../components/game/card-entrance/yoshiko-pb2.png'),
+    loadBackdrop: loadFestival,
+    mesh: {
+      // Keep both hands and the V at the eye unweighted. Move the suspended bow
+      // edge and the loose base of the patterned sleeve.
+      hair: [0.12, 0.219, 0.509, 0.617],
+      hairEnd: [0.716, 0.82],
+      hem: [0.586, 0.804, 0.64, 0.865],
+      strength: [0, 0.56, 0.745],
+      clothBreath: {
+        region: [0.52, 0.67, 0.184, 0.09],
+        travel: [0.005, 0.007],
+        start: 0.258,
+        duration: 1.18,
       },
     },
   },

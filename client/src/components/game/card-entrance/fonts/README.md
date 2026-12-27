@@ -10,4 +10,6 @@ https://github.com/adobe-fonts/source-han-serif/blob/release/OTF/SimplifiedChine
 python scripts/build-entrance-name-font.py /path/to/SourceHanSerifSC-Heavy.otf
 ```
 
+用 `python scripts/build-entrance-name-font.py --check` 可以直接核对已打包的 WOFF2 是否覆盖登记姓名。检查需要相同的 Python 依赖，无需完整 OTF，缺字时打印对应字符并以非零状态退出，不改动字体。
+
 完整 OTF 与 Python 工具不参与生产部署；提交生成的 WOFF2 即可。运行时按需请求，纳入既有两秒素材准备期限；字体加载失败保留宋体后备，资源整体超时仍按既有取消逻辑结束演出。

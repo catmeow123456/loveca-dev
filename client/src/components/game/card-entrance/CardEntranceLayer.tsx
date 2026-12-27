@@ -133,8 +133,11 @@ function ViewerEntrances({ view, enabled }: { view: PlayerViewState; enabled: bo
   useEffect(() => {
     const ids = new Set<string>(JSON.parse(preloadKey));
     if (!ids.size) return;
-    return preloadEntranceProfiles(cardEntranceProfiles.filter((profile) => ids.has(profile.id)));
-  }, [matchId, preloadKey]);
+    return preloadEntranceProfiles(
+      cardEntranceProfiles.filter((profile) => ids.has(profile.id)),
+      reduced
+    );
+  }, [matchId, preloadKey, reduced]);
   // These siblings overlap while the receipt outlives the playback; their keys must differ.
   return (
     <>

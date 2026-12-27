@@ -1,0 +1,180 @@
+.aq-back,
+.aq-front {
+  position: fixed;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+}
+.aq-back {
+  z-index: 55;
+}
+.aq-front {
+  z-index: 62;
+}
+.aq-back > *,
+.aq-front > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.aq-dusk {
+  background: radial-gradient(
+    ellipse 62% 68% at 50% 43%,
+    var(--ink) 25%,
+    color-mix(in srgb, var(--ink) 89%, transparent) 66%,
+    color-mix(in srgb, var(--ink) 59%, transparent) 100%
+  );
+}
+.aq-panorama {
+  will-change: opacity, transform;
+  filter: blur(1.25px);
+}
+.aq-plate,
+.aq-matte,
+.aq-foil {
+  position: absolute;
+  display: block;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.aq-matte {
+  background: radial-gradient(ellipse 76% 71% at 33% 24%, #fff, var(--edge) 48%, var(--ink));
+  box-shadow:
+    inset 0 0 0 2px #fff9df,
+    inset 0 0 0 5px #c5a974,
+    inset 0 0 0 7px #ffedbe;
+}
+.aq-figure {
+  display: block;
+  position: absolute;
+  inset: -4.9451%;
+  height: 109.89011%;
+  width: 109.89011%;
+  max-width: none;
+  pointer-events: none;
+}
+.aq-plate img.aq-figure {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.aq-foil {
+  border: 1.8px solid #fff4dfc7;
+  box-shadow:
+    inset 0 0 12px #ffeac870,
+    0 0 8px #fff3cc57;
+}
+.aq-foil:before {
+  position: absolute;
+  content: '';
+  inset: -6% -30%;
+  background: linear-gradient(
+    114deg,
+    transparent 22%,
+    #bbc5fa0a 36%,
+    #d0ecff84 44%,
+    #fff6cdc9 49%,
+    #fff 50%,
+    #faf5d875 52%,
+    #fbd8ff29 62%,
+    transparent 72%
+  );
+  transform: translateX(var(--sheen));
+}
+.aq-name {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(9.6em, 90%);
+  text-align: center;
+  color: #fffdf6;
+  font:
+    900 clamp(30px, 5.92vh, 68px)/1.32 'Loveca Entrance',
+    'Songti SC',
+    serif;
+  letter-spacing: calc(0.18em + var(--spread) * 0.085em);
+  text-indent: 0.18em;
+  white-space: nowrap;
+  text-shadow:
+    0 0.05em 0.14em var(--ink),
+    0 0 0.6em var(--ink),
+    0 0.035em 0 var(--edge);
+  isolation: isolate;
+}
+.aq-name:before {
+  content: '';
+  position: absolute;
+  inset: -1.15em -26% -1.23em;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse closest-side,
+    var(--ink) 6%,
+    color-mix(in srgb, var(--ink) 85%, transparent) 30%,
+    color-mix(in srgb, var(--ink) 51%, transparent) 57%,
+    transparent
+  );
+}
+.aq-name svg {
+  position: absolute;
+  inset: -0.11em 0 auto;
+  width: 100%;
+  height: 1.7em;
+  overflow: visible;
+  filter: drop-shadow(0 0 6px var(--tint));
+  color: var(--edge);
+}
+.card-entrance-presentation:has(.aq-front) > .card-entrance-skip {
+  z-index: 65;
+}
+@media (max-width: 590px) {
+  .aq-name {
+    font-size: clamp(26px, 9.2vw, 45px);
+  }
+  .card-entrance-presentation:has(.aq-front) > .card-entrance-skip {
+    top: 11px;
+    right: 10px;
+  }
+}
+
+.aq-back[data-stage='chika-pb2'] .aq-dusk {
+  background: radial-gradient(
+    ellipse 65% 72% at 50% 43%,
+    #8abec7 13%,
+    #194951e8 62%,
+    #14243cab 100%
+  );
+}
+.aq-back[data-stage='chika-pb2'] .aq-panorama {
+  filter: blur(2.75px) saturate(0.91);
+}
+.aq-name[data-stage='chika-pb2']:before {
+  inset: -1em -22% -1.12em;
+}
+
+.aq-back:is([data-stage='yoshiko-pb2'], [data-stage='kanan-pb2']) .aq-panorama {
+  filter: blur(3.6px) saturate(1.11);
+}
+.aq-back:is([data-stage='yoshiko-pb2'], [data-stage='kanan-pb2']) .aq-dusk {
+  background: radial-gradient(ellipse 61% 76% at 50% 43%, var(--ink) 28%, #120e25f2 64%, #080c1eaa);
+}
+.aq-name[data-stage='yoshiko-pb2'] span {
+  color: #fff8ff;
+}
+.aq-name[data-stage='kanan-pb2'] span {
+  color: #fff9ed;
+}
+@media (min-width: 591px) and (max-height: 590px) {
+  .card-entrance-presentation:has(.aq-front) > .card-entrance-skip {
+    top: 59px;
+    bottom: auto;
+    right: 15px;
+  }
+  .aq-name {
+    font-size: clamp(21px, 6.68vh, 34px);
+  }
+}

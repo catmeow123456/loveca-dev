@@ -15,6 +15,8 @@ import { getCardBackUrl } from '@/lib/imageService';
 import { WaitingRoomReturn } from './WaitingRoomReturn';
 import { CardEntrancePortrait } from './CardEntrancePortrait';
 import { RenPortrait } from './ren/RenPortrait';
+import { SummerPortrait } from './summer/SummerPortrait';
+import { isSummerProfile } from './summer/stage';
 import type { LandingLeadIn } from './landingSite';
 import { CardLanding, type LandingPresentation } from './CardLanding';
 import { useGameStore } from '@/store/gameStore';
@@ -111,13 +113,13 @@ export function CardEntrancePlayback({
       izumiReplay,
     ]
   );
-  const [loaded, setLoaded] = useState<{
-    request: typeof request;
-    portrait: HTMLImageElement;
-    card: HTMLImageElement | null;
-    blink: HTMLImageElement | null;
-    startedAt: number;
-  } | null>(null);
+  const [loaded, setLoaded] = useState<
+    | (Awaited<ReturnType<typeof prepareEntranceAssets>> & {
+        request: typeof request;
+        startedAt: number;
+      })
+    | null
+  >(null);
   const ready = sourceValid && loaded?.request === request ? loaded : null;
   useEffect(() => {
     if (!sourceValid) return;
@@ -149,7 +151,19 @@ export function CardEntrancePlayback({
     );
     return () => window.clearTimeout(timer);
   }, [ready, reduced, portraitOffset]);
-  const ren = profile.id === 'ren' && !reduced && !!ready?.card;
+  // These portraits form the physical card on the landing element itself.
+  // CardLanding mounts first and remains the sole owner of flight and impact.
+  const summer = isSummerProfile(profile) ? profile : null;
+  const leadIn =
+    ready?.card && !reduced && (profile.id === 'ren' || summer)
+      ? {
+          presentation,
+          image: ready.portrait,
+          blink: ready.blink,
+          startedAt: ready.startedAt + portraitOffset,
+          onDone,
+        }
+      : null;
   return (
     <div
       className="card-entrance-presentation"
@@ -220,7 +234,7 @@ export function CardEntrancePlayback({
           />
         ) : (
           <>
-            {!ren && (
+            {!leadIn && (
               <CardEntrancePortrait
                 profile={profile}
                 image={ready.portrait}
@@ -233,24 +247,24 @@ export function CardEntrancePlayback({
             )}
             {!reduced && (
               <CardLanding
-                leadInRef={ren ? leadInRef : undefined}
+                leadInRef={leadIn ? leadInRef : undefined}
                 presentation={presentation}
                 startedAt={ready.startedAt + portraitOffset}
                 onImpact={onImpact}
                 onDone={onDone}
               />
             )}
-            {ren && (
-              <RenPortrait
-                presentation={presentation}
-                profile={profile}
-                image={ready.portrait}
-                blink={ready.blink}
-                startedAt={ready.startedAt + portraitOffset}
-                leadInRef={leadInRef}
-                onDone={onDone}
-              />
-            )}
+            {leadIn &&
+              (summer ? (
+                <SummerPortrait
+                  {...leadIn}
+                  leadInRef={leadInRef}
+                  profile={summer}
+                  backdrop={ready.backdrop}
+                />
+              ) : (
+                <RenPortrait {...leadIn} leadInRef={leadInRef} profile={profile} />
+              ))}
           </>
         ))}
       <button

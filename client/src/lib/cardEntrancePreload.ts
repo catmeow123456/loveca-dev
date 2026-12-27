@@ -30,13 +30,17 @@ function preloadImage(url: string): Promise<void> {
 }
 
 /**
- * One profile at a time (portrait + optional eyes). Never gates a game command or playback.
+ * One profile at a time (portrait, optional eyes and shared scenery). Never gates a game command or playback.
  * Stop queues on disable/leave, but let the current bounded downloads finish for later games.
  * A presentation's abort must not cancel this separate Image consumer of the same cached URL.
  */
-export function preloadEntranceProfiles(profiles: readonly CardEntranceProfile[]): () => void {
+export function preloadEntranceProfiles(
+  profiles: readonly CardEntranceProfile[],
+  reduced = false
+): () => void {
   let stopped = false;
   const unique = [...new Map(profiles.map((profile) => [profile.id, profile])).values()];
+  const requested = new Set<string>();
   const load = async (importArt: CardEntranceProfile['loadArt']) => {
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -46,7 +50,9 @@ export function preloadEntranceProfiles(profiles: readonly CardEntranceProfile[]
           timeout = setTimeout(() => resolve(undefined), ENTRANCE_PRELOAD_TIMEOUT_MS);
         }),
       ]);
-      if (asset && !stopped) await preloadImage(asset.default);
+      if (!asset || stopped || requested.has(asset.default)) return;
+      requested.add(asset.default);
+      await preloadImage(asset.default);
     } finally {
       clearTimeout(timeout);
     }
@@ -64,6 +70,7 @@ export function preloadEntranceProfiles(profiles: readonly CardEntranceProfile[]
         await Promise.allSettled([
           load(profile.loadArt),
           ...(profile.blink ? [load(profile.blink.loadArt)] : []),
+          ...(!reduced && profile.loadBackdrop ? [load(profile.loadBackdrop)] : []),
         ]);
       }
     })();

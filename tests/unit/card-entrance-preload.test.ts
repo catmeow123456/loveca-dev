@@ -18,11 +18,11 @@ class FakeImage {
 const profile = (id: string, blink = true) => ({
   ...cardEntranceProfiles[0]!,
   id,
-  loadArt: vi.fn(async () => ({ default: `${id}.png` })),
+  loadArt: vi.fn(() => Promise.resolve({ default: `${id}.png` })),
   blink: blink
     ? {
         ...cardEntranceProfiles[0]!.blink!,
-        loadArt: vi.fn(async () => ({ default: `${id}-eyes.png` })),
+        loadArt: vi.fn(() => Promise.resolve({ default: `${id}-eyes.png` })),
       }
     : undefined,
 });
@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   FakeImage.images = [];
   vi.stubGlobal('Image', FakeImage);
-  vi.stubGlobal('document', { fonts: { load: vi.fn(async () => []) } });
+  vi.stubGlobal('document', { fonts: { load: vi.fn(() => Promise.resolve([])) } });
 });
 afterEach(async () => {
   settleImages();
@@ -59,6 +59,23 @@ describe('nonblocking entrance preload', () => {
     expect(FakeImage.images.at(-1)!.src).toBe('second.png');
     stop();
   });
+
+  it.each([false, true])(
+    'warms shared scenery only once and only in full motion (reduced=%s)',
+    async (reduced) => {
+      const loadBackdrop = vi.fn(() => Promise.resolve({ default: 'stadium.png' }));
+      const profiles = ['dia', 'ruby'].map((id) => ({ ...profile(id, false), loadBackdrop }));
+      const stop = preloadEntranceProfiles(profiles, reduced);
+      await vi.advanceTimersByTimeAsync(0);
+      settleImages();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(FakeImage.images.map((image) => image.src)).toEqual(
+        reduced ? ['dia.png', 'ruby.png'] : ['dia.png', 'stadium.png', 'ruby.png']
+      );
+      if (reduced) expect(loadBackdrop).not.toHaveBeenCalled();
+      stop();
+    }
+  );
 
   it('shares in-flight URLs between matches, lets them finish on leave and stops the old queue', async () => {
     const first = profile('shared'),
@@ -98,7 +115,7 @@ describe('nonblocking entrance preload', () => {
   });
 
   it('releases stalled image requests and proceeds without blocking on the font', async () => {
-    document.fonts.load = vi.fn(() => new Promise(() => {}));
+    globalThis.document.fonts.load = vi.fn(() => new Promise<FontFace[]>(() => {}));
     const stop = preloadEntranceProfiles([
       profile('stalled', false),
       profile('after-timeout', false),
