@@ -67,6 +67,8 @@ const lens: Record<Role, readonly [number, number, number, number, number, numbe
   lanzhu: [0.117, 0.121, 0.88, 0.932, 0.25, 11942],
   eli: [0.165, 0.079, 0.852, 0.898, 0.415, 12216],
   'dia-cl1': [0.112, 0.088, 0.903, 0.89, 0.461, 12857],
+  kanan: [0.095, 0.104, 0.932, 0.902, 0.479, 13014],
+  hanamaru: [0.146, 0.101, 0.928, 0.906, 0.47, 14552],
 };
 export function layout(c: C, w: number, h: number, k: Role, plate: HTMLImageElement | null): Room {
   const ratio = w / h;

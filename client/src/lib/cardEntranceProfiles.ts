@@ -162,6 +162,10 @@ const loadMeadow = backdrop(
   'keke-meadow',
   () => import('../components/game/card-entrance/keke-meadow.webp')
 );
+const loadCourse = backdrop(
+  'lagoon-course',
+  () => import('../components/game/card-entrance/lagoon-course.webp')
+);
 const loadReef = backdrop(
   'tropic-reef',
   () => import('../components/game/card-entrance/tropic-reef.webp')
@@ -2237,6 +2241,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     loadArt: () => import('../components/game/card-entrance/kanan.png'),
     center: '-50%',
     mobileHeight: 'min(76%, 110vw)',
+    loadBackdrop: loadCourse,
     artAspectRatio: '1060 / 1484',
     light: '#82ddc688',
     mesh: {
@@ -2246,12 +2251,12 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hemEnd: [0.75, 0.79],
       strength: [0, 0.65, 0.45],
       portraitMotion: {
-        start: 0.2,
-        duration: 1.15,
+        start: 0.052,
+        duration: 0.473,
         easing: 'smoothstep',
         pivot: [0.53, 0.69],
         blendY: [0.8, 0.98],
-        angle: -0.034,
+        angle: -0.044,
         travel: [0, 0],
         attachedPart: {
           region: [
@@ -2263,9 +2268,9 @@ export const cardEntranceProfiles = defineEntranceProfiles([
             [0.61, 0.38],
           ],
           pivot: [0.63, 0.42],
-          angles: [0, -0.047],
-          start: 0.36,
-          duration: 1.08,
+          angles: [0, -0.069],
+          start: 0.113,
+          duration: 0.474,
           easing: 'smoothstep',
           feather: 0.035,
         },
@@ -2279,7 +2284,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/hanamaru-blink.png'),
       faces: [
         {
-          start: 1.03,
+          start: 0.858,
           close: 0.055,
           hold: 0.04,
           open: 0.11,
@@ -2303,6 +2308,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     loadArt: () => import('../components/game/card-entrance/hanamaru.png'),
     center: '-50%',
     mobileHeight: 'min(76%, 110vw)',
+    loadBackdrop: loadCourse,
     artAspectRatio: '1060 / 1484',
     light: '#ffdc7888',
     mesh: {
@@ -2312,12 +2318,12 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hemEnd: [0.92, 0.94],
       strength: [0, 0.45, 0.45],
       portraitMotion: {
-        start: 0.2,
-        duration: 1.15,
+        start: 0.061,
+        duration: 0.486,
         easing: 'smoothstep',
         pivot: [0.58, 0.74],
         blendY: [0.78, 0.97],
-        angle: 0.037,
+        angle: 0.04,
         travel: [0, 0],
         attachedPart: {
           region: [
@@ -2329,9 +2335,9 @@ export const cardEntranceProfiles = defineEntranceProfiles([
             [-0.08, 0.64],
           ],
           pivot: [0.5, 0.5],
-          angles: [0, 0.04],
-          start: 0.43,
-          duration: 1.03,
+          angles: [0, 0.064],
+          start: 0.175,
+          duration: 0.465,
           easing: 'smoothstep',
           feather: 0.035,
         },

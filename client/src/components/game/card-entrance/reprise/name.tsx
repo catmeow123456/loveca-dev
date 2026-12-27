@@ -93,6 +93,14 @@ const marks: Partial<Record<Role, { line: string; main: string }>> = {
     line: 'M0 23H120 L144 14 L158 23L171 14L182 23H216 M44 28H122L144 19M142 23L158 32L173 23',
     main: 'M-16-4L-8-13H8L16-4L0 16Z M-10-4L-1 9L-5-4Z M9-4H5L0 9Z M-4-6H4L0-11Z',
   },
+  kanan: {
+    line: 'M0 24H76C92 21 105 5 136 19Q158 35 179 23Q199 12 217 22 M38 29H89Q108 20 118 22L143 28',
+    main: 'M0-17C-1-10-11-4-11 4A11 11 0 0 0 11 4C11-4 2-11 0-17ZM-6 2Q-6 8 0 10',
+  },
+  hanamaru: {
+    line: 'M0 24H70Q83 24 106 14T142 21Q161 32 188 22Q208 14 222 23 M36 29H100Q126 20 133 25',
+    main: 'M0-11Q10-19 11-8Q20-3 11 4Q15 19 1 13Q-13 20-11 5Q-21-1-11-8Q-10-19 0-11ZM0-6A6 6 0 1 0 .1-6Z',
+  },
 };
 export function Caption({ name, k }: { name: string; k: Role }) {
   const id = useId().replace(/:/g, '');

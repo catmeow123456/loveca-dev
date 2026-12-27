@@ -133,7 +133,7 @@ export function Reprise({
       const behind = scaleCanvas(b.querySelector<HTMLCanvasElement>('.rp-mid')!, w, h, 1.32);
       const fore = scaleCanvas(f.querySelector('canvas')!, w, h, 1.67);
       const edges = cardEdges(board, box, presentation.target.objectId);
-      const play = shows[k](room);
+      const play = shows[k](room, profile.mesh);
       const deliver = double ? doubleRibbons(box, b, sources, hero) : null;
       const open = double ? -doubleRelayTimeline.portraitAt : 0;
       const light = palette.bounce;

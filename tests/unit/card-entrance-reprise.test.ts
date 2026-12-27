@@ -9,6 +9,7 @@ import {
   fold,
   handoff,
 } from '../../client/src/components/game/card-entrance/reprise/roles';
+import { nozzle } from '../../client/src/components/game/card-entrance/reprise/jet';
 import { entranceTimeline } from '../../client/src/lib/cardEntranceTimeline';
 
 const prints = [
@@ -38,6 +39,8 @@ const prints = [
   ['PL!N-bp1-012', 'lanzhu', 'SEC', ['P', 'P+', 'R+'], 'crimson-hall.webp'],
   ['PL!-pb2-020', 'eli', 'N', [], 'school-gates.webp'],
   ['PL!S-cl1-004', 'dia-cl1', 'CL', [], 'umi-clouds.webp'],
+  ['PL!S-bp7-012', 'kanan', 'N', [], 'lagoon-course.webp'],
+  ['PL!S-bp7-016', 'hanamaru', 'N', [], 'lagoon-course.webp'],
 ] as const;
 
 describe('scenic entrances and their physical prints', () => {
@@ -78,7 +81,30 @@ describe('scenic entrances and their physical prints', () => {
     expect(load('PL!S-bp7-005-SEC')).toBe(load('PL!SP-bp7-006-SEC'));
     expect(load('PL!N-bp7-008-P')).toBe(load('PL!-pb2-018-P+'));
     expect(load('PL!S-bp7-005-SEC')?.assetId).toBe('tropic-reef');
+    expect(load('PL!S-bp7-012-N')).toBe(load('PL!S-bp7-016-N'));
   });
+  it.each([
+    ['kanan', 'PL!S-bp7-012-N', 0.994, 0.105],
+    ['hanamaru', 'PL!S-bp7-016-N', 0.028, 0.403],
+  ] as const)(
+    'tracks the %s nozzle through the arm and torso and leaves the still pose alone',
+    (id, code, x, y) => {
+      const mesh = getCardEntranceProfile(code)!.mesh;
+      const pose = { x: 530, y: 742, w: 1060, h: 1484, animated: true };
+      const rest = nozzle(id, mesh, pose, 0);
+      expect(rest.x).toBeCloseTo(x * 1060);
+      expect(rest.y).toBeCloseTo(y * 1484);
+      const still = nozzle(id, mesh, { ...pose, animated: false }, 675);
+      expect(still.x).toBeCloseTo(rest.x, 8);
+      expect(still.y).toBeCloseTo(rest.y, 8);
+      expect(still.angle).toBe(rest.angle);
+      const settled = nozzle(id, mesh, pose, 683);
+      expect(nozzle(id, mesh, pose, 1170)).toEqual(settled);
+      expect(settled.y).toBeLessThan(rest.y);
+      expect(Math.sign(Math.cos(settled.angle))).toBe(id === 'kanan' ? 1 : -1);
+      expect(Math.sin(settled.angle)).toBeLessThan(0);
+    }
+  );
   it('shares one backdrop loader across the three prints at the bay', () => {
     const trio = ['PL!-pb2-016-P+', 'PL!-pb2-017-P+', 'PL!-pb2-018-P+'].map((code) =>
       getCardEntranceProfile(code)!

@@ -1,3 +1,4 @@
+import type { EntranceMeshProfile } from '@/lib/cardEntranceProfiles';
 import type { Stage, Room } from './drape';
 import type { Role } from './roles';
 import { lake } from './lake';
@@ -27,7 +28,9 @@ import { gift } from './gift';
 import { solo } from './solo';
 import { promise } from './promise';
 import { prism } from './prism';
-export const shows: Record<Role, (r: Room) => Stage> = {
+import { tide } from './tide';
+import { splash } from './splash';
+export const shows: Record<Role, (r: Room, mesh: EntranceMeshProfile) => Stage> = {
   kaho: lake,
   maki: harbor,
   umi: clouds,
@@ -55,4 +58,6 @@ export const shows: Record<Role, (r: Room) => Stage> = {
   lanzhu: solo,
   eli: promise,
   'dia-cl1': prism,
+  kanan: tide,
+  hanamaru: splash,
 };
