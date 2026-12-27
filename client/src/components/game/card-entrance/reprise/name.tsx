@@ -1,8 +1,27 @@
 import { useId } from 'react';
 import { themes, type Role } from './roles';
+const marks: Partial<Record<Role, { line: string; main: string }>> = {
+  shiki: {
+    line: 'M0 24Q77 14 123 24T222 19 M61 20Q117 39 176 24L199 19 M201 15 L211 19L201 23L191 19Z',
+    main: 'M0 1 C-10 -19 -23 -17 -13 -4 L-5 2 Q-17 3 -8 11 Q-3 11 0 1ZM0 1 C10 -19 23 -17 13 -4 L5 2 Q17 3 8 11 Q3 11 0 1Z',
+  },
+  kanon: {
+    line: 'M0 21H126L136 16H178L184 21H217 M62 26H165L171 31H191L203 25H218M189 13H216',
+    main: 'M0-16 L4-5 15-5 6 2 9 13 0 6 -9 13 -6 2 -15-5 -4-5Z',
+  },
+  tomari: {
+    line: 'M0 22H221 M48 27 H169L175 22M166 22L185 16H201L211 22L201 27H185L173 22M203 22L210 18L216 22',
+    main: 'M0-16L3-5L13-8L6 0L13 8L3 5L0 16L-3 5L-13 8L-6 0L-13-8L-3-5Z',
+  },
+  keke: {
+    line: 'M0 15Q56 38 130 22T218 21 M43 32Q119 29 144 22T199 20 M189 26Q210 32 223 24',
+    main: 'M0 0Q-10 -17 0-14Q10-17 0 0Q8-18 13-6Q20 1 0 0Q19 1 10 9Q4 17 0 0Q-1 20 -10 9Q-20 0 0 0Q-22 1-13-6Q-8-18 0 0Z',
+  },
+};
 export function Caption({ name, k }: { name: string; k: Role }) {
   const id = useId().replace(/:/g, '');
   const th = themes[k];
+  const mark = marks[k];
   return (
     <div className={'rp-name rp-name-' + k}>
       <span>{name}</span>
@@ -10,11 +29,13 @@ export function Caption({ name, k }: { name: string; k: Role }) {
         <defs>
           <linearGradient id={'ink' + id}>
             <stop stopColor={th.accent} stopOpacity="0" />
-            <stop offset=".6" stopColor={th.accent} />
+            <stop offset={mark ? '.56' : '.6'} stopColor={th.accent} />
             <stop offset="1" stopColor={th.gold} />
           </linearGradient>
-          <g id={'trail' + id} stroke={'url(#ink' + id + ')'} strokeWidth="1.25">
-            {k === 'kaho' ? (
+          <g id={'trail' + id} stroke={'url(#ink' + id + ')'} strokeWidth={mark ? 1.2 : 1.25}>
+            {mark ? (
+              <path d={mark.line} />
+            ) : k === 'kaho' ? (
               <>
                 <path d="M0 20 Q67 30 118 26 T219 22 M87 26 Q122 12 162 18 T216 23" />
                 <path d="M216 22 C223 34 232 32 240 34 M193 19 Q214 6 227 19" />
@@ -39,7 +60,14 @@ export function Caption({ name, k }: { name: string; k: Role }) {
         <use href={'#trail' + id} />
         <use href={'#trail' + id} transform="translate(480 0) scale(-1 1)" />
         <g transform="translate(240 22)" fill={th.gold}>
-          {k === 'kaho' ? (
+          {mark ? (
+            <g fill="none">
+              {' '}
+              <path d={mark.main} fill={th.gold} strokeWidth=".6" stroke={th.accent} />
+              {k === 'tomari' && <circle r="12" stroke={th.gold} strokeWidth=".9" />}
+              {k === 'keke' && <circle r="3.6" fill="#ffd77f" stroke="#a27521" strokeWidth=".7" />}
+            </g>
+          ) : k === 'kaho' ? (
             <g>
               {[-58, -29, 0, 29, 58].map((v) => (
                 <path
@@ -71,13 +99,14 @@ export function Caption({ name, k }: { name: string; k: Role }) {
               ))}
             </g>
           )}
-          {[-119, 119].map((x) => (
-            <path
-              key={x}
-              transform={'translate(' + x + ' 0)'}
-              d="M0-5Q1-1 4 0Q1 1 0 5Q-1 1-4 0Q-1-1 0-5"
-            />
-          ))}
+          {!mark &&
+            [-119, 119].map((x) => (
+              <path
+                key={x}
+                transform={'translate(' + x + ' 0)'}
+                d="M0-5Q1-1 4 0Q1 1 0 5Q-1 1-4 0Q-1-1 0-5"
+              />
+            ))}
         </g>
       </svg>
     </div>

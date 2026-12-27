@@ -16,6 +16,10 @@ const prints = [
   ['PL!-bp6-006', 'maki', 'SEC', ['R+', 'P', 'P+'], 'maki-harbor.webp'],
   ['PL!-pb2-004', 'umi', 'PP', ['R'], 'umi-clouds.webp'],
   ['PL!S-pb2-000', 'duo', 'DUO', ['R'], 'kanan-mari-winter.webp'],
+  ['PL!SP-pb2-008', 'shiki', 'PP', ['R'], 'shiki-glasshouse.webp'],
+  ['PL!SP-pb2-001', 'kanon', 'PP', ['R'], 'kanon-rooftop.webp'],
+  ['PL!SP-pb2-022', 'tomari', 'P+', ['R'], 'tomari-station.webp'],
+  ['PL!SP-bp7-013', 'keke', 'N', [], 'keke-meadow.webp'],
 ] as const;
 
 describe('scenic entrances and their physical prints', () => {
@@ -32,7 +36,7 @@ describe('scenic entrances and their physical prints', () => {
         expect(getCardEntranceProfile(alternate)).toBe(profile);
         expect(usesPrintedArt(role, alternate)).toBe(false);
       }
-      for (const face of profile.blink!.faces) {
+      for (const face of profile.blink?.faces ?? []) {
         expect(1000 * (face.start + face.close + face.hold + face.open)).toBeLessThan(fold);
       }
       expect(handoff).toBe(entranceTimeline.landingAt);

@@ -24,7 +24,7 @@
 .rp-veil {
   background: radial-gradient(
     ellipse at 50% 36%,
-    var(--night) 22%,
+    var(--night) var(--solid-centre, 22%),
     color-mix(in srgb, var(--night) 95%, transparent) 59%,
     color-mix(in srgb, var(--night) 54%, transparent) 88%
   );
@@ -176,4 +176,8 @@
     right: 12px;
     transform: none;
   }
+}
+
+.rp-back[data-cover-first] .rp-veil {
+  --solid-centre: 43%;
 }

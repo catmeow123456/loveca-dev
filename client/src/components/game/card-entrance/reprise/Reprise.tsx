@@ -131,7 +131,7 @@ export function Reprise({
       const play = shows[k](room);
       const deliver = double ? doubleRibbons(box, b, sources, hero) : null;
       const open = double ? -doubleRelayTimeline.portraitAt : 0;
-      const light = { kaho: '#86eaff', maki: '#ffad68', umi: '#fff4bd', duo: '#ffb262' }[k];
+      const light = palette.bounce;
       const tick = (now: number) => {
         if (stopped) return;
         const t = now - startedAt;
@@ -142,9 +142,12 @@ export function Reprise({
           }
           const appear = fade(open, open + (double ? 626 : 288), t),
             sunset = fade(fold + 94, handoff + 164, t);
-          const arrive = fade(open, open + (double ? 460 : 216), t);
+          // For opaque entrances, seat the background before exposing the face.
+          const arrive = palette.coverFirst
+            ? fade(0, 126, t)
+            : fade(open, open + (double ? 460 : 216), t);
           b.style.opacity = String(1 - sunset);
-          veil.style.opacity = String(appear * (1 - 0.43 * sunset));
+          veil.style.opacity = String((palette.coverFirst ? arrive : appear) * (1 - 0.43 * sunset));
           plate.style.opacity = String(appear * (1 - 0.71 * sunset));
           title.style.opacity = String(fade(202, 475, t) * (1 - fade(fold - 119, fold + 41, t)));
           title.style.setProperty('--space', String(1 - fade(188, 580, t)));
@@ -180,7 +183,7 @@ export function Reprise({
           const lightOut = pulse(t, 1729, 139);
           // Reflect only when there is a visible piece of tabletop to receive light.
           // A covered card should never leave an empty outline in the sky.
-          const incoming = 3.28 * appear * (1 - arrive);
+          const incoming = (palette.coverFirst ? 2.4 * arrive : 3.28 * appear) * (1 - arrive);
           const outgoing = lightOut * fade(0.08, 0.59, sunset);
           bounce(
             behind,
@@ -208,7 +211,14 @@ export function Reprise({
   }, [presentation, image, k, backdrop, startedAt, takeRig, leadInRef, sources]);
   return (
     <>
-      <div ref={back} data-stage={k} className="rp-back" hidden aria-hidden="true">
+      <div
+        ref={back}
+        data-stage={k}
+        data-cover-first={themes[k].coverFirst || undefined}
+        className="rp-back"
+        hidden
+        aria-hidden="true"
+      >
         <div className="rp-veil" />
         <canvas className="rp-image" />
         <canvas className="rp-mid" />

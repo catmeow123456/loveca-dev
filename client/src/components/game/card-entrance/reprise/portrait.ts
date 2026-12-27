@@ -8,8 +8,21 @@ import lake from './lake.glsl?raw';
 import bay from './bay.glsl?raw';
 import clouds from './clouds.glsl?raw';
 import winter from './winter.glsl?raw';
+import leaf from './leaf.glsl?raw';
+import sunlight from './sunlight.glsl?raw';
+import snow from './snow.glsl?raw';
+import breeze from './breeze.glsl?raw';
 
-const material = { kaho: lake, maki: bay, umi: clouds, duo: winter };
+const material: Record<Role, string> = {
+  kaho: lake,
+  maki: bay,
+  umi: clouds,
+  duo: winter,
+  shiki: leaf,
+  kanon: sunlight,
+  tomari: snow,
+  keke: breeze,
+};
 // Lift midtones on the lit side. Preserve the ink and avoid clipping pale
 // fabric, skin, the iris and the glass to the same solid white value.
 const shoulder = `
@@ -203,19 +216,17 @@ export function openPortrait(
     flight.style.removeProperty('--shadow');
   }
   function draw(t: number): Pose {
-    const enter = 1 - fade(duet ? -25 : 0, duet ? 368 : k === 'maki' ? 370 : 467, t);
+    const enter = 1 - fade(duet ? -25 : 0, role.enter, t);
     const settle = enter * enter;
     const gather = fade(fold, handoff - 30, t),
       bend = Math.sin(gather * Math.PI);
     const show = fade(fold + 20, fold + 177, t);
     const align = fade(fold - 10, fold + 202, t);
     const scale1 = zoom * (scale / zoom) ** gather;
-    const az = k === 'kaho' ? -0.057 : k === 'maki' ? 0.019 : k === 'umi' ? -0.082 : -0.076;
+    const az = role.zoom;
     const push = 1 + az * settle;
     const magnify = scale1 * push;
-    const heroX =
-      hero.x +
-      hero.w * settle * (k === 'maki' ? 0.02 : k === 'umi' ? -0.012 : k === 'duo' ? 0 : 0.015);
+    const heroX = hero.x + hero.w * settle * role.dx;
     const cx = mix(heroX, w * 0.5, gather),
       cy = mix(hero.y, h * 0.42, gather);
     const px = cx + bounds.left - end.x,
@@ -224,7 +235,7 @@ export function openPortrait(
     const turn = match ? 0 : yawRate < 0.5 ? yawRate * 180 : (yawRate - 1) * 180;
     const roll = (end.rotation - 6) * gather;
     const tilt = 7 * gather;
-    const yaw = turn - tilt * 0.6 + (!match ? 0 : (k === 'maki' ? 8 : -9) * bend);
+    const yaw = turn - tilt * 0.6 + (!match ? 0 : role.tilt * bend);
     const cardOnly = match ? yawRate >= 0.985 : yawRate >= 0.5;
     const shine = pulse(t, fold + 244, 99);
     const [factor, ex, ey] = role.aim;
@@ -237,7 +248,9 @@ export function openPortrait(
         flight.style.opacity = '1';
         flight.style.transform = landingTransform(startX, startY, 7, end.rotation - 6, scale);
       } else {
-        flight.style.opacity = String(fade(duet ? -60 : 30, duet ? 162 : 270, t));
+        flight.style.opacity = String(
+          role.coverFirst ? fade(126, 282, t) : fade(duet ? -60 : 30, duet ? 162 : 270, t)
+        );
         flight.style.transform =
           'translate(-50%,-50%) translate(' +
           px +
@@ -284,7 +297,7 @@ export function openPortrait(
               'linear-gradient(#000 68%,rgba(0,0,0,' +
               (k === 'kaho' ? fade(1484, 1602, t) : align) +
               ') 99%)' +
-              (k === 'kaho' || k === 'maki'
+              (k === 'kaho' || k === 'maki' || k === 'kanon' || k === 'tomari'
                 ? ',linear-gradient(to right,rgba(0,0,0,' +
                   align +
                   '),black 8%, black 83%,rgba(0,0,0,' +
