@@ -19,6 +19,8 @@ pnpm --dir client exec vite --config dev/bokuhika/vite.config.mjs
 
 「准备 LIVE 阵容」将三位 μ's 成员放在舞台上，仆光留在手牌。双方依次开始 LIVE，将仆光拖入 LIVE 区并确认放置，按原面板结算 LIVE 开始效果与声援。选中仆光的 LIVE 成功效果后，先播放莲花，再恢复「继续处理」确认框；确认后由原规则加分。本阵容计入六位成员，最终分数为 15。
 
+「准备九人阵容」仅替换牌堆中三张声援候选，仍按上述流程放置本曲，跳过小鸟可选弃牌。舞台三人和本次声援合计九个不同名字，花影在九色齐聚后再开一层花冠。演出结束仍为 9 分，点「继续处理」后为 18 分。仅想看关键帧时，在成员图例点「全员」，再选「九人齐聚」或「合一」。
+
 「准备双 LIVE · 选择顺序」提供仆光与 `START:DASH!!` 两首歌。两首均放入 LIVE 区后，可先选另一首的成功效果验证没有莲花；只有轮到仆光时才播放。该阵容计入四位成员，两首合计分数为 14。普通胜者流程保留，不再次播放莲花。
 
 演出中牌桌不可交互，由正式 `EntranceRuntime` 等待窗口遮住确认面板。结束和跳过通过共用 ACK 恢复原确认框，超时由权威状态释放；跳过不代替「继续处理」，不提前加分。同一等待窗口的重复 UI 更新不会重播。
@@ -35,5 +37,5 @@ pnpm --dir client exec vite --config dev/bokuhika/vite.config.mjs
 
 ```sh
 pnpm --dir client exec tsc --noEmit -p dev/bokuhika/tsconfig.json
-pnpm exec vitest run tests/integration/bokuhika-presentation.test.ts tests/unit/bokuhika-score-presentation.test.ts tests/integration/bp8-pb2-new-effects.test.ts -t 'Bokuhika|PL!-pb2-039'
+pnpm exec vitest run tests/integration/bokuhika-presentation.test.ts tests/unit/bokuhika-score-presentation.test.ts tests/unit/bokuhika-flower.test.ts tests/unit/bokuhika-loading.test.ts tests/integration/bp8-pb2-new-effects.test.ts -t 'Bokuhika|PL!-pb2-039'
 ```

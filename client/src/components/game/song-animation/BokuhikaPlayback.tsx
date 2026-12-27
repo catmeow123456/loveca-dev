@@ -1,58 +1,66 @@
 import { useEffect, useRef, useState } from 'react';
-import { BokuhikaScene } from './BokuhikaScene';
-import { BOKUHIKA_SUCCESS_DURATION, type BokuhikaContribution } from './bokuhikaCast';
-import { bokuhikaSongImage, bokuhikaPortraitImage } from './bokuhikaAssets';
+import { BokuhikaScene, type BokuhikaMode } from './BokuhikaScene';
+import { BOKUHIKA_STILL_MS, bokuhikaTiming } from './bokuhika/timing';
+import type { BokuhikaContribution } from './bokuhikaCast';
 import type { EffectImageCache } from '@/lib/effectImageCache';
 
-/** Only owns playback; the shared barrier acknowledges it without submitting an effect confirmation. */
+/** Only the shared barrier acknowledges playback. This component never confirms an effect. */
 export function BokuhikaPlayback({
   contribution,
+  sourceObjectId,
   images,
   reduced,
   onDone,
 }: {
   contribution: BokuhikaContribution;
+  sourceObjectId?: string;
   images: EffectImageCache;
   reduced: boolean;
   onDone: () => void;
 }) {
-  const [ready, setReady] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [mode, setMode] = useState<BokuhikaMode>();
   const done = useRef(onDone);
   done.current = onDone;
+  const finished = useRef(false);
+  const finish = () => {
+    if (finished.current) return;
+    finished.current = true;
+    done.current();
+  };
+  const endAt = useRef(Infinity);
   useEffect(() => {
-    if (!ready) return;
+    if (!mode) return;
     const start = performance.now();
-    const duration = reduced ? 550 : BOKUHIKA_SUCCESS_DURATION;
+    const duration =
+      mode === 'still' ? BOKUHIKA_STILL_MS : bokuhikaTiming(contribution.scoreBonus).duration;
+    // Switching to a static frame on context loss must never extend an existing playback.
+    endAt.current = Math.min(endAt.current, start + duration);
     let raf = 0;
     const tick = (now: number) => {
-      if (now - start >= duration) {
-        done.current();
-        return;
-      }
-      setElapsed(reduced ? 1950 : now - start);
+      if (now >= endAt.current) return finish();
+      if (mode !== 'still') setElapsed(Math.max(0, now - start));
       raf = requestAnimationFrame(tick);
     };
-    tick(start);
+    raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [ready, reduced]);
+  }, [mode, contribution.scoreBonus]);
   return (
     <div className="bokuhika-playback" role="status" aria-label="仆光 LIVE 成功演出">
       <BokuhikaScene
         images={images}
-        imageUrl={bokuhikaSongImage}
-        portraitUrl={bokuhikaPortraitImage}
+        sourceObjectId={sourceObjectId}
         contribution={contribution}
-        elapsed={reduced ? 1950 : elapsed}
+        elapsed={elapsed}
         reducedMotion={reduced}
-        onReady={() => setReady(true)}
-        onUnavailable={() => done.current()}
+        onReady={setMode}
+        onUnavailable={finish}
       />
       <button
         className="card-entrance-skip"
         onClick={(event) => {
           event.stopPropagation();
-          done.current();
+          finish();
         }}
       >
         跳过演出

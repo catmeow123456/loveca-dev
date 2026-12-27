@@ -45,7 +45,11 @@ function data(code: string): AnyCardData {
       }
     : base) as unknown as AnyCardData;
 }
-export function setup(ready = false, opponent = false, multiple = false) {
+export type Lineup = 'free' | 'six' | 'nine' | 'dual';
+
+export function setup(lineup: Lineup = 'free', opponent = false) {
+  const ready = lineup !== 'free',
+    multiple = lineup === 'dual';
   const session = createGameSession({ cardEntrance: 'LOCAL' });
   const song = data(SONG),
     // The two-song fixture needs more Hearts/BLADE to succeed through ordinary rules.
@@ -61,6 +65,10 @@ export function setup(ready = false, opponent = false, multiple = false) {
   } as const;
   const deckCodes = ['PL!-sd1-005-SD', 'PL!-sd1-008-SD', 'PL!-sd1-002-SD'];
   const deck = Array.from({ length: 48 }, (_, i) => data(deckCodes[i % 3]));
+  // Change only the deal. The existing LIVE and cheer commands determine eligibility and points.
+  if (lineup === 'nine') {
+    deck.splice(6, 3, ...['PL!-sd1-004-SD', 'PL!-sd1-006-SD', 'PL!-sd1-007-SD'].map(data));
+  }
   const handCodes = ['PL!-sd1-010-SD', 'PL!-sd1-013-SD', 'PL!-sd1-016-SD'];
   const hand = handCodes.map(data);
   let game = session.createGame(

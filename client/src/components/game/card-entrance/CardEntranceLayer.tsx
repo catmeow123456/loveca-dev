@@ -46,6 +46,7 @@ import './cardEntrance.css';
 import { getBokuhikaPresentation, shouldPreloadBokuhika } from '@/lib/bokuhikaPresentation';
 import { BokuhikaPlayback } from '../song-animation/BokuhikaPlayback';
 import { bokuhikaImageUrls } from '../song-animation/bokuhikaAssets';
+import { loadBokuhikaRenderer } from '../song-animation/bokuhikaLoading';
 import { getIzumiReplaySource } from '@/lib/izumiReplay';
 import { IzumiReplayPlayback } from './izumi-replay/IzumiReplayPlayback';
 
@@ -128,7 +129,11 @@ function ViewerEntrances({
   const imagePath = useGameStore((s) => s.getCardImagePath);
   usePreloadImages(miraiImages, smart ? miraiPreloadUrls(view, imagePath) : []);
   usePreloadImages(rainImages, smart ? solitudeRainPreloadUrls(view) : []);
-  usePreloadImages(songImages, smart && shouldPreloadBokuhika(view) ? bokuhikaImageUrls : []);
+  const warmSong = smart && shouldPreloadBokuhika(view);
+  usePreloadImages(songImages, warmSong ? bokuhikaImageUrls : []);
+  useEffect(() => {
+    if (warmSong && !reduced) void loadBokuhikaRenderer();
+  }, [warmSong, reduced]);
   usePreloadImages(images, smart ? collectSpecialEffectImageUrls(view, imagePath, reduced) : []);
   useEffect(
     () => () => {
@@ -442,6 +447,7 @@ function SynchronizedEntrance({
         <BokuhikaPlayback
           images={songImages}
           contribution={activeSong}
+          sourceObjectId={wait.bokuhikaSuccess?.sourceObjectId}
           reduced={reduced}
           onDone={() => setSongDone(true)}
         />

@@ -3,7 +3,13 @@ import { installVisualApiMocks } from '../visual/support/mockApp';
 import { createGameSession } from '../../../src/application/game-session';
 import { resolvePendingCardEffects } from '../../../src/application/card-effect-runner';
 import { PL_PB2_039_LIVE_SUCCESS_DISTINCT_MUSE_STAGE_CHEER_SCORE_ABILITY_ID as SUCCESS } from '../../../src/application/card-effects/ability-ids';
-import { registerCards, updatePlayer, type GameState } from '../../../src/domain/entities/game';
+import { createCheerEvent } from '../../../src/domain/events/game-events';
+import {
+  emitGameEvent,
+  registerCards,
+  updatePlayer,
+  type GameState,
+} from '../../../src/domain/entities/game';
 import { placeCardInSlot } from '../../../src/domain/entities/zone';
 import { createCardInstance, createHeartRequirement } from '../../../src/domain/entities/card';
 import { toTransport } from '../../../src/online/serde';
@@ -28,10 +34,15 @@ const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function openPair(
   first: Page,
   second: Page,
-  options: { disabled?: boolean; slowAck?: boolean }
+  options: { disabled?: boolean; slowAck?: boolean; fullCast?: boolean }
 ) {
   const session = createGameSession({ cardEntrance: 'REMOTE' });
   let state = session.createGame('entrance-sync', 'p1', '先攻', 'p2', '后攻');
+  // One member on stage. Only the full cast case has eight additional public cheers.
+  const cheers = options.fullCast
+    ? ['絢瀬絵里', '南ことり', '園田海未', '星空凛', '西木野真姫', '東條希', '小泉花陽', '矢澤にこ']
+    : [];
+  const cheerIds = cheers.map((_, i) => 'cheer-' + i);
   state = registerCards(state, [
     createCardInstance(
       {
@@ -45,11 +56,12 @@ async function openPair(
       'p1',
       'song'
     ),
-    ...['member', 'deck', 'opponent-deck'].map((id) =>
-      createCardInstance(
+    ...['member', 'deck', 'opponent-deck', ...cheerIds].map((id) => {
+      const index = cheerIds.indexOf(id);
+      return createCardInstance(
         {
-          cardCode: 'ME-visual-001',
-          name: '高坂穂乃果',
+          cardCode: 'ME-visual-00' + (index + 2),
+          name: cheers[index] ?? '高坂穂乃果',
           cardType: CardType.MEMBER,
           cost: 1,
           blade: 1,
@@ -58,13 +70,14 @@ async function openPair(
         },
         id === 'opponent-deck' ? 'p2' : 'p1',
         id
-      )
-    ),
+      );
+    }),
   ]);
   const up = { face: FaceState.FACE_UP, orientation: OrientationState.ACTIVE };
   state = updatePlayer(state, 'p1', (p) => ({
     ...p,
     mainDeck: { ...p.mainDeck, cardIds: ['deck'] },
+    waitingRoom: { ...p.waitingRoom, cardIds: cheerIds },
     memberSlots: placeCardInSlot(p.memberSlots, SlotPosition.CENTER, 'member', up),
     liveZone: { ...p.liveZone, cardIds: ['song'], cardStates: new Map([['song', up]]) },
   }));
@@ -72,6 +85,11 @@ async function openPair(
     ...p,
     mainDeck: { ...p.mainDeck, cardIds: ['opponent-deck'] },
   }));
+  if (cheerIds.length)
+    state = emitGameEvent(
+      state,
+      createCheerEvent('p1', cheerIds, cheerIds.length, { automated: true })
+    );
   state = {
     ...state,
     isStarted: true,
@@ -85,7 +103,11 @@ async function openPair(
     activeEffect: null,
     pendingChoice: null,
     manualOperationMode: 'RULES',
-    liveResolution: { ...state.liveResolution, playerScores: new Map([['p1', 9]]) },
+    liveResolution: {
+      ...state.liveResolution,
+      firstPlayerCheerCardIds: cheerIds,
+      playerScores: new Map([['p1', 9]]),
+    },
   };
   session.restoreRuntimeState({ authorityState: state, currentPublicSeq: 0 });
   let revision = 1;
@@ -253,26 +275,45 @@ async function openPair(
   };
 }
 
-for (const scenario of ['normal', 'slow-opponent', 'both-disabled', 'skip'] as const) {
+for (const scenario of ['normal', 'slow-opponent', 'both-disabled', 'skip', 'nine'] as const) {
   test(`联机演出收尾：${scenario}`, async ({ page, context }, info) => {
     test.skip(info.project.name !== 'tablet-1024x768');
     const second = await context.newPage();
+    const fullCast = scenario === 'nine';
     const reduced = scenario === 'slow-opponent';
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
     await second.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
-    if (reduced) await page.setViewportSize({ width: 390, height: 844 });
+    if (reduced || fullCast) await page.setViewportSize({ width: 390, height: 844 });
     const f = await openPair(page, second, {
       disabled: scenario === 'both-disabled',
       slowAck: reduced,
+      fullCast,
     });
     await f.start();
-    if (scenario === 'normal' || scenario === 'skip') {
-      await expect(page.getByTestId('bokuhika-scene')).toHaveAttribute('data-ready', 'true');
-      await expect(second.getByTestId('bokuhika-scene')).toHaveAttribute('data-ready', 'true');
+    if (scenario === 'normal' || scenario === 'skip' || fullCast) {
+      await Promise.all(
+        [page, second].map((seat) =>
+          expect(seat.getByTestId('bokuhika-scene')).toHaveAttribute('data-ready', 'true')
+        )
+      );
+    }
+    if (fullCast) {
+      for (const seat of [page, second]) {
+        const scene = seat.getByTestId('bokuhika-scene');
+        await expect(scene).toHaveAttribute('data-renderer', /^(moving|light)$/);
+        await expect(scene).toHaveAccessibleName(/计入 9 人/);
+        await expect(scene.locator('canvas')).toBeVisible();
+      }
+      expect(f.session.state!.liveResolution.playerScores.get('p1')).toBe(9);
+      await expect(page.getByRole('button', { name: '继续处理', exact: true })).toHaveCount(0);
     }
     if (scenario === 'skip') {
       await page.getByRole('button', { name: '跳过演出', exact: true }).click();
-      await expect(page.locator('.card-entrance-wait')).toBeVisible();
+      // The one-member version can finish between two default assertion retries.
+      // Sample the actual visible notice while the other seat is still playing.
+      await expect
+        .poll(() => page.locator('.card-entrance-wait').isVisible(), { intervals: [50] })
+        .toBe(true);
       expect(f.session.state!.entranceRuntime?.pending?.waitingPlayerIds).toEqual(['p2']);
       expect(f.session.state!.liveResolution.playerScores.get('p1')).toBe(9);
     }
@@ -300,9 +341,11 @@ for (const scenario of ['normal', 'slow-opponent', 'both-disabled', 'skip'] as c
     }
     expect(f.session.state!.liveResolution.playerScores.get('p1')).toBe(9);
     await page.getByRole('button', { name: '继续处理', exact: true }).click();
-    await expect.poll(() => f.session.state!.liveResolution.playerScores.get('p1')).toBe(10);
+    await expect
+      .poll(() => f.session.state!.liveResolution.playerScores.get('p1'))
+      .toBe(fullCast ? 18 : 10);
     await page.waitForTimeout(1000);
-    expect(f.session.state!.liveResolution.playerScores.get('p1')).toBe(10);
+    expect(f.session.state!.liveResolution.playerScores.get('p1')).toBe(fullCast ? 18 : 10);
     if (scenario === 'normal') {
       const active = f.polls.filter((p) => p.seat === 'FIRST' && p.waiting);
       expect(active.length).toBeGreaterThan(5);

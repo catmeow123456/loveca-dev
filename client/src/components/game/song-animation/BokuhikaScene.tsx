@@ -1,165 +1,135 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  BOKUHIKA_FLOWER_DURATION,
-  createBokuhikaRenderer,
-  progress,
-  smooth,
-} from './bokuhikaDrawing';
-import './bokuhika.css';
-import { BokuhikaPortraitRing } from './BokuhikaPortraitRing';
-import {
-  BOKUHIKA_CAST,
-  BOKUHIKA_SUCCESS_DURATION,
-  type BokuhikaContribution,
-} from './bokuhikaCast';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { EffectImageCache } from '@/lib/effectImageCache';
-import { prepareBokuhikaImages } from './bokuhikaLoading';
+import { BOKUHIKA_CAST, type BokuhikaContribution } from './bokuhikaCast';
+import { bokuhikaImageUrls } from './bokuhikaAssets';
+import { loadBokuhikaRenderer, prepareBokuhikaImages } from './bokuhikaLoading';
+import { createCanvasFlower } from './bokuhika/canvasFlower';
+import type { Lotus } from './bokuhika/lotus';
+import './bokuhika.css';
 
+export type BokuhikaMode = 'moving' | 'light' | 'still';
 export interface BokuhikaSceneProps {
-  /** Public card image only; the caller owns eligibility and timing. */
-  imageUrl: string;
+  images: EffectImageCache;
+  /** The current cue's visible song is the only valid return target. */
+  sourceObjectId?: string;
+  contribution: BokuhikaContribution;
   elapsed: number;
   reducedMotion?: boolean;
-  onReady?: () => void;
+  onReady?: (mode: BokuhikaMode) => void;
   onUnavailable: () => void;
-  images: EffectImageCache;
-  /** Names come from the selected effect's rule evaluation. */
-  contribution: BokuhikaContribution;
-  portraitUrl: (cardCode: string) => string;
 }
 
-/** A deterministic frame, also used by preview scrubbing. No commands or animation clock. */
-export function BokuhikaScene({
-  imageUrl,
-  elapsed,
-  reducedMotion = false,
-  onReady,
-  onUnavailable,
-  images,
-  contribution,
-  portraitUrl,
-}: BokuhikaSceneProps) {
-  const petals = useRef<HTMLCanvasElement>(null);
-  const renderer = useRef<ReturnType<typeof createBokuhikaRenderer>>(null);
-  const [ready, setReady] = useState(false),
-    [fallback, setFallback] = useState(false);
-  const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight });
-  const onReadyRef = useRef(onReady);
-  onReadyRef.current = onReady;
-  const unavailable = useRef(onUnavailable);
-  unavailable.current = onUnavailable;
-  const urls = useMemo(
-    () => [imageUrl, ...BOKUHIKA_CAST.map((member) => portraitUrl(member.cardCode))],
-    [imageUrl, portraitUrl]
-  );
-  // SVG images can use a separate browser resource cache from HTMLImageElement.decode().
-  // Keep the actual portrait nodes hidden until their load events also complete.
-  const portraitLoads = useMemo(() => {
-    let resolve!: () => void, reject!: (error: Error) => void;
-    const promise = new Promise<void>((yes, no) => {
-      resolve = yes;
-      reject = no;
-    });
-    const loaded = new Set<string>();
-    return {
-      promise,
-      complete: (code: string) => {
-        loaded.add(code);
-        if (loaded.size === BOKUHIKA_CAST.length) resolve();
-      },
-      fail: () => reject(new Error('Bokuhika portrait unavailable')),
-    };
-  }, [urls]);
-  useEffect(() => {
-    const resize = () => setSize({ width: window.innerWidth, height: window.innerHeight });
-    window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
-  }, []);
-  useEffect(() => {
+/** Deterministic frames shared by the real player and the local preview controls. */
+export function BokuhikaScene(props: BokuhikaSceneProps) {
+  const { images, sourceObjectId, contribution, elapsed, reducedMotion } = props;
+  const host = useRef<HTMLDivElement>(null);
+  const latest = useRef(props);
+  latest.current = props;
+  const [mode, setMode] = useState<BokuhikaMode>();
+  const paint = useRef<(() => void) | null>(null);
+  const members = contribution.members.join(',');
+  useLayoutEffect(() => {
+    const root = host.current!;
     const controller = new AbortController();
-    setReady(false);
-    setFallback(false);
-    prepareBokuhikaImages(images, urls, controller.signal, portraitLoads.promise).then(
-      ([image]) => {
-        if (controller.signal.aborted) return;
-        try {
-          renderer.current =
-            petals.current && !reducedMotion ? createBokuhikaRenderer(petals.current, image) : null;
-          setFallback(!renderer.current && !reducedMotion);
-        } catch {
-          setFallback(true);
-        }
-        setReady(true);
-        onReadyRef.current?.();
-      },
-      () => {
-        if (!controller.signal.aborted) unavailable.current();
+    const { signal } = controller;
+    let scene: Lotus | undefined, art: HTMLImageElement[] | undefined;
+    let simple = false;
+    let width = 0,
+      height = 0;
+    setMode(undefined);
+    function unavailable() {
+      if (signal.aborted) return;
+      controller.abort();
+      latest.current.onUnavailable();
+    }
+    // A failed or lost context uses the already decoded atlas sources. Do not load or play twice.
+    function still() {
+      if (signal.aborted || simple || !art) return;
+      simple = true;
+      paint.current = null;
+      scene?.dispose();
+      scene = undefined;
+      delete root.dataset.receiver;
+      try {
+        scene = createCanvasFlower(root, art, contribution, sourceObjectId, true);
+        scene.measure();
+      } catch {
+        unavailable();
+        return;
       }
+      setMode('still');
+      latest.current.onReady?.('still');
+    }
+    function draw() {
+      if (signal.aborted || simple) return;
+      try {
+        scene?.draw(latest.current.elapsed);
+      } catch {
+        still();
+      }
+    }
+    const observer = new ResizeObserver(() => {
+      if (signal.aborted || !scene || (width === root.clientWidth && height === root.clientHeight))
+        return;
+      width = root.clientWidth;
+      height = root.clientHeight;
+      try {
+        scene.measure();
+        draw();
+      } catch {
+        if (simple) unavailable();
+        else still();
+      }
+    });
+    const drawing = reducedMotion ? Promise.resolve(null) : loadBokuhikaRenderer();
+    prepareBokuhikaImages(images, bokuhikaImageUrls, signal, drawing).then(
+      ({ images: loaded, createRenderer }) => {
+        if (signal.aborted) return;
+        art = loaded;
+        width = root.clientWidth;
+        height = root.clientHeight;
+        observer.observe(root);
+        if (!createRenderer) return still();
+        try {
+          const accelerated = createRenderer(root, loaded, contribution, sourceObjectId, still);
+          scene =
+            accelerated ?? createCanvasFlower(root, loaded, contribution, sourceObjectId, false);
+          scene.measure();
+          scene.draw(latest.current.elapsed);
+          paint.current = draw;
+          const next = accelerated ? 'moving' : 'light';
+          setMode(next);
+          latest.current.onReady?.(next);
+        } catch {
+          return still();
+        }
+      },
+      unavailable
     );
-    const contextLost = (e: Event) => {
-      e.preventDefault();
-      setFallback(true);
-    };
-    const canvas = petals.current;
-    canvas?.addEventListener('webglcontextlost', contextLost);
     return () => {
       controller.abort();
-      renderer.current?.dispose();
-      renderer.current = null;
-      canvas?.removeEventListener('webglcontextlost', contextLost);
+      observer.disconnect();
+      paint.current = null;
+      scene?.dispose();
+      delete root.dataset.receiver;
     };
-  }, [images, urls, portraitLoads, reducedMotion]);
-  const center: readonly [number, number] = [size.width / 2, size.height * 0.49];
-  const castScale = Math.min((size.width - 28) / 800, (size.height - 180) / 760, 1.05);
-  const scale = castScale * 0.77;
-  const duration = BOKUHIKA_SUCCESS_DURATION;
-  const flowerTime = (elapsed * BOKUHIKA_FLOWER_DURATION) / duration;
-  useEffect(() => {
-    if (!ready || reducedMotion || fallback) return;
-    renderer.current?.draw(flowerTime, size.width, size.height, center, Math.max(0.25, scale));
-  }, [
-    ready,
-    fallback,
-    reducedMotion,
-    elapsed,
-    flowerTime,
-    size.width,
-    size.height,
-    scale,
-    contribution,
-  ]);
-  const opacity =
-    smooth(progress(elapsed, 0, 180)) * (1 - smooth(progress(elapsed, duration - 350, 350)));
-  const simple = reducedMotion || fallback;
+  }, [images, sourceObjectId, members, contribution.scoreBonus, reducedMotion]);
+  useLayoutEffect(() => {
+    paint.current?.();
+  }, [elapsed]);
+  const names = BOKUHIKA_CAST.filter((m) => contribution.members.includes(m.id)).map(
+    (m) => m.label
+  );
   return (
     <div
+      ref={host}
       className="bokuhika-scene"
       data-testid="bokuhika-scene"
-      data-ready={ready}
-      data-simple={simple}
-      aria-label="我们是合而为一的光芒 · 歌曲演出"
-      style={{ opacity: ready ? 1 : 0 }}
-    >
-      <div className="bokuhika-shade" style={{ opacity: opacity * (simple ? 0.55 : 0.78) }} />
-      <canvas ref={petals} aria-hidden="true" style={{ display: simple ? 'none' : undefined }} />
-      {ready && simple && (
-        <div className="bokuhika-simple" style={{ opacity, top: center[1] }}>
-          <img src={imageUrl} alt="我们是合而为一的光芒" />
-        </div>
-      )}
-      <BokuhikaPortraitRing
-        key={urls.join('|')}
-        contribution={contribution}
-        imageUrl={portraitUrl}
-        onImageLoad={portraitLoads.complete}
-        onImageError={portraitLoads.fail}
-        elapsed={elapsed}
-        reducedMotion={simple}
-        center={center}
-        scale={castScale}
-        viewport={size}
-        opacity={opacity}
-      />
-    </div>
+      data-ready={!!mode}
+      data-simple={mode === 'still' || mode === 'light'}
+      data-renderer={mode}
+      role="img"
+      aria-label={`我们是合而为一的光芒 · 计入 ${contribution.scoreBonus} 人 ${names.join('、')}`}
+    />
   );
 }
