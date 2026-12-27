@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { OrientationState } from '../../src/shared/types/enums';
 import {
   getLandingCardGeometry,
+  getLandingOrigin,
   getLandingFlightFrame,
   getLandingImpactRadius,
   getLandingSpreadProgress,
@@ -28,6 +29,19 @@ describe('card entrance landing', () => {
       )
     ).toEqual({ x: 200, y: 320, width: 100, height: 140, rotation: 90 });
   });
+  it.each([OrientationState.ACTIVE, OrientationState.WAITING])(
+    'hands off at the same board-relative origin for %s cards',
+    (orientation) => {
+      const bounds = { left: 34, top: 71, width: 390, height: 710 };
+      const rect = { left: 212, top: 535, width: 80, height: 112 };
+      const { end, startX, startY, scale } = getLandingOrigin(bounds, rect, orientation);
+      expect(end.x + startX).toBeCloseTo(bounds.left + bounds.width / 2);
+      expect(end.y + startY).toBeCloseTo(bounds.top + bounds.height * 0.42);
+      expect(end).toEqual(getLandingCardGeometry(rect, orientation));
+      expect(scale).toBe(1.65);
+      expect(getLandingOrigin(bounds, { ...rect, left: 34 }, orientation).scale).toBe(1);
+    }
+  );
   it('invalidates a landing when the member leaves, changes slot, orientation or identity', () => {
     const target: EntranceStageTarget = {
       objectId: 'obj_k',

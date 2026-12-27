@@ -9,6 +9,6 @@
       "@game/*": ["./src/*"]
     }
   },
-  "include": ["src/**/*", "tests/**/*"],
+  "include": ["src/**/*", "tests/**/*", "client/src/vite-env.d.ts"],
   "exclude": ["node_modules", "dist"]
 }

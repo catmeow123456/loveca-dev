@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hasKotoriSecRelaySource } from '../../client/src/lib/kotoriAyumuEffects';
 import { updatePlayer, type GameState } from '../../src/domain/entities/game';
 import { addMemberBelowMember, removeCardFromSlot } from '../../src/domain/entities/zone';
 import { projectPlayerViewState } from '../../src/online/projector';
@@ -47,6 +48,26 @@ describe('Kotori conditional relay heart public projection', () => {
       expect(game.entranceRuntime?.pending).toBeFalsy();
     }
   );
+  it('only decorates an existing bonus while a public, unsuppressed SEC source is present', () => {
+    const mixed = stage(
+      updatePlayer(setup(), P1, (p) => ({ ...p, hand: { ...p.hand, cardIds: ['hand'] } })),
+      'second',
+      SlotPosition.RIGHT
+    );
+    for (const viewer of [P1, P2]) {
+      const view = projectPlayerViewState(mixed, viewer);
+      expect(hasKotoriSecRelaySource(view, 'obj_muse')).toBe(true);
+      expect(hasKotoriSecRelaySource(view, 'obj_enemy')).toBe(false);
+      expect(hasKotoriSecRelaySource(view, 'obj_kotori')).toBe(false);
+      const remaining = projectPlayerViewState(leave(mixed), viewer);
+      expect(remaining.objects.obj_muse.kotoriMuseRelayBonus).toBe(true);
+      expect(hasKotoriSecRelaySource(remaining, 'obj_muse')).toBe(false);
+      for (const patch of [{ abilitiesSuppressed: true }, { surface: 'BACK' as const }]) {
+        const objects = { ...view.objects, obj_kotori: { ...view.objects.obj_kotori, ...patch } };
+        expect(hasKotoriSecRelaySource({ ...view, objects }, 'obj_muse')).toBe(false);
+      }
+    }
+  });
   it('adds the source when waiting and removes the mark as soon as a member readies', () => {
     const game = stage(setup(), 'kotori', SlotPosition.CENTER, P1, OrientationState.WAITING);
     expect(marked(game)).toEqual(['obj_kotori', 'obj_muse']);

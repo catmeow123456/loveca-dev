@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PortraitStandby } from '../../client/src/components/game/card-entrance/portraitStandby';
+import { prepareScenePortrait } from '../../client/src/components/game/card-entrance/scenePortrait';
 import { warmSunsetReflections } from '../../client/src/components/game/card-entrance/kanata/sunsetField';
 import { cardEntranceProfiles } from '../../client/src/lib/cardEntranceProfiles';
 
 const gpu = vi.hoisted(() => ({
+  light: vi.fn(),
   steps: vi.fn(),
   dispose: vi.fn(),
   loseContext: vi.fn(),
@@ -12,7 +14,8 @@ const gpu = vi.hoisted(() => ({
 }));
 vi.mock('../../client/src/lib/cardEntranceMesh', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../client/src/lib/cardEntranceMesh')>()),
-  *entranceMeshSteps() {
+  *entranceMeshSteps(...args: unknown[]) {
+    gpu.light(args[4]);
     gpu.steps('context');
     yield;
     if (gpu.fail) throw new Error('link failed');
@@ -30,7 +33,11 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('document', {
     hidden: false,
+    body: { appendChild: vi.fn() },
     createElement: () => ({
+      style: {},
+      remove: vi.fn(),
+      removeAttribute: vi.fn(),
       getContext: () => ({ isContextLost: gpu.isContextLost, getExtension: () => gpu }),
     }),
   });
@@ -106,6 +113,41 @@ describe('one staged portrait per viewer', () => {
     expect(gpu.loseContext).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['ren', 'ruby-pb2', 'ginko', 'kanan-mari', 'nozomi', 'nico'])(
+    'transfers the staged scene material for %s and leaves release to its owner',
+    (id) => {
+      const scene = cardEntranceProfiles.find((p) => p.id === id)!;
+      standby.prepare(scene, art, null);
+      vi.runAllTimers();
+      expect(gpu.light).toHaveBeenCalledTimes(1);
+      expect(gpu.light.mock.calls[0]![0].length).toBeGreaterThan(50);
+      const controller = new AbortController();
+      const take = prepareScenePortrait(standby, scene, art, null, controller.signal, false);
+      const rig = take()!;
+      expect(rig.mesh).toBeTruthy();
+      expect(gpu.light).toHaveBeenCalledTimes(1);
+      controller.abort();
+      standby.clear();
+      expect(gpu.dispose).not.toHaveBeenCalled();
+      rig.dispose();
+      expect(gpu.dispose).toHaveBeenCalledTimes(1);
+      expect(take()).toBeNull();
+    }
+  );
+  it('drops an aborted, unclaimed scene and builds the public Ginko relay with the right material', () => {
+    const moon = cardEntranceProfiles.find((p) => p.id === 'ginko')!;
+    standby.prepare(moon, art, null);
+    vi.runAllTimers();
+    const controller = new AbortController();
+    const take = prepareScenePortrait(standby, moon, art, null, controller.signal, true);
+    expect(gpu.light.mock.calls[0]![0]).toContain('received = 0.0');
+    expect(gpu.light.mock.calls[1]![0]).toContain('received = 1.0');
+    controller.abort();
+    expect(take()).toBeNull();
+    expect(gpu.dispose).toHaveBeenCalledTimes(1);
+    standby.clear();
+    expect(gpu.dispose).toHaveBeenCalledTimes(2);
+  });
   it('pauses and resumes the same work, refuses changed inputs, releases a stale candidate', () => {
     standby.prepare(profile, art, blink);
     vi.advanceTimersByTime(2);

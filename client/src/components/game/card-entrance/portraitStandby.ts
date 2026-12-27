@@ -1,9 +1,29 @@
 import { entranceMeshSteps, finishEntranceMesh } from '@/lib/cardEntranceMesh';
 import type { CardEntranceProfile } from '@/lib/cardEntranceProfiles';
 import { onEffectIdle } from '@/lib/effectIdle';
+import ginkoLight from './ginko/portrait.glsl?raw';
+import renLight from './ren/light.glsl?raw';
+import summerLight from './summer/portrait.glsl?raw';
+import { isSummerProfile, palette } from './summer/stage';
+import { getRepriseRole } from './reprise/roles';
+import { repriseLight } from './reprise/material';
 import { rimLight } from './mia/portraitLight';
 import { isScenicPortrait } from './scenic/motion';
 import { portraitLight, trioProjection } from './scenic/portraitLight';
+
+// Speculation and a cold play must compile exactly the same material. Ginko's
+// relay is only known at the public event, so never borrow a solo mesh for it.
+function material(profile: CardEntranceProfile, relay: boolean) {
+  const { id } = profile;
+  if (id === 'ginko') return ginkoLight.replaceAll('IS_RELAY', relay ? '1.0' : '0.0');
+  if (id === 'ren') return renLight;
+  if (id === 'mia') return rimLight;
+  if (isScenicPortrait(id)) return portraitLight(id);
+  if (isSummerProfile(profile))
+    return summerLight.replaceAll('ARTIST_INDEX', palette[profile.id].shader + '.0');
+  const role = getRepriseRole(id);
+  return role ? repriseLight(role) : '';
+}
 
 export type PortraitMesh = ReturnType<typeof finishEntranceMesh>;
 
@@ -19,7 +39,8 @@ export class PortraitSurface {
     readonly profile: CardEntranceProfile,
     readonly image: HTMLImageElement,
     readonly blink: HTMLImageElement | null,
-    reduced = false
+    reduced = false,
+    relay = false
   ) {
     this.canvas.width = this.canvas.height = 1;
     const id = reduced ? '' : profile.id;
@@ -28,7 +49,7 @@ export class PortraitSurface {
       image,
       profile.mesh,
       profile.blink && blink ? { image: blink, faces: profile.blink.faces } : undefined,
-      id === 'mia' ? rimLight : isScenicPortrait(id) ? portraitLight(id) : '',
+      reduced ? '' : material(profile, relay),
       id === 'royal-trio' ? trioProjection : ''
     );
   }

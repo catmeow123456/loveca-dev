@@ -23,12 +23,14 @@ class FakeImage {
 }
 const profile = (id: string, blink = true) => ({
   ...cardEntranceProfiles[0]!,
+  // Fake profiles choose their own scenery, independently of the first real registration.
+  loadBackdrop: undefined,
   id,
-  loadArt: vi.fn(async () => ({ default: `${id}.png` })),
+  loadArt: vi.fn(() => Promise.resolve({ default: `${id}.png` })),
   blink: blink
     ? {
         ...cardEntranceProfiles[0]!.blink!,
-        loadArt: vi.fn(async () => ({ default: `${id}-eyes.png` })),
+        loadArt: vi.fn(() => Promise.resolve({ default: `${id}-eyes.png` })),
       }
     : undefined,
 });
@@ -38,7 +40,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   FakeImage.images = [];
   vi.stubGlobal('Image', FakeImage);
-  vi.stubGlobal('document', { fonts: { load: vi.fn(async () => []) } });
+  vi.stubGlobal('document', { fonts: { load: vi.fn(() => Promise.resolve([])) } });
 });
 afterEach(async () => {
   settleImages();
@@ -153,6 +155,51 @@ describe('nonblocking entrance preload', () => {
     again();
   });
 
+  it('reuses a background across viewer plans and never lends it as a blink frame', async () => {
+    const loadBackdrop = vi.fn(() => Promise.resolve({ default: 'bay.webp' }));
+    const profiles = ['nico', 'hanayo', 'nozomi'].map((id) => ({
+      ...profile(id, false),
+      loadBackdrop,
+    }));
+    const portraits = new EffectImageCache();
+    const downloaded = new Set<Download>();
+    const prepare = vi.fn();
+    const start = (own: string) =>
+      preloadEntranceProfiles(profiles, false, {
+        plan: { immediate: [own], later: [], decode: [own] },
+        portraits,
+        downloaded,
+        prepare,
+      });
+    for (const p of profiles) {
+      const stop = start(p.id);
+      await vi.advanceTimersByTimeAsync(0);
+      settleImages();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(prepare).toHaveBeenLastCalledWith(p, portraits.ready(p.id + '.png'), null);
+      stop();
+    }
+    expect(loadBackdrop).toHaveBeenCalledTimes(1);
+    expect(FakeImage.images.filter((i) => i.src === 'bay.webp')).toHaveLength(1);
+    expect(portraits.ready('bay.webp')).toBeUndefined();
+  });
+  it.each([false, true])(
+    'warms shared scenery only once and only in full motion (reduced=%s)',
+    async (reduced) => {
+      const loadBackdrop = vi.fn(() => Promise.resolve({ default: 'stadium.png' }));
+      const profiles = ['dia', 'ruby'].map((id) => ({ ...profile(id, false), loadBackdrop }));
+      const stop = preloadEntranceProfiles(profiles, reduced);
+      await vi.advanceTimersByTimeAsync(0);
+      settleImages();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(FakeImage.images.map((image) => image.src)).toEqual(
+        reduced ? ['dia.png', 'ruby.png'] : ['dia.png', 'stadium.png', 'ruby.png']
+      );
+      if (reduced) expect(loadBackdrop).not.toHaveBeenCalled();
+      stop();
+    }
+  );
+
   it('shares in-flight URLs between matches, lets them finish on leave and stops the old queue', async () => {
     const first = profile('shared'),
       second = profile('never');
@@ -191,7 +238,7 @@ describe('nonblocking entrance preload', () => {
   });
 
   it('releases stalled image requests and proceeds without blocking on the font', async () => {
-    document.fonts.load = vi.fn(() => new Promise(() => {}));
+    globalThis.document.fonts.load = vi.fn(() => new Promise<FontFace[]>(() => {}));
     const stop = preloadEntranceProfiles([
       profile('stalled', false),
       profile('after-timeout', false),

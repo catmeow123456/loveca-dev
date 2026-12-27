@@ -24,11 +24,18 @@ const face = (cardCode: string, ownerSeat = 'FIRST', surface = 'FRONT') => ({
   ownerSeat,
   frontInfo: { cardCode },
 });
-function table() {
+function table(
+  options: {
+    hand?: string[];
+    allowed?: string[];
+    cards?: Record<string, ReturnType<typeof face>>;
+    reveal?: string[];
+  } = {}
+) {
   return {
     match: {
       viewerSeat: 'FIRST',
-      entranceAssetIds: ['ginko', 'kanata', 'mia', 'natsumi', 'ren', 'unknown'],
+      entranceAssetIds: options.allowed ?? ['ginko', 'kanata', 'mia', 'natsumi', 'ren', 'unknown'],
     },
     table: {
       zones: {
@@ -36,7 +43,7 @@ function table() {
         own: {
           zone: 'HAND',
           ownerSeat: 'FIRST',
-          objectIds: ['back', 'm1', 'wrong', 'm2', 'kanata', 'excluded', 'rare'],
+          objectIds: options.hand ?? ['back', 'm1', 'wrong', 'm2', 'kanata', 'excluded', 'rare'],
         },
         stage: { zone: 'MEMBER_SLOT', slotMap: { LEFT: 'member', RIGHT: 'covered' } },
         deck: { zone: 'MAIN_DECK', ownerSeat: 'FIRST', objectIds: ['deck'] },
@@ -54,7 +61,9 @@ function table() {
       member: face('normal'),
       covered: face(bp9FieldPrints[0]!, 'SECOND', 'BACK'),
       deck: face(bp8FieldPrints.karin),
+      ...options.cards,
     },
+    activeEffect: options.reveal ? { revealedObjectIds: options.reveal } : undefined,
   } as unknown as PlayerViewState;
 }
 const empty = { immediate: [], later: [], decode: [] };
@@ -81,6 +90,38 @@ describe('match effect preparation', () => {
         .immediate
     ).toEqual(['ren']);
   });
+  it('charges a shared scene only once, and excludes eyes and scenery in reduced motion', () => {
+    const ids = ['nozomi', 'hanayo', 'nico'];
+    const view = table({
+      hand: ids,
+      allowed: ids,
+      cards: Object.fromEntries(ids.map((id) => [id, face(print(id))])),
+    });
+    const mb = 1024 * 1024;
+    const sizes = {
+      nozomi: 2 * mb,
+      hanayo: 2 * mb,
+      nico: 2 * mb,
+      'nozomi-blink': mb,
+      'hanayo-blink': mb,
+      'bay-stage': 2 * mb,
+    };
+    expect(entranceLoadingPlan(view, 'smart', sizes)).toEqual({
+      immediate: ['nozomi', 'hanayo'],
+      later: ['nico'],
+      decode: ['nozomi', 'hanayo'],
+    });
+    expect(entranceLoadingPlan(view, 'smart', sizes, true).immediate).toEqual(ids);
+    expect(entranceLoadingPlan(view, 'save', sizes).immediate).toEqual(['nozomi']);
+  });
+  it('does not credit a shared stadium to the first batch when its first user is deferred', () => {
+    const view = table({ allowed: ['mia', 'dia-pb2', 'ruby-pb2'] });
+    const mb = 1024 * 1024;
+    const sizes = { mia: 4 * mb, 'dia-pb2': 3 * mb, 'ruby-pb2': 3 * mb, 'aqours-stadium': 2 * mb };
+    const plan = entranceLoadingPlan(view, 'smart', sizes);
+    expect(plan.immediate).toEqual(['mia']);
+    expect(plan.later).toEqual(['dia-pb2', 'ruby-pb2']);
+  });
   it('never consults an opposing hand or main deck, even in a view with overprovided faces', () => {
     const v = table();
     for (const id of ['other', 'deck'])
@@ -94,8 +135,7 @@ describe('match effect preparation', () => {
     expect(fieldEffectPreparation(v, 'bp9', true)).toBeNull();
   });
   it('has no save-mode fallback to another seat, skips unavailable or finished matches', () => {
-    const v = table();
-    v.table.zones.own!.objectIds = ['wrong', 'back', 'rare'];
+    const v = table({ hand: ['wrong', 'back', 'rare'] });
     expect(entranceLoadingPlan(v, 'save')).toEqual(empty);
     expect(entranceLoadingPlan(v, 'smart').decode).toEqual([]);
     expect(
@@ -106,17 +146,16 @@ describe('match effect preparation', () => {
     expect(fieldEffectPreparation(finished, 'bp8', true)).toBeNull();
   });
   it('only uses public stage members, public reveals and our own Karin hint', () => {
-    const v = table();
-    v.objects.m1 = face(bp8FieldPrints.karin) as (typeof v.objects)[string];
-    expect(fieldEffectPreparation(v, 'bp8', false)).toEqual({ sea: true, prints: [] });
-    v.objects.m1 = face(bp8FieldPrints.rin) as (typeof v.objects)[string];
-    expect(fieldEffectPreparation(v, 'bp8', true)).toBeNull();
-    v.objects.member = face(bp8FieldPrints.rin, 'SECOND') as (typeof v.objects)[string];
-    expect(fieldEffectPreparation(v, 'bp8', true)).toEqual({ sea: false, prints: [] });
-    v.objects.member = face(bp9FieldPrints[0]!, 'SECOND') as (typeof v.objects)[string];
-    v.activeEffect = {
-      revealedObjectIds: ['covered', 'kanata', 'kanata'],
-    } as PlayerViewState['activeEffect'];
+    const karin = table({ cards: { m1: face(bp8FieldPrints.karin) } });
+    expect(fieldEffectPreparation(karin, 'bp8', false)).toEqual({ sea: true, prints: [] });
+    const m1 = face(bp8FieldPrints.rin);
+    expect(fieldEffectPreparation(table({ cards: { m1 } }), 'bp8', true)).toBeNull();
+    const rin = table({ cards: { m1, member: face(bp8FieldPrints.rin, 'SECOND') } });
+    expect(fieldEffectPreparation(rin, 'bp8', true)).toEqual({ sea: false, prints: [] });
+    const v = table({
+      cards: { m1, member: face(bp9FieldPrints[0]!, 'SECOND') },
+      reveal: ['covered', 'kanata', 'kanata'],
+    });
     expect(fieldEffectPreparation(v, 'bp9', true)?.prints).toEqual([
       print('kanata'),
       bp9FieldPrints[0],

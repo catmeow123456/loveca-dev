@@ -1,0 +1,27 @@
+// Skylight passes over the orchid, catches in a bracelet, reaches an ivory sleeve.
+float face=1.-smoothstep(.076,.169,length((p-vec2(.471,.205))*unit));
+float finger=1.-smoothstep(.016,.118,length((p-vec2(.108,.611))*unit));
+float wrist=1.-smoothstep(.023,.074,length((p-vec2(.24,.486))*unit));
+float hairclip=1.-smoothstep(.013,.055,length((p-vec2(.636,.097))*unit));
+float cobalt=smoothstep(.042,.205,col.b-col.g*.81)*blue;
+float touch=1.-smoothstep(.0,.19,abs(t-.708)),lift=1.-smoothstep(.0,.167,abs(t-1.141));
+float scan=p.x-.531*p.y-.005*sin(p.x*47.);
+float gap=abs(scan-mix(-.65,.78,smoothstep(.21,1.341,t)));
+float key=1.-smoothstep(.014,.229,gap);
+float glint=1.-smoothstep(.004,.048,gap);
+float pat=sin(19.*p.x-t*2.+1.2*sin(p.y*12.))+.53*sin(scan*40.+p.y*7.+t*1.53);
+float shade=smoothstep(.3,.79,pat)*smoothstep(.21,.45,p.y);
+float ripple=.5+.5*sin(p.y*47.-p.x*29.-3.357*t);
+vec3 mint=vec3(.35,1.,.879),tint=vec3(.31,.75,1.);
+col*=mix(vec3(.208,.489,.595),vec3(.843,.943,.997),appear);
+col*=1.-.115*shade*(1.-finish);
+col=mix(col,color.rgb*vec3(1.,1.006,1.01),face*.93*appear);
+col+=mint*(.21+.71*appear+.37*key)*rim+tint*(.311*ne+.184*se);
+col+=vec3(.077,.21,.215)*cobalt*key*(.61+.39*ripple);
+col+=vec3(.94,1.,.755)*(.091*key+.149*glint)*(.436+.696*chalk)*(1.-.937*face);
+col+=mint*(.047+.33*key)*min(.44,thread)*(1.-.73*face);
+col+=mint*(.238+.98*touch+.391*lift)*finger+tint*wrist*(.13+touch*.395+.214*lift);
+col+=ivory*(.7*hairclip+.212*chalk)*lift*(1.-face);
+col+=tint*.09*ink*appear*(1.-face);
+alpha*=1.-bottom*bottom*.91;
+col*=1.-bottom*.442;

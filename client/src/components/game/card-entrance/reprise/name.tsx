@@ -1,0 +1,127 @@
+import { useId } from 'react';
+import { themes, type Role } from './roles';
+const marks: Partial<Record<Role, { line: string; main: string }>> = {
+  shiki: {
+    line: 'M0 24Q77 14 123 24T222 19 M61 20Q117 39 176 24L199 19 M201 15 L211 19L201 23L191 19Z',
+    main: 'M0 1 C-10 -19 -23 -17 -13 -4 L-5 2 Q-17 3 -8 11 Q-3 11 0 1ZM0 1 C10 -19 23 -17 13 -4 L5 2 Q17 3 8 11 Q3 11 0 1Z',
+  },
+  kanon: {
+    line: 'M0 21H126L136 16H178L184 21H217 M62 26H165L171 31H191L203 25H218M189 13H216',
+    main: 'M0-16 L4-5 15-5 6 2 9 13 0 6 -9 13 -6 2 -15-5 -4-5Z',
+  },
+  tomari: {
+    line: 'M0 22H221 M48 27 H169L175 22M166 22L185 16H201L211 22L201 27H185L173 22M203 22L210 18L216 22',
+    main: 'M0-16L3-5L13-8L6 0L13 8L3 5L0 16L-3 5L-13 8L-6 0L-13-8L-3-5Z',
+  },
+  keke: {
+    line: 'M0 15Q56 38 130 22T218 21 M43 32Q119 29 144 22T199 20 M189 26Q210 32 223 24',
+    main: 'M0 0Q-10 -17 0-14Q10-17 0 0Q8-18 13-6Q20 1 0 0Q19 1 10 9Q4 17 0 0Q-1 20 -10 9Q-20 0 0 0Q-22 1-13-6Q-8-18 0 0Z',
+  },
+  nozomi: {
+    line: 'M0 25Q68 6 129 20T219 22M52 20Q92 14 160 27T218 16M157 17L161 13L165 17L161 21Z M183 24L188 18L193 24L188 30Z',
+    main: 'M-1-15Q-2-3-15 0Q-2 2-1 15Q1 3 13 0Q1-2-1-15M8-8L10-13L12-8L17-6L12-4L10 1L8-4L4-6Z',
+  },
+  hanayo: {
+    line: 'M0 26Q55 15 99 23T212 22 M44 16Q73 30 142 23T221 22 M159 20Q171 6 185 17 Q178 23 159 20 M184 24Q195 37 211 27Q200 20 184 24',
+    main: 'M0 0Q-11-7-5-15Q3-22 5-10L0 0Q5-12 13-10Q23-2 10 0L0 0Q12 1 12 9Q9 18 3 10L0 0Q-2 13-9 12Q-19 10-10 4L0 0Q-15 4-15-5Q-12-15 0 0',
+  },
+  nico: {
+    line: 'M0 24H127L138 20H163L170 24H215M96 31H152L162 26M175 14L179 19L183 14L179 9Z M198 21L205 11L212 21M211 22L220 17L221 24L212 26',
+    main: 'M0 14 C-21 1 -14 -16 -4 -10 L0 -5 L4 -10 C14 -16 21 1 0 14M-9-10L-16-16L-12-6M9-10L16-16L12-6',
+  },
+};
+export function Caption({ name, k }: { name: string; k: Role }) {
+  const id = useId().replace(/:/g, '');
+  const th = themes[k];
+  const mark = marks[k];
+  return (
+    <div className={'rp-name rp-name-' + k}>
+      <span>{name}</span>
+      <svg viewBox="0 0 480 48" preserveAspectRatio="none" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id={'ink' + id}>
+            <stop stopColor={th.accent} stopOpacity="0" />
+            <stop offset={mark ? '.56' : '.6'} stopColor={th.accent} />
+            <stop offset="1" stopColor={th.gold} />
+          </linearGradient>
+          <g id={'trail' + id} stroke={'url(#ink' + id + ')'} strokeWidth={mark ? 1.2 : 1.25}>
+            {mark ? (
+              <path d={mark.line} />
+            ) : k === 'kaho' ? (
+              <>
+                <path d="M0 20 Q67 30 118 26 T219 22 M87 26 Q122 12 162 18 T216 23" />
+                <path d="M216 22 C223 34 232 32 240 34 M193 19 Q214 6 227 19" />
+              </>
+            ) : k === 'maki' ? (
+              <>
+                <path d="M0 24 H91 L101 15 H203 L214 24 H232 M63 29 H201L207 24 H212" />
+                <path d="M108 21H178 M167 31 H218 L222 27" />
+              </>
+            ) : k === 'umi' ? (
+              <>
+                <path d="M2 12 Q109 38 222 22 M50 32 Q133 32 174 24 Q208 18 222 21" />
+                <path d="M182 29 Q212 30 224 21 M196 28 Q209 20 221 21" />
+              </>
+            ) : (
+              <>
+                <path d="M0 24H92 Q133 24 160 19 Q183 15 203 24 L225 25 M70 27 Q135 17 162 25 Q196 32 221 21" />
+              </>
+            )}
+          </g>
+        </defs>
+        <use href={'#trail' + id} />
+        <use href={'#trail' + id} transform="translate(480 0) scale(-1 1)" />
+        <g transform="translate(240 22)" fill={th.gold}>
+          {mark ? (
+            <g fill="none">
+              <path d={mark.main} fill={th.gold} strokeWidth=".6" stroke={th.accent} />
+              {k === 'tomari' && <circle r="12" stroke={th.gold} strokeWidth=".9" />}
+              {(k === 'keke' || k === 'hanayo') && (
+                <circle r="3.6" fill="#ffd77f" stroke="#a27521" strokeWidth=".7" />
+              )}
+            </g>
+          ) : k === 'kaho' ? (
+            <g>
+              {[-58, -29, 0, 29, 58].map((v) => (
+                <path
+                  key={v}
+                  transform={'rotate(' + v + ' 0 9)'}
+                  d="M0-11 Q-6 0 0 9 Q6 0 0-11"
+                  opacity={v === 0 ? 1 : 0.78}
+                />
+              ))}
+            </g>
+          ) : k === 'maki' ? (
+            <path
+              fillRule="evenodd"
+              d="M0-12 11 0 0 12 -11 0ZM0-9 8 0 0 9 -8 0ZM0-6 4 0 0 6 -4 0Z"
+            />
+          ) : k === 'umi' ? (
+            <>
+              <path d="M-23-8Q-12-8-4 0Q-15 3-23-8M-20 0Q-12 2-5 2Q-12 9-20 0 M23-8Q12-8 4 0Q15 3 23-8M20 0Q12 2 5 2Q12 9 20 0" />
+              <path d="M0-12Q1-1 6 0Q1 1 0 11Q-1 1-6 0Q-1-1 0-12" />
+            </>
+          ) : (
+            <g stroke={th.gold} strokeWidth="1.75" fill="none">
+              {[0, 60, 120].map((a) => (
+                <path
+                  key={a}
+                  transform={'rotate(' + a + ')'}
+                  d="M0-12V12M-4-8L0-5 4-8M-4 8L0 5 4 8"
+                />
+              ))}
+            </g>
+          )}
+          {!mark &&
+            [-119, 119].map((x) => (
+              <path
+                key={x}
+                transform={'translate(' + x + ' 0)'}
+                d="M0-5Q1-1 4 0Q1 1 0 5Q-1 1-4 0Q-1-1 0-5"
+              />
+            ))}
+        </g>
+      </svg>
+    </div>
+  );
+}

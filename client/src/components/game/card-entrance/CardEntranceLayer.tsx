@@ -10,7 +10,7 @@ import { getRinaLiveSwapSource } from '@/lib/rinaLiveSwap';
 import { RinaLivePlayback } from './rina-sec/RinaLivePlayback';
 import { useCardEntranceBarrier, useWindowVisualEligibility } from '../BattleRuntime';
 import { useTextPresentation } from '@/lib/appPresentation';
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { useGameStore } from '@/store/gameStore';
 import { cardEntranceProfiles, getCardEntranceProfile } from '@/lib/cardEntranceProfiles';
@@ -26,6 +26,7 @@ import { entranceLoadingPlan, type EntranceLoadingPlan } from '@/lib/entranceLoa
 import { EffectLoadingContext } from '../EffectLoadingProvider';
 import { getEntranceStageTarget, sameEntranceTarget } from '@/lib/cardEntranceLanding';
 import { CardEntrancePlayback } from './CardEntrancePlayback';
+import { RenRelay, type RenLanding } from './ren/RenRelay';
 import { EntranceWaitNotice } from './EntranceWaitNotice';
 import type { PlayerViewState } from '@game/online/types';
 import { getDoubleRelaySources } from '@/lib/doubleRelayEntrance';
@@ -64,25 +65,34 @@ export function CardEntranceLayer({
   opponentTableVisible: boolean;
 }) {
   const view = useGameStore((s) => s.playerViewState);
-  const wait = view?.match.entrance;
-  const matchId = view?.match.matchId;
-  const seat = view?.match.viewerSeat;
+  if (!view) return null;
+  // A pending receipt and its image caches must never survive a match or viewer change.
+  return (
+    <ViewerEntrances
+      key={`${view.match.matchId}:${view.match.viewerSeat}`}
+      view={view}
+      enabled={enabled}
+      opponentTableVisible={opponentTableVisible}
+    />
+  );
+}
+
+function ViewerEntrances({
+  view,
+  enabled,
+  opponentTableVisible,
+}: {
+  view: PlayerViewState;
+  enabled: boolean;
+  opponentTableVisible: boolean;
+}) {
+  const wait = view.match.entrance;
   const { mode, paused, hidden } = useContext(EffectLoadingContext);
-  const active = enabled && !hidden && !!view && !view.match.endInfo;
+  const active = enabled && !hidden && !view.match.endInfo;
   // Keep independent queues for portraits, public faces and songs so one stalled image
   // can never occupy another effect's foreground slots.
-  const {
-    contextKey,
-    images,
-    portraits,
-    standby,
-    downloaded,
-    songImages,
-    miraiImages,
-    rainImages,
-  } = useMemo(
-    () => ({
-      contextKey: matchId + ':' + seat,
+  const [{ images, portraits, standby, downloaded, songImages, miraiImages, rainImages }] =
+    useState(() => ({
       images: new EffectImageCache(),
       portraits: new EffectImageCache(),
       standby: new PortraitStandby(),
@@ -90,35 +100,31 @@ export function CardEntranceLayer({
       songImages: new EffectImageCache(),
       miraiImages: new EffectImageCache(),
       rainImages: new EffectImageCache(),
-    }),
-    [matchId, seat]
-  );
+    }));
   const speculate = active && !paused;
   const smart = speculate && mode === 'smart';
   // A content key avoids restarting on every snapshot/ACK. The board already gates eligible modes.
-  const preloadKey = speculate && !wait ? JSON.stringify(entranceLoadingPlan(view, mode)) : '';
   const reduced = !!useReducedMotion();
+  const preloadKey =
+    speculate && !wait ? JSON.stringify(entranceLoadingPlan(view, mode, undefined, reduced)) : '';
+  const [renLanding, setRenLanding] = useState<RenLanding | null>(null);
+  const finishRen = useCallback(() => setRenLanding(null), []);
   const [notice, setNotice] = useState<{
-    contextKey: string;
     windowId: string;
     source: AbilityTransferSource;
   } | null>(null);
   const dismissNotice = useCallback(() => setNotice(null), []);
   const showNotice =
     enabled &&
-    view &&
     !view.match.endInfo &&
     notice &&
-    notice.contextKey === contextKey &&
     (!wait || wait.id === notice.windowId) &&
     view.objects[notice.source.hostObjectId]?.hasTemporaryOnEnterAbility &&
     sameEntranceTarget(
       notice.source.target,
       getEntranceStageTarget(view, notice.source.hostObjectId)
     );
-  useEffect(() => {
-    if (!showNotice) dismissNotice();
-  }, [showNotice, dismissNotice]);
+  if (notice && !showNotice) setNotice(null);
   const imagePath = useGameStore((s) => s.getCardImagePath);
   usePreloadImages(miraiImages, smart ? miraiPreloadUrls(view, imagePath) : []);
   usePreloadImages(rainImages, smart ? solitudeRainPreloadUrls(view) : []);
@@ -177,9 +183,9 @@ export function CardEntranceLayer({
   // These siblings overlap while the receipt outlives the playback; their keys must differ.
   return (
     <PortraitStandbyContext.Provider value={standby}>
-      {view && wait && !view.match.endInfo && (
+      {wait && !view.match.endInfo && (
         <SynchronizedEntrance
-          key={`entrance:${contextKey}:${wait.id}`}
+          key={`entrance:${wait.id}`}
           view={view}
           enabled={enabled}
           opponentTableVisible={opponentTableVisible}
@@ -188,13 +194,22 @@ export function CardEntranceLayer({
           songImages={songImages}
           miraiImages={miraiImages}
           rainImages={rainImages}
-          onTransferReceived={(source) => setNotice({ contextKey, windowId: wait.id, source })}
+          onTransferReceived={(source) => setNotice({ windowId: wait.id, source })}
+          onRenLanded={setRenLanding}
           onDismissNotice={dismissNotice}
+        />
+      )}
+      {renLanding && (
+        <RenRelay
+          landing={renLanding}
+          view={view}
+          enabled={enabled && !reduced}
+          onDone={finishRen}
         />
       )}
       {showNotice && notice && (
         <GinkoTransferNotice
-          key={`notice:${notice.contextKey}:${notice.windowId}`}
+          key={`notice:${notice.windowId}`}
           source={notice.source}
           reduced={reduced}
           onDone={dismissNotice}
@@ -214,6 +229,7 @@ function SynchronizedEntrance({
   miraiImages,
   rainImages,
   onTransferReceived,
+  onRenLanded,
   onDismissNotice,
 }: {
   view: PlayerViewState;
@@ -225,6 +241,7 @@ function SynchronizedEntrance({
   miraiImages: EffectImageCache;
   rainImages: EffectImageCache;
   onTransferReceived: (source: AbilityTransferSource) => void;
+  onRenLanded: (landing: RenLanding) => void;
   onDismissNotice: () => void;
 }) {
   const wait = view.match.entrance!;
@@ -463,11 +480,10 @@ function SynchronizedEntrance({
           portraits={portraits}
           presentation={active}
           profile={active.profile}
-          // A collapsed opponent stage has no source slots for the two beams.
-          // Still show the public embrace, then let the absent landing site end it.
+          // A collapsed stage has no anchors for beams or ribbons. Omit the
+          // prelude before loading its faces and start the public portrait once.
           relaySources={
             !opponentTableVisible &&
-            active.profile.id === 'rin-hanayo' &&
             active.relaySources.some((source) => source.side === 'opponent')
               ? undefined
               : active.relaySources
@@ -484,7 +500,21 @@ function SynchronizedEntrance({
           onPreludeDone={() => setReleasedPreludeId(active.id)}
           reduced={reduced}
           onImpact={() => setLandedId(active.id)}
-          onDone={() => setIndex((current) => (current === index ? current + 1 : current))}
+          onDone={(outcome) => {
+            if (
+              outcome === 'played' &&
+              active.profile.id === 'ren' &&
+              landedId === active.id &&
+              !reduced
+            ) {
+              onRenLanded({
+                before: view,
+                host: active.target.objectId,
+                epoch: useGameStore.getState().publicBattleLog.presentationEpoch,
+              });
+            }
+            setIndex((current) => (current === index ? current + 1 : current));
+          }}
         />
       ) : (
         <EntranceWaitNotice viewerWaiting={viewerWaiting} />

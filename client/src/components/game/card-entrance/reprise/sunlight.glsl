@@ -1,0 +1,41 @@
+// Catch the golden scrunchie, then let the followspot find the far side.
+float cheek=1.-smoothstep(.063,.15,length((p-vec2(.462,.214))*unit));
+float tie=1.-smoothstep(.032,.095,length((p-vec2(.822,.434))*unit));
+float clip=1.-smoothstep(.01,.065,length((p-vec2(.681,.07))*unit));
+float cuff=1.-smoothstep(.018,.089,length((p-vec2(.055,.705))*unit));
+float badgeStar=1.-smoothstep(.013,.055,length((p-vec2(.538,.434))*unit));
+float copper=smoothstep(.049,.23,col.r-col.b)*smoothstep(.05,.24,col.g-col.b);
+float snap=1.-smoothstep(.002,.186,abs(t-.479));
+float follow=1.-smoothstep(.0,.202,abs(t-.777));
+float high=1.-smoothstep(.0,.15,abs(t-1.086));
+float right=smoothstep(.22,.492,t);
+float left=smoothstep(.49,.746,t);
+float gold=1.-smoothstep(.066,.372,abs(p.x-.52*p.y-mix(-.38,.941,smoothstep(.42,1.14,t))));
+float flash=1.-smoothstep(.004,.057,abs(p.x-.52*p.y-mix(-.38,.941,smoothstep(.42,1.14,t))));
+float band=1.-smoothstep(.021,.18,abs(p.x+.614*p.y-mix(1.344,.27,smoothstep(.199,.673,t))));
+float hem=smoothstep(.524,.8,p.y);
+float hair=1.-smoothstep(.226,.405,p.y);
+vec3 apricot=vec3(1.,.441,.121);
+vec3 blush=vec3(1.,.223,.518);
+col*=mix(vec3(.561,.198,.271),vec3(1.,.841,.884),appear);
+col*=mix(vec3(.89,.853,.95),vec3(1.,1.067,1.065),right);
+col*=1.-hem*.081;
+col=mix(col,color.rgb*vec3(1.027,.996,.998),cheek*.93*appear);
+col+=apricot*rim*(.19+.93*left+.37*gold)+ivory*ne*(.29+.84*right+.68*band);
+col+=blush*(sw*.353+se*.481+hem*.068);
+col+=ivory*(band*.167+gold*.153+flash*.32)*(1.-.95*cheek)*(.25+.55*chalk+.79*copper);
+col+=apricot*(snap*1.21+.22)*tie+ivory*(follow*.82*cuff+high*.91*clip);
+col+=ivory*badgeStar*(.125+.92*gold);
+col+=apricot*(.073+.194*gold+.262*band)*(copper+.211*thread)*hair;
+col+=blush*(.070+.099*gold)*ink;
+alpha*=1.-bottom*bottom*.94;
+col*=1.-bottom*.485;
+// The diagonal fingertip runs off the original print. Round just the
+// clipped extremity in source space. The other finger and hand stay intact.
+vec2 q=p*vec2(1060.,1484.)-vec2(1042.,737.);
+float axis=dot(q,vec2(.687,.727));
+float width=abs(dot(q,vec2(-.727,.687)));
+float edge=length(vec2(max(0.,axis),width));
+float endcap=smoothstep(-3.,1.,axis)*(1.-finish)*(1.-smoothstep(23.,37.,width));
+col=mix(col,vec3(.361,.116,.208),.77*endcap*smoothstep(12.6,15.,edge));
+alpha*=1.-endcap*smoothstep(14.4,16.1,edge);

@@ -55,6 +55,11 @@ export const entranceCards = {
   mari: 'PL!S-bp6-008',
   kosuzu: 'PL!HS-bp6-013',
   natsumi: 'PL!SP-bp9-009',
+  'dia-pb2': 'PL!S-pb2-013',
+  'ruby-pb2': 'PL!S-pb2-018',
+  'chika-pb2': 'PL!S-pb2-019',
+  'kanan-pb2': 'PL!S-pb2-030',
+  'yoshiko-pb2': 'PL!S-pb2-033',
 } as const;
 export type EntranceAssetId = keyof typeof entranceCards;
 

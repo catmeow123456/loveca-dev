@@ -6,6 +6,8 @@ import {
   getNextViewDiffGeneration,
   getPublicDiscardPresentationOcclusions,
 } from '../../client/src/components/game/BattleAnimationLayer';
+import { getKotoriRibbonLayout } from '../../client/src/lib/careMovementPresentation';
+import { getDiscardPresentationBatchLayout } from '../../client/src/lib/battleAnimationEvents';
 import type {
   BattleAnimationAnchorMaps,
   DiscardPresentationBatchEvent,
@@ -118,6 +120,54 @@ describe('discard presentation batch UI', () => {
     expect(html).toContain('放置入休息室 ×6');
     expect(html.match(/data-discard-presentation-object-id=/g)).toHaveLength(6);
     expect(html.match(/<img/g)).toHaveLength(6);
+  });
+
+  it('decorates only the single SEC payment and keeps one real face', () => {
+    const render = (count: number, source: string | undefined, reduceMotion = false) =>
+      renderToStaticMarkup(
+        createElement(DiscardPresentationBatch, {
+          event: { ...batchEvent(count), kotoriCare: true, kotoriSecSourceId: source },
+          getCardImagePath: (code: string) => `/cards/${code}.webp`,
+          reduceMotion,
+          onDone: () => undefined,
+        })
+      );
+    const sec = render(1, 'obj_kotori');
+    expect(sec.match(/class="gauze-studio"/g)).toHaveLength(1);
+    expect(sec.match(/<img/g)).toHaveLength(1);
+    expect(sec).toContain('/cards/CARD-0.webp');
+    expect(render(1, undefined)).not.toContain('gauze-studio');
+    expect(render(1, 'obj_kotori', true)).not.toContain('gauze-studio');
+    expect(render(2, 'obj_kotori')).not.toContain('gauze-studio');
+  });
+
+  it.each([
+    [320, 600],
+    [390, 844],
+    [844, 390],
+    [1280, 800],
+  ])('leaves room for the SEC ribbon on both seats at %d × %d', (w, h) => {
+    for (const toSeat of ['FIRST', 'SECOND'] as const) {
+      const self = toSeat === 'FIRST';
+      const layout = (count: number) =>
+        getDiscardPresentationBatchLayout({
+          count,
+          toRect: { left: self ? w - 48 : 0, top: self ? h - 68 : 0, width: 48, height: 68 },
+          toSeat,
+          viewportWidth: w,
+          viewportHeight: h,
+        });
+      const single = getKotoriRibbonLayout(layout(1), w, h);
+      const { left, top, width, height } = single.bounds;
+      expect(width / height).toBeCloseTo(5 / 7);
+      expect(single.cards).toEqual([{ ...single.bounds, rotation: 0 }]);
+      expect(left - width).toBeGreaterThan(0);
+      expect(left + 2 * width).toBeLessThan(w);
+      expect(top).toBeGreaterThan(34);
+      expect(top + height).toBeLessThan(h);
+      for (const multi of [layout(2), layout(6)])
+        expect(getKotoriRibbonLayout(multi, w, h)).toBe(multi);
+    }
   });
 
   it('uses the eventual animation IDs to occlude every card as soon as its batch queues', () => {

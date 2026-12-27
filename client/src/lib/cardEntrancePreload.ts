@@ -34,7 +34,7 @@ function preloadImage(url: string): Promise<boolean> {
 }
 
 /**
- * One profile at a time (portrait + optional eyes). Never gates a game command or playback.
+ * One profile at a time (portrait, optional eyes and shared scenery). Never gates a game command or playback.
  * Stop queues on disable/leave, but let the current bounded downloads finish for later games.
  * A presentation's abort must not cancel this separate Image consumer of the same cached URL.
  */
@@ -54,6 +54,7 @@ export function preloadEntranceProfiles(
 ): () => void {
   let stopped = false;
   let delay: ReturnType<typeof setTimeout> | undefined;
+  const requested = new Set<string>();
   const registered = new Map(profiles.map((profile) => [profile.id, profile]));
   const unique = work
     ? [...work.plan.immediate, ...work.plan.later].flatMap((id) => {
@@ -64,13 +65,17 @@ export function preloadEntranceProfiles(
         if (
           work.plan.later.includes(id) &&
           work.downloaded.has(profile.loadArt) &&
-          (reduced || !profile.blink || work.downloaded.has(profile.blink.loadArt))
+          (reduced || !profile.blink || work.downloaded.has(profile.blink.loadArt)) &&
+          (reduced || !profile.loadBackdrop || work.downloaded.has(profile.loadBackdrop))
         )
           return [];
         return [profile];
       })
     : [...registered.values()];
-  const load = async (importArt: CardEntranceProfile['loadArt'], decode: boolean) => {
+  const load = async (
+    importArt: CardEntranceProfile['loadArt'],
+    decode: boolean
+  ): Promise<HTMLImageElement | undefined> => {
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       if (!decode && work?.downloaded.has(importArt)) return;
@@ -82,11 +87,15 @@ export function preloadEntranceProfiles(
       ]);
       if (!asset || stopped) return;
       const url = asset.default;
+      if (requested.has(url)) return;
+      requested.add(url);
       if (work && decode) {
         const image = await work.portraits.warm(url);
         if (!stopped) work.downloaded.add(importArt);
         return image;
-      } else if ((await preloadImage(url)) && !stopped) work?.downloaded.add(importArt);
+      }
+      if ((await preloadImage(url)) && !stopped) work?.downloaded.add(importArt);
+      return undefined;
     } finally {
       clearTimeout(timeout);
     }
@@ -105,7 +114,8 @@ export function preloadEntranceProfiles(
         // Failure of one asset cannot prevent the other profiles from being warmed.
         const [portrait, blink] = await Promise.allSettled([
           load(profile.loadArt, decode),
-          ...(profile.blink && !reduced ? [load(profile.blink.loadArt, decode)] : []),
+          !reduced && profile.blink ? load(profile.blink.loadArt, decode) : undefined,
+          !reduced && profile.loadBackdrop ? load(profile.loadBackdrop, false) : undefined,
         ]);
         if (
           !stopped &&

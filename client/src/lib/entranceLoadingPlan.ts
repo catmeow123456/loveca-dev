@@ -5,6 +5,7 @@ import type { EffectLoadingMode } from './battleEffectStorage';
 import { cardEntranceProfiles, getCardEntranceProfile } from './cardEntranceProfiles';
 
 declare const __ENTRANCE_DOWNLOAD_BYTES__: Record<string, number>;
+const byId = new Map(cardEntranceProfiles.map((p) => [p.id, p]));
 const MIB = 1024 * 1024;
 export interface EntranceLoadingPlan {
   immediate: string[];
@@ -17,7 +18,8 @@ export interface EntranceLoadingPlan {
 export function entranceLoadingPlan(
   view: PlayerViewState,
   mode: EffectLoadingMode,
-  sizes = typeof __ENTRANCE_DOWNLOAD_BYTES__ === 'undefined' ? {} : __ENTRANCE_DOWNLOAD_BYTES__
+  sizes = typeof __ENTRANCE_DOWNLOAD_BYTES__ === 'undefined' ? {} : __ENTRANCE_DOWNLOAD_BYTES__,
+  reduced = false
 ): EntranceLoadingPlan {
   const allowed = new Set<string>(view.match.entranceAssetIds ?? []);
   const plan: EntranceLoadingPlan = { immediate: [], later: [], decode: [] };
@@ -45,11 +47,17 @@ export function entranceLoadingPlan(
     ...cardEntranceProfiles.map((p) => p.id).filter((id) => allowed.has(id)),
   ]);
   let budget = FIRST_ENTRANCE_BATCH_BYTES;
+  const scenes = new Set<string>();
   for (const id of candidates) {
-    const size = sizes[id] ?? 3 * MIB;
+    const profile = byId.get(id);
+    const scene = !reduced && profile?.loadBackdrop?.assetId;
+    const eyes = !reduced && profile?.blink ? (sizes[id + '-blink'] ?? 0) : 0;
+    const background = scene && !scenes.has(scene) ? (sizes[scene] ?? 0) : 0;
+    const size = (sizes[id] ?? 3 * MIB) + eyes + background;
     if (size <= budget || !plan.immediate.length) {
       plan.immediate.push(id);
       budget -= size;
+      if (scene) scenes.add(scene);
     } else {
       plan.later.push(id);
     }

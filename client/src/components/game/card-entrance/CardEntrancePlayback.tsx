@@ -2,25 +2,40 @@ import { RinaEntranceVisuals } from './rina-sec/RinaEntranceVisuals';
 import { isShizukuSec } from '@game/shared/card-entrance';
 import { ShizukuEntranceLight } from './ShizukuTheatre';
 import { rinaSecTiming } from './rina-sec/rinaSecTimeline';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import type { CardEntranceProfile } from '@/lib/cardEntranceProfiles';
 import { prepareEntranceAssets } from '@/lib/cardEntranceAssets';
 import type { EffectImageCache } from '@/lib/effectImageCache';
 import { entranceTimeline, entranceRemaining } from '@/lib/cardEntranceTimeline';
 import { DoubleRelayFusion } from './DoubleRelayFusion';
-import { GinkoFlowerPrelude } from './GinkoFlowerPrelude';
+import { GinkoNight, WaitingFlower } from './ginko/GinkoNight';
+import { PortraitStandbyContext } from './PortraitCanvas';
+import { prepareScenePortrait, type TakeScenePortrait } from './scenePortrait';
 import { ginkoFlowerTimeline } from '@/lib/ginkoFlowerTransfer';
 import { doubleRelayTimeline, type DoubleRelaySource } from '@/lib/doubleRelayEntrance';
 import { waitingReturnTimeline, type WaitingReturnSource } from '@/lib/waitingReturnEntrance';
 import { getCardBackUrl } from '@/lib/imageService';
 import { WaitingRoomReturn } from './WaitingRoomReturn';
-import type { LandingLeadIn } from './landingSite';
 import { NatsumiViewfinder } from './natsumi/NatsumiViewfinder';
 import { MiaSummer } from './mia/MiaSummer';
 import { KanataSunset } from './kanata/KanataSunset';
 import { ScenicPortrait } from './scenic/ScenicPortrait';
 import { isScenicPortrait } from './scenic/motion';
 import { CardEntrancePortrait } from './CardEntrancePortrait';
+import { Reprise } from './reprise/Reprise';
+import { getRepriseRole } from './reprise/roles';
+import { RenPortrait } from './ren/RenPortrait';
+import { SummerPortrait } from './summer/SummerPortrait';
+import { isSummerProfile } from './summer/stage';
+import type { LandingLeadIn } from './landingSite';
 import { CardLanding, type LandingPresentation } from './CardLanding';
 import { useGameStore } from '@/store/gameStore';
 import { getEntranceStageTarget, sameEntranceTarget } from '@/lib/cardEntranceLanding';
@@ -53,26 +68,28 @@ export function CardEntrancePlayback({
   izumiReplay?: IzumiReplaySource;
   onPreludeDone?: () => void;
   onImpact: () => void;
-  onDone: () => void;
+  onDone: (outcome?: 'played') => void;
 }) {
+  const standby = useContext(PortraitStandbyContext);
+  const reprise = !reduced ? getRepriseRole(profile.id) : null;
   const rina = profile.id === 'rina';
   const sunset = profile.id === 'kanata' && !reduced;
-  const summer = profile.id === 'mia' && !reduced;
+  const mia = profile.id === 'mia' && !reduced;
   const viewfinder = profile.id === 'natsumi' && !reduced;
   const scenic = !reduced && isScenicPortrait(profile.id) ? profile.id : null;
-  const leadInRef = useRef<LandingLeadIn>(null);
   const fusion = !reduced && relaySources.length === 2;
   const returning = !reduced && !!waitingReturn;
-  const [preludeDone, setPreludeDone] = useState(false);
-  const kahoRelay = !reduced && !!kahoSource;
+  const ginko = profile.id === 'ginko' && !reduced;
+  const kahoRelay = ginko && !!kahoSource;
+  const summer = isSummerProfile(profile) ? profile : null;
+  const hasScene = !!(ginko || reprise || summer || profile.id === 'ren');
   const replaying = !reduced && !!izumiReplay;
-  const kahoTiming = ginkoFlowerTimeline.relay;
   const portraitOffset = replaying
     ? izumiReplayTiming.portraitAt
     : rina
       ? rinaSecTiming.portraitAt
       : kahoRelay
-        ? kahoTiming.portraitAt
+        ? ginkoFlowerTimeline.relay.portraitAt
         : returning
           ? waitingReturnTimeline.portraitAt
           : fusion
@@ -82,6 +99,7 @@ export function CardEntrancePlayback({
   useLayoutEffect(() => {
     done.current = onDone;
   }, [onDone]);
+  const leadInRef = useRef<LandingLeadIn>(null);
   const sourceValid = useGameStore((state) =>
     sameEntranceTarget(
       presentation.target,
@@ -122,13 +140,14 @@ export function CardEntrancePlayback({
       izumiReplay,
     ]
   );
-  const [loaded, setLoaded] = useState<{
-    request: typeof request;
-    portrait: HTMLImageElement;
-    card: HTMLImageElement | null;
-    blink: HTMLImageElement | null;
-    startedAt: number;
-  } | null>(null);
+  const [loaded, setLoaded] = useState<
+    | (Awaited<ReturnType<typeof prepareEntranceAssets>> & {
+        request: typeof request;
+        startedAt: number;
+        takeRig?: TakeScenePortrait;
+      })
+    | null
+  >(null);
   const ready = sourceValid && loaded?.request === request ? loaded : null;
   useEffect(() => {
     if (!sourceValid) return;
@@ -143,18 +162,29 @@ export function CardEntrancePlayback({
       reduced
     )
       .then((assets) => {
-        if (!controller.signal.aborted)
-          setLoaded({ request, ...assets, startedAt: performance.now() });
+        if (controller.signal.aborted) return;
+        const takeRig =
+          hasScene && assets.card
+            ? prepareScenePortrait(
+                standby,
+                request.profile,
+                assets.portrait,
+                assets.blink,
+                controller.signal,
+                kahoRelay
+              )
+            : undefined;
+        setLoaded({ request, ...assets, takeRig, startedAt: performance.now() });
       })
       .catch(() => {
         if (!controller.signal.aborted) done.current();
       });
     return () => controller.abort();
-  }, [request, sourceValid, portraits, reduced]);
+  }, [request, sourceValid, portraits, reduced, hasScene, standby, kahoRelay]);
   useEffect(() => {
     if (!ready) return;
     const timer = window.setTimeout(
-      () => done.current(),
+      () => done.current('played'),
       entranceRemaining(
         ready.startedAt,
         reduced ? entranceTimeline.reduced : portraitOffset + entranceTimeline.total
@@ -162,6 +192,18 @@ export function CardEntrancePlayback({
     );
     return () => window.clearTimeout(timer);
   }, [ready, reduced, portraitOffset]);
+  // These portraits form the physical card on the landing element itself.
+  // CardLanding mounts first and remains the sole owner of flight and impact.
+  const leadIn =
+    ready?.takeRig && !reduced
+      ? {
+          presentation,
+          image: ready.portrait,
+          takeRig: ready.takeRig,
+          startedAt: ready.startedAt + portraitOffset,
+          onDone,
+        }
+      : null;
   return (
     <div
       className="card-entrance-presentation"
@@ -191,17 +233,7 @@ export function CardEntrancePlayback({
           onInvalid={() => done.current()}
         />
       )}
-      {kahoRelay && !preludeDone && (
-        <GinkoFlowerPrelude
-          source={kahoSource}
-          startedAt={ready?.startedAt ?? null}
-          onDone={() => {
-            setPreludeDone(true);
-            onPreludeDone?.();
-          }}
-          onInvalid={() => done.current()}
-        />
-      )}
+      {kahoRelay && !ready && <WaitingFlower source={kahoSource} />}
       {returning && (
         <WaitingRoomReturn
           source={waitingReturn}
@@ -209,7 +241,7 @@ export function CardEntrancePlayback({
           onInvalid={() => done.current()}
         />
       )}
-      {fusion && !returning && (
+      {fusion && !returning && !(reprise && ready?.takeRig) && (
         <DoubleRelayFusion
           sources={relaySources}
           cardPath={presentation.imagePath}
@@ -253,7 +285,7 @@ export function CardEntrancePlayback({
                 leadInRef={leadInRef}
                 onDone={onDone}
               />
-            ) : summer && ready.card ? (
+            ) : mia && ready.card ? (
               <MiaSummer
                 profile={profile}
                 image={ready.portrait}
@@ -275,25 +307,55 @@ export function CardEntrancePlayback({
                 onDone={onDone}
               />
             ) : (
-              <CardEntrancePortrait
-                profile={profile}
-                image={ready.portrait}
-                blinkImage={ready.blink}
-                startedAt={ready.startedAt + portraitOffset}
-                reduced={reduced}
-                preludeRevealMs={kahoRelay ? kahoTiming.portraitAt - kahoTiming.arrive : 0}
-                onDone={onDone}
-              />
+              !leadIn && (
+                <CardEntrancePortrait
+                  profile={profile}
+                  image={ready.portrait}
+                  blinkImage={ready.blink}
+                  startedAt={ready.startedAt + portraitOffset}
+                  reduced={reduced}
+                  onDone={onDone}
+                />
+              )
             )}
             {!reduced && (
               <CardLanding
-                leadInRef={viewfinder || scenic || sunset || summer ? leadInRef : undefined}
+                leadInRef={viewfinder || scenic || sunset || mia || leadIn ? leadInRef : undefined}
                 presentation={presentation}
                 startedAt={ready.startedAt + portraitOffset}
                 onImpact={onImpact}
                 onDone={onDone}
               />
             )}
+            {leadIn &&
+              (reprise ? (
+                <Reprise
+                  {...leadIn}
+                  leadInRef={leadInRef}
+                  profile={profile}
+                  id={reprise}
+                  backdrop={ready.backdrop}
+                  sources={fusion ? relaySources : NO_RELAY_SOURCES}
+                />
+              ) : ginko ? (
+                <GinkoNight
+                  {...leadIn}
+                  leadInRef={leadInRef}
+                  profile={profile}
+                  backdrop={ready.backdrop}
+                  relay={kahoSource}
+                  onPreludeDone={onPreludeDone}
+                />
+              ) : summer ? (
+                <SummerPortrait
+                  {...leadIn}
+                  leadInRef={leadInRef}
+                  profile={summer}
+                  backdrop={ready.backdrop}
+                />
+              ) : (
+                <RenPortrait {...leadIn} leadInRef={leadInRef} profile={profile} />
+              ))}
           </>
         ))}
       <button

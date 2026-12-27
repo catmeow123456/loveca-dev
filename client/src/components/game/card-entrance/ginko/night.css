@@ -1,0 +1,153 @@
+.ng-world,
+.ng-front {
+  position: fixed;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+  --ink: #080e2c;
+  --edge: #73f2dd;
+  --tint: #eec98a;
+}
+.ng-world {
+  z-index: 55;
+}
+.ng-front {
+  z-index: 62;
+}
+.ng-world > canvas,
+.ng-front > canvas,
+.ng-veil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  display: block;
+}
+.ng-vista {
+  mask-image: linear-gradient(180deg, #000 0%, #000 56%, #000e 74%, #0000 100%);
+}
+.ng-veil {
+  background: radial-gradient(ellipse at 50% 42%, #060e26 19%, #0c1130d7 65%, #120c2293);
+  opacity: var(--night);
+}
+.ng-origin {
+  position: absolute;
+  max-width: none;
+  border-radius: 6px;
+  box-shadow: 0 6px 13px #081d36a3;
+}
+.ng-plate,
+.ng-matte,
+.ng-foil {
+  position: absolute;
+  display: block;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.ng-matte {
+  background: radial-gradient(ellipse at 34% 45%, #69b3b3, #263360 54%, #1c0d2a);
+  box-shadow:
+    inset 0 0 0 2px #fff9df,
+    inset 0 0 0 5px #c5a974,
+    inset 0 0 0 7px #ffedbe;
+}
+.ng-figure {
+  display: block;
+  position: absolute;
+  inset: -4.9451%;
+  height: 109.89011%;
+  width: 109.89011%;
+  max-width: none;
+  pointer-events: none;
+}
+.ng-plate img.ng-figure {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ng-foil {
+  border: 1.8px solid #fff4dfc7;
+  box-shadow:
+    inset 0 0 12px #ffeac870,
+    0 0 8px #fff3cc57;
+}
+.ng-foil:not(.ng-coat):before {
+  position: absolute;
+  content: '';
+  inset: -6% -30%;
+  background: linear-gradient(
+    114deg,
+    transparent 22%,
+    #bbc5fa0a 36%,
+    #d0ecff84 44%,
+    #fff6cdc9 49%,
+    #fff 50%,
+    #faf5d875 52%,
+    #fbd8ff29 62%,
+    transparent 72%
+  );
+  transform: translateX(var(--sheen));
+}
+.ng-name {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(9.6em, 90%);
+  text-align: center;
+  top: 76%;
+  color: #fff8df;
+  font:
+    900 clamp(26px, min(5.7vh, 9.3vw), 63px)/1.32 'Loveca Entrance',
+    'Songti SC',
+    serif;
+  letter-spacing: calc(0.18em + var(--spread) * 0.085em);
+  text-indent: 0.18em;
+  white-space: nowrap;
+  text-shadow:
+    0 2px 3px #060c20,
+    0 0 14px #0b1b2c,
+    0 0 0.47em #72ffe18f;
+  isolation: isolate;
+}
+.ng-name:before {
+  content: '';
+  position: absolute;
+  inset: -1.15em -26% -1.23em;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse closest-side,
+    var(--ink) 6%,
+    color-mix(in srgb, var(--ink) 85%, transparent) 30%,
+    color-mix(in srgb, var(--ink) 51%, transparent) 57%,
+    transparent
+  );
+}
+.ng-name svg {
+  position: absolute;
+  inset: -0.1em 0 auto;
+  width: 100%;
+  height: 1.81em;
+  overflow: visible;
+  filter: drop-shadow(0 0 6px var(--tint));
+  color: var(--edge);
+}
+.card-entrance-presentation[data-profile='ginko'] > .card-entrance-skip {
+  z-index: 65;
+}
+@media (min-width: 591px) and (max-height: 590px) {
+  .card-entrance-presentation[data-profile='ginko'] > .card-entrance-skip {
+    top: 59px;
+    bottom: auto;
+    right: 15px;
+  }
+}
+@media (max-width: 600px) {
+  .card-entrance-presentation[data-profile='ginko'] > .card-entrance-skip {
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    right: 10px;
+    bottom: auto;
+  }
+}

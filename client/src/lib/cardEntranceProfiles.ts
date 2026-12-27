@@ -1,4 +1,5 @@
 import { entranceCards, matchesEntrancePrint } from '@game/shared/card-entrance';
+import { palette, type Artist } from '../components/game/card-entrance/summer/stage';
 import type { EntranceBlinkProfile } from './cardEntranceBlink';
 import type { EntranceMotionTiming } from './cardEntranceArticulation';
 import type { EntranceArmJoint } from './cardEntranceArmJoints';
@@ -104,6 +105,8 @@ export interface CardEntranceProfile {
   name: string;
   /** Loaded on demand by the match's cosmetic preload manifest or by actual playback. */
   loadArt: () => Promise<{ default: string }>;
+  /** Optional scenery. A failed import or decode still permits the portrait. */
+  loadBackdrop?: CardEntranceProfile['loadArt'] & { readonly assetId?: string };
   blink?: { loadArt: () => Promise<{ default: string }>; faces: readonly EntranceBlinkProfile[] };
   center: string;
   mobileHeight: string;
@@ -118,8 +121,6 @@ export interface CardEntranceProfile {
   /** Keep the shared skip button clear of artwork with a raised arm on mobile. */
   mobileSkipPosition?: 'below-name';
   light: string;
-  /** Local hand light and petals, painted on the same portrait clock. */
-  flowerLight?: readonly [number, number];
   mesh: EntranceMeshProfile;
 }
 export function defineEntranceProfiles(entries: readonly CardEntranceProfile[]) {
@@ -140,32 +141,63 @@ const royalTrioTiming: EntranceMotionTiming = {
   easing: 'smoothstep',
 };
 
+// The download plan can account for a scene before importing any artwork.
+// Keep literal imports so the bundler emits only the registered assets.
+function backdrop(assetId: string, load: CardEntranceProfile['loadArt']) {
+  return Object.assign(load, { assetId });
+}
+const loadStadium = backdrop(
+  'aqours-stadium',
+  () => import('../components/game/card-entrance/aqours-stadium.png')
+);
+const loadFestival = backdrop(
+  'aqours-festival',
+  () => import('../components/game/card-entrance/aqours-festival.png')
+);
+const loadBayStage = backdrop(
+  'bay-stage',
+  () => import('../components/game/card-entrance/bay-stage.webp')
+);
+function summer(id: Artist) {
+  return {
+    id,
+    baseCode: entranceCards[id],
+    center: '-50%',
+    mobileHeight: 'min(75%, 119vw)',
+    artAspectRatio: '2 / 3',
+    light: palette[id].rim + '85',
+  };
+}
+
 export const cardEntranceProfiles = defineEntranceProfiles([
   {
     id: 'ginko',
     baseCode: entranceCards.ginko,
     name: '百生吟子',
     loadArt: () => import('../components/game/card-entrance/ginko.png'),
+    loadBackdrop: backdrop(
+      'ginko-moon',
+      () => import('../components/game/card-entrance/ginko-moon.webp')
+    ),
     center: '-52%',
     mobileHeight: 'min(78%, 115vw)',
-    artAspectRatio: '1061 / 1483',
+    artAspectRatio: '1061 / 1482',
     light: '#80d7b96b',
-    flowerLight: [0.41, 0.65],
     mesh: {
       portraitMotion: {
-        start: 0.1,
-        duration: 1.15,
+        start: 0,
+        duration: 0.62,
         easing: 'smoothstep',
-        pivot: [0.57, 0.81],
-        blendY: [0.79, 0.96],
-        angle: -0.028,
-        travel: [0.006, -0.003],
+        pivot: [0.49, 0.79],
+        blendY: [0.78, 0.95],
+        angle: -0.014,
+        travel: [0.003, 0],
       },
       hair: [0.27, 0.32, 0.32, 0.37],
       hairEnd: [0.47, 0.51],
       hem: [0.64, 0.82, 0.73, 0.86],
       hemEnd: [0.91, 0.98],
-      strength: [0, 0.18, 0.4],
+      strength: [0, 0.23, 0.55],
     },
   },
   {
@@ -213,10 +245,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/ren-blink.png'),
       faces: [
         {
-          start: 0.9,
-          close: 0.055,
-          hold: 0.035,
-          open: 0.11,
+          start: 0.508,
+          close: 0.048,
+          hold: 0.029,
+          open: 0.098,
           eyes: [
             {
               target: [480 / 1061, 280 / 1483, 102 / 1061, 76 / 1483],
@@ -239,10 +271,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     mobileHeight: 'min(76%, 123vw)',
     light: '#bda4ed99',
     mesh: {
-      hair: [0.22, 0.42, 0.24, 0.44],
-      hairEnd: [0.65, 0.78],
-      hem: [0.4, 0.8, 0.7, 0.9],
-      strength: [0.4, 0.8, 0.55],
+      hair: [0.19, 0.339, 0.213, 0.376],
+      hairEnd: [0.68, 0.785],
+      hem: [0.23, 0.87, 0.692, 0.87],
+      strength: [0, 0.84, 0.29],
     },
   },
   {
@@ -251,7 +283,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/shiki-blink.png'),
       faces: [
         {
-          start: 0.94,
+          start: 0.927,
           close: 0.055,
           hold: 0.035,
           open: 0.11,
@@ -271,6 +303,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       ],
     },
     loadArt: () => import('../components/game/card-entrance/shiki.png'),
+    loadBackdrop: backdrop(
+      'shiki-glasshouse',
+      () => import('../components/game/card-entrance/shiki-glasshouse.webp')
+    ),
     baseCode: entranceCards['shiki'],
     name: '若菜四季',
     center: '-52%',
@@ -281,7 +317,33 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hairEnd: [0.29, 0.34],
       rightHair: [0.67, 0.74, 0.12, 0.2, 0.29, 0.34],
       hem: [0.82, 0.96, 0.69, 0.84],
-      strength: [0.15, 0.48, 0.38],
+      strength: [0, 0.78, 0.73],
+      portraitMotion: {
+        start: 0.09,
+        duration: 0.508,
+        easing: 'smoothstep',
+        pivot: [0.489, 0.736],
+        blendY: [0.67, 0.87],
+        angle: -0.009,
+        travel: [-0.002, 0],
+        attachedPart: {
+          region: [
+            [-0.14, 0.356],
+            [0.215, 0.361],
+            [0.303, 0.398],
+            [0.298, 0.48],
+            [0.232, 0.543],
+            [0.356, 0.705],
+            [-0.07, 0.704],
+          ],
+          feather: 0.022,
+          pivot: [0.243, 0.452],
+          angles: [-0.059, 0.021],
+          start: 0.125,
+          duration: 0.57,
+          easing: 'smoothstep',
+        },
+      },
     },
   },
   {
@@ -750,7 +812,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/kaho-blink.png'),
       faces: [
         {
-          start: 0.94,
+          start: 0.905,
           close: 0.055,
           hold: 0.035,
           open: 0.11,
@@ -777,6 +839,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     center: '-50%',
     mobileHeight: 'min(74%, 105vw)',
     light: '#89c8dd77',
+    loadBackdrop: backdrop(
+      'kaho-lake',
+      () => import('../components/game/card-entrance/kaho-lake.webp')
+    ),
     mesh: {
       hair: [0.5, 0.59, 0.43, 0.5],
       hairEnd: [0.6, 0.66],
@@ -792,15 +858,15 @@ export const cardEntranceProfiles = defineEntranceProfiles([
         armPlacement: [0.488, 0.067, 0.434783, 0.216],
         pivot: [0.902, 0.226],
         offset: [0, 0],
-        angles: [-0.035, 0.095],
-        start: 0.2,
-        duration: 1.08,
+        angles: [-0.032, 0.079],
+        start: 0.115,
+        duration: 0.644,
         easing: 'smoothstep',
-        bodyMotion: { start: 0.04, duration: 1.1, easing: 'smoothstep' },
+        bodyMotion: { start: 0.02, duration: 0.512, easing: 'smoothstep' },
         bodyPivot: [0.61, 0.72],
         bodyBlendY: [0.87, 1.02],
-        bodyAngle: 0.024,
-        bodyLift: 0.002,
+        bodyAngle: 0.0135,
+        bodyLift: 0.0011,
         rigidBodyFollow: true,
       },
     },
@@ -1287,7 +1353,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/maki-blink.png'),
       faces: [
         {
-          start: 1.04,
+          start: 0.835,
           close: 0.055,
           hold: 0.035,
           open: 0.11,
@@ -1313,21 +1379,25 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     center: '-50%',
     mobileHeight: 'min(75%, 108vw)',
     light: '#dfa3bc77',
+    loadBackdrop: backdrop(
+      'maki-harbor',
+      () => import('../components/game/card-entrance/maki-harbor.webp')
+    ),
     mesh: {
       // Keep glass/table stationary; the cheek and touching hand lean together.
       hair: [0, 0.01, 0.9, 0.99],
       hairEnd: [0.99, 1],
       rightHair: [0.7, 0.77, 0.27, 0.29, 0.33, 0.36],
       hem: [0, 1, 0, 1],
-      strength: [0, 0.7, 0],
+      strength: [0, 0.44, 0],
       portraitMotion: {
-        start: 0.25,
-        duration: 1.1,
+        start: 0.175,
+        duration: 0.64,
         easing: 'smoothstep',
         pivot: [0.5, 0.39],
-        blendY: [0.31, 0.43],
-        angle: -0.034,
-        travel: [-0.005, -0.003],
+        blendY: [0.316, 0.405],
+        angle: -0.017,
+        travel: [-0.003, 0],
       },
     },
   },
@@ -1400,6 +1470,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards.nico,
     name: '矢泽日香',
     loadArt: () => import('../components/game/card-entrance/nico.png'),
+    loadBackdrop: loadBayStage,
     artAspectRatio: '1062 / 1482',
     center: '-50%',
     mobileHeight: 'min(75%, 108vw)',
@@ -1410,15 +1481,15 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hair: [0, 0.01, 0.9, 1],
       hairEnd: [0.99, 1],
       hem: [0.55, 0.82, 0.72, 0.94],
-      strength: [0, 0, 0.65],
+      strength: [0, 0, 1.155],
       portraitMotion: {
-        start: 0.2,
-        duration: 1.1,
+        start: 0.056,
+        duration: 0.398,
         easing: 'smoothstep',
         pivot: [0.51, 0.64],
         blendY: [0.67, 0.87],
-        angle: -0.032,
-        travel: [-0.002, -0.003],
+        angle: -0.033,
+        travel: [0.003, 0],
       },
     },
   },
@@ -1477,10 +1548,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/nozomi-blink.png'),
       faces: [
         {
-          start: 0.98,
+          start: 0.72,
           close: 0.065,
-          hold: 0.035,
-          open: 0.11,
+          hold: 0.036,
+          open: 0.119,
           eyes: [
             {
               // Crop below the atlas eyebrows; keep portrait brows and bangs untouched.
@@ -1501,6 +1572,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards.nozomi,
     name: '东条希',
     loadArt: () => import('../components/game/card-entrance/nozomi.png'),
+    loadBackdrop: loadBayStage,
     artAspectRatio: '1062 / 1482',
     center: '-50%',
     mobileHeight: 'min(76%, 108vw)',
@@ -1511,15 +1583,15 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hairEnd: [0.63, 0.68],
       rightHair: [0.9, 0.96, 0.58, 0.63, 0.8, 0.89],
       hem: [0.3, 0.6, 0.79, 0.97],
-      strength: [0, 1.15, 0.5],
+      strength: [0, 1.23, 0.65],
       portraitMotion: {
-        start: 0.2,
-        duration: 1.1,
+        start: 0.122,
+        duration: 0.542,
         easing: 'smoothstep',
         pivot: [0.53, 0.61],
         blendY: [0.65, 0.84],
-        angle: -0.03,
-        travel: [0.001, -0.011],
+        angle: -0.014,
+        travel: [0.002, -0.005],
       },
     },
   },
@@ -1528,7 +1600,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/hanayo-blink.png'),
       faces: [
         {
-          start: 1.04,
+          start: 0.866,
           close: 0.06,
           hold: 0.035,
           open: 0.105,
@@ -1551,6 +1623,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards.hanayo,
     name: '小泉花阳',
     loadArt: () => import('../components/game/card-entrance/hanayo.png'),
+    loadBackdrop: loadBayStage,
     artAspectRatio: '1062 / 1482',
     center: '-50%',
     mobileHeight: 'min(76%, 108vw)',
@@ -1562,18 +1635,18 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hair: [0, 1, 0, 1],
       hairEnd: [0.99, 1],
       hem: [0.28, 0.55, 0.78, 0.96],
-      strength: [0, 0, 0.6],
+      strength: [0, 0, 1.24],
       portraitMotion: {
-        start: 0.18,
-        duration: 1.12,
+        start: 0.016,
+        duration: 0.476,
         easing: 'smoothstep',
         pivot: [0.53, 0.61],
         blendY: [0.77, 0.94],
-        angle: 0.025,
-        travel: [0.002, -0.003],
+        angle: 0.021,
+        travel: [0.001, -0.001],
         attachedPart: {
-          start: 0.34,
-          duration: 1,
+          start: 0.112,
+          duration: 0.471,
           easing: 'smoothstep',
           pivot: [0.79, 0.3],
           feather: 0.012,
@@ -1584,7 +1657,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
             [1.08, 0.34],
             [0.77, 0.345],
           ],
-          angles: [0.1, 0],
+          angles: [0.095, -0.04],
         },
       },
     },
@@ -1674,7 +1747,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/kanan-mari-blink.png'),
       faces: [
         {
-          start: 1.01,
+          start: 0.833,
           close: 0.055,
           hold: 0.04,
           open: 0.12,
@@ -1700,6 +1773,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     mobileHeight: '66vh',
     light: '#a5e1f599',
     nameLayout: 'group',
+    loadBackdrop: backdrop(
+      'kanan-mari-winter',
+      () => import('../components/game/card-entrance/kanan-mari-winter.webp')
+    ),
     mesh: {
       // Heads, shoulder contact, the complete gift and gripping hands move together.
       // The only torso blend is below the gloves, across the soft skirt fabric.
@@ -1708,14 +1785,14 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       rightHair: [0.89, 0.97, 0.18, 0.25, 0.32, 0.38],
       hem: [0.14, 0.29, 0.76, 0.82],
       hemEnd: [0.87, 0.94],
-      strength: [0, 2.6, 0.55],
+      strength: [0, 1.4, 0.77],
       portraitMotion: {
         pivot: [0.54, 0.8],
         blendY: [0.8, 0.96],
-        angle: 0.031,
-        travel: [0, -0.013],
-        start: 0.25,
-        duration: 1.04,
+        angle: 0.015,
+        travel: [0.003, 0],
+        start: 0.025,
+        duration: 0.512,
         easing: 'smoothstep',
       },
     },
@@ -1836,7 +1913,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/umi-blink.png'),
       faces: [
         {
-          start: 1.03,
+          start: 1.012,
           close: 0.055,
           hold: 0.04,
           open: 0.11,
@@ -1862,20 +1939,24 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     mobileHeight: 'min(76%, 110vw)',
     artAspectRatio: '1060 / 1484',
     light: '#afdfff88',
+    loadBackdrop: backdrop(
+      'umi-clouds',
+      () => import('../components/game/card-entrance/umi-clouds.webp')
+    ),
     mesh: {
       hair: [0.19, 0.3, 0.49, 0.53],
       hairEnd: [0.63, 0.69],
       hem: [0.2, 0.35, 0.7, 0.8],
       hemEnd: [0.9, 0.93],
-      strength: [0, 0.6, 0.45],
+      strength: [0, 1.07, 1.13],
       portraitMotion: {
-        start: 0.22,
-        duration: 1.2,
+        start: 0.025,
+        duration: 0.528,
         easing: 'smoothstep',
         pivot: [0.53, 0.72],
         blendY: [0.8, 0.98],
-        angle: -0.036,
-        travel: [-0.002, 0],
+        angle: -0.016,
+        travel: [0.003, 0],
       },
       rightHair: [0.86, 0.94, 0.5, 0.53, 0.64, 0.69],
     },
@@ -1885,6 +1966,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards['kanon'],
     name: '涩谷香音',
     loadArt: () => import('../components/game/card-entrance/kanon.png'),
+    loadBackdrop: backdrop(
+      'kanon-rooftop',
+      () => import('../components/game/card-entrance/kanon-rooftop.webp')
+    ),
     center: '-50%',
     mobileHeight: 'min(76%, 110vw)',
     artAspectRatio: '1060 / 1484',
@@ -1894,15 +1979,15 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hairEnd: [0.32, 0.34],
       hem: [0.18, 0.29, 0.69, 0.78],
       hemEnd: [0.91, 0.94],
-      strength: [0, 0.4, 0.4],
+      strength: [0, 1.42, 1.18],
       portraitMotion: {
-        start: 0.2,
-        duration: 1.15,
+        start: 0.011,
+        duration: 0.435,
         easing: 'smoothstep',
         pivot: [0.49, 0.72],
         blendY: [0.82, 0.98],
-        angle: 0.035,
-        travel: [0, 0],
+        angle: 0.019,
+        travel: [0.002, 0],
         attachedPart: {
           region: [
             [0.58, 0.31],
@@ -1913,9 +1998,9 @@ export const cardEntranceProfiles = defineEntranceProfiles([
             [0.58, 0.42],
           ],
           pivot: [0.64, 0.38],
-          angles: [0, -0.058],
-          start: 0.4,
-          duration: 1.02,
+          angles: [0.051, -0.036],
+          start: 0.082,
+          duration: 0.416,
           easing: 'smoothstep',
           feather: 0.025,
         },
@@ -1930,7 +2015,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/tomari-blink.png'),
       faces: [
         {
-          start: 1.03,
+          start: 0.62,
           close: 0.055,
           hold: 0.04,
           open: 0.11,
@@ -1952,6 +2037,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards['tomari'],
     name: '鬼冢冬毬',
     loadArt: () => import('../components/game/card-entrance/tomari.png'),
+    loadBackdrop: backdrop(
+      'tomari-station',
+      () => import('../components/game/card-entrance/tomari-station.webp')
+    ),
     center: '-50%',
     mobileHeight: 'min(76%, 110vw)',
     artAspectRatio: '1061 / 1483',
@@ -1961,15 +2050,15 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hairEnd: [0.23, 0.25],
       hem: [0.3, 0.42, 0.72, 0.8],
       hemEnd: [0.9, 0.94],
-      strength: [0, 0.5, 0.35],
+      strength: [0, 0.33, 0.42],
       portraitMotion: {
-        start: 0.2,
-        duration: 1.22,
+        start: 0.04,
+        duration: 0.482,
         easing: 'smoothstep',
         pivot: [0.44, 0.68],
         blendY: [0.67, 0.94],
-        angle: 0.038,
-        travel: [0, 0],
+        angle: -0.012,
+        travel: [-0.002, 0.001],
         attachedPart: {
           region: [
             [0.7, 0.11],
@@ -1980,12 +2069,18 @@ export const cardEntranceProfiles = defineEntranceProfiles([
             [0.69, 0.21],
           ],
           pivot: [0.74, 0.2],
-          angles: [0, -0.06],
-          start: 0.42,
-          duration: 1.05,
+          angles: [0.024, -0.025],
+          start: 0.176,
+          duration: 0.517,
           easing: 'smoothstep',
           feather: 0.018,
         },
+      },
+      clothBreath: {
+        region: [0.847, 0.828, 0.148, 0.091],
+        travel: [0.002, -0.016],
+        start: 0.224,
+        duration: 1.052,
       },
     },
   },
@@ -2199,7 +2294,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/keke-blink.png'),
       faces: [
         {
-          start: 1.03,
+          start: 0.921,
           close: 0.055,
           hold: 0.04,
           open: 0.11,
@@ -2221,6 +2316,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards['keke'],
     name: '唐可可',
     loadArt: () => import('../components/game/card-entrance/keke.png'),
+    loadBackdrop: backdrop(
+      'keke-meadow',
+      () => import('../components/game/card-entrance/keke-meadow.webp')
+    ),
     center: '-50%',
     mobileHeight: 'min(76%, 110vw)',
     artAspectRatio: '1060 / 1484',
@@ -2230,15 +2329,15 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hairEnd: [0.27, 0.3],
       hem: [0.25, 0.41, 0.7, 0.8],
       hemEnd: [0.88, 0.92],
-      strength: [0, 0.4, 0.6],
+      strength: [0, 0.65, 1.42],
       portraitMotion: {
-        start: 0.2,
-        duration: 1.18,
+        start: 0.037,
+        duration: 0.535,
         easing: 'smoothstep',
         pivot: [0.55, 0.73],
         blendY: [0.75, 0.94],
-        angle: -0.037,
-        travel: [0, 0],
+        angle: -0.018,
+        travel: [-0.001, 0],
         attachedPart: {
           region: [
             [-0.1, 0.29],
@@ -2249,12 +2348,18 @@ export const cardEntranceProfiles = defineEntranceProfiles([
             [-0.1, 0.53],
           ],
           pivot: [0.35, 0.36],
-          angles: [0, 0.065],
-          start: 0.34,
-          duration: 1.1,
+          angles: [-0.039, 0.043],
+          start: 0.144,
+          duration: 0.522,
           easing: 'smoothstep',
           feather: 0.028,
         },
+      },
+      clothBreath: {
+        region: [0.283, 0.802, 0.213, 0.155],
+        travel: [-0.011, -0.013],
+        start: 0.225,
+        duration: 1.2,
       },
     },
   },
@@ -2603,6 +2708,160 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hairEnd: [0.94, 1],
       hem: [0, 0.1, 0.9, 1],
       strength: [0, 0, 0],
+    },
+  },
+  {
+    ...summer('dia-pb2'),
+    name: '黑泽黛雅',
+    loadArt: () => import('../components/game/card-entrance/dia-pb2.png'),
+    loadBackdrop: loadStadium,
+    mesh: {
+      // The hand and face share no motion weight. Only the outer windward locks move.
+      hair: [0.112, 0.167, 0.086, 0.24],
+      hairEnd: [0.59, 0.668],
+      rightHair: [0.68, 0.838, 0.443, 0.484, 0.599, 0.656],
+      hem: [0.365, 1.08, 0.636, 0.82],
+      strength: [0, 1.08, 0.78],
+    },
+  },
+  {
+    ...summer('ruby-pb2'),
+    name: '黑泽露比',
+    loadArt: () => import('../components/game/card-entrance/ruby-pb2.png'),
+    loadBackdrop: loadStadium,
+    mesh: {
+      hair: [0.24, 0.351, 0.187, 0.306],
+      hairEnd: [0.317, 0.349],
+      rightHair: [0.625, 0.739, 0.15, 0.277, 0.327, 0.355],
+      hem: [0.22, 0.86, 0.692, 0.854],
+      strength: [0, 0.64, 0.84],
+      clothBreath: {
+        region: [0.543, 0.578, 0.15, 0.066],
+        travel: [0.002, -0.005],
+        start: 0.21,
+        duration: 1.26,
+      },
+    },
+    blink: {
+      loadArt: () => import('../components/game/card-entrance/ruby-pb2-blink.png'),
+      faces: [
+        {
+          start: 0.409,
+          close: 0.05,
+          hold: 0.042,
+          open: 0.094,
+          eyes: [
+            {
+              target: [377 / 1024, 271 / 1536, 135 / 1024, 96 / 1536],
+              half: [136 / 1536, 62 / 1024, 534 / 1536, 378 / 1024],
+              closed: [142 / 1536, 509 / 1024, 536 / 1536, 383 / 1024],
+            },
+            {
+              target: [547 / 1024, 310 / 1536, 111 / 1024, 94 / 1536],
+              half: [922 / 1536, 126 / 1024, 422 / 1536, 354 / 1024],
+              closed: [930 / 1536, 581 / 1024, 418 / 1536, 355 / 1024],
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    ...summer('chika-pb2'),
+    name: '高海千歌',
+    loadArt: () => import('../components/game/card-entrance/chika-pb2.png'),
+    loadBackdrop: backdrop(
+      'aqours-garden',
+      () => import('../components/game/card-entrance/aqours-garden.png')
+    ),
+    mesh: {
+      // The grip, stems, bow, wrapping and flowers travel as one unit. No
+      // weight on the cheek or the pointing hand. The soft join is inside the cuff.
+      attachedPart: {
+        pivot: [0.21, 0.483],
+        region: [
+          [0.012, 0.177],
+          [0.282, 0.175],
+          [0.359, 0.255],
+          [0.339, 0.379],
+          [0.301, 0.452],
+          [0.292, 0.504],
+          [0.122, 0.527],
+          [0.016, 0.395],
+        ],
+        feather: 0.022,
+        angles: [0.062, -0.018],
+        start: 0.115,
+        duration: 0.775,
+        easing: 'smoothstep',
+      },
+      hair: [0.031, 0.14, 0.03, 0.083],
+      hairEnd: [0.091, 0.101],
+      hem: [0.47, 0.987, 0.652, 0.85],
+      strength: [0, 0, 0.9],
+      clothBreath: {
+        region: [0.754, 0.477, 0.152, 0.042],
+        travel: [-0.003, -0.004],
+        start: 0.135,
+        duration: 1.22,
+      },
+    },
+  },
+  {
+    ...summer('kanan-pb2'),
+    name: '松浦果南',
+    loadArt: () => import('../components/game/card-entrance/kanan-pb2.png'),
+    loadBackdrop: loadFestival,
+    mesh: {
+      // The thumb passes within eight source pixels of the hair. Enter from
+      // outside and settle once; no reverse swing through that contour.
+      attachedPart: {
+        pivot: [0.733, 0.335],
+        region: [
+          [0.661, 0.104],
+          [0.935, 0.144],
+          [0.932, 0.315],
+          [0.817, 0.365],
+          [0.679, 0.35],
+          [0.66, 0.264],
+          [0.654, 0.202],
+        ],
+        feather: 0.007,
+        angles: [0.098, 0.002],
+        start: 0.124,
+        duration: 0.733,
+        easing: 'smoothstep',
+      },
+      hair: [0.236, 0.306, 0.185, 0.313],
+      hairEnd: [0.369, 0.445],
+      hem: [0.49, 0.946, 0.777, 0.94],
+      strength: [0, 0.768, 0.316],
+      clothBreath: {
+        region: [0.823, 0.486, 0.06, 0.14],
+        travel: [0.009, 0.003],
+        start: 0.19,
+        duration: 1.21,
+      },
+    },
+  },
+  {
+    ...summer('yoshiko-pb2'),
+    name: '津岛善子',
+    loadArt: () => import('../components/game/card-entrance/yoshiko-pb2.png'),
+    loadBackdrop: loadFestival,
+    mesh: {
+      // Keep both hands and the V at the eye unweighted. Move the suspended bow
+      // edge and the loose base of the patterned sleeve.
+      hair: [0.12, 0.219, 0.509, 0.617],
+      hairEnd: [0.716, 0.82],
+      hem: [0.586, 0.804, 0.64, 0.865],
+      strength: [0, 0.56, 0.745],
+      clothBreath: {
+        region: [0.52, 0.67, 0.184, 0.09],
+        travel: [0.005, 0.007],
+        start: 0.258,
+        duration: 1.18,
+      },
     },
   },
 ]);

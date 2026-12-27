@@ -17,17 +17,23 @@ function checkMatch(url: string) {
   expect(pattern.test('/assets/' + name + '-A7_q-u4q' + ext + '?v=2'), name).toBe(true);
 }
 describe('effect assets in the production cache policy', () => {
-  it('covers actual registered portraits and blink imports and counts source bytes exactly once', async () => {
+  it('budgets the actual registered artwork, optional blinks and scenery by individual file', async () => {
     for (const profile of cardEntranceProfiles) {
-      const urls = [(await profile.loadArt()).default];
-      if (profile.blink) urls.push((await profile.blink.loadArt()).default);
-      let bytes = 0;
-      for (const url of urls) {
+      const check = (id: string, url: string) => {
         checkMatch(url);
         const relative = resolved(url).split('/game/card-entrance/').at(-1)!;
-        bytes += statSync(path.join(client, 'src/components/game/card-entrance', relative)).size;
+        const bytes = statSync(
+          path.join(client, 'src/components/game/card-entrance', relative)
+        ).size;
+        expect(entranceBytes[id], id).toBe(bytes);
+      };
+      check(profile.id, (await profile.loadArt()).default);
+      if (profile.blink) check(profile.id + '-blink', (await profile.blink.loadArt()).default);
+      if (profile.loadBackdrop) {
+        const url = (await profile.loadBackdrop()).default;
+        expect(profile.loadBackdrop.assetId).toBe(path.parse(resolved(url)).name);
+        check(profile.loadBackdrop.assetId!, url);
       }
-      expect(entranceBytes[profile.id], profile.id).toEqual(bytes);
     }
   });
   it('includes nested scenery, impact, song and type assets without matching ordinary card URLs', () => {

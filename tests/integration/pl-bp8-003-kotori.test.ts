@@ -736,7 +736,8 @@ describe('PL!-bp8-003 费用4「南小鸟」', () => {
 });
 
 describe('小鸟心意诊笺公开演出', () => {
-  it.each(['SEC', 'R', 'R+', 'UNSEEN'])('由%s实际起动驱动，双方演出不含私密检视身份', (rarity) => {
+  const prints = ['SEC', 'R', 'R+', 'P', 'P+', 'UNSEEN'];
+  it.each(prints)('由%s实际起动驱动，双方演出不含私密检视身份', (rarity) => {
     const s = setup({ sourceCode: `PL!-bp8-003-${rarity}` });
     const initial = [P1, P2].map((id) => projectPlayerViewState(s.session.state!, id, { seq: 1 }));
     activate(s);
@@ -754,6 +755,7 @@ describe('小鸟心意诊笺公开演出', () => {
       ]);
       expect(getCareEffectCues(null, view)).toEqual([]);
       const gate = getCareWindowGate(activated[i], view)!;
+      expect(gate.kotoriSecSourceId).toBe(rarity === 'SEC' ? 'obj_kotori' : undefined);
       expect(gate).toMatchObject({
         kind: 'KOTORI_INSPECT',
         effectId: view.activeEffect!.id,
@@ -769,6 +771,19 @@ describe('小鸟心意诊笺公开演出', () => {
         receivedAt: 99999,
       };
       expect(matchesCareDiscardGate(gate, batch)).toBe(true); // log may arrive after the view
+      // One remote revision can publish multiple events. The discard may
+      // arrive after the selection step, with a much higher sequence.
+      const onlineGate = getCareWindowGate(activated[i], view, { fromSeq: 41, toSeq: 46 });
+      expect(matchesCareDiscardGate(onlineGate, { ...batch, firstSeq: 43, lastSeq: 43 })).toBe(
+        true
+      );
+      expect(matchesCareDiscardGate(onlineGate, batch)).toBe(false);
+      expect(matchesCareDiscardGate(onlineGate, { ...batch, firstSeq: 41, lastSeq: 41 })).toBe(
+        false
+      );
+      expect(matchesCareDiscardGate(onlineGate, { ...batch, firstSeq: 47, lastSeq: 47 })).toBe(
+        false
+      );
       expect(matchesCareDiscardGate(gate, { ...batch, firstSeq: 2 })).toBe(false);
       expect(matchesCareDiscardGate(gate, { ...batch, lastSeq: 4 })).toBe(false);
       expect(matchesCareDiscardGate(gate, { ...batch, ownerSeat: 'SECOND' })).toBe(false);
@@ -786,10 +801,32 @@ describe('小鸟心意诊笺公开演出', () => {
       expect(cues).toMatchObject([{ kind: 'KOTORI_KEEP', sourceId: 'obj_kotori', targets: [] }]);
       expect(JSON.stringify(cues)).not.toContain('obj_target');
       expect(isCareEffectCurrent(view, cues[0])).toBe(true);
-      const { events } = careAnimationEvents(inspecting[i], view);
+      // Even if a stale local candidate were supplied to the other seat or to a
+      // different print, it must not contribute the picture or the origin.
+      const choice = {
+        objectId: 'obj_target',
+        face: { left: 313, top: 174, width: 92, height: 128 },
+        image: { src: 'selected-only.webp' } as HTMLImageElement,
+      };
+      const { events } = careAnimationEvents(inspecting[i], view, true, choice);
       const flights = events.filter((e) => e.kind === 'CARD_MOVE');
       expect(flights).toHaveLength(1); // replaces, rather than follows, the ordinary selected-card move
       expect(flights[0].careMovement?.kind).toBe('KOTORI_KEEP');
+      expect(flights[0].careMovement?.kotoriSecSourceId).toBe(
+        rarity === 'SEC' ? 'obj_kotori' : undefined
+      );
+      if (rarity === 'SEC' && !i) {
+        expect(flights[0].fromRect).toMatchObject({ left: 313, top: 174 });
+        expect(flights[0].careMovement?.chosenFace).toBe(choice.image);
+        const other = careAnimationEvents(inspecting[i], view, true, {
+          ...choice,
+          objectId: 'another',
+        });
+        expect(JSON.stringify(other.events)).not.toContain(choice.image.src);
+      } else {
+        expect(flights[0].fromRect.left).not.toBe(313);
+        expect(JSON.stringify(events)).not.toContain(choice.image.src);
+      }
       expect(getBattleAnimationEventDurationMs(flights[0])).toBe(CARE_MOVE_MS.KOTORI_KEEP);
       expect(createSequencedBattleAnimationEvents(flights)[0].delayMs).toBe(0);
       if (i === 0) expect(flights[0].render.objectId).toBe('obj_target');
