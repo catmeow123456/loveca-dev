@@ -1,0 +1,38 @@
+// Two people share one body atlas. The dancer on the left stays in blue
+// reflected skylight while Kaho catches a pale key from the outstretched hand.
+float hand=step(.695,p.x);
+vec2 uv=(p-vec2(0.,-.111111))/vec2(.69,1.111111);
+vec2 glove=(p-vec2(.7,.05))/vec2(.30,.24);
+vec2 world=mix(uv,vec2(.488,.067)+glove*vec2(.434783,.216),hand);
+vec2 a=vec2(.934,1.);
+float face=1.-smoothstep(.083,.187,length((world-vec2(.421,.423))*a));
+float other=1.-smoothstep(.081,.243,length((world-vec2(.205,.552))*a));
+float distant=(1.-smoothstep(.265,.36,world.x+.25*(world.y-.53)))*smoothstep(.19,.42,world.y);
+float flower=1.-smoothstep(.043,.155,length((world-vec2(.36,.235))*a));
+float jewel=1.-smoothstep(.006,.030,length((world-vec2(.645,.54))*a));
+float wrist=1.-smoothstep(.012,.044,length((world-vec2(.663,.16))*a));
+float lead=1.-smoothstep(.005,.191,abs(t-.624));
+float waveT=t*.74;
+float waterLine=world.y+.37*world.x+.024*cos(17.*world.x-.9*t);
+float ray=1.-smoothstep(.018,.172,abs(waterLine-mix(.0,1.38,smoothstep(.134,1.25,t))));
+float satin=1.-smoothstep(.002,.039,abs(waterLine-mix(.08,1.4,smoothstep(.131,1.27,t))));
+float starCatch=1.-smoothstep(.012,.145,abs(t-.782));
+float whirl=sin(world.x*19.+sin(16.*world.y+waveT*5.)*1.6-waveT*6.);
+float caustic=pow(max(0.,.47+.49*whirl),7.)*.18*smoothstep(.47,.83,world.y);
+vec3 cold=vec3(.24,.819,1.), arctic=vec3(.63,.99,1.);
+col*=mix(vec3(.18,.355,.59),vec3(.806,.954,1.04),appear);
+col=mix(col, color.rgb,face*.77*appear);
+col*=1.-distant*.285*(1.-finish);
+col+=cold*(.092*ink+caustic+.127*blue*chalk)*(1.-.73*face);
+col+=vec3(.01,.105,.157)*other;
+col+=arctic*ne*(.23+.69*appear+.36*ray)+cold*(.47*rim+.12*sw+.209*se);
+col+=cold*(.14*ray+.042*satin)*blue+arctic*(.23*ray+.29*satin)*thread*(1.-face);
+col+=ivory*(.28*flower*(ray+.57*lead)+.62*starCatch*jewel);
+col+=arctic*(.055*face+.25*hand+.28*flower+.29*wrist)*lead;
+col+=vec3(.235,.959,.93)*starCatch*(.174*face*blue+.038*other+.28*flower);
+float shadow=1.-smoothstep(.57,.87,world.y);
+col+=cold*(.12*blue+.14*ink)*ray*shadow;
+col*=1.-.437*bottom;
+float right=1.-smoothstep(.786,.998,world.x)*smoothstep(.43,.52,world.y);
+float endFade=mix(1.-smoothstep(.715,.989,world.y),1.,hand);
+alpha*=mix(endFade*right,1.,smoothstep(1.484,1.602,t));

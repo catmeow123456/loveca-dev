@@ -1,0 +1,179 @@
+.rp-back,
+.rp-front {
+  position: fixed;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+}
+.rp-back {
+  z-index: 55;
+}
+.rp-front {
+  z-index: 62;
+}
+.rp-back > canvas,
+.rp-front > canvas,
+.rp-veil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  display: block;
+}
+.rp-veil {
+  background: radial-gradient(
+    ellipse at 50% 36%,
+    var(--night) 22%,
+    color-mix(in srgb, var(--night) 95%, transparent) 59%,
+    color-mix(in srgb, var(--night) 54%, transparent) 88%
+  );
+}
+.rp-image {
+  mask-image: linear-gradient(#000 0%, #000 60%, #000d 74%, #0006 87%, transparent 100%);
+}
+.rp-mid {
+  transform: translateZ(0);
+}
+.rp-source {
+  position: absolute;
+  max-width: none;
+  box-shadow: 0 4px 15px #091420cb;
+  border-radius: 6px;
+  will-change: transform, opacity;
+}
+.rp-frame,
+.rp-matte,
+.rp-film {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.rp-matte {
+  background-size: cover;
+  background-position: center center;
+  overflow: hidden;
+  box-shadow:
+    inset 0 0 0 1px var(--rim),
+    inset 0 0 0 3px #a67549,
+    inset 0 0 0 4px #fff9d8,
+    inset 0 0 12px #250b2c;
+}
+.rp-art {
+  position: absolute;
+  display: block;
+  max-width: none;
+  transform-origin: center center;
+  image-rendering: auto;
+}
+.rp-film {
+  box-shadow:
+    inset 0 0 0 1px #fff0c6e0,
+    inset 0 0 7px #ffeca687,
+    0 0 6px #ffe6c867;
+  overflow: hidden;
+}
+[data-transition='light'] .rp-film {
+  background: linear-gradient(
+    160deg,
+    transparent calc(var(--line) - 15%),
+    #f4cb9b38 calc(var(--line) - 7%),
+    #fff1c4c2 calc(var(--line) - 1.8%),
+    #fff var(--line),
+    var(--rim) calc(var(--line) + 1.27%),
+    #e2feff57 calc(var(--line) + 4.8%),
+    #acdcff00 calc(var(--line) + 12%)
+  );
+}
+[data-transition='turn'] .rp-film {
+  background: linear-gradient(
+    107deg,
+    transparent calc(var(--line) - 31%),
+    #cfe9f67f calc(var(--line) - 15%),
+    #ffc3f155 calc(var(--line) - 8%),
+    #fffceaba calc(var(--line) - 1%),
+    #fff var(--line),
+    #fdffb945 calc(var(--line) + 8%),
+    #bdffe855 calc(var(--line) + 19%),
+    transparent calc(var(--line) + 26%)
+  );
+}
+.rp-name {
+  position: absolute;
+  left: 50%;
+  top: 77%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  white-space: nowrap;
+  letter-spacing: calc(0.139em + var(--space) * 0.081em);
+  text-indent: 0.139em;
+  font-family: 'Loveca Entrance', 'Songti SC', serif;
+  line-height: 1.21;
+  font-weight: 900;
+  color: #fffaf0;
+  width: min(93%, 10em);
+  isolation: isolate;
+  font-synthesis: none;
+}
+.rp-name span {
+  position: relative;
+  filter: drop-shadow(0 0.045em 0.018em var(--night)) drop-shadow(0 0 0.16em var(--night));
+  background: linear-gradient(#fffefb 16%, white 55%, var(--glint));
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.rp-name::before {
+  position: absolute;
+  content: '';
+  z-index: -1;
+  inset: -0.86em -23% -1.2em;
+  background: radial-gradient(
+    ellipse closest-side,
+    var(--night) 12%,
+    color-mix(in srgb, var(--night) 79%, transparent) 38%,
+    color-mix(in srgb, var(--night) 24%, transparent) 70%,
+    transparent
+  );
+}
+.rp-name-duo {
+  width: min(94%, 13em);
+  letter-spacing: calc(0.059em + var(--space) * 0.066em);
+  text-indent: 0.059em;
+}
+.rp-name svg {
+  position: absolute;
+  display: block;
+  left: 0;
+  width: 100%;
+  height: 1.01em;
+  top: 0.99em;
+  filter: drop-shadow(0 0 4px var(--accent));
+  clip-path: inset(0 calc(48% * (1 - var(--reveal))));
+}
+.rp-name-maki svg {
+  width: 95%;
+  left: 2.5%;
+}
+.rp-name-duo svg {
+  width: 82%;
+  left: 9%;
+}
+.card-entrance-presentation:has(.rp-front) > .card-entrance-skip {
+  z-index: 65;
+  box-shadow: 0 2px 9px #04132633;
+  border: 1px solid #d2e6ff62;
+  background: #0a1224bd;
+  color: #fff;
+  backdrop-filter: blur(8px);
+}
+@media (max-width: 767px), (max-height: 560px) {
+  .card-entrance-presentation:has(.rp-front) > .card-entrance-skip {
+    top: calc(max(env(safe-area-inset-top, 0px), var(--rp-skip-clearance, 0px)) + 10px);
+    bottom: auto;
+    left: auto;
+    right: 12px;
+    transform: none;
+  }
+}

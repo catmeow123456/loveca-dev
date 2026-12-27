@@ -15,10 +15,13 @@ import { waitingReturnTimeline, type WaitingReturnSource } from '@/lib/waitingRe
 import { getCardBackUrl } from '@/lib/imageService';
 import { WaitingRoomReturn } from './WaitingRoomReturn';
 import { CardEntrancePortrait } from './CardEntrancePortrait';
+import { Reprise } from './reprise/Reprise';
+import { getRepriseRole } from './reprise/roles';
+import { prepareReprisePortrait } from './reprise/portrait';
 import { RenPortrait } from './ren/RenPortrait';
 import { SummerPortrait } from './summer/SummerPortrait';
 import { isSummerProfile } from './summer/stage';
-import type { LandingLeadIn } from './landingSite';
+import { readLandingSite, type LandingLeadIn } from './landingSite';
 import { CardLanding, type LandingPresentation } from './CardLanding';
 import { useGameStore } from '@/store/gameStore';
 import { getEntranceStageTarget, sameEntranceTarget } from '@/lib/cardEntranceLanding';
@@ -51,8 +54,10 @@ export function CardEntrancePlayback({
   onImpact: () => void;
   onDone: (outcome?: 'played') => void;
 }) {
+  const reprise = !reduced ? getRepriseRole(profile.id) : null;
   const rina = profile.id === 'rina';
-  const fusion = !reduced && relaySources.length === 2;
+  const [foldedRelay, setFoldedRelay] = useState(false);
+  const fusion = !reduced && !foldedRelay && relaySources.length === 2;
   const returning = !reduced && !!waitingReturn;
   const ginko = profile.id === 'ginko' && !reduced;
   const kahoRelay = ginko && !!kahoSource;
@@ -117,6 +122,7 @@ export function CardEntrancePlayback({
     | (Awaited<ReturnType<typeof prepareEntranceAssets>> & {
         request: typeof request;
         startedAt: number;
+        repriseRig?: ReturnType<typeof prepareReprisePortrait>;
         ginkoRig?: ReturnType<typeof prepareGinkoPortrait>;
       })
     | null
@@ -138,13 +144,23 @@ export function CardEntrancePlayback({
           ginko && assets.card
             ? prepareGinkoPortrait(assets.portrait, request.profile, kahoRelay, controller.signal)
             : undefined;
-        setLoaded({ request, ...assets, ginkoRig, startedAt: performance.now() });
+        const repriseRig =
+          reprise && assets.card
+            ? prepareReprisePortrait(
+                reprise,
+                request.profile,
+                assets.portrait,
+                assets.blink,
+                controller.signal
+              )
+            : undefined;
+        setLoaded({ request, ...assets, ginkoRig, repriseRig, startedAt: performance.now() });
       })
       .catch(() => {
         if (!controller.signal.aborted) done.current();
       });
     return () => controller.abort();
-  }, [request, sourceValid, ginko, kahoRelay]);
+  }, [request, sourceValid, ginko, kahoRelay, reprise]);
   useEffect(() => {
     if (!ready) return;
     const timer = window.setTimeout(
@@ -160,7 +176,9 @@ export function CardEntrancePlayback({
   // CardLanding mounts first and remains the sole owner of flight and impact.
   const summer = isSummerProfile(profile) ? profile : null;
   const leadIn =
-    ready?.card && !reduced && (profile.id === 'ren' || summer || ready.ginkoRig)
+    ready?.card &&
+    !reduced &&
+    (profile.id === 'ren' || summer || ready.ginkoRig || ready.repriseRig)
       ? {
           presentation,
           image: ready.portrait,
@@ -206,12 +224,22 @@ export function CardEntrancePlayback({
           onInvalid={() => done.current()}
         />
       )}
-      {fusion && !returning && (
+      {fusion && !returning && !ready?.repriseRig && (
         <DoubleRelayFusion
           sources={relaySources}
           cardPath={presentation.imagePath}
           startedAt={ready?.startedAt ?? null}
-          onInvalid={() => done.current()}
+          onInvalid={() => {
+            // A folded phone has no opponent slots. Keep the public portrait,
+            // without a guessed ribbon origin or an empty 1.22 s prelude.
+            if (
+              reprise === 'duo' &&
+              relaySources.every((s) => s.side === 'opponent') &&
+              !readLandingSite(presentation.target, true)
+            ) {
+              setFoldedRelay(true);
+            } else done.current();
+          }}
         />
       )}
       {ready && isShizukuSec(presentation.target.cardCode) && (
@@ -249,7 +277,17 @@ export function CardEntrancePlayback({
               />
             )}
             {leadIn &&
-              (ready.ginkoRig ? (
+              (reprise && ready.repriseRig ? (
+                <Reprise
+                  {...leadIn}
+                  leadInRef={leadInRef}
+                  profile={profile}
+                  id={reprise}
+                  backdrop={ready.backdrop}
+                  takeRig={ready.repriseRig}
+                  sources={fusion ? relaySources : NO_RELAY_SOURCES}
+                />
+              ) : ready.ginkoRig ? (
                 <GinkoNight
                   {...leadIn}
                   leadInRef={leadInRef}
