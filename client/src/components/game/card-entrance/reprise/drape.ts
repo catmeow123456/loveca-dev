@@ -48,6 +48,9 @@ const lens: Record<Role, readonly [number, number, number, number, number, numbe
   kanon: [0.076, 0.045, 0.923, 0.946, 0.342, 1251],
   tomari: [0.202, 0.103, 0.923, 0.951, 0.463, 1942],
   keke: [0.146, 0.096, 0.892, 0.932, 0.489, 2633],
+  nozomi: [0.042, 0.084, 0.958, 0.917, 0.548, 3324],
+  hanayo: [0.042, 0.081, 0.956, 0.928, 0.553, 4015],
+  nico: [0.042, 0.072, 0.957, 0.943, 0.554, 4706],
 };
 export function layout(c: C, w: number, h: number, k: Role, plate: HTMLImageElement | null): Room {
   const ratio = w / h;

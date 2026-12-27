@@ -20,6 +20,9 @@ const prints = [
   ['PL!SP-pb2-001', 'kanon', 'PP', ['R'], 'kanon-rooftop.webp'],
   ['PL!SP-pb2-022', 'tomari', 'P+', ['R'], 'tomari-station.webp'],
   ['PL!SP-bp7-013', 'keke', 'N', [], 'keke-meadow.webp'],
+  ['PL!-pb2-016', 'nozomi', 'P+', ['R'], 'bay-stage.webp'],
+  ['PL!-pb2-017', 'hanayo', 'P+', ['R'], 'bay-stage.webp'],
+  ['PL!-pb2-018', 'nico', 'P+', ['R'], 'bay-stage.webp'],
 ] as const;
 
 describe('scenic entrances and their physical prints', () => {
@@ -42,6 +45,26 @@ describe('scenic entrances and their physical prints', () => {
       expect(handoff).toBe(entranceTimeline.landingAt);
     }
   );
+
+  it('shares one backdrop loader across the three prints at the bay', () => {
+    const trio = ['PL!-pb2-016-P+', 'PL!-pb2-017-P+', 'PL!-pb2-018-P+'].map((code) =>
+      getCardEntranceProfile(code)!
+    );
+    expect(trio[0].loadBackdrop).toBeDefined();
+    expect(new Set(trio.map((p) => p.loadBackdrop)).size).toBe(1);
+  });
+
+  it('keeps the original wink and the intact shoulder on the Nico portrait', () => {
+    const nico = getCardEntranceProfile('PL!-pb2-018-P+')!;
+    expect(nico.blink).toBeUndefined();
+    expect(nico.mesh.portraitMotion).toBeDefined();
+    expect(nico.mesh.portraitMotion?.attachedPart).toBeUndefined();
+  });
+
+  it('does not treat internal scene keys or inherited properties as profile ids', () => {
+    expect(getRepriseRole('duo')).toBeNull();
+    expect(getRepriseRole('constructor')).toBeNull();
+  });
 
   it('leaves the other profiles, including BP8 Maki and the other duos, on their own players', () => {
     const selected = cardEntranceProfiles

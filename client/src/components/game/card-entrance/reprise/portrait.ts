@@ -13,6 +13,9 @@ import sunlight from './sunlight.glsl?raw';
 import snow from './snow.glsl?raw';
 import breeze from './breeze.glsl?raw';
 
+import auroraLight from './aurora.glsl?raw';
+import petalsLight from './petals.glsl?raw';
+import fireworksLight from './fireworks.glsl?raw';
 const material: Record<Role, string> = {
   kaho: lake,
   maki: bay,
@@ -22,6 +25,9 @@ const material: Record<Role, string> = {
   kanon: sunlight,
   tomari: snow,
   keke: breeze,
+  nozomi: auroraLight,
+  hanayo: petalsLight,
+  nico: fireworksLight,
 };
 // Lift midtones on the lit side. Preserve the ink and avoid clipping pale
 // fabric, skin, the iris and the glass to the same solid white value.

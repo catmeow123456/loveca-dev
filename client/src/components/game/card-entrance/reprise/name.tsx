@@ -17,6 +17,18 @@ const marks: Partial<Record<Role, { line: string; main: string }>> = {
     line: 'M0 15Q56 38 130 22T218 21 M43 32Q119 29 144 22T199 20 M189 26Q210 32 223 24',
     main: 'M0 0Q-10 -17 0-14Q10-17 0 0Q8-18 13-6Q20 1 0 0Q19 1 10 9Q4 17 0 0Q-1 20 -10 9Q-20 0 0 0Q-22 1-13-6Q-8-18 0 0Z',
   },
+  nozomi: {
+    line: 'M0 25Q68 6 129 20T219 22M52 20Q92 14 160 27T218 16M157 17L161 13L165 17L161 21Z M183 24L188 18L193 24L188 30Z',
+    main: 'M-1-15Q-2-3-15 0Q-2 2-1 15Q1 3 13 0Q1-2-1-15M8-8L10-13L12-8L17-6L12-4L10 1L8-4L4-6Z',
+  },
+  hanayo: {
+    line: 'M0 26Q55 15 99 23T212 22 M44 16Q73 30 142 23T221 22 M159 20Q171 6 185 17 Q178 23 159 20 M184 24Q195 37 211 27Q200 20 184 24',
+    main: 'M0 0Q-11-7-5-15Q3-22 5-10L0 0Q5-12 13-10Q23-2 10 0L0 0Q12 1 12 9Q9 18 3 10L0 0Q-2 13-9 12Q-19 10-10 4L0 0Q-15 4-15-5Q-12-15 0 0',
+  },
+  nico: {
+    line: 'M0 24H127L138 20H163L170 24H215M96 31H152L162 26M175 14L179 19L183 14L179 9Z M198 21L205 11L212 21M211 22L220 17L221 24L212 26',
+    main: 'M0 14 C-21 1 -14 -16 -4 -10 L0 -5 L4 -10 C14 -16 21 1 0 14M-9-10L-16-16L-12-6M9-10L16-16L12-6',
+  },
 };
 export function Caption({ name, k }: { name: string; k: Role }) {
   const id = useId().replace(/:/g, '');
@@ -62,10 +74,11 @@ export function Caption({ name, k }: { name: string; k: Role }) {
         <g transform="translate(240 22)" fill={th.gold}>
           {mark ? (
             <g fill="none">
-              {' '}
               <path d={mark.main} fill={th.gold} strokeWidth=".6" stroke={th.accent} />
               {k === 'tomari' && <circle r="12" stroke={th.gold} strokeWidth=".9" />}
-              {k === 'keke' && <circle r="3.6" fill="#ffd77f" stroke="#a27521" strokeWidth=".7" />}
+              {(k === 'keke' || k === 'hanayo') && (
+                <circle r="3.6" fill="#ffd77f" stroke="#a27521" strokeWidth=".7" />
+              )}
             </g>
           ) : k === 'kaho' ? (
             <g>

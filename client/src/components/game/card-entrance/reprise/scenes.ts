@@ -8,6 +8,9 @@ import { garden } from './garden';
 import { rooftop } from './rooftop';
 import { station } from './station';
 import { meadow } from './meadow';
+import { aurora } from './aurora';
+import { petals } from './petals';
+import { fireworks } from './fireworks';
 export const shows: Record<Role, (r: Room) => Stage> = {
   kaho: lake,
   maki: harbor,
@@ -17,4 +20,7 @@ export const shows: Record<Role, (r: Room) => Stage> = {
   kanon: rooftop,
   tomari: station,
   keke: meadow,
+  nozomi: aurora,
+  hanayo: petals,
+  nico: fireworks,
 };
