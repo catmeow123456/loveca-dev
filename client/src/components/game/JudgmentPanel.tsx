@@ -61,6 +61,7 @@ import { isSuccessEffectSubPhase } from '@game/shared/phase-config';
 import { useGameStore } from '@/store/gameStore';
 import { BATTLE_UI_ANCHORS } from '@/lib/battleUiAnchors';
 import { DroppableZone } from './interaction';
+import type { RinCheerRef } from './bp8-sec/cheer';
 import { useCheerRevealMotion } from './useCheerRevealMotion';
 import { CardDetailPressTarget } from './CardDetailPressTarget';
 import {
@@ -73,6 +74,7 @@ import type { MemberCardData } from '@game/domain/entities/card';
 import type { Seat } from '@game/online';
 
 interface JudgmentPanelProps {
+  rinCheer?: RinCheerRef;
   isOpen: boolean;
   onClose: () => void;
   docked?: boolean;
@@ -341,6 +343,7 @@ const SortableCheerCard = memo(function SortableCheerCard({
     <div
       ref={setNodeRef}
       data-cheer-card-id={cardId}
+      data-cheer-object-id={getPublicObjectId(cardId)}
       style={style}
       {...attributes}
       {...listeners}
@@ -370,6 +373,7 @@ export const JudgmentPanel = memo(function JudgmentPanel({
   onClose,
   docked = false,
   mobilePortalTarget,
+  rinCheer,
 }: JudgmentPanelProps) {
   const textOnly = useTextPresentation();
   const panelRef = useRef<HTMLElement>(null);
@@ -805,6 +809,7 @@ export const JudgmentPanel = memo(function JudgmentPanel({
   });
 
   useCheerRevealMotion({
+    rinCheer,
     panel: panelRef,
     isOpen,
     isReadOnly,
@@ -992,6 +997,7 @@ export const JudgmentPanel = memo(function JudgmentPanel({
       ref={panelRef}
       id="judgment-panel"
       data-battle-ui-anchor={BATTLE_UI_ANCHORS.JUDGMENT_PANEL}
+      data-judgment-seat={viewingSeat}
       data-docked={!isMobilePanel && docked}
       className="battle-table battle-side-panel pointer-events-auto overflow-visible p-4 max-md:overflow-hidden max-md:p-3"
       role="dialog"
@@ -1137,6 +1143,7 @@ export const JudgmentPanel = memo(function JudgmentPanel({
 
           <div
             data-cheer-strip
+            data-cheer-seat={viewingSeat}
             className="cute-scrollbar h-[140px] overflow-x-auto overflow-y-hidden rounded border border-[var(--border-default)] bg-[color:color-mix(in_srgb,var(--bg-overlay)_56%,transparent)] p-2"
           >
             {cheerCards.length === 0 ? (
@@ -1231,7 +1238,12 @@ export const JudgmentPanel = memo(function JudgmentPanel({
           <div className="space-y-3">
             <JudgmentInfoBlock
               title="判定 Heart"
-              badge={<span data-cheer-total>成员心 + 判心 · 总计 {totalHeartsCount}</span>}
+              badge={
+                <span data-cheer-total>
+                  成员心 + 判心 · 总计{' '}
+                  <span data-cheer-value={totalHeartsCount}>{totalHeartsCount}</span>
+                </span>
+              }
             >
               {hasJudgmentResources ? (
                 <div className="flex flex-wrap gap-2">
@@ -1259,13 +1271,15 @@ export const JudgmentPanel = memo(function JudgmentPanel({
                         />
                         <span
                           data-cheer-heart-count
+                          data-cheer-value={count}
                           className="font-bold text-[var(--text-primary)]"
                         >
                           {count}
                         </span>
                         {bladeCount > 0 && (
                           <span className="text-[10px] text-[var(--accent-secondary)]">
-                            成员 {memberCount} / 判心 {bladeCount}
+                            成员 {memberCount} / 判心{' '}
+                            <span data-cheer-value={bladeCount}>{bladeCount}</span>
                           </span>
                         )}
                       </div>

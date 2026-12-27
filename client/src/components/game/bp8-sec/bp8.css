@@ -1,0 +1,92 @@
+/* Sync newly granted hearts with the two arrivals; preserve the width of the
+   native chips and restore automatically when a take is interrupted. */
+:is(
+    [data-rin-pending='FIRST'] [data-judgment-seat='FIRST'],
+    [data-rin-pending='SECOND'] [data-judgment-seat='SECOND']
+  )
+  :is(
+    [data-cheer-outcome],
+    [data-cheer-total],
+    [data-cheer-requirement-summary],
+    [data-cheer-heart-color='YELLOW'],
+    [data-cheer-card-summary]
+  ),
+.battle-table [data-rin-hold],
+.battle-table [data-rin-read] {
+  visibility: hidden;
+}
+.battle-table [data-rin-read] {
+  position: relative;
+}
+.battle-table [data-rin-read]::after {
+  content: attr(data-rin-read);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  visibility: visible;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.battle-table [data-cheer-total] [data-rin-read]::after,
+.battle-table [data-cheer-requirement-summary][data-rin-read]::after {
+  justify-content: end;
+}
+
+/* Only existing backs slide. The newly mounted, reserved sleeve stays at
+   the final position throughout, so measuring it never chases the row. */
+@media (prefers-reduced-motion: no-preference) {
+  .battle-table[data-bp8-hand] [data-battle-ui-anchor='opponent-hand'] > .battle-card-face {
+    transition:
+      left 243ms cubic-bezier(0.32, 0, 0.23, 1) 185ms,
+      transform 243ms cubic-bezier(0.32, 0, 0.23, 1) 185ms;
+  }
+}
+
+/* Batches with five cards fit in one row. Other batch sizes retain scrolling.
+   Measurement and flip paths continue to come from the actual strip. */
+:is(
+  [data-bp8-cheer='FIRST'] [data-cheer-seat='FIRST'],
+  [data-bp8-cheer='SECOND'] [data-cheer-seat='SECOND']
+):has(> div > :nth-child(5):last-child) {
+  container-type: inline-size;
+  padding-inline: 6px;
+}
+:is(
+    [data-bp8-cheer='FIRST'] [data-cheer-seat='FIRST'],
+    [data-bp8-cheer='SECOND'] [data-cheer-seat='SECOND']
+  )
+  > div:has(> :nth-child(5):last-child) {
+  justify-content: center;
+  gap: 5px;
+}
+:is(
+    [data-bp8-cheer='FIRST'] [data-cheer-seat='FIRST'],
+    [data-bp8-cheer='SECOND'] [data-cheer-seat='SECOND']
+  )
+  > div:has(> :nth-child(5):last-child)
+  [data-cheer-card-id] {
+  width: min(72px, calc((100cqw - 22px) / 5));
+}
+@media (max-width: 420px) {
+  :is(
+    [data-bp8-cheer='FIRST'] [data-cheer-seat='FIRST'],
+    [data-bp8-cheer='SECOND'] [data-cheer-seat='SECOND']
+  ):has(> div > :nth-child(5):last-child) {
+    height: clamp(116px, 34vw, 140px);
+  }
+}
+
+/* The open desktop drawer (420px plus a 44px handle) stacks above the
+   ordinary picker. Keep both visible when they fit, otherwise let the picker
+   sit in front until the user collapses it or chooses the actual targets. */
+.battle-table [data-rin-grant-choice] {
+  z-index: var(--z-battle-panel);
+}
+@media (min-width: 1024px) {
+  .battle-table [data-rin-grant-choice] {
+    --occupied: 464px;
+    left: calc((100% + var(--occupied)) / 2);
+    width: min(900px, calc(100% - var(--occupied) - 32px));
+  }
+}

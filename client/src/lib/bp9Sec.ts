@@ -1,4 +1,5 @@
 import type { PlayerViewState, PublicEvent, Seat } from '@game/online';
+import { consumePublicTransition } from './publicTransition';
 import { natsumiSec } from '@game/shared/card-entrance';
 import { GamePhase, OrientationState, SubPhase } from '@game/shared/types/enums';
 import {
@@ -309,47 +310,13 @@ function pendingExchange(before: PlayerViewState, after: PlayerViewState): strin
     : [from.id];
 }
 
-interface Bp9Cursor {
-  view: PlayerViewState;
-  epoch: number;
-  publicSeq: number;
-}
-
-/** The log may arrive after a remote snapshot. Never compare a public seq with
- * a room revision, and never replay historical data on reconnect or re-enable. */
-export function consumeBp9Transition(
-  previous: Bp9Cursor | null,
-  view: PlayerViewState,
-  log: {
-    presentationEpoch: number;
-    currentPublicSeq: number;
-    cursorSeq: number;
-    events: readonly PublicEvent[];
-  }
-) {
-  const next: Bp9Cursor = { view, epoch: log.presentationEpoch, publicSeq: log.currentPublicSeq };
-  if (
-    !previous ||
-    previous.view.match.viewerSeat !== view.match.viewerSeat ||
-    previous.view.match.matchId !== view.match.matchId ||
-    previous.epoch !== next.epoch ||
-    previous.publicSeq > next.publicSeq ||
-    previous.view.match.seq > view.match.seq
-  ) {
-    return { cursor: next, reset: true, cues: [], events: [] };
-  }
-  if (next.publicSeq === previous.publicSeq)
-    return { cursor: next, reset: false, cues: [], events: [] };
-  if (log.cursorSeq < next.publicSeq)
-    return {
-      cursor: previous,
-      reset: false,
-      cues: [],
-      events: [],
-      reserve: pendingExchange(previous.view, view),
-    };
-  const events = log.events.filter(
-    (e) => e.matchId === view.match.matchId && e.seq > previous.publicSeq && e.seq <= next.publicSeq
-  );
-  return { cursor: next, reset: false, cues: collectBp9Cues(previous.view, view, events), events };
+export function consumeBp9Transition(...args: Parameters<typeof consumePublicTransition>) {
+  const result = consumePublicTransition(...args);
+  const [previous, view] = args;
+  return {
+    ...result,
+    cues:
+      previous && result.events.length ? collectBp9Cues(previous.view, view, result.events) : [],
+    reserve: previous && result.waiting ? pendingExchange(previous.view, view) : undefined,
+  };
 }
