@@ -2,7 +2,7 @@ import { RinaEntranceVisuals } from './rina-sec/RinaEntranceVisuals';
 import { isShizukuSec } from '@game/shared/card-entrance';
 import { ShizukuEntranceLight } from './ShizukuTheatre';
 import { rinaSecTiming } from './rina-sec/rinaSecTimeline';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { CardEntranceProfile } from '@/lib/cardEntranceProfiles';
 import { prepareEntranceAssets } from '@/lib/cardEntranceAssets';
 import { entranceTimeline, entranceRemaining } from '@/lib/cardEntranceTimeline';
@@ -14,6 +14,8 @@ import { waitingReturnTimeline, type WaitingReturnSource } from '@/lib/waitingRe
 import { getCardBackUrl } from '@/lib/imageService';
 import { WaitingRoomReturn } from './WaitingRoomReturn';
 import { CardEntrancePortrait } from './CardEntrancePortrait';
+import { RenPortrait } from './ren/RenPortrait';
+import type { LandingLeadIn } from './landingSite';
 import { CardLanding, type LandingPresentation } from './CardLanding';
 import { useGameStore } from '@/store/gameStore';
 import { getEntranceStageTarget, sameEntranceTarget } from '@/lib/cardEntranceLanding';
@@ -44,7 +46,7 @@ export function CardEntrancePlayback({
   izumiReplay?: IzumiReplaySource;
   onPreludeDone?: () => void;
   onImpact: () => void;
-  onDone: () => void;
+  onDone: (outcome?: 'played') => void;
 }) {
   const rina = profile.id === 'rina';
   const fusion = !reduced && relaySources.length === 2;
@@ -65,7 +67,10 @@ export function CardEntrancePlayback({
             ? doubleRelayTimeline.portraitAt
             : 0;
   const done = useRef(onDone);
-  done.current = onDone;
+  useLayoutEffect(() => {
+    done.current = onDone;
+  }, [onDone]);
+  const leadInRef = useRef<LandingLeadIn>(null);
   const sourceValid = useGameStore((state) =>
     sameEntranceTarget(
       presentation.target,
@@ -77,22 +82,12 @@ export function CardEntrancePlayback({
   useEffect(() => {
     if (!sourceValid) done.current();
   }, [sourceValid]);
-  const [ready, setReady] = useState<{
-    portrait: HTMLImageElement;
-    card: HTMLImageElement | null;
-    blink: HTMLImageElement | null;
-    startedAt: number;
-  } | null>(null);
-  useEffect(() => {
-    if (!sourceValid) return;
-    const controller = new AbortController();
-    setReady(null);
-    prepareEntranceAssets(
+  // Never let a freshly enabled flight borrow images from the reduced-motion pass.
+  const request = useMemo(
+    () => ({
       profile,
-      reduced ? null : presentation.imagePath,
-      controller.signal,
-      undefined,
-      replaying
+      cardUrl: reduced ? null : presentation.imagePath,
+      preludeUrls: replaying
         ? [izumiReplay.imagePath, ...(izumiReplay.hostImagePath ? [izumiReplay.hostImagePath] : [])]
         : kahoRelay
           ? [kahoSource.imagePath]
@@ -100,33 +95,53 @@ export function CardEntrancePlayback({
             ? [...waitingReturn.facePaths, getCardBackUrl()]
             : fusion
               ? relaySources.map((s) => s.imagePath)
-              : []
+              : [],
+    }),
+    [
+      profile,
+      presentation.imagePath,
+      reduced,
+      fusion,
+      relaySources,
+      returning,
+      waitingReturn,
+      kahoRelay,
+      kahoSource,
+      replaying,
+      izumiReplay,
+    ]
+  );
+  const [loaded, setLoaded] = useState<{
+    request: typeof request;
+    portrait: HTMLImageElement;
+    card: HTMLImageElement | null;
+    blink: HTMLImageElement | null;
+    startedAt: number;
+  } | null>(null);
+  const ready = sourceValid && loaded?.request === request ? loaded : null;
+  useEffect(() => {
+    if (!sourceValid) return;
+    const controller = new AbortController();
+    prepareEntranceAssets(
+      request.profile,
+      request.cardUrl,
+      controller.signal,
+      undefined,
+      request.preludeUrls
     )
       .then((assets) => {
-        if (!controller.signal.aborted) setReady({ ...assets, startedAt: performance.now() });
+        if (!controller.signal.aborted)
+          setLoaded({ request, ...assets, startedAt: performance.now() });
       })
       .catch(() => {
         if (!controller.signal.aborted) done.current();
       });
     return () => controller.abort();
-  }, [
-    profile,
-    presentation.imagePath,
-    reduced,
-    sourceValid,
-    fusion,
-    relaySources,
-    returning,
-    waitingReturn,
-    kahoRelay,
-    kahoSource,
-    replaying,
-    izumiReplay,
-  ]);
+  }, [request, sourceValid]);
   useEffect(() => {
     if (!ready) return;
     const timer = window.setTimeout(
-      () => done.current(),
+      () => done.current('played'),
       entranceRemaining(
         ready.startedAt,
         reduced ? entranceTimeline.reduced : portraitOffset + entranceTimeline.total
@@ -134,6 +149,7 @@ export function CardEntrancePlayback({
     );
     return () => window.clearTimeout(timer);
   }, [ready, reduced, portraitOffset]);
+  const ren = profile.id === 'ren' && !reduced && !!ready?.card;
   return (
     <div
       className="card-entrance-presentation"
@@ -204,20 +220,34 @@ export function CardEntrancePlayback({
           />
         ) : (
           <>
-            <CardEntrancePortrait
-              profile={profile}
-              image={ready.portrait}
-              blinkImage={ready.blink}
-              startedAt={ready.startedAt + portraitOffset}
-              reduced={reduced}
-              preludeRevealMs={kahoRelay ? kahoTiming.portraitAt - kahoTiming.arrive : 0}
-              onDone={onDone}
-            />
+            {!ren && (
+              <CardEntrancePortrait
+                profile={profile}
+                image={ready.portrait}
+                blinkImage={ready.blink}
+                startedAt={ready.startedAt + portraitOffset}
+                reduced={reduced}
+                preludeRevealMs={kahoRelay ? kahoTiming.portraitAt - kahoTiming.arrive : 0}
+                onDone={onDone}
+              />
+            )}
             {!reduced && (
               <CardLanding
+                leadInRef={ren ? leadInRef : undefined}
                 presentation={presentation}
                 startedAt={ready.startedAt + portraitOffset}
                 onImpact={onImpact}
+                onDone={onDone}
+              />
+            )}
+            {ren && (
+              <RenPortrait
+                presentation={presentation}
+                profile={profile}
+                image={ready.portrait}
+                blink={ready.blink}
+                startedAt={ready.startedAt + portraitOffset}
+                leadInRef={leadInRef}
                 onDone={onDone}
               />
             )}

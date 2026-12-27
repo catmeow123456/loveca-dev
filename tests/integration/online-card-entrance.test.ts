@@ -1,3 +1,4 @@
+import { getRenRelay } from '../../client/src/lib/renRelay';
 import { createCardInstance } from '../../src/domain/entities/card';
 import { registerCards, updatePlayer, type GameState } from '../../src/domain/entities/game';
 import {
@@ -142,20 +143,20 @@ async function readFullSnapshot(
   return snapshot;
 }
 
-async function prepareEntrance(service: OnlineMatchService) {
+async function prepareEntrance(
+  service: OnlineMatchService,
+  print: 'PP' | 'R' = 'PP',
+  replacement: MemberCardData = { ...createMember('filler'), groupNames: ['Liella!'] }
+) {
   const match = await createMatch(service);
   forceMainPhase(match);
   const playerId = match.participants.FIRST.playerId;
   const ren = createCardInstance(
-    { ...createMember('PL!SP-pb2-005-PP'), cost: 20, groupNames: ['Liella!'] },
+    { ...createMember('PL!SP-pb2-005-' + print), cost: 20, groupNames: ['Liella!'] },
     playerId,
     'ren'
   );
-  const relay = createCardInstance(
-    { ...createMember('filler'), groupNames: ['Liella!'] },
-    playerId,
-    'relay'
-  );
+  const relay = createCardInstance(replacement, playerId, 'relay');
   let state = registerCards(match.session.state!, [ren, relay]);
   state = updatePlayer(state, playerId, (p) => ({
     ...p,
@@ -214,6 +215,94 @@ describe('online entrance synchronization', () => {
     expect(after.playerViewState.match.rankedStall?.startedAt).toBe(now);
     expect(match.session.state!.players[0].memberSlots.memberBelow.CENTER).toEqual(['relay']);
   });
+  it.each([
+    ['PP', 'PL!SP-bp1-009-P', 'Liella!', true],
+    ['R', 'PL!SP-bp5-020-N', 'Liella!', true],
+    ['R', 'PL!SP-bp1-013-N', 'Liella!', false],
+    ['PP', 'PL!N-bp1-018-N', '虹ヶ咲学園スクールアイドル同好会', null],
+  ] as const)(
+    'Ren %s relaying %s only receives a public return after both ACKs',
+    async (print, code, group, grant) => {
+      const service = new OnlineMatchService({ now: () => 10000, recorder: null });
+      const match = await prepareEntrance(service, print, {
+        ...createMember(code),
+        groupNames: [group],
+        cost: code.includes('bp5-020') ? 4 : 9,
+      });
+      const snapshots = () =>
+        Promise.all(
+          [FIRST_USER_ID, SECOND_USER_ID].map((id) => readFullSnapshot(service, match, id))
+        );
+      const before = await snapshots();
+      const ack = {
+        type: GameCommandType.ACK_CARD_ENTRANCE as const,
+        playerId: 'ignored',
+        entranceId: before[0].playerViewState.match.entrance!.id,
+        timestamp: 10000,
+      };
+      expect((await service.executeCommand(match.matchId, SECOND_USER_ID, ack))?.success).toBe(
+        true
+      );
+      const waiting = await snapshots();
+      expect((await service.executeCommand(match.matchId, FIRST_USER_ID, ack))?.success).toBe(true);
+      const after = await snapshots();
+      for (const i of [0, 1]) {
+        const prior = before[i].playerViewState;
+        const next = after[i].playerViewState;
+        const host = 'obj_ren';
+        expect(getRenRelay(prior, waiting[i].playerViewState, host)).toBeNull();
+        expect(getRenRelay(prior, after[1 - i].playerViewState, host)).toBeNull();
+        expect(getRenRelay(next, next, host)).toBeNull();
+        expect(next.match.entrance).toBeUndefined();
+        const cue = getRenRelay(prior, next, host);
+        if (grant === null) {
+          expect(cue).toBeNull();
+          continue;
+        }
+        expect(cue).toMatchObject({
+          id: 'obj_relay',
+          host,
+          slot: SlotPosition.CENTER,
+          grant,
+          pp: print === 'PP',
+          side: i === 0 ? 'self' : 'opponent',
+        });
+        expect(
+          getRenRelay(prior, { ...next, match: { ...next.match, seq: prior.match.seq } }, host)
+        ).toBeNull();
+        expect(
+          getRenRelay(prior, { ...next, match: { ...next.match, matchId: 'other' } }, host)
+        ).toBeNull();
+        expect(
+          getRenRelay(
+            prior,
+            {
+              ...next,
+              objects: {
+                ...next.objects,
+                obj_relay: { ...next.objects.obj_relay, frontInfo: undefined },
+              },
+            },
+            host
+          )
+        ).toBeNull();
+        if (grant) {
+          const ability = next.objects[host].activatedAbilityUiConfigs![0];
+          // UI must not decode an instance ID or treat an old ability as a new grant.
+          const configs = [{ ...ability, abilityInstanceId: 'opaque' }];
+          const withAbility = (v: typeof prior) => ({
+            ...v,
+            objects: {
+              ...v.objects,
+              [host]: { ...v.objects[host], activatedAbilityUiConfigs: configs },
+            },
+          });
+          expect(getRenRelay(prior, withAbility(next), host)?.grant).toBe(true);
+          expect(getRenRelay(withAbility(prior), withAbility(next), host)?.grant).toBe(false);
+        }
+      }
+    }
+  );
   it('snapshot polling recovers an expired barrier without a browser completion command', async () => {
     let now = 10000;
     const service = new OnlineMatchService({ now: () => now, recorder: null });

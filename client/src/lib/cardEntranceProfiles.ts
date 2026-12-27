@@ -212,10 +212,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/ren-blink.png'),
       faces: [
         {
-          start: 0.9,
-          close: 0.055,
-          hold: 0.035,
-          open: 0.11,
+          start: 0.508,
+          close: 0.048,
+          hold: 0.029,
+          open: 0.098,
           eyes: [
             {
               target: [480 / 1061, 280 / 1483, 102 / 1061, 76 / 1483],
@@ -238,10 +238,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     mobileHeight: 'min(76%, 123vw)',
     light: '#bda4ed99',
     mesh: {
-      hair: [0.22, 0.42, 0.24, 0.44],
-      hairEnd: [0.65, 0.78],
-      hem: [0.4, 0.8, 0.7, 0.9],
-      strength: [0.4, 0.8, 0.55],
+      hair: [0.19, 0.339, 0.213, 0.376],
+      hairEnd: [0.68, 0.785],
+      hem: [0.23, 0.87, 0.692, 0.87],
+      strength: [0, 0.84, 0.29],
     },
   },
   {
