@@ -253,7 +253,7 @@ export function CardEntrancePlayback({
         <ShizukuEntranceLight startedAt={ready.startedAt + portraitOffset} reduced={reduced} />
       )}
       {ready &&
-        (rina ? (
+        (rina && !leadIn ? (
           <RinaEntranceVisuals
             target={presentation.target}
             profile={profile}

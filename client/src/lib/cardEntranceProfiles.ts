@@ -617,7 +617,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/honoka-blink.png'),
       faces: [
         {
-          start: 0.82,
+          start: 0.648,
           close: 0.055,
           hold: 0.035,
           open: 0.11,
@@ -639,6 +639,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards.honoka,
     name: '高坂穗乃果',
     loadArt: () => import('../components/game/card-entrance/honoka-layers.png'),
+    loadBackdrop: backdrop(
+      'candy-astral',
+      () => import('../components/game/card-entrance/candy-astral.webp')
+    ),
     artAspectRatio: '1050 / 1049',
     center: '-50%',
     mobileHeight: 'min(74%, 100vw)',
@@ -647,25 +651,25 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hair: [0.19, 0.29, 0.25, 0.34],
       hairEnd: [0.52, 0.58],
       hem: [0.42, 0.55, 0.73, 0.9],
-      strength: [0, 0.6, 0.4],
+      strength: [0, 0.581, 0.249],
       armLayers: {
         bodyCrop: [0, 0, 0.7, 1],
         armCrop: [0.74, 0, 0.22, 1],
         armPlacement: [0.581, 0, 0.314286, 1],
         pivot: [0.63, 0.63],
         offset: [0, 0],
-        angles: [-0.05, 0.025],
-        start: 0.23,
-        duration: 1.08,
+        angles: [-0.052, 0.019],
+        start: 0.167,
+        duration: 0.568,
         easing: 'smoothstep',
-        bodyMotion: { start: 0.05, duration: 1.1, easing: 'smoothstep' },
+        bodyMotion: { start: 0.038, duration: 0.475, easing: 'smoothstep' },
         bodyPivot: [0.51, 0.76],
         bodyBlendY: [0.78, 0.95],
         bodyAngle: -0.014,
         bodyLift: 0.002,
         behindBody: true,
         rigidBodyFollow: true,
-        armTravel: [-0.003, -0.009],
+        armTravel: [-0.002, -0.006],
       },
     },
   },
@@ -752,6 +756,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     loadArt: () => import('../components/game/card-entrance/seras-bp8.png'),
     center: '-52%',
     mobileHeight: 'min(76%, 111vw)',
+    loadBackdrop: backdrop(
+      'velour-roses',
+      () => import('../components/game/card-entrance/velour-roses.webp')
+    ),
     artAspectRatio: '1061 / 1483',
     light: '#c2578066',
     nameLayout: 'long',
@@ -759,12 +767,12 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       // Head, cheek hand and the entire held mask share one rigid upper-body settling pose.
       portraitMotion: {
         start: 0.12,
-        duration: 1.12,
+        duration: 0.559,
         easing: 'smoothstep',
         pivot: [0.5, 0.7],
         blendY: [0.68, 0.86],
-        angle: -0.032,
-        travel: [-0.006, -0.004],
+        angle: -0.024,
+        travel: [-0.005, 0],
       },
       // Follow only the loose right hair tips, above the rigid mask and its hand.
       hair: [0, 0.01, 1.01, 1.02],
@@ -1213,7 +1221,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/shizuku-blink.png'),
       faces: [
         {
-          start: 0.88,
+          start: 0.723,
           close: 0.055,
           hold: 0.035,
           open: 0.11,
@@ -1235,6 +1243,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards.shizuku,
     name: '樱坂雫',
     loadArt: () => import('../components/game/card-entrance/shizuku.png'),
+    loadBackdrop: backdrop(
+      'azure-wings',
+      () => import('../components/game/card-entrance/azure-wings.webp')
+    ),
     artAspectRatio: '1061 / 1483',
     center: '-51%',
     mobileHeight: 'min(77%, 111vw)',
@@ -1245,18 +1257,18 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hairEnd: [0.64, 0.71],
       rightHair: [0.73, 0.85, 0.27, 0.37, 0.54, 0.61],
       hem: [0.37, 0.56, 0.65, 0.8],
-      strength: [0, 1.7, 0.55],
+      strength: [0, 1.12, 0.2],
       portraitMotion: {
-        start: 0.24,
-        duration: 1.13,
+        start: 0.103,
+        duration: 0.581,
         easing: 'smoothstep',
         pivot: [0.55, 0.66],
         blendY: [0.6, 0.8],
-        angle: -0.035,
-        travel: [-0.006, -0.006],
+        angle: -0.024,
+        travel: [-0.004, -0.001],
         attachedPart: {
-          start: 0.35,
-          duration: 1.04,
+          start: 0.27,
+          duration: 0.559,
           easing: 'smoothstep',
           pivot: [0.68, 0.42],
           feather: 0.024,
@@ -1268,7 +1280,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
             [0.78, 0.79],
             [0.7, 0.56],
           ],
-          angles: [0.075, 0],
+          angles: [0.041, 0],
         },
       },
     },
@@ -1911,7 +1923,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/rina-blink.png'),
       faces: [
         {
-          start: 1.03,
+          start: 0.651,
           close: 0.055,
           hold: 0.04,
           open: 0.11,
@@ -1935,6 +1947,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     loadArt: () => import('../components/game/card-entrance/rina.png'),
     center: '-50%',
     mobileHeight: 'min(76%, 110vw)',
+    loadBackdrop: backdrop(
+      'pastel-terminal',
+      () => import('../components/game/card-entrance/pastel-terminal.webp')
+    ),
     artAspectRatio: '1060 / 1484',
     light: '#cbb5fa88',
     mesh: {
@@ -1944,13 +1960,13 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hemEnd: [0.96, 1],
       strength: [0, 0.25, 0.55],
       portraitMotion: {
-        start: 0.2,
-        duration: 1.14,
+        start: 0.126,
+        duration: 0.533,
         easing: 'smoothstep',
         pivot: [0.5, 0.72],
         blendY: [0.7, 0.96],
-        angle: 0.042,
-        travel: [0.003, -0.002],
+        angle: 0.024,
+        travel: [0.002, 0],
         // The raised hand and entire sleeve stay together; blend only at the cloth shoulder.
         attachedPart: {
           region: [
@@ -1963,9 +1979,9 @@ export const cardEntranceProfiles = defineEntranceProfiles([
           ],
           feather: 0.025,
           pivot: [0.37, 0.37],
-          angles: [0, -0.045],
-          start: 0.4,
-          duration: 1.03,
+          angles: [0, -0.051],
+          start: 0.27,
+          duration: 0.544,
           easing: 'smoothstep',
         },
       },

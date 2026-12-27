@@ -37,6 +37,10 @@ import { pier } from './pier';
 import { yoyo } from './yoyo';
 import { cabaret } from './cabaret';
 import { nocturne } from './nocturne';
+import { masque } from './masque';
+import { rosette } from './rosette';
+import { seaside } from './seaside';
+import { terminal } from './terminal';
 export const shows: Record<Role, (r: Room, mesh: EntranceMeshProfile) => Stage> = {
   kaho: lake,
   maki: harbor,
@@ -74,4 +78,8 @@ export const shows: Record<Role, (r: Room, mesh: EntranceMeshProfile) => Stage> 
   'chisato-natsumi': yoyo,
   mari: cabaret,
   yoshiko: nocturne,
+  'seras-bp8': masque,
+  honoka: rosette,
+  shizuku: seaside,
+  rina: terminal,
 };

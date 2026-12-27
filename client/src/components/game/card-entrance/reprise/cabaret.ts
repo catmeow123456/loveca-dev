@@ -1,6 +1,6 @@
-import { entranceLayerFrame } from '@/lib/cardEntranceArticulation';
+import { armLandmark } from './rigidArm';
 import type { EntranceMeshProfile } from '@/lib/cardEntranceProfiles';
-import { fade, mix, pulse, glow } from '../ren/light';
+import { fade, pulse, glow } from '../ren/light';
 import { point, type Stage, type Room } from './drape';
 import type { Pose } from './portrait';
 import { gleam } from './optics';
@@ -13,23 +13,7 @@ export function fingertip(
   p: Pick<Pose, 'w' | 'h' | 'x' | 'y' | 'animated'>,
   t: number
 ) {
-  const arm = mesh.armLayers!;
-  const { w, h } = p;
-  const frame = entranceLayerFrame((p.animated ? t : 0) / 1000, arm, false);
-  let x = ((961 - 749) * w) / 749,
-    y = (282 * h) / 1050;
-  const turn = ([a, b]: readonly [number, number], theta: number) => {
-    const dx = x - a * w,
-      dy = y - b * h;
-    x = a * w + Math.cos(theta) * dx - Math.sin(theta) * dy;
-    y = b * h + Math.sin(theta) * dx + Math.cos(theta) * dy;
-  };
-  turn(arm.pivot, mix(...arm.angles, frame.arm));
-  x += w * arm.offset[0];
-  y += h * arm.offset[1];
-  if (arm.bodyPivot) turn(arm.bodyPivot, (arm.bodyAngle ?? 0) * frame.body);
-  y -= h * (arm.bodyLift ?? 0) * frame.body;
-  return { x: p.x - 0.5 * w + x, y: p.y - 0.5 * h + y };
+  return armLandmark(mesh, p, t, (961 - 749) / 749, 282 / 1050);
 }
 export function cabaret(room: Room, mesh: EntranceMeshProfile): Stage {
   const set = curtain(room, false);

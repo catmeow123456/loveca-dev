@@ -5,6 +5,31 @@
   isolation: isolate;
   pointer-events: none;
 }
+/* The standard contact owns the impact clock and remeasures the slot.
+   Its wrapper exists only after a real touch, never on a folded table. */
+.card-entrance-presentation[data-profile='rina'] .card-landing-impact::after {
+  content: '';
+  display: block;
+  position: absolute;
+  width: calc(var(--rina-slot-width) + 10px);
+  height: calc(var(--rina-slot-height) + 10px);
+  transform: translate(-50%, -50%);
+  border: 2px solid #ffabd9;
+  mask:
+    linear-gradient(black, black) top left/12px 12px no-repeat,
+    linear-gradient(black, black) top right/12px 12px no-repeat,
+    linear-gradient(black, black) bottom right/12px 12px no-repeat,
+    linear-gradient(black, black) bottom left/12px 12px no-repeat;
+  animation: rina-slot-contact 440ms linear forwards;
+}
+@keyframes rina-slot-contact {
+  to {
+    opacity: 0;
+  }
+}
+.card-entrance-presentation[data-profile='rina'] .card-landing-impact canvas {
+  filter: hue-rotate(-28deg);
+}
 /* A waiting-room Yoshiko can arrive in the same update as two draws.
    Keep those normal flights behind the portrait and above the rail as
    they enter the hand. Do not elevate fallback or reduced presentations. */
@@ -159,7 +184,8 @@
     inset 0 0 25px #08131f99;
   opacity: 0.93;
 }
-.rp-name-seras {
+.rp-name-seras,
+.rp-name-seras-bp8 {
   width: min(94%, 14em);
   letter-spacing: calc(0.045em + var(--space) * 0.047em);
   text-indent: 0.045em;

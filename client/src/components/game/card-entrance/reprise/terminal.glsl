@@ -1,0 +1,12 @@
+float pink=1.-smoothstep(.028,.163,abs(t-.537));
+float mint=1.-smoothstep(.022,.157,abs(t-.878));
+float strip=floor(31.*p.y)/31.;
+float pulseRow=1.-smoothstep(.018,.152,abs(strip+(.834*t)-1.132));
+vec3 neon=vec3(1.,.299,.669),light=vec3(.244,1.,.918);
+col*=mix(vec3(.567,.499,.77),vec3(.951,.933,.985),appear);
+col+=neon*(.56*nw+.284*sw+.092*thread+.054*ink)*(.735+.781*pink);
+col+=light*(.419*ne+.436*se+.143*halo+.117*blue+.102*thread)*(.821+.857*mint);
+col+=mix(neon,light,p.x)*pulseRow*smoothstep(.282,.459,p.y)*(.191*ink+.162*chalk+.241*thread);
+col+=light*.282*badge;
+col*=1.-.488*bottom;
+alpha*=1.-smoothstep(.756,.993,p.y)*(1.-finish);

@@ -87,6 +87,10 @@ export function Reprise({
     }
     const host = f.closest<HTMLElement>('.card-entrance-presentation');
     host?.style.setProperty('--rp-skip-clearance', hero.clearance + 'px');
+    if (k === 'rina' && site) {
+      host?.style.setProperty('--rina-slot-width', site.rect.width + 'px');
+      host?.style.setProperty('--rina-slot-height', site.rect.height + 'px');
+    }
     title.style.top = hero.labelY + 'px';
     const names = profile.name.split('&');
     const longTrio = names.length === 3 && k === 'nico-ai-seras' && w < 681;

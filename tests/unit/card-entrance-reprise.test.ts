@@ -9,6 +9,8 @@ import {
   fold,
   handoff,
 } from '../../client/src/components/game/card-entrance/reprise/roles';
+import { lensCentre } from '../../client/src/components/game/card-entrance/reprise/masque';
+import { armLandmark } from '../../client/src/components/game/card-entrance/reprise/rigidArm';
 import { fingertip } from '../../client/src/components/game/card-entrance/reprise/cabaret';
 import { nozzle } from '../../client/src/components/game/card-entrance/reprise/jet';
 import { entranceTimeline } from '../../client/src/lib/cardEntranceTimeline';
@@ -49,6 +51,10 @@ const prints = [
   ['PL!SP-pb2-000', 'chisato-natsumi', 'DUO', [], 'summer-scoop.webp'],
   ['PL!S-bp6-008', 'mari', 'P', ['R'], 'velvet-circuit.webp'],
   ['PL!S-bp6-006', 'yoshiko', 'P', ['R'], 'velvet-circuit.webp'],
+  ['PL!HS-bp8-007', 'seras-bp8', 'SEC', ['P', 'P+', 'R+'], 'velour-roses.webp'],
+  ['PL!-pb2-001', 'honoka', 'R', ['PP'], 'candy-astral.webp'],
+  ['PL!N-bp7-003', 'shizuku', 'SEC', ['P', 'P+', 'R+'], 'azure-wings.webp'],
+  ['PL!N-bp8-009', 'rina', 'SEC', ['P', 'P+', 'R+'], 'pastel-terminal.webp'],
 ] as const;
 
 describe('scenic entrances and their physical prints', () => {
@@ -94,6 +100,31 @@ describe('scenic entrances and their physical prints', () => {
       cue.x / 2
     );
   });
+  it('keeps the BP8 lens glint on the mask as it settles and in a frozen frame', () => {
+    const { mesh } = getCardEntranceProfile('PL!HS-bp8-007-SEC')!;
+    const p = { x: 530.5, y: 741.5, w: 1061, h: 1483, animated: true };
+    const rest = lensCentre(mesh, p, 0),
+      held = lensCentre(mesh, p, 772);
+    expect(rest.x).toBeCloseTo(771.347);
+    expect(rest.y).toBeCloseTo(508.669);
+    expect(lensCentre(mesh, { ...p, animated: false }, 772)).toEqual(rest);
+    expect(held.x).toBeLessThan(rest.x - 16);
+    expect(held.y).toBeLessThan(rest.y - 5);
+    expect(lensCentre(mesh, p, 1180)).toEqual(held);
+  });
+  it('tracks the trident bead through both the wrist and the body lift', () => {
+    const { mesh } = getCardEntranceProfile('PL!-pb2-001-R')!;
+    const bead = (t: number, animated = true) =>
+      armLandmark(mesh, { x: 525, y: 524.5, w: 1050, h: 1049, animated }, t, 178 / 330, 270 / 1049);
+    const a = bead(0),
+      b = bead(744);
+    expect(bead(744, false)).toEqual(a);
+    expect(b.x - a.x).toBeGreaterThan(16);
+    expect(b.x).toBeCloseTo(787, -1);
+    expect(b.y).toBeCloseTo(262, -1);
+    expect(bead(1160)).toEqual(b);
+  });
+
   it('changes both Seras prints edge-on because the seated art has a different pose', async () => {
     for (const suffix of ['P', 'R', 'FUTURE']) {
       const print = 'PL!HS-bp6-007-' + suffix;

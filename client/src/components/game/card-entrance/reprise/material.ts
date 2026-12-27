@@ -43,6 +43,10 @@ import pierLight from './pier.glsl?raw';
 import yoyoLight from './yoyo.glsl?raw';
 import cabaretLight from './cabaret.glsl?raw';
 import nocturneLight from './nocturne.glsl?raw';
+import masqueLight from './masque.glsl?raw';
+import rosetteLight from './rosette.glsl?raw';
+import seasideLight from './seaside.glsl?raw';
+import terminalLight from './terminal.glsl?raw';
 const material: Record<Role, string> = {
   kaho: lake,
   maki: bay,
@@ -80,6 +84,10 @@ const material: Record<Role, string> = {
   'chisato-natsumi': yoyoLight,
   mari: posed + cabaretLight,
   yoshiko: nocturneLight,
+  'seras-bp8': masqueLight,
+  honoka: posed + rosetteLight,
+  shizuku: seasideLight,
+  rina: terminalLight,
 };
 // Lift midtones on the lit side. Preserve the ink and avoid clipping pale
 // fabric, skin, the iris and the glass to the same solid white value.

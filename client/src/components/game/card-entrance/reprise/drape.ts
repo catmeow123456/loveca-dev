@@ -77,6 +77,10 @@ const lens: Record<Role, readonly [number, number, number, number, number, numbe
   'chisato-natsumi': [0.126, 0.034, 0.917, 0.962, 0.236, 7351],
   mari: [0.135, 0.024, 0.865, 0.976, 0.351, 13514],
   yoshiko: [0.135, 0.024, 0.865, 0.976, 0.351, 13514],
+  'seras-bp8': [0.076, 0.052, 0.864, 0.934, 0.392, 4235],
+  honoka: [0.176, 0.037, 0.83, 0.963, 0.26, 6149],
+  shizuku: [0.124, 0.069, 0.913, 0.956, 0.383, 4517],
+  rina: [0.13, 0.043, 0.872, 0.957, 0.247, 9502],
 };
 export function layout(c: C, w: number, h: number, k: Role, plate: HTMLImageElement | null): Room {
   const ratio = w / h;

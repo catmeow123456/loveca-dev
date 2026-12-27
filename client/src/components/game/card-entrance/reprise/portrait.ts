@@ -82,7 +82,12 @@ export function openPortrait(
     match = usesPrintedArt(k, code);
   const hero = composition(k, w, h);
   const rises =
-    k === 'kaho' || k === 'rurino' || k === 'hime-bp6' || k === 'eli' || k === 'festival-trio';
+    k === 'kaho' ||
+    k === 'rurino' ||
+    k === 'hime-bp6' ||
+    k === 'eli' ||
+    k === 'festival-trio' ||
+    k === 'honoka';
   const sideMask =
     k === 'kaho' ||
     k === 'rurino' ||

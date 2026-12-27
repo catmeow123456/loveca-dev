@@ -786,6 +786,88 @@ export const themes = {
     match: '-P',
     art: 1062 / 1480,
   },
+  'seras-bp8': {
+    ...closeUp,
+    accent: '#ed5070',
+    gold: '#ffd9ab',
+    bounce: '#e17688',
+    ink: '#170915',
+    base: '#552134',
+    aim: [1.011, 0.502, 0.501],
+    enter: 559,
+    dx: 0.057,
+    zoom: 0.148,
+    tilt: -11,
+    size: 1.023,
+    mobile: 0.998,
+    x: 0.014,
+    y: 0.005,
+    caption: 0.267,
+    match: '-SEC',
+    art: 1061 / 1483,
+  },
+  honoka: {
+    ...closeUp,
+    accent: '#ff8869',
+    gold: '#ffe194',
+    bounce: '#ff9864',
+    ink: '#231035',
+    base: '#48366c',
+    aim: [1.005, 0.496, 0.504],
+    enter: 515,
+    dx: -0.068,
+    zoom: -0.127,
+    tilt: 11,
+    // Keep the three tips clear of the toolbar and the mobile skip button.
+    framing: { ...closeUp.framing, focus: 0.497, top: 56 },
+    size: 0.965,
+    mobile: 1.045,
+    x: 0.052,
+    y: 0.047,
+    caption: 0.286,
+    match: '-R',
+    art: 1050 / 1049,
+  },
+  shizuku: {
+    ...closeUp,
+    accent: '#78dfff',
+    gold: '#fff2b0',
+    bounce: '#90d3ff',
+    ink: '#0c203b',
+    base: '#5295c6',
+    aim: [1.004, 0.494, 0.498],
+    enter: 476,
+    dx: 0.057,
+    zoom: -0.124,
+    tilt: -9,
+    size: 0.976,
+    mobile: 0.968,
+    x: 0.003,
+    y: 0.023,
+    caption: 0.298,
+    match: '-SEC',
+    art: 1061 / 1483,
+  },
+  rina: {
+    ...closeUp,
+    accent: '#ff9de3',
+    gold: '#bcfff6',
+    bounce: '#aca4ff',
+    ink: '#17103e',
+    base: '#50478f',
+    aim: [1.006, 0.499, 0.496],
+    enter: 499,
+    dx: -0.038,
+    zoom: -0.131,
+    tilt: 10,
+    size: 0.991,
+    mobile: 0.981,
+    x: -0.034,
+    y: 0.024,
+    caption: 0.286,
+    match: '-SEC',
+    art: 1060 / 1484,
+  },
 } as const;
 
 export function composition(k: Role, w: number, h: number) {
@@ -802,13 +884,24 @@ export function composition(k: Role, w: number, h: number) {
   const clearance =
     bar && bounds ? Math.min(h * 0.208, Math.max(0, bar.bottom - bounds.top) + 4) : 0;
   const space = h - clearance;
-  const height = Math.min(space * th.size, (w * th.mobile) / th.art);
+  // On near-square compact boards the trident rises under the top-right
+  // skip control, even though a tall phone has ample room above it.
+  const topRight =
+    k === 'honoka' && w < 1.38 * space && (w < 768 || h <= 560)
+      ? Math.min(fit.top, space * 0.2)
+      : 0;
+  const height = Math.min(
+    space * th.size,
+    (w * th.mobile) / th.art,
+    topRight ? space - topRight : Infinity
+  );
   const width = height * th.art;
   const topPad = clearance + space * th.y;
   const margin = (fit.top ? clearance : topPad) + Math.max(fit.top, (space - height) * fit.margin);
-  const y = narrow
+  const focusY = narrow
     ? Math.min(clearance + space * fit.focus, margin + height * 0.5)
     : topPad + height * 0.5;
+  const y = topRight ? Math.max(focusY, clearance + topRight + height * 0.5) : focusY;
   const x = w * 0.5 + width * th.x;
   const limit = narrow ? fit.phoneLabel : fit.label;
   const lift = Math.min(fit.maxGap, h * fit.gap);
