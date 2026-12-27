@@ -25,6 +25,10 @@ const prints = [
   ['PL!-pb2-018', 'nico', 'P+', ['R'], 'bay-stage.webp'],
   ['PL!N-bp8-002', 'kasumi', 'P', ['R'], 'kasumi-gallery.webp'],
   ['PL!SP-pb2-026', 'sumire-pb2', 'N', [], 'sumire-veranda.webp'],
+  ['PL!S-bp7-005', 'you', 'SEC', ['P', 'P+', 'R+'], 'tropic-reef.webp'],
+  ['PL!SP-bp7-006', 'kinako', 'SEC', ['P', 'P+', 'R+'], 'tropic-reef.webp'],
+  ['PL!SP-bp7-007', 'mei', 'SEC', ['P', 'P+', 'R+'], 'palm-cove.webp'],
+  ['PL!N-bp7-008', 'emma', 'P', ['R'], 'bay-stage.webp'],
 ] as const;
 
 describe('scenic entrances and their physical prints', () => {
@@ -60,6 +64,12 @@ describe('scenic entrances and their physical prints', () => {
     }
   });
 
+  it('deduplicates the two summer water scenes and the evening waterfront', () => {
+    const load = (code: string) => getCardEntranceProfile(code)?.loadBackdrop;
+    expect(load('PL!S-bp7-005-SEC')).toBe(load('PL!SP-bp7-006-SEC'));
+    expect(load('PL!N-bp7-008-P')).toBe(load('PL!-pb2-018-P+'));
+    expect(load('PL!S-bp7-005-SEC')?.assetId).toBe('tropic-reef');
+  });
   it('shares one backdrop loader across the three prints at the bay', () => {
     const trio = ['PL!-pb2-016-P+', 'PL!-pb2-017-P+', 'PL!-pb2-018-P+'].map((code) =>
       getCardEntranceProfile(code)!

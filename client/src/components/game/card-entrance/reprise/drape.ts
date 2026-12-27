@@ -54,6 +54,10 @@ const lens: Record<Role, readonly [number, number, number, number, number, numbe
   kasumi: [0.246, 0.065, 0.891, 0.946, 0.206, 5213],
   'sumire-pb2': [0.237, 0.147, 0.781, 0.886, 0.186, 5981],
   seras: [0.202, 0.109, 0.81, 0.852, 0.242, 6105],
+  you: [0.15, 0.133, 0.85, 0.935, 0.49, 6888],
+  kinako: [0.038, 0.061, 0.757, 0.888, 0.303, 6921],
+  mei: [0.125, 0.062, 0.867, 0.9, 0.338, 7252],
+  emma: [0.108, 0.102, 0.961, 0.937, 0.52, 7943],
 };
 export function layout(c: C, w: number, h: number, k: Role, plate: HTMLImageElement | null): Room {
   const ratio = w / h;

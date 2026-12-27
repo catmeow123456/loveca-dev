@@ -15,6 +15,10 @@ import fireworksLight from './fireworks.glsl?raw';
 import regaliaLight from './regalia.glsl?raw';
 import verandaLight from './veranda.glsl?raw';
 import silkLight from './silk.glsl?raw';
+import wakeLight from './wake.glsl?raw';
+import rideLight from './ride.glsl?raw';
+import citrusLight from './citrus.glsl?raw';
+import willowLight from './willow.glsl?raw';
 const material: Record<Role, string> = {
   kaho: lake,
   maki: bay,
@@ -30,6 +34,10 @@ const material: Record<Role, string> = {
   kasumi: regaliaLight,
   'sumire-pb2': verandaLight,
   seras: silkLight,
+  you: wakeLight,
+  kinako: rideLight,
+  mei: citrusLight,
+  emma: willowLight,
 };
 // Lift midtones on the lit side. Preserve the ink and avoid clipping pale
 // fabric, skin, the iris and the glass to the same solid white value.

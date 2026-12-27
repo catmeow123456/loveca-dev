@@ -15,7 +15,7 @@ type Shell = {
 
 // Sample a shell in depth. A few slower stars make a second core instead
 // of a flat wheel. Maintain the same launch directions across replays.
-function shell(r: Room, s: Shell) {
+export function shell(r: Room, s: Shell) {
   const { center, at, radius, hue, tail, far } = s;
   const { x, y } = center;
   const rand = seed(s.seed),
