@@ -37,8 +37,11 @@ export function HonokaMemoryPlayback({
 }) {
   const { cue, target, side } = presentation;
   const done = useRef(onDone);
-  done.current = onDone;
-  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => {
+    done.current = onDone;
+  }, [onDone]);
+  const [imagesReady, setImagesReady] = useState(false);
+  const ready = reduced || imagesReady;
   const [frame, setFrame] = useState<{ elapsed: number; layout: MemoryLayout } | null>(null);
   const valid = useGameStore((s) =>
     sameEntranceTarget(
@@ -51,10 +54,7 @@ export function HonokaMemoryPlayback({
   }, [valid]);
 
   useEffect(() => {
-    if (reduced) {
-      setReady(true);
-      return;
-    }
+    if (reduced) return;
     let cancelled = false;
     const urls = [...new Set(cue.memories.map((f) => f.image))];
     const timeout = setTimeout(() => {
@@ -67,7 +67,7 @@ export function HonokaMemoryPlayback({
       () => {
         if (!cancelled) {
           clearTimeout(timeout);
-          setReady(true);
+          setImagesReady(true);
         }
       },
       () => {
@@ -95,7 +95,14 @@ export function HonokaMemoryPlayback({
         done.current();
         return;
       }
-      const layout = { board, member, success, sourceSide: side };
+      const layout: MemoryLayout = {
+        board,
+        member,
+        success,
+        sourceSide: side,
+        // Use the public cards from this same layout pass. The zone is the fallback when a slot is not mounted.
+        memoryPositions: cue.memories.map((face) => rect(cards.get(face.objectId))),
+      };
       const start = performance.now();
       const tick = (now: number) => {
         const elapsed = now - start;
@@ -119,7 +126,7 @@ export function HonokaMemoryPlayback({
   }, [ready, valid, cue, target, side, reduced]);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[69]">
+    <div data-honoka-memory className="pointer-events-none fixed inset-0 z-[69]">
       {frame && (
         <HonokaMemoryStage
           cue={cue}

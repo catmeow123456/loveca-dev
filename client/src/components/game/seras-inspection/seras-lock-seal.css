@@ -24,34 +24,8 @@
 .seras-lock-seal[data-phase='forming'] .seras-seal-badge {
   animation: seras-seal-form 560ms ease-out both;
 }
-.seras-lock-seal[data-phase='forming'] .seras-chain-link {
-  animation: seras-chain-tighten 470ms cubic-bezier(0.22, 0.7, 0.3, 1) var(--link-delay) both;
-}
-.seras-lock-seal[data-phase='forming'] .seras-chain-clasp {
-  animation: seras-clasp-close 480ms ease-out both;
-}
-.seras-chain-jaw--left {
-  --jaw-open-x: -7px;
-  --jaw-open-angle: -24deg;
-}
-.seras-chain-jaw--right {
-  --jaw-open-x: 7px;
-  --jaw-open-angle: 24deg;
-}
-.seras-lock-seal[data-phase='forming'] .seras-chain-jaw {
-  animation: seras-jaw-close 480ms ease-out both;
-}
 .seras-lock-seal[data-phase='releasing'] .seras-seal-badge {
   animation: seras-seal-release 180ms ease-out both;
-}
-.seras-lock-seal[data-phase='releasing'] .seras-chain-link {
-  animation: seras-chain-release 180ms ease-out both;
-}
-.seras-lock-seal[data-phase='releasing'] .seras-chain-jaw {
-  animation: seras-jaw-open 180ms ease-out both;
-}
-.seras-lock-seal[data-phase='releasing'] .seras-chain-rose {
-  animation: seras-rose-release 180ms ease-out both;
 }
 /* Bind at the lower quarter and stay there. No shrink or detached corner badge. */
 @keyframes seras-seal-form {
@@ -63,84 +37,12 @@
     opacity: 1;
   }
 }
-/* The crossing and card-edge anchors stay fixed while inner links slide into place. */
-@keyframes seras-chain-tighten {
-  0% {
-    opacity: 0;
-    transform: translateX(var(--link-entry-x)) rotate(var(--link-tighten-angle));
-  }
-  34% {
-    opacity: 1;
-    transform: rotate(var(--link-tighten-angle));
-  }
-  76% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes seras-clasp-close {
-  0%,
-  22% {
-    opacity: 0;
-    transform: rotate(-8deg) scale(0.86);
-  }
-  55% {
-    opacity: 1;
-    transform: rotate(-3deg) scale(1);
-  }
-  82% {
-    opacity: 1;
-    transform: rotate(1deg) scale(1);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes seras-jaw-close {
-  0%,
-  35% {
-    transform: translateX(var(--jaw-open-x)) rotate(var(--jaw-open-angle));
-  }
-  85%,
-  100% {
-    transform: none;
-  }
-}
 @keyframes seras-seal-release {
   0% {
     opacity: 0.8;
   }
   100% {
     opacity: 0;
-  }
-}
-@keyframes seras-chain-release {
-  0% {
-    transform: none;
-  }
-  100% {
-    transform: translate(var(--link-release-x), var(--link-slack-y)) rotate(var(--link-slack-angle));
-  }
-}
-@keyframes seras-jaw-open {
-  0% {
-    transform: none;
-  }
-  100% {
-    transform: translateX(var(--jaw-open-x)) rotate(var(--jaw-open-angle));
-  }
-}
-@keyframes seras-rose-release {
-  0% {
-    transform: none;
-  }
-  100% {
-    transform: translateY(5px) rotate(12deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -150,4 +52,194 @@
 }
 .seras-lock-seal[data-reduced-motion] * {
   animation: none !important;
+}
+
+/* The existing animationend, projection and pointer handling all remain on the parent. */
+.loge-seal {
+  position: relative;
+  isolation: isolate;
+}
+.loge-reflex,
+.loge-spark {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  left: 53.333%;
+  top: 50%;
+  height: 132%;
+  width: 144%;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+}
+.loge-reflex {
+  background: radial-gradient(ellipse, #ffb873 0%, #ff3151ac 15%, #8e001264 36%, transparent 64%);
+}
+.loge-spark {
+  background: radial-gradient(
+    ellipse 24% 48%,
+    #fff7d4,
+    #ffbf7c8c 13%,
+    #ff515189 27%,
+    #fc094330 52%,
+    transparent 85%
+  );
+}
+.loge-spark:before,
+.loge-spark:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(7% 50%, 49% 46%, 50% 6%, 51.2% 46%, 93% 50%, 51% 54%, 50% 94%, 49% 54%);
+  background: linear-gradient(90deg, transparent, #fff9c9, #fff, #fffdb6, transparent);
+  transform: rotate(-12deg);
+}
+.loge-spark:after {
+  transform: rotate(41deg) scale(0.46);
+}
+.seras-lock-seal[data-phase='forming'] .loge-draw {
+  animation: seras-draw-in 350ms cubic-bezier(0.25, 0.66, 0.26, 1) both;
+}
+.seras-lock-seal[data-phase='forming'] .loge-glint {
+  animation: seras-shine-in 310ms ease-in both;
+}
+.seras-lock-seal[data-phase='forming'] .loge-cap {
+  animation: seras-click-in 403ms 0.01s both;
+}
+.seras-lock-seal[data-phase='forming'] .loge-blossom {
+  animation: seras-press-in 540ms ease-in-out both;
+}
+.seras-lock-seal[data-phase='forming'] .loge-reflex {
+  animation: seras-clasp-light 0.55s ease-out both;
+}
+.seras-lock-seal[data-phase='forming'] .loge-spark {
+  animation: seras-clasp-hit 0.55s ease-out both;
+}
+.seras-lock-seal[data-phase='releasing'] .loge-draw {
+  animation: seras-loose 0.18s ease-in both;
+}
+.seras-lock-seal[data-phase='releasing'] .loge-cap {
+  animation: seras-separate 0.18s ease-in both;
+}
+.seras-lock-seal[data-phase='releasing'] .loge-blossom {
+  animation: seras-unlock 0.18s ease-in both;
+}
+@keyframes seras-draw-in {
+  0% {
+    transform: translate(67px, 0);
+  }
+  72% {
+    transform: translate(-2px, 0);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes seras-shine-in {
+  from {
+    stroke-dashoffset: 16;
+  }
+  to {
+    stroke-dashoffset: -91;
+  }
+}
+@keyframes seras-click-in {
+  0%,
+  32% {
+    opacity: 0;
+    transform: translateX(14px) rotate(-24deg);
+  }
+  47% {
+    opacity: 1;
+  }
+  75% {
+    transform: translateX(-1px) rotate(1deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes seras-press-in {
+  0%,
+  31% {
+    opacity: 0;
+    transform: scale(0.72) rotate(-31deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.13) rotate(-7deg);
+  }
+  62% {
+    transform: scale(0.89);
+  }
+  78% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes seras-clasp-light {
+  0%,
+  17%,
+  100% {
+    opacity: 0;
+  }
+  54% {
+    opacity: 0.97;
+  }
+}
+@keyframes seras-clasp-hit {
+  0%,
+  49% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.25);
+  }
+  59% {
+    opacity: 0.96;
+    transform: translate(-50%, -50%) scale(0.73);
+  }
+  90%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.17);
+  }
+}
+@keyframes seras-loose {
+  to {
+    transform: translate(32px, 9px) rotate(-4deg);
+  }
+}
+@keyframes seras-separate {
+  to {
+    transform: translateX(18px) rotate(-32deg);
+  }
+}
+@keyframes seras-unlock {
+  to {
+    transform: translateY(5px) scale(0.85) rotate(15deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seras-lock-seal[data-phase='forming'] .loge-landing-flare {
+    animation: none;
+  }
+  [data-battle-ui-anchor='battle-board']:has([data-profile='seras-bp8'] .card-landing-impact)
+    .seras-lock-seal[data-phase='sealed']:not([data-reduced-motion])
+    .loge-landing-flare {
+    animation: loge-land-catch 0.354s ease-out both;
+  }
+}
+@keyframes loge-land-catch {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.37);
+  }
+  28% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.79);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.18);
+  }
 }

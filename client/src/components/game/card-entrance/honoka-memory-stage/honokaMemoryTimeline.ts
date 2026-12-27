@@ -30,6 +30,7 @@ export interface MemoryLayout {
   board: MemoryRect;
   member: MemoryRect;
   success: MemoryRect;
+  memoryPositions?: readonly (MemoryRect | undefined)[];
 }
 export const memoryTiming = { rewards: 1400, reduced: 420 } as const;
 export const clamp = (v: number) => Math.max(0, Math.min(1, v));

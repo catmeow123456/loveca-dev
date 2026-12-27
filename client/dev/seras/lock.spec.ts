@@ -52,7 +52,9 @@ test('initial active lock and perspective switches join the resting seal without
   await page.goto('/?lock&active');
   await expect(page.locator('[data-seras-lock]')).toHaveCount(2);
   await expect(page.locator('.seras-seal-formation')).toHaveCount(0);
-  await page.getByRole('button', { name: /切换至 对手/ }).click();
+  const opponent = page.getByRole('radio', { name: 'P2 视角：对手', exact: true });
+  await opponent.click();
+  await expect(opponent).toBeChecked();
   await expect(page.locator('[data-seras-lock]')).toHaveCount(2);
   await expect(page.locator('.seras-seal-formation')).toHaveCount(0);
   await page.reload();

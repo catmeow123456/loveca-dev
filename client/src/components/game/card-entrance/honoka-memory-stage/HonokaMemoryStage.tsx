@@ -1,221 +1,287 @@
+import { memo, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { CardEffectText } from '@/components/card/CardEffectText';
 import { MODIFIER_ICON_SOURCE } from '@/lib/modifierIconAssets';
 import {
-  center,
   hasMemoryPresentation,
   memoryDuration,
   mix,
   progress,
-  smooth,
-  type HonokaMemoryCue,
   type MemoryLayout,
-  type MemoryCardFace,
+  type HonokaMemoryCue,
 } from './honokaMemoryTimeline';
+import {
+  along,
+  flight,
+  planHonokaMemory,
+  illuminate,
+  wave,
+  ease,
+  type ImagePlan,
+  type Plan,
+} from './honokaMemoryLight';
+import { MemoryFeathers } from './MemoryFeathers';
+
 import './honokaMemoryStage.css';
 
-function CardFace({
-  face,
-  x,
-  y,
-  width,
-  opacity,
-  tilt = 0,
-  turn = 0,
-  rotation = 0,
-  projection = false,
-}: {
-  face: MemoryCardFace;
-  x: number;
-  y: number;
-  width: number;
-  opacity: number;
-  tilt?: number;
-  turn?: number;
-  rotation?: number;
-  projection?: boolean;
-}) {
+function Sheet({ f, t }: { f: ImagePlan; t: number }) {
+  const { face, width, height, initial, spread, offset } = f;
+  const p = flight(f, t),
+    lift = ease(t, 180 + offset, 345),
+    end = ease(t, 1135, 257);
+  const q = along(f, p),
+    ang = spread * 6.3;
+  const size =
+    mix(initial, width > 139 ? 0.994 : 1, p) + 0.022 * wave(t, 534 + offset, 90) - 0.019 * end;
+  const alpha = ease(t, offset, 131) * (1 - end) * 0.908;
+  const angle = ang * lift + (-20 - 4 * spread) * (1 - lift);
+  const a = progress(t, offset + 350, 468);
   return (
     <div
-      className={`honoka-memory-card${projection ? ' honoka-memory-card--projection' : ''}`}
+      className="honoka-day-memory"
+      data-memory={face.objectId}
       style={{
-        left: x,
-        top: y,
+        left: f.end.x,
+        top: f.end.y,
         width,
-        height: width * (face.landscape ? 0.7142857 : 1.4),
-        opacity,
-        transform: `translate(-50%, -50%) perspective(700px) rotateZ(${rotation}deg) rotateX(${tilt}deg) rotateY(${turn}deg)`,
+        height,
+        opacity: alpha,
+        transform:
+          'translate3d(' +
+          (q.x - f.end.x - width / 2) +
+          'px,' +
+          (q.y - f.end.y - height / 2 - end * 3) +
+          'px,0) perspective(610px) rotateZ(' +
+          angle +
+          'deg) rotateY(' +
+          mix(-20, spread * -6, p) +
+          'deg) rotateX(' +
+          mix(57, 4, p) +
+          'deg) scale(' +
+          size +
+          ')',
       }}
     >
-      {/* The image service stores LIVE faces clockwise on a portrait canvas. */}
-      <img
-        src={face.image}
-        alt={face.name}
-        style={
-          face.landscape
-            ? {
-                position: 'absolute',
-                left: '50%',
-                top: '50%',
-                width: width / 1.4,
-                height: width,
-                transform: 'translate(-50%, -50%) rotate(-90deg)',
-              }
-            : undefined
-        }
-      />
-      <span className="honoka-memory-card-sheen" />
+      <div className="honoka-day-glass">
+        <img
+          src={face.image}
+          draggable="false"
+          alt={face.name}
+          style={
+            face.landscape
+              ? { width: height, height: width, transform: 'translate(-50%,-50%) rotate(-90deg)' }
+              : { width, height }
+          }
+        />
+        <span className="honoka-day-leaf" style={{ opacity: (1 - lift) * 0.48 + 0.165 }} />
+        <i
+          style={{
+            transform: 'translateX(' + mix(-82, 84, a) + '%)',
+            opacity: Math.sin(a * Math.PI) * 0.73,
+          }}
+        />
+      </div>
+      <span className="honoka-day-corner" />
     </div>
   );
 }
-
-/** Same score token and ALL-heart bitmap as the normal effect feedback. */
-function Rewards({ cue }: { cue: HonokaMemoryCue }) {
+function Caustic({ plan, t }: { plan: Plan; t: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const c = ref.current?.getContext('2d');
+    if (c) illuminate(c, plan, t);
+  }, [plan, t]);
+  const { field, density } = plan;
+  return (
+    <canvas
+      ref={ref}
+      className="honoka-day-pass"
+      aria-hidden="true"
+      width={Math.ceil(field.width * density)}
+      height={Math.ceil(field.height * density)}
+      style={{ left: field.x, top: field.y, width: field.width, height: field.height }}
+    />
+  );
+}
+const Grants = memo(function Grants({ cue }: { cue: HonokaMemoryCue }) {
   return (
     <>
       {cue.scoreGranted && (
-        <div className="honoka-memory-reward" aria-label="LIVE 分数 +1">
+        <div className="honoka-memory-reward honoka-day-medal" aria-label="LIVE 分数 +1">
           <small>LIVE</small>
           <CardEffectText as="span" text="[スコア]" />
           <b>+1</b>
         </div>
       )}
       {cue.heartGranted && (
-        <div className="honoka-memory-reward" aria-label="此成员 ALL 心 +1">
+        <div
+          className="honoka-memory-reward honoka-day-medal honoka-day-heart"
+          aria-label="此成员 ALL 心 +1"
+        >
           <small>此成员</small>
           <img src={MODIFIER_ICON_SOURCE.heart_all} alt="ALL 心" />
           <b>+1</b>
         </div>
       )}
+      {cue.recoveryReady && !cue.heartGranted && !cue.scoreGranted && (
+        <div className="honoka-day-medal honoka-day-choice">选择 1 张 μ’s 卡回到手牌</div>
+      )}
+    </>
+  );
+});
+function Wings({ p, t }: { p: Plan; t: number }) {
+  const { member: m, a, unit, compact, b } = p;
+  const enter = ease(t, 379, 338),
+    fade = ease(t, 965, 365),
+    pulse = wave(t, 721, 180);
+  const span = p.folded
+    ? 72 * p.scale
+    : Math.min(
+        (compact ? 122 : 147) * unit,
+        b.width * 0.278,
+        (compact ? 0.817 : 0.886) * m.width + 7
+      );
+  const alpha = ease(t, 400, 168) * (1 - fade) * 0.9;
+  return (
+    <>
+      {[-1, 1].map((side) => {
+        const x = side * (p.folded ? p.badgeEdge : m.width * 0.5 - 3);
+        return (
+          <div
+            key={side}
+            aria-hidden="true"
+            className="honoka-day-eruption"
+            style={{
+              top: a.y + m.height * 0.069,
+              left: a.x + x,
+              width: span,
+              opacity: alpha,
+              transform:
+                'translateY(-67%) scaleX(' +
+                side +
+                ') rotate(' +
+                mix(31, 0, enter) +
+                'deg) scale(' +
+                (0.42 + 0.571 * enter + 0.04 * pulse) +
+                ')',
+            }}
+          >
+            <MemoryFeathers />
+          </div>
+        );
+      })}
+      {!p.folded && (
+        <div
+          className="honoka-day-member"
+          aria-hidden="true"
+          style={{
+            left: m.x - 2,
+            top: m.y - 2,
+            width: m.width + 4,
+            height: m.height + 4,
+            opacity: alpha * (0.65 + 0.35 * pulse),
+          }}
+        />
+      )}
     </>
   );
 }
-
-/** A seekable cosmetic renderer. It never reads game state, chooses targets, or resolves effects. */
-export function HonokaMemoryStage({
-  cue,
-  elapsed,
-  reduced,
-  layout,
-}: {
-  cue: HonokaMemoryCue;
-  elapsed: number;
-  reduced: boolean;
-  layout: MemoryLayout;
-}) {
-  if (!hasMemoryPresentation(cue) || elapsed >= memoryDuration(cue, reduced)) return null;
-  const member = center(layout.member),
-    success = center(layout.success);
-  const bounds = layout.board;
-  const narrow = bounds.width < 700;
-  const presentationWidth = Math.min(narrow ? 260 : 360, bounds.width * 0.72, bounds.height * 0.5);
-  const sx = Math.max(
-    bounds.x + presentationWidth / 2 + 8,
-    Math.min(bounds.x + bounds.width - presentationWidth / 2 - 8, member.x)
+type Props = { cue: HonokaMemoryCue; elapsed: number; reduced: boolean; layout: MemoryLayout };
+export function HonokaMemoryStage({ cue, elapsed: t, reduced, layout }: Props) {
+  const p = useMemo(
+    () => planHonokaMemory(cue, layout, globalThis.devicePixelRatio),
+    [cue, layout]
   );
-  // On the far side, leave space below the member toward the table's center.
-  // The narrow layout displays only the selected player's side.
-  const rewardY =
-    layout.sourceSide === 'opponent' && !narrow
-      ? Math.min(bounds.y + bounds.height - 64, layout.member.y + layout.member.height + 153)
-      : Math.max(bounds.y + 145, layout.member.y - (narrow ? 44 : 53));
-  const rewardX = Math.max(bounds.x + 145, Math.min(bounds.x + bounds.width - 145, member.x));
-  const exit = smooth(progress(elapsed, 1160, 240));
-  const light = smooth(progress(elapsed, 650, 380));
-  const onlyRecovery = cue.recoveryReady && !cue.scoreGranted && !cue.heartGranted;
-
-  if (reduced)
-    return (
-      <div className="honoka-memory-presentation" aria-label="穗乃果回忆舞台">
-        <div className="honoka-memory-reduced" style={{ left: rewardX, top: rewardY }}>
-          <div className="honoka-memory-reward-row">
-            <Rewards cue={cue} />
-          </div>
-          {onlyRecovery && <span>选择回收 μ’s 卡</span>}
-        </div>
-      </div>
-    );
-
-  const cards = cue.memories.slice(0, 3);
-  // Reserve the same clear strip above the member for both grants. A portrait memory
-  // grows upward, so its lower edge never falls into the reward row or the source face.
-  const memoryBottom = rewardY - 12;
-  const maxFaceRatio = Math.max(
-    0.7142857,
-    ...cards.map((face) => (face.landscape ? 0.7142857 : 1.4))
-  );
-  const cardWidth = Math.min(
-    presentationWidth * (cards.length > 2 ? 0.29 : 0.44),
-    Math.max(24, memoryBottom - bounds.y - 116) / maxFaceRatio
-  );
-  const fanSpacing = Math.min(
-    presentationWidth * (cards.length > 2 ? 0.29 : 0.46),
-    cardWidth * 1.06
-  );
+  if (!hasMemoryPresentation(cue) || t >= memoryDuration(cue, reduced)) return null;
+  const { member: m, b, a, faces, origin, scale, labelX, labelY } = p;
+  const lit = cue.scoreGranted || cue.heartGranted;
+  const show = ease(t, 15, 200) * (1 - ease(t, 1120, 280));
+  const rise = reduced ? 1 : ease(t, 546, 138);
+  const alpha = reduced ? 1 : rise * (1 - ease(t, 1168, 226));
+  const { x, y } = p.lens;
+  const back = {
+    '--h-x': x - b.x + 'px',
+    '--h-y': y - b.y + 'px',
+    left: b.x,
+    top: b.y,
+    width: b.width,
+    height: b.height,
+    opacity: show,
+  } as CSSProperties;
   return (
-    <div className="honoka-memory-presentation" aria-label="穗乃果回忆舞台" data-part={cue.part}>
-      {cards.map((face, i) => {
-        const p = smooth(progress(elapsed, 35 + i * 55, 490));
-        const spread = smooth(progress(elapsed, 240, 410));
-        const offset = i - (cards.length - 1) / 2;
-        const height = cardWidth * (face.landscape ? 0.7142857 : 1.4);
-        const endX = sx + offset * fanSpacing * spread;
-        const endY = Math.max(
-          bounds.y + 110 + height / 2,
-          memoryBottom - height / 2 - Math.abs(offset) * 4
-        );
-        return (
-          <CardFace
-            key={face.objectId}
-            face={face}
-            projection
-            x={mix(success.x, endX, p)}
-            y={mix(success.y, endY, p) - Math.sin(p * Math.PI) * presentationWidth * 0.08}
-            width={mix(Math.min(layout.success.width, cardWidth), cardWidth, p)}
-            opacity={progress(elapsed, 35 + i * 55, 150) * (1 - exit) * 0.88}
-            tilt={mix(58, 4, p)}
-            turn={mix(-65, offset * -12, p)}
-            rotation={offset * -5 * spread}
-          />
-        );
-      })}
+    <div
+      className="honoka-memory-presentation"
+      aria-label="穗乃果回忆舞台"
+      data-part={cue.part}
+      data-reduced={reduced}
+      data-direction={p.sign}
+      data-folded={p.folded}
+    >
+      {!reduced && (
+        <>
+          <div className="honoka-day-dusk" style={back} aria-hidden="true" />
+          {lit && (
+            <div
+              className="honoka-day-gold"
+              aria-hidden="true"
+              style={{
+                left: a.x,
+                top: a.y,
+                width: p.unit * 520,
+                height: m.height * 2.5,
+                opacity: ease(t, 239, 330) * (1 - ease(t, 1030, 320)),
+              }}
+            />
+          )}
+          {!p.fromEdge &&
+            faces.map(({ face, start }, i) => (
+              <div
+                key={face.objectId}
+                className="honoka-day-origin"
+                aria-hidden="true"
+                style={{
+                  left: start.x,
+                  top: start.y,
+                  width: layout.memoryPositions?.[i]?.width ?? layout.success.width * 0.88,
+                  height: layout.memoryPositions?.[i]?.height ?? layout.success.height * 0.5,
+                  opacity: wave(t, 124 + i * 53, 141),
+                }}
+              />
+            ))}
+          <Caustic plan={p} t={t} />
+          {lit && <Wings p={p} t={t} />}
+          {faces.map((f) => (
+            <Sheet key={f.face.objectId} f={f} t={t} />
+          ))}
+          {!p.fromEdge && (
+            <div
+              className="honoka-day-beacon"
+              aria-hidden="true"
+              style={{
+                left: origin.x,
+                top: origin.y,
+                width: layout.success.width,
+                opacity: wave(t, 172, 79),
+              }}
+            />
+          )}
+        </>
+      )}
       <div
-        className="honoka-memory-source-light"
-        aria-hidden="true"
+        className="honoka-memory-reward-row honoka-day-grants"
         style={{
-          left: layout.member.x - 2,
-          top: layout.member.y - 2,
-          width: layout.member.width + 4,
-          height: layout.member.height + 4,
-          opacity:
-            cue.scoreGranted || cue.heartGranted
-              ? Math.sin(light * Math.PI) * (1 - exit) * 0.45
-              : 0,
+          left: labelX,
+          top: labelY,
+          opacity: alpha,
+          transform:
+            'translate(-50%,-50%) translateY(' +
+            p.sign * (1 - rise) * -8 +
+            'px) scale(' +
+            scale * (0.93 + 0.07 * rise) +
+            ')',
         }}
-      />
-      {(cue.scoreGranted || cue.heartGranted) && (
-        <div
-          className="honoka-memory-reward-row honoka-memory-reward-row--floating"
-          style={{
-            left: rewardX,
-            top: rewardY,
-            opacity: smooth(progress(elapsed, 650, 140)) * (1 - exit),
-          }}
-        >
-          <Rewards cue={cue} />
-        </div>
-      )}
-      {onlyRecovery && (
-        <div
-          className="honoka-memory-recovery-cue"
-          style={{
-            left: rewardX,
-            top: rewardY + 18,
-            opacity: progress(elapsed, 700, 140) * (1 - exit),
-          }}
-        >
-          选择 1 张 μ’s 卡回到手牌
-        </div>
-      )}
+      >
+        <Grants cue={cue} />
+      </div>
     </div>
   );
 }

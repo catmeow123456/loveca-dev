@@ -5,50 +5,7 @@
   pointer-events: none;
   overflow: hidden;
   isolation: isolate;
-}
-.honoka-memory-source-light {
-  position: absolute;
-  border: 1px solid #f7bb7c;
-  border-radius: 7px;
-  box-shadow: 0 0 8px #e99a5a40;
-}
-.honoka-memory-card {
-  position: absolute;
-  transform-style: preserve-3d;
-  border-radius: 5px;
-  border: 1px solid #f0d7ac;
-  box-shadow:
-    2px 2px 0 #9e7e62,
-    4px 4px 0 #423746,
-    5px 12px 15px #06071877;
-  overflow: hidden;
-  background: #31273d;
-}
-.honoka-memory-card--projection {
-  border: 1px solid #fff1d0aa;
-  border-radius: 3px;
-  background: #f5dfc1;
-  box-shadow:
-    0 8px 18px #11122245,
-    0 0 12px #ffe3bd18;
-  mask-image: linear-gradient(#000 80%, #000b);
-}
-.honoka-memory-card img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  max-width: none;
-}
-.honoka-memory-card-sheen {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(120deg, #fff4d82b, transparent 37%, transparent 64%, #f3cc9d16);
-  border: 1px solid #ffe5b944;
-  border-radius: 4px;
-}
-.honoka-memory-card--projection .honoka-memory-card-sheen {
-  background: linear-gradient(180deg, #fff7e518, transparent 50%, #fff1d12b);
+  contain: strict;
 }
 .honoka-memory-reward-row {
   display: flex;
@@ -56,30 +13,8 @@
   justify-content: center;
   gap: 8px;
 }
-.honoka-memory-reward-row--floating {
-  position: absolute;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: calc(100vw - 24px);
-}
 .honoka-memory-reward {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 40px;
-  padding: 5px 10px;
-  border: 1px solid #dac6a977;
-  border-radius: 6px;
-  background: #25283af5;
-  box-shadow: 0 3px 10px #10132155;
-  color: #fff2d9;
-  white-space: nowrap;
   font-size: 14px;
-}
-.honoka-memory-reward small {
-  font-size: 10px;
-  color: #e1dbd2;
 }
 .honoka-memory-reward img {
   width: 27px;
@@ -87,33 +22,334 @@
   object-fit: contain;
 }
 .honoka-memory-reward b {
-  font-size: 19px;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
 }
-.honoka-memory-recovery-cue {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  color: #ffe6c2;
-  font: 600 12px/1.5 sans-serif;
-  text-shadow:
-    0 1px 3px #000,
-    0 1px 8px #000;
-  white-space: nowrap;
+
+/* While the real rewards window is open, keep the original live region and
+   its timeout, but move the announcement away from the source and memories. */
+.battle-table:has([data-honoka-memory]) [data-phase-announcement] {
+  top: calc(env(safe-area-inset-top, 0px) + 86px);
+  z-index: 89;
 }
-.honoka-memory-reduced {
-  position: absolute;
-  transform: translateX(-50%);
+.battle-table:has([data-honoka-memory]) [data-phase-announcement] > div {
+  gap: 9px;
+  max-width: 540px;
+}
+.battle-table:has([data-honoka-memory]) [data-phase-announcement] > div > div:nth-child(2) {
   width: max-content;
-  max-width: calc(100vw - 24px);
-  color: #fff1d1;
-  font: 600 12px/1.5 sans-serif;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 9px;
+  padding: 8px 16px;
+  box-shadow: 0 4px 18px #17102d4d;
+  background: var(--bg-frosted);
+  backdrop-filter: none;
 }
-.honoka-memory-reduced > span {
-  display: block;
-  padding: 6px 10px;
-  background: #25283af5;
-  border: 1px solid #dac6a977;
+.battle-table:has([data-honoka-memory]) [data-phase-announcement] p {
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 0;
+}
+.battle-table:has([data-honoka-memory]) [data-phase-announcement] h1 {
+  font-size: 16px;
+  white-space: nowrap;
+  line-height: 1.5;
+  margin: 0;
+}
+@media (max-width: 767px) {
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] {
+    top: calc(env(safe-area-inset-top, 0px) + 92px);
+    padding-inline: 8px;
+  }
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] > div {
+    gap: 0;
+    max-width: 430px;
+  }
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] > div > div:nth-child(2) {
+    gap: 7px;
+    padding: 6px 8px;
+  }
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] p {
+    font-size: 10px;
+  }
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] h1 {
+    font-size: 14px;
+  }
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] > div > div:not(:nth-child(2)) {
+    min-width: 0;
+  }
+}
+.honoka-day-dusk,
+.honoka-day-gold,
+.honoka-day-pass,
+.honoka-day-beacon,
+.honoka-day-member,
+.honoka-day-origin,
+.honoka-day-eruption,
+.honoka-day-memory,
+.honoka-day-grants {
+  position: absolute;
+  pointer-events: none;
+}
+.honoka-day-dusk {
+  background: radial-gradient(
+    ellipse 36% 46% at var(--h-x) var(--h-y),
+    transparent 9%,
+    #170f392e 52%,
+    #0e0c2b65 100%
+  );
+}
+.honoka-day-gold {
+  transform: translate(-50%, -50%);
+  background:
+    radial-gradient(ellipse at 50% 54%, transparent 21%, #ffad5633 34%, transparent 59%),
+    radial-gradient(ellipse at 37% 64%, #ff682524, transparent 48%),
+    radial-gradient(ellipse at 62% 34%, #6eddf61e, transparent 47%);
+}
+.honoka-day-beacon {
+  height: 3px;
+  border-radius: 80%;
+  transform: translate(-50%, -50%) rotate(-14deg);
+  background: #fff9d6;
+  box-shadow: 0 0 7px #fff9e4;
+}
+.honoka-day-origin {
+  border: 1px solid #fffbd3;
   border-radius: 6px;
+  transform: translate(-50%, -50%);
+  box-shadow:
+    inset 0 0 12px #ffb962,
+    0 0 17px #ffc365,
+    0 0 46px #ff9b287d;
+}
+.honoka-day-eruption {
+  transform-origin: 0 67%;
+  aspect-ratio: 162/119;
+  filter: drop-shadow(1px 2px 9px #ffd96aa3);
+}
+.honoka-day-eruption svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.honoka-day-member {
+  border: 2px solid #fff4cc;
+  border-radius: 7px;
+  box-shadow:
+    0 0 4px #fffdea,
+    0 0 14px #ffb857,
+    0 0 39px #ff9d4a87,
+    inset 0 0 13px #ffcf679c;
+  background: linear-gradient(115deg, #ffffd466, transparent 24% 69%, #ffe48e3d);
+}
+.honoka-day-memory {
+  will-change: transform, opacity;
+  border-radius: 6px;
+  box-shadow:
+    0 4px 8px #2b1d4266,
+    0 0 15px #ffca6a88,
+    0 0 39px #ffc0824f;
+}
+.honoka-day-memory:before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 6px;
+  background: linear-gradient(
+    115deg,
+    #fff4bc 1%,
+    #fffbf3 9%,
+    #b5f3ff 25%,
+    #dabbff 35%,
+    #fff2bd 65%,
+    #ffdf9f 86%,
+    #fffaf4
+  );
+  box-shadow: 0 0 8px #fcffefaa;
+}
+.honoka-day-glass {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #decdb8;
+}
+.honoka-day-glass img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+}
+.honoka-day-glass .honoka-day-leaf,
+.honoka-day-glass i {
+  position: absolute;
+  inset: 0;
+}
+.honoka-day-glass .honoka-day-leaf {
+  background: linear-gradient(
+    141deg,
+    #ffe4a9 0%,
+    #fffce1 13%,
+    transparent 31%,
+    #ffaed4 53%,
+    #aff7fc 67%,
+    transparent 83%,
+    #fff9bd 98%
+  );
+}
+.honoka-day-glass i {
+  background: linear-gradient(
+    115deg,
+    transparent 28%,
+    #b0feff70 40%,
+    #ffffeffa 47%,
+    #ffedb5a1 49%,
+    #fff4fb00 52%,
+    #fffada6e 55%,
+    transparent 65%
+  );
+}
+.honoka-day-corner {
+  position: absolute;
+  inset: -6px;
+  border: 1px solid #ffe6a4;
+  border-radius: 8px;
+  clip-path: polygon(
+    0 0,
+    15% 0,
+    0 20%,
+    0 80%,
+    15% 100%,
+    0 100%,
+    0 0,
+    100% 0,
+    100% 100%,
+    85% 100%,
+    100% 80%,
+    100% 20%,
+    85% 0
+  );
+}
+.honoka-day-grants {
+  width: max-content;
+  gap: 9px;
+  will-change: transform, opacity;
+}
+.honoka-day-medal {
+  position: relative;
+  white-space: nowrap;
+  background:
+    linear-gradient(118deg, #39243b, #181731 73%, #39212c) padding-box,
+    linear-gradient(118deg, #e59739, #fffed4, #fdc466 67%, #ffffdc) border-box;
+  border: 1.5px solid transparent;
+  border-radius: 7px;
+  color: #fff4e1;
+  height: 42px;
+  padding: 4px 12px;
+  gap: 7px;
+  box-shadow:
+    0 4px 17px #15122e8c,
+    0 0 8px #ffd6646b,
+    inset 0 1px #fffae52b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.honoka-day-medal small {
+  color: #f8dda0;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  font-weight: 700;
+}
+.honoka-day-medal b {
+  font-size: 21px;
+  color: #fff0b8;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.honoka-day-heart {
+  background:
+    linear-gradient(132deg, #311d3a, #191734 70%, #49202e) padding-box,
+    linear-gradient(107deg, #f7c58f, #ffedcc, #fda39a 73%, #fff6df) border-box;
+}
+.honoka-day-choice {
+  font:
+    650 14px/1 'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  letter-spacing: 0.035em;
+}
+@media (max-height: 522px) and (min-width: 520px) {
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] {
+    top: clamp(36px, 100dvh - 270px, 74px);
+    justify-content: flex-start;
+    padding-inline: 9px;
+  }
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] > div {
+    max-width: min(186px, 31vw);
+    gap: 0;
+  }
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] p:first-of-type {
+    white-space: nowrap;
+    font-size: 10px;
+  }
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] > div > div:not(:nth-child(2)) {
+    min-width: 0;
+  }
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] > div > div:nth-child(2) {
+    gap: 1px 5px;
+    padding: 2px 5px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    border-radius: 5px;
+  }
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] p:last-child {
+    grid-column: 1/-1;
+    white-space: nowrap;
+    font-size: 9px;
+  }
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] h1 {
+    font-size: 12px;
+  }
+}
+/* Keep neighbouring names and modifier tokens clear. */
+.honoka-day-eruption {
+  mask-image: linear-gradient(90deg, #000 0% 60%, #000c 82%, transparent);
+}
+.honoka-day-member {
+  background: linear-gradient(115deg, #ffffd442, transparent 17% 79%, #ffe48e33);
+  box-shadow:
+    0 0 3px #fffdea,
+    0 0 10px #ffb857,
+    0 0 30px #ff9d4a70,
+    inset 0 0 9px #ffcf6782;
+}
+.battle-table:has([data-honoka-memory]) [data-phase-announcement] > div > div:nth-child(2) {
+  background: #211d32f7;
+  border-color: #cca86670;
+}
+.battle-table:has([data-honoka-memory]) [data-phase-announcement] p:first-of-type {
+  color: #f8bcaf;
+}
+.battle-table:has([data-honoka-memory]) [data-phase-announcement] h1 {
+  color: #fff6e1;
+}
+.battle-table:has([data-honoka-memory]) [data-phase-announcement] p:last-child {
+  color: #f4eee8;
+}
+@media (max-width: 355px) {
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] > div > div:nth-child(2) {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 1px 8px;
+    padding: 3px 12px;
+  }
+  .battle-table:has([data-honoka-memory]) [data-phase-announcement] p:last-child {
+    grid-column: 1/-1;
+  }
 }

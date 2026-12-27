@@ -87,23 +87,37 @@ test('opponent sees no inspection faces and only the chosen card on reveal', asy
   await expect(panel.locator('.seras-score')).not.toContainText('桂城泉');
 });
 
-test('mobile: readable two columns, scroll to fifth card, fixed skip remains usable', async ({
+test('mobile: three plus two cards stay within reach and the skip action stays visible', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?inspect');
   const panel = page.locator('.seras-theatre');
   await expect(panel.locator('.seras-score')).toHaveCount(5);
-  const gallery = await panel
-    .locator('.seras-score-gallery')
-    .evaluate((e) => ({
-      cols: getComputedStyle(e).gridTemplateColumns.split(' ').length,
-      width: e.scrollWidth,
-      client: e.clientWidth,
-    }));
-  expect(gallery.cols).toBe(2);
-  expect(gallery.width).toBeLessThanOrEqual(gallery.client);
-  await panel.locator('.seras-score').last().scrollIntoViewIfNeeded();
+  await panel.locator('.seras-score-card').first().click({ trial: true });
+  const gallery = await panel.locator('.seras-score-gallery').evaluate((element) => {
+    const rows = new Map<number, number>();
+    const slots = Array.from(element.querySelectorAll('.seras-score'));
+    for (const slot of slots) {
+      const top = Math.round(slot.getBoundingClientRect().top);
+      rows.set(top, (rows.get(top) ?? 0) + 1);
+    }
+    const reachable = slots.map((slot) => {
+      const button = slot.querySelector('.seras-score-card')!;
+      const rect = button.getBoundingClientRect();
+      return button.contains(
+        document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+      );
+    });
+    return {
+      rows: [...rows.values()],
+      reachable,
+      overflow: element.scrollWidth - element.clientWidth,
+    };
+  });
+  expect(gallery.rows).toEqual([3, 2]);
+  expect(gallery.reachable).toEqual([true, true, true, true, true]);
+  expect(gallery.overflow).toBeLessThanOrEqual(0);
   await expect(
     panel.getByRole('button', { name: '查看赛拉丝·柳田·利林费尔德详情', exact: true })
   ).toBeInViewport();
