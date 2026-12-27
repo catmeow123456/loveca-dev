@@ -30,6 +30,9 @@ import { promise } from './promise';
 import { prism } from './prism';
 import { tide } from './tide';
 import { splash } from './splash';
+import { bouquet } from './bouquet';
+import { shores } from './shores';
+import { souvenir } from './souvenir';
 export const shows: Record<Role, (r: Room, mesh: EntranceMeshProfile) => Stage> = {
   kaho: lake,
   maki: harbor,
@@ -60,4 +63,7 @@ export const shows: Record<Role, (r: Room, mesh: EntranceMeshProfile) => Stage> 
   'dia-cl1': prism,
   kanan: tide,
   hanamaru: splash,
+  'next-step-trio': bouquet,
+  'festival-trio': shores,
+  'nico-ai-seras': souvenir,
 };

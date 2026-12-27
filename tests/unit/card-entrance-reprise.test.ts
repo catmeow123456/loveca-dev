@@ -41,6 +41,9 @@ const prints = [
   ['PL!S-cl1-004', 'dia-cl1', 'CL', [], 'umi-clouds.webp'],
   ['PL!S-bp7-012', 'kanan', 'N', [], 'lagoon-course.webp'],
   ['PL!S-bp7-016', 'hanamaru', 'N', [], 'lagoon-course.webp'],
+  ['LL-bp2-001', 'next-step-trio', 'R+', [], 'lily-terrace.webp'],
+  ['LL-bp7-001', 'festival-trio', 'R+', [], 'night-tide.webp'],
+  ['LL-bp8-001', 'nico-ai-seras', 'R+', [], 'carnival-parlor.webp'],
 ] as const;
 
 describe('scenic entrances and their physical prints', () => {

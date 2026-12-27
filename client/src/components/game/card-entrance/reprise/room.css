@@ -170,6 +170,32 @@
   filter: drop-shadow(0 0 4px var(--accent));
   clip-path: inset(0 calc(48% * (1 - var(--reveal))));
 }
+.rp-name-trio {
+  width: min(94%, 16em);
+  text-indent: 0.046em;
+  letter-spacing: calc(0.046em + var(--space) * 0.035em);
+}
+.rp-name-trio span {
+  display: inline-block;
+  filter: drop-shadow(0 0.06em 0.025em var(--night)) drop-shadow(0 0 0.19em var(--night));
+}
+.rp-name-trio:not(.rp-two-lines) br {
+  display: none;
+}
+.rp-name-nico-ai-seras:not(.rp-two-lines) {
+  width: min(94%, 24em);
+}
+.rp-name-trio svg {
+  width: 77%;
+  left: 11.5%;
+  top: calc(100% - 0.075em);
+}
+.rp-two-lines {
+  line-height: 1.34;
+}
+.rp-two-lines::before {
+  inset: -1.2em -8% -1.21em;
+}
 .rp-name-maki svg {
   width: 95%;
   left: 2.5%;

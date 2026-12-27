@@ -368,7 +368,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/next-step-trio-blink.png'),
       faces: [
         {
-          start: 0.73,
+          start: 0.629,
           close: 0.055,
           hold: 0.035,
           open: 0.11,
@@ -386,7 +386,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
           ],
         },
         {
-          start: 1.15,
+          start: 0.96,
           close: 0.055,
           hold: 0.035,
           open: 0.11,
@@ -410,22 +410,20 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     name: '渡边曜&鬼冢夏美&大泽瑠璃乃',
     center: '-50%',
     mobileHeight: 'min(74%, 110vw)',
+    loadBackdrop: backdrop(
+      'lily-terrace',
+      () => import('../components/game/card-entrance/lily-terrace.webp')
+    ),
     artAspectRatio: '1152 / 1366',
     nameLayout: 'group',
     light: '#9bcfea88',
     mesh: {
-      // Broad regions move each face and its nearby props together. Only the
-      // outer hair and skirt receive additional flexible displacement.
+      // The phone, bouquet and shoulders settle as one.
       hair: [0.08, 0.13, 0.29, 0.35],
       hairEnd: [0.4, 0.46],
       hem: [0.85, 0.98, 0.77, 0.86],
       rightHair: [0.91, 0.99, 0.23, 0.31, 0.68, 0.78],
-      strength: [0, 0.65, 0.65],
-      groupSway: {
-        columns: [0.34, 0.43, 0.64, 0.71],
-        amplitude: [0.012, 0.009, 0.013],
-        phase: [0, 0.7, 1.4],
-      },
+      strength: [0, 0.29, 0.46],
     },
   },
   {
@@ -1114,10 +1112,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/festival-trio-blink.png'),
       faces: [
         {
-          start: 0.66,
-          close: 0.055,
-          hold: 0.035,
-          open: 0.11,
+          start: 0.607,
+          close: 0.047,
+          hold: 0.028,
+          open: 0.093,
           eyes: [
             {
               target: [323 / 1375, 285 / 1144, 81 / 1375, 67 / 1144],
@@ -1132,10 +1130,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
           ],
         },
         {
-          start: 0.97,
-          close: 0.055,
-          hold: 0.035,
-          open: 0.11,
+          start: 0.809,
+          close: 0.047,
+          hold: 0.028,
+          open: 0.093,
           eyes: [
             {
               target: [617 / 1375, 281 / 1144, 77 / 1375, 65 / 1144],
@@ -1150,10 +1148,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
           ],
         },
         {
-          start: 1.27,
-          close: 0.055,
-          hold: 0.035,
-          open: 0.11,
+          start: 1.043,
+          close: 0.047,
+          hold: 0.028,
+          open: 0.093,
           eyes: [
             {
               target: [930 / 1375, 266 / 1144, 96 / 1375, 96 / 1144],
@@ -1172,6 +1170,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards['festival-trio'],
     name: '国木田花丸&优木雪菜&岚千砂都',
     loadArt: () => import('../components/game/card-entrance/festival-trio.png'),
+    loadBackdrop: backdrop(
+      'night-tide',
+      () => import('../components/game/card-entrance/night-tide.webp')
+    ),
     artAspectRatio: '1375 / 1144',
     center: '-50%',
     mobileHeight: 'min(70%, 78vw)',
@@ -1180,8 +1182,8 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     light: '#f7d88377',
     mesh: {
       attachedPart: {
-        start: 0.28,
-        duration: 0.98,
+        start: 0.124,
+        duration: 0.523,
         easing: 'smoothstep',
         pivot: [0.107, 0.173],
         feather: 0.01,
@@ -1191,19 +1193,14 @@ export const cardEntranceProfiles = defineEntranceProfiles([
           [0.145, 0.18],
           [-0.1, 0.18],
         ],
-        angles: [0, 0.34],
+        angles: [0, 0.237],
       },
-      // Column transitions stay between faces; hands remain in their original group.
+      // Raise just the waving hand. The three faces stay on the same plane.
       hair: [0.12, 0.2, 0.32, 0.38],
       hairEnd: [0.57, 0.65],
       rightHair: [0.92, 0.97, 0.31, 0.37, 0.48, 0.55],
       hem: [0.12, 0.28, 0.76, 0.95],
-      strength: [0, 0.45, 0.25],
-      groupSway: {
-        columns: [0.35, 0.41, 0.64, 0.69],
-        amplitude: [0.014, 0.009, 0.012],
-        phase: [0.1, 0.8, 1.45],
-      },
+      strength: [0, 0.241, 0.12],
     },
   },
   {
@@ -2193,7 +2190,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/nico-ai-seras-blink.png'),
       faces: [
         {
-          start: 1.03,
+          start: 0.617,
           close: 0.055,
           hold: 0.04,
           open: 0.11,
@@ -2217,6 +2214,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     loadArt: () => import('../components/game/card-entrance/nico-ai-seras.png'),
     center: '-50%',
     mobileHeight: 'min(70%, 105vw)',
+    loadBackdrop: backdrop(
+      'carnival-parlor',
+      () => import('../components/game/card-entrance/carnival-parlor.webp')
+    ),
     artAspectRatio: '1061 / 1482',
     light: '#ead3ff88',
     mesh: {
@@ -2224,12 +2225,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hairEnd: [0.43, 0.49],
       hem: [0.12, 0.22, 0.73, 0.84],
       hemEnd: [0.94, 0.99],
-      strength: [0, 0.25, 0.18],
-      groupSway: {
-        columns: [0.34, 0.4, 0.65, 0.72],
-        amplitude: [0.016, 0.011, 0.014],
-        phase: [0.1, 0.75, 1.4],
-      },
+      strength: [0, 0.1, 0.147],
     },
     mobileSkipPosition: 'below-name',
     nameLayout: 'group',

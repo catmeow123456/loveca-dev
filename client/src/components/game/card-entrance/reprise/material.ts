@@ -36,6 +36,9 @@ bottom=smoothstep(.615,1.,p.y)*(1.-finish);
 `;
 import tideLight from './tide.glsl?raw';
 import splashLight from './splash.glsl?raw';
+import bouquetLight from './bouquet.glsl?raw';
+import shoresLight from './shores.glsl?raw';
+import souvenirLight from './souvenir.glsl?raw';
 const material: Record<Role, string> = {
   kaho: lake,
   maki: bay,
@@ -66,6 +69,9 @@ const material: Record<Role, string> = {
   'dia-cl1': posed + prismLight,
   kanan: tideLight,
   hanamaru: splashLight,
+  'next-step-trio': bouquetLight,
+  'festival-trio': shoresLight,
+  'nico-ai-seras': souvenirLight,
 };
 // Lift midtones on the lit side. Preserve the ink and avoid clipping pale
 // fabric, skin, the iris and the glass to the same solid white value.

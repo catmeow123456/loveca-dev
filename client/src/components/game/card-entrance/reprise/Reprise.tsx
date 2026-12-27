@@ -87,8 +87,17 @@ export function Reprise({
     const host = f.closest<HTMLElement>('.card-entrance-presentation');
     host?.style.setProperty('--rp-skip-clearance', hero.clearance + 'px');
     title.style.top = hero.labelY + 'px';
+    const names = profile.name.split('&');
+    const longTrio = names.length === 3 && k === 'nico-ai-seras' && w < 681;
+    const lineLength = longTrio
+      ? Array.from('&' + names[2]).length
+      : Array.from(profile.name).length;
+    title.classList.toggle('rp-two-lines', longTrio);
     title.style.fontSize =
       Math.min(
+        names.length === 3
+          ? Math.min(43, (w * 0.876) / (lineLength * 1.066), h * (longTrio ? 0.047 : 0.059))
+          : Infinity,
         h * (k === 'duo' ? 0.052 : 0.062),
         w * (k === 'duo' ? 0.071 : 0.094),
         k === 'duo' ? 49 : 64,

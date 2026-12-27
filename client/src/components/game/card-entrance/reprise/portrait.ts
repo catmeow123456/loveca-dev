@@ -81,7 +81,16 @@ export function openPortrait(
   const role = themes[k],
     match = usesPrintedArt(k, code);
   const hero = composition(k, w, h);
-  const rises = k === 'kaho' || k === 'rurino' || k === 'hime-bp6' || k === 'eli';
+  const rises =
+    k === 'kaho' || k === 'rurino' || k === 'hime-bp6' || k === 'eli' || k === 'festival-trio';
+  const sideMask =
+    k === 'kaho' ||
+    k === 'rurino' ||
+    k === 'maki' ||
+    k === 'kanon' ||
+    k === 'tomari' ||
+    k === 'next-step-trio' ||
+    k === 'nico-ai-seras';
   const rig = take();
   const image = flight.querySelector('img')!;
   const frame = node('frame', flight),
@@ -229,7 +238,7 @@ export function openPortrait(
               'linear-gradient(#000 68%,rgba(0,0,0,' +
               (rises ? fade(1484, 1602, t) : align) +
               ') 99%)' +
-              (k === 'kaho' || k === 'rurino' || k === 'maki' || k === 'kanon' || k === 'tomari'
+              (sideMask
                 ? ',linear-gradient(to right,rgba(0,0,0,' +
                   align +
                   '),black 8%, black 83%,rgba(0,0,0,' +

@@ -101,14 +101,38 @@ const marks: Partial<Record<Role, { line: string; main: string }>> = {
     line: 'M0 24H70Q83 24 106 14T142 21Q161 32 188 22Q208 14 222 23 M36 29H100Q126 20 133 25',
     main: 'M0-11Q10-19 11-8Q20-3 11 4Q15 19 1 13Q-13 20-11 5Q-21-1-11-8Q-10-19 0-11ZM0-6A6 6 0 1 0 .1-6Z',
   },
+  'next-step-trio': {
+    line: 'M0 24H75Q124 4 165 23T221 24M54 29Q108 9 144 24T197 30 M136 21Q118 8 117 15Q119 27 136 21Z',
+    main: 'M-2 14Q-1-15-9-16Q8-15 6-4 M-1-2Q-10-15-12 5Q-2 10-1-2Z M6-6Q12-10 15 4Q9 7 3 4Z M2 15L4 8',
+  },
+  'festival-trio': {
+    line: 'M0 24H118Q138 6 158 25Q180 8 202 25H218 M56 31H110Q128 16 149 29 M156 26L144 15M172 26L185 13',
+    main: 'M0-4V-18M0 5V16M-4-2L-14-13M4-3L13-13M5 1L18 0M-5 1H-16M-4 5L-13 14M5 5L13 14',
+  },
+  'nico-ai-seras': {
+    line: 'M0 24H67L92 17H143L159 24H221 M39 30H101L110 26H134 M144 21H96 M158 24Q164 11 175 17L166 23',
+    main: 'M0-17L5-6 17-5 8 4 10 16 0 10-10 16-8 4-17-5-5-6ZM0-8L7 2 0 7-7 2Z',
+  },
 };
 export function Caption({ name, k }: { name: string; k: Role }) {
   const id = useId().replace(/:/g, '');
   const th = themes[k];
   const mark = marks[k];
+  const parts = name.split('&');
+  const trio = parts.length === 3;
   return (
-    <div className={'rp-name rp-name-' + k}>
-      <span>{name}</span>
+    <div className={'rp-name rp-name-' + k + (trio ? ' rp-name-trio' : '')}>
+      <span>
+        {trio ? (
+          <>
+            {parts[0]}&amp;{parts[1]}
+            <br />
+            &amp;{parts[2]}
+          </>
+        ) : (
+          name
+        )}
+      </span>
       <svg viewBox="0 0 480 48" preserveAspectRatio="none" fill="none" aria-hidden="true">
         <defs>
           <linearGradient id={'ink' + id}>

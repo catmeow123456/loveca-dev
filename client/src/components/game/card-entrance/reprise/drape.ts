@@ -15,6 +15,7 @@ export type Room = {
   scale: number;
   lightScale: number;
   hasPlate: boolean;
+  original: HTMLImageElement | null;
   w: number;
   h: number;
   map: (x: number, y: number) => Point;
@@ -69,6 +70,9 @@ const lens: Record<Role, readonly [number, number, number, number, number, numbe
   'dia-cl1': [0.112, 0.088, 0.903, 0.89, 0.461, 12857],
   kanan: [0.095, 0.104, 0.932, 0.902, 0.479, 13014],
   hanamaru: [0.146, 0.101, 0.928, 0.906, 0.47, 14552],
+  'next-step-trio': [0.186, 0.113, 0.823, 0.91, 0.372, 16019],
+  'festival-trio': [0.141, 0.093, 0.846, 0.93, 0.309, 17476],
+  'nico-ai-seras': [0.244, 0.103, 0.739, 0.902, 0.316, 18233],
 };
 export function layout(c: C, w: number, h: number, k: Role, plate: HTMLImageElement | null): Room {
   const ratio = w / h;
@@ -202,6 +206,7 @@ export function layout(c: C, w: number, h: number, k: Role, plate: HTMLImageElem
     surface: c.canvas,
     map,
     hasPlate: !!plate,
+    original: plate,
   };
 }
 export function shaft(
