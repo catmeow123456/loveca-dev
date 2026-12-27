@@ -22,6 +22,18 @@ import willowLight from './willow.glsl?raw';
 import lilyLight from './lily.glsl?raw';
 import orchardLight from './orchard.glsl?raw';
 import linenLight from './linen.glsl?raw';
+import daisyLight from './daisy.glsl?raw';
+import berryLight from './berry.glsl?raw';
+import giftLight from './gift.glsl?raw';
+import soloLight from './solo.glsl?raw';
+import promiseLight from './promise.glsl?raw';
+import prismLight from './prism.glsl?raw';
+// Sample outlines in the atlas. Place the light in assembled coordinates
+// so a hand and the object it holds cross the same line of light.
+const posed = `
+p=(portraitUV-.045)/.91;
+bottom=smoothstep(.615,1.,p.y)*(1.-finish);
+`;
 const material: Record<Role, string> = {
   kaho: lake,
   maki: bay,
@@ -44,6 +56,12 @@ const material: Record<Role, string> = {
   rurino: lilyLight,
   kotori: orchardLight,
   riko: linenLight,
+  hime: posed + daisyLight,
+  'hime-bp6': posed + berryLight,
+  'maki-bp8': posed + giftLight,
+  lanzhu: posed + soloLight,
+  eli: posed + promiseLight,
+  'dia-cl1': posed + prismLight,
 };
 // Lift midtones on the lit side. Preserve the ink and avoid clipping pale
 // fabric, skin, the iris and the glass to the same solid white value.

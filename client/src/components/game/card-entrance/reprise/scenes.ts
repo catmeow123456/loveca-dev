@@ -21,6 +21,12 @@ import { willow } from './willow';
 import { lily } from './lily';
 import { orchard } from './orchard';
 import { linen } from './linen';
+import { daisy } from './daisy';
+import { berry } from './berry';
+import { gift } from './gift';
+import { solo } from './solo';
+import { promise } from './promise';
+import { prism } from './prism';
 export const shows: Record<Role, (r: Room) => Stage> = {
   kaho: lake,
   maki: harbor,
@@ -43,4 +49,10 @@ export const shows: Record<Role, (r: Room) => Stage> = {
   rurino: lily,
   kotori: orchard,
   riko: linen,
+  hime: daisy,
+  'hime-bp6': berry,
+  'maki-bp8': gift,
+  lanzhu: solo,
+  eli: promise,
+  'dia-cl1': prism,
 };

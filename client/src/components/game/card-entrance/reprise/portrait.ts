@@ -37,7 +37,10 @@ function still(k: Role, source: HTMLImageElement, mesh: EntranceMeshProfile) {
       c.save();
       const px = a.pivot[0] * W,
         py = a.pivot[1] * H;
-      c.translate(px + a.offset[0] * W, py + a.offset[1] * H);
+      c.translate(
+        px + (a.offset[0] + (a.armTravelStart?.[0] ?? 0)) * W,
+        py + (a.offset[1] + (a.armTravelStart?.[1] ?? 0)) * H
+      );
       c.rotate(a.angles[0]);
       c.translate(-px, -py);
       blit(a.armCrop, a.armPlacement);
@@ -78,6 +81,7 @@ export function openPortrait(
   const role = themes[k],
     match = usesPrintedArt(k, code);
   const hero = composition(k, w, h);
+  const rises = k === 'kaho' || k === 'rurino' || k === 'hime-bp6' || k === 'eli';
   const rig = take();
   const image = flight.querySelector('img')!;
   const frame = node('frame', flight),
@@ -223,7 +227,7 @@ export function openPortrait(
           if (!rig) {
             canvas.style.maskImage =
               'linear-gradient(#000 68%,rgba(0,0,0,' +
-              (k === 'kaho' || k === 'rurino' ? fade(1484, 1602, t) : align) +
+              (rises ? fade(1484, 1602, t) : align) +
               ') 99%)' +
               (k === 'kaho' || k === 'rurino' || k === 'maki' || k === 'kanon' || k === 'tomari'
                 ? ',linear-gradient(to right,rgba(0,0,0,' +
@@ -256,7 +260,6 @@ export function openPortrait(
           film.style.setProperty('--line', yawRate * 150 - 25 + '%');
         } else {
           const amount = clamp((yawRate - 0.05) / 0.895);
-          const rises = k === 'kaho' || k === 'rurino';
           const rim = (rises ? 1 - amount : amount) * 149 - 24;
           const p = rim + 13,
             q = rim - 13;

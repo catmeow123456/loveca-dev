@@ -32,6 +32,12 @@ const prints = [
   ['PL!HS-pb1-003', 'rurino', 'P+', ['R'], 'petal-well.webp'],
   ['PL!-bp6-003', 'kotori', 'SEC', ['P+', 'R+', 'P'], 'orchard-hill.webp'],
   ['PL!S-bp6-002', 'riko', 'SEC', ['P+', 'R+', 'P'], 'dawn-sheets.webp'],
+  ['PL!HS-sd1-006', 'hime', 'SD', [], 'keke-meadow.webp'],
+  ['PL!HS-bp6-006', 'hime-bp6', 'SEC', ['P+', 'R+', 'P'], 'parfait-room.webp'],
+  ['PL!-bp8-006', 'maki-bp8', 'P', ['R'], 'scarlet-surprise.webp'],
+  ['PL!N-bp1-012', 'lanzhu', 'SEC', ['P', 'P+', 'R+'], 'crimson-hall.webp'],
+  ['PL!-pb2-020', 'eli', 'N', [], 'school-gates.webp'],
+  ['PL!S-cl1-004', 'dia-cl1', 'CL', [], 'umi-clouds.webp'],
 ] as const;
 
 describe('scenic entrances and their physical prints', () => {
@@ -102,7 +108,17 @@ describe('scenic entrances and their physical prints', () => {
     expect(getRepriseRole('constructor')).toBeNull();
   });
 
-  it('leaves the other profiles, including BP8 Maki and the other duos, on their own players', () => {
+  it('reuses the meadow and the cloud court without sharing the hand rigs', () => {
+    for (const [actor, other] of [
+      ['PL!HS-sd1-006-SD', 'PL!SP-bp7-013-N'],
+      ['PL!S-cl1-004-CL', 'PL!-pb2-004-PP'],
+    ]) {
+      const shown = getCardEntranceProfile(actor)!;
+      expect(shown.loadBackdrop).toBe(getCardEntranceProfile(other)!.loadBackdrop);
+      expect(shown.mesh.armLayers).toBeDefined();
+    }
+  });
+  it('keeps each registered composition attached to exactly one base code', () => {
     const selected = cardEntranceProfiles
       .filter((p) => getRepriseRole(p.id))
       .map((p) => p.baseCode);

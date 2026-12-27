@@ -154,6 +154,14 @@ const loadFestival = backdrop(
   'aqours-festival',
   () => import('../components/game/card-entrance/aqours-festival.png')
 );
+const loadCloudCourt = backdrop(
+  'umi-clouds',
+  () => import('../components/game/card-entrance/umi-clouds.webp')
+);
+const loadMeadow = backdrop(
+  'keke-meadow',
+  () => import('../components/game/card-entrance/keke-meadow.webp')
+);
 const loadReef = backdrop(
   'tropic-reef',
   () => import('../components/game/card-entrance/tropic-reef.webp')
@@ -422,7 +430,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/hime-blink.png'),
       faces: [
         {
-          start: 0.84,
+          start: 0.719,
           close: 0.055,
           hold: 0.035,
           open: 0.11,
@@ -444,6 +452,8 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards.hime,
     name: '安养寺姬芽',
     loadArt: () => import('../components/game/card-entrance/hime-layers.png'),
+    loadBackdrop: loadMeadow,
+    artAspectRatio: '747 / 1049',
     center: '-50%',
     mobileHeight: 'min(76%, 126vw)',
     light: '#eabfc477',
@@ -452,7 +462,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       hairEnd: [0.95, 1],
       rightHair: [0.91, 0.99, 0.49, 0.55, 0.66, 0.71],
       hem: [0.83, 0.98, 0.67, 0.82],
-      strength: [0, 0.7, 0.45],
+      strength: [0, 1.17, 0.37],
       armLayers: {
         bodyCrop: [0, 0, 0.498, 1],
         armCrop: [0.5, 0, 0.5, 1],
@@ -460,13 +470,13 @@ export const cardEntranceProfiles = defineEntranceProfiles([
         pivot: [0.65, 0.652],
         offset: [0.157, 0.014],
         angles: [-0.23, -0.4],
-        start: 0.19,
-        duration: 1.06,
+        start: 0.184,
+        duration: 0.578,
         easing: 'smoothstep',
-        bodyMotion: { start: 0.03, duration: 1.12, easing: 'smoothstep' },
+        bodyMotion: { start: 0.057, duration: 0.514, easing: 'smoothstep' },
         bodyPivot: [0.54, 0.7],
         bodyBlendY: [0.7, 0.88],
-        bodyAngle: -0.024,
+        bodyAngle: -0.033,
         bodyLift: 0.002,
         rigidBodyFollow: true,
       },
@@ -478,9 +488,9 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/lanzhu-blink.png'),
       faces: [
         {
-          start: 1.02,
+          start: 0.647,
           close: 0.055,
-          hold: 0.035,
+          hold: 0.055,
           open: 0.11,
           eyes: [
             {
@@ -500,6 +510,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards.lanzhu,
     name: '钟岚珠',
     loadArt: () => import('../components/game/card-entrance/lanzhu-layers.png'),
+    loadBackdrop: backdrop(
+      'crimson-hall',
+      () => import('../components/game/card-entrance/crimson-hall.webp')
+    ),
     artAspectRatio: '830 / 1050',
     center: '-50%',
     mobileHeight: 'min(76%, 126vw)',
@@ -516,13 +530,13 @@ export const cardEntranceProfiles = defineEntranceProfiles([
         armPlacement: [0.68, 0.25, 0.326, 0.33],
         pivot: [0.85, 0.51],
         offset: [0, 0],
-        angles: [-0.44, -0.72],
-        start: 0.18,
-        duration: 1.08,
+        angles: [-0.46, -0.72],
+        start: 0.12,
+        duration: 0.609,
         easing: 'smoothstep',
-        bodyMotion: { start: 0.04, duration: 1.08, easing: 'smoothstep' },
+        bodyMotion: { start: 0.035, duration: 0.466, easing: 'smoothstep' },
         bodyPivot: [0.55, 0.57],
-        bodyAngle: 0.025,
+        bodyAngle: 0.033,
         bodyLift: 0.003,
         sleeveAnchor: [0.7, 0.36, 0.095],
         armTravelStart: [-0.043, -0.031],
@@ -537,7 +551,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/eli-blink.png'),
       faces: [
         {
-          start: 0.9,
+          start: 0.788,
           close: 0.055,
           hold: 0.035,
           open: 0.11,
@@ -559,6 +573,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards.eli,
     name: '绚濑绘里',
     loadArt: () => import('../components/game/card-entrance/eli-layers.png'),
+    loadBackdrop: backdrop(
+      'school-gates',
+      () => import('../components/game/card-entrance/school-gates.webp')
+    ),
     artAspectRatio: '1050.7 / 1047',
     center: '-50%',
     mobileHeight: 'min(74%, 100vw)',
@@ -575,14 +593,14 @@ export const cardEntranceProfiles = defineEntranceProfiles([
         pivot: [0.62, 0.623],
         offset: [0, 0],
         angles: [0.14, -0.04],
-        start: 0.18,
-        duration: 1.1,
+        start: 0.144,
+        duration: 0.625,
         easing: 'smoothstep',
-        bodyMotion: { start: 0.02, duration: 1.12, easing: 'smoothstep' },
+        bodyMotion: { start: 0.048, duration: 0.492, easing: 'smoothstep' },
         bodyPivot: [0.55, 0.88],
         bodyBlendY: [0.8, 1.04],
-        bodyAngle: -0.022,
-        bodyLift: 0.004,
+        bodyAngle: -0.029,
+        bodyLift: 0.0016,
         rigidBodyFollow: true,
       },
     },
@@ -1426,7 +1444,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
       loadArt: () => import('../components/game/card-entrance/hime-bp6-blink.png'),
       faces: [
         {
-          start: 0.87,
+          start: 0.82,
           close: 0.055,
           hold: 0.035,
           open: 0.11,
@@ -1448,6 +1466,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards['hime-bp6'],
     name: '安养寺姬芽',
     loadArt: () => import('../components/game/card-entrance/hime-bp6-layers.png'),
+    loadBackdrop: backdrop(
+      'parfait-room',
+      () => import('../components/game/card-entrance/parfait-room.webp')
+    ),
     artAspectRatio: '900 / 925',
     center: '-50%',
     mobileHeight: 'min(74%, 92vw)',
@@ -1465,17 +1487,17 @@ export const cardEntranceProfiles = defineEntranceProfiles([
         armPlacement: [0.62, 0.05, 350 / 900, 725 / 925],
         pivot: [0.8, 0.74],
         offset: [0, 0],
-        angles: [0.06, -0.2],
+        angles: [0.044, -0.195],
         armTravel: [-0.015, -0.015],
         sleeveAnchor: [0.8, 0.74, 0.12],
         rigidBodyFollow: true,
-        start: 0.28,
-        duration: 1.06,
+        start: 0.222,
+        duration: 0.609,
         easing: 'smoothstep',
-        bodyMotion: { start: 0.15, duration: 1.05, easing: 'smoothstep' },
+        bodyMotion: { start: 0.074, duration: 0.564, easing: 'smoothstep' },
         bodyPivot: [0.52, 0.56],
         bodyBlendY: [0.6, 0.8],
-        bodyAngle: 0.025,
+        bodyAngle: 0.032,
         bodyLift: 0.003,
         foreground: {
           crop: [1300 / 2168, 0, 868 / 2168, 1],
@@ -1966,10 +1988,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     mobileHeight: 'min(76%, 110vw)',
     artAspectRatio: '1060 / 1484',
     light: '#afdfff88',
-    loadBackdrop: backdrop(
-      'umi-clouds',
-      () => import('../components/game/card-entrance/umi-clouds.webp')
-    ),
+    loadBackdrop: loadCloudCourt,
     mesh: {
       hair: [0.19, 0.3, 0.49, 0.53],
       hairEnd: [0.63, 0.69],
@@ -2347,10 +2366,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     baseCode: entranceCards['keke'],
     name: '唐可可',
     loadArt: () => import('../components/game/card-entrance/keke.png'),
-    loadBackdrop: backdrop(
-      'keke-meadow',
-      () => import('../components/game/card-entrance/keke-meadow.webp')
-    ),
+    loadBackdrop: loadMeadow,
     center: '-50%',
     mobileHeight: 'min(76%, 110vw)',
     artAspectRatio: '1060 / 1484',
@@ -2482,6 +2498,10 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     loadArt: () => import('../components/game/card-entrance/maki-bp8.png'),
     center: '-50%',
     mobileHeight: 'min(74%, 106vw)',
+    loadBackdrop: backdrop(
+      'scarlet-surprise',
+      () => import('../components/game/card-entrance/scarlet-surprise.webp')
+    ),
     artAspectRatio: '749 / 1050',
     light: '#ef9dbb77',
     mesh: {
@@ -2497,16 +2517,16 @@ export const cardEntranceProfiles = defineEntranceProfiles([
         pivot: [0.68, 0.57],
         offset: [0.073, -0.002],
         angles: [0.004, -0.004],
-        start: 0.3,
-        duration: 0.94,
+        start: 0.198,
+        duration: 0.457,
         easing: 'smoothstep',
-        bodyMotion: { start: 0.2, duration: 0.95, easing: 'smoothstep' },
+        bodyMotion: { start: 0.032, duration: 0.45, easing: 'smoothstep' },
         bodyPivot: [0.51, 0.79],
         bodyBlendY: [0.8, 0.96],
-        bodyAngle: 0.008,
+        bodyAngle: 0.019,
         bodyLift: 0.002,
-        armTravelStart: [0, 0.004],
-        armTravel: [-0.006, -0.018],
+        armTravelStart: [0.001, 0.01],
+        armTravel: [-0.009, -0.023],
         joints: [
           {
             shoulder: [0.17, 0.65],
@@ -2554,6 +2574,7 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     loadArt: () => import('../components/game/card-entrance/dia-cl1.png'),
     center: '-50%',
     mobileHeight: 'min(75%, 108vw)',
+    loadBackdrop: loadCloudCourt,
     artAspectRatio: '1061 / 1482',
     light: '#f7df9977',
     mesh: {
@@ -2570,20 +2591,20 @@ export const cardEntranceProfiles = defineEntranceProfiles([
         pivot: [0.258, 0.833],
         offset: [-0.103, -0.128],
         angles: [0, 0],
-        start: 0.35,
-        duration: 0.95,
+        start: 0.234,
+        duration: 0.54,
         easing: 'smoothstep',
-        bodyMotion: { start: 0.18, duration: 0.9, easing: 'smoothstep' },
+        bodyMotion: { start: 0.068, duration: 0.51, easing: 'smoothstep' },
         bodyPivot: [0.55, 0.62],
         bodyBlendY: [0.73, 0.86],
-        bodyAngle: -0.016,
+        bodyAngle: -0.029,
         bodyLift: 0.002,
         joints: [
           {
             shoulder: [0.468, 0.555],
             elbow: [0.48, 0.724],
             wrist: [0.258, 0.833],
-            rotation: { upper: 0, elbow: 0.085 },
+            rotation: { upper: 0, elbow: 0.096 },
             region: [
               [0, 0],
               [1, 0],
