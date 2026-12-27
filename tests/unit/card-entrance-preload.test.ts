@@ -17,6 +17,8 @@ class FakeImage {
 }
 const profile = (id: string, blink = true) => ({
   ...cardEntranceProfiles[0]!,
+  // Fake profiles choose their own scenery, independently of the first real registration.
+  loadBackdrop: undefined,
   id,
   loadArt: vi.fn(() => Promise.resolve({ default: `${id}.png` })),
   blink: blink

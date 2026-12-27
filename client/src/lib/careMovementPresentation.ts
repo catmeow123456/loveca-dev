@@ -1,9 +1,14 @@
 import type { PlayerViewState } from '@game/online';
 import { OrientationState, ZoneType } from '@game/shared/types/enums';
 import type { PublicDiscardRevealBatch } from './publicDiscardRevealQueue';
-import { getCareEffectCues } from './kotoriAyumuEffects';
+import {
+  getCareEffectCues,
+  getKotoriSecSourceId,
+  getVisibleKotoriKeep,
+} from './kotoriAyumuEffects';
 import type {
   BattleAnimationAnchorMaps,
+  DiscardPresentationBatchLayout,
   BattleAnimationEvent,
   BattleAnimationRect,
 } from './battleAnimationEvents';
@@ -17,6 +22,7 @@ export const CARE_MOVE_MS: Record<CareMovementKind, number> = {
 };
 export interface CareWindowGate {
   eventId: string;
+  kotoriSecSourceId?: string;
   effectId: string;
   stepId: string;
   ownerSeat: 'FIRST' | 'SECOND';
@@ -26,7 +32,8 @@ export interface CareWindowGate {
 }
 export function getCareWindowGate(
   before: PlayerViewState | null,
-  after: PlayerViewState | null
+  after: PlayerViewState | null,
+  publicRange?: Pick<CareWindowGate, 'fromSeq' | 'toSeq'>
 ): CareWindowGate | null {
   const cue = getCareEffectCues(before, after).find(
     (c) => c.kind === 'KOTORI_INSPECT' || c.kind === 'AYUMU_RETURN'
@@ -34,15 +41,21 @@ export function getCareWindowGate(
   if (!cue || !after?.activeEffect || !before) return null;
   return {
     eventId: `care-window:${cue.key}`,
+    ...(cue.kind === 'KOTORI_INSPECT' && {
+      kotoriSecSourceId: getKotoriSecSourceId(after, cue.sourceId),
+    }),
     effectId: after.activeEffect.id,
     stepId: after.activeEffect.stepId,
     ownerSeat: cue.ownerSeat,
-    fromSeq: before.match.seq,
-    toSeq: after.match.seq,
+    // A remote view's revision advances per snapshot, not per public event.
+    // The table supplies both public watermarks. Standalone local projections
+    // may already use their public event sequence as the view revision.
+    fromSeq: publicRange?.fromSeq ?? before.match.seq,
+    toSeq: publicRange?.toSeq ?? after.match.seq,
     kind: cue.kind as CareWindowGate['kind'],
   };
 }
-/** Public event sequences are the view's authority sequence, including late log slices. */
+/** Late log slices still have to fall inside the original payment window. */
 export function matchesCareDiscardGate(
   gate: CareWindowGate | null,
   batch: PublicDiscardRevealBatch
@@ -54,6 +67,32 @@ export function matchesCareDiscardGate(
     batch.lastSeq <= gate.toSeq
   );
 }
+export function getKotoriRibbonLayout(
+  layout: DiscardPresentationBatchLayout,
+  w: number,
+  h: number
+) {
+  if (layout.mode !== 'SINGLE') return layout;
+  const { bounds: b } = layout;
+  const width = Math.min(b.width * (w < 660 ? 1.02 : 1.134), w * 0.268, h * 0.176);
+  const height = width * 1.4;
+  // Room on the outside for the wings. Centre the stock label on the card.
+  const margin = width * 1.06 + 7;
+  const left = Math.min(w - width - margin, Math.max(margin, b.left + (b.width - width) * 0.5));
+  const top = Math.max(
+    Math.min(h * 0.31, 129),
+    Math.min(h - height - 14, b.top + (b.height - height) * 0.5)
+  );
+  const bounds = { left, top, width, height };
+  return { ...layout, bounds, cards: [{ ...bounds, rotation: 0 }] };
+}
+
+export interface KotoriChoiceAnchor {
+  readonly objectId: string;
+  readonly face: BattleAnimationRect;
+  readonly image?: HTMLImageElement;
+}
+
 const zone = (v: PlayerViewState, seat: string, type: ZoneType) =>
   Object.values(v.table.zones).find((z) => z.ownerSeat === seat && z.zone === type);
 
@@ -78,7 +117,8 @@ export function withCareMovementPresentation(
   events: readonly BattleAnimationEvent[],
   previous: BattleAnimationAnchorMaps,
   next: BattleAnimationAnchorMaps,
-  enabled: boolean
+  enabled: boolean,
+  choice?: KotoriChoiceAnchor
 ): BattleAnimationEvent[] {
   if (!enabled) return [...events];
   const cues = getCareEffectCues(before, after);
@@ -86,6 +126,8 @@ export function withCareMovementPresentation(
   const additions: Extract<BattleAnimationEvent, { kind: 'CARD_MOVE' }>[] = [];
   for (const cue of cues) {
     const seat = cue.ownerSeat;
+    const kotoriSecSourceId =
+      cue.kind === 'KOTORI_KEEP' ? getKotoriSecSourceId(after, cue.sourceId) : undefined;
     const oldZone = (name: string) => previous.zones.get(`seat-${seat}::${name}`);
     const newZone = (name: string) => next.zones.get(`seat-${seat}::${name}`);
     const add = (
@@ -125,6 +167,10 @@ export function withCareMovementPresentation(
         toZoneType,
         toSeat: seat,
         careMovement: {
+          ...(kotoriSecSourceId && { kotoriSecSourceId }),
+          ...(kotoriSecSourceId &&
+            visible &&
+            choice?.objectId === id && { chosenFace: choice.image }),
           kind,
           delayMs,
           receiver:
@@ -136,14 +182,15 @@ export function withCareMovementPresentation(
       });
     };
     if (cue.kind === 'KOTORI_KEEP') {
-      const kept = (zone(after, seat, ZoneType.HAND)?.objectIds ?? []).find((id) =>
-        before.activeEffect?.inspectionObjectIds?.includes(id)
-      );
+      const kept = getVisibleKotoriKeep(before, after, seat);
+      const selected =
+        kept && kotoriSecSourceId && choice?.objectId === kept ? choice.face : undefined;
       const id = kept ?? `care-hidden-hand:${seat}:${after.match.seq}`;
       add(
         'KOTORI_KEEP',
         id,
-        (kept ? previous.cards.get(kept) : undefined) ??
+        selected ??
+          (kept ? previous.cards.get(kept) : undefined) ??
           oldZone('inspection-zone') ??
           oldZone('main-deck'),
         (kept ? next.cards.get(kept) : undefined) ?? newZone('hand'),

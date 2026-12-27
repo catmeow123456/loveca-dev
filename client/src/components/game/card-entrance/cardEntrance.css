@@ -38,32 +38,17 @@
     animation: none;
   }
 }
-.ginko-flower-prelude,
 .ginko-ability-transfer {
   position: fixed;
   inset: 0;
   z-index: 61;
   pointer-events: none;
 }
-.ginko-flower-prelude canvas,
 .ginko-ability-transfer canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-}
-.ginko-relay-backdrop {
-  position: absolute;
-  inset: 0;
-  background: #091b2566;
-}
-.ginko-flower-prelude img {
-  position: absolute;
-  border-radius: 5px;
-  opacity: 0;
-  object-fit: contain;
-  transform: translate(-50%, -50%);
-  box-shadow: 0 0 16px #8ee5c077;
 }
 .ginko-transfer-halo {
   position: absolute;
@@ -93,9 +78,6 @@
 }
 .ginko-transfer-received span {
   color: #bcecd8;
-}
-.ginko-portrait-flowers {
-  pointer-events: none;
 }
 @media (max-width: 600px) {
   .ginko-transfer-received {

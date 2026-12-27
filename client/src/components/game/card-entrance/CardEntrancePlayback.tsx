@@ -7,7 +7,8 @@ import type { CardEntranceProfile } from '@/lib/cardEntranceProfiles';
 import { prepareEntranceAssets } from '@/lib/cardEntranceAssets';
 import { entranceTimeline, entranceRemaining } from '@/lib/cardEntranceTimeline';
 import { DoubleRelayFusion } from './DoubleRelayFusion';
-import { GinkoFlowerPrelude } from './GinkoFlowerPrelude';
+import { GinkoNight, WaitingFlower } from './ginko/GinkoNight';
+import { prepareGinkoPortrait } from './ginko/portrait';
 import { ginkoFlowerTimeline } from '@/lib/ginkoFlowerTransfer';
 import { doubleRelayTimeline, type DoubleRelaySource } from '@/lib/doubleRelayEntrance';
 import { waitingReturnTimeline, type WaitingReturnSource } from '@/lib/waitingReturnEntrance';
@@ -53,16 +54,15 @@ export function CardEntrancePlayback({
   const rina = profile.id === 'rina';
   const fusion = !reduced && relaySources.length === 2;
   const returning = !reduced && !!waitingReturn;
-  const [preludeDone, setPreludeDone] = useState(false);
-  const kahoRelay = !reduced && !!kahoSource;
+  const ginko = profile.id === 'ginko' && !reduced;
+  const kahoRelay = ginko && !!kahoSource;
   const replaying = !reduced && !!izumiReplay;
-  const kahoTiming = ginkoFlowerTimeline.relay;
   const portraitOffset = replaying
     ? izumiReplayTiming.portraitAt
     : rina
       ? rinaSecTiming.portraitAt
       : kahoRelay
-        ? kahoTiming.portraitAt
+        ? ginkoFlowerTimeline.relay.portraitAt
         : returning
           ? waitingReturnTimeline.portraitAt
           : fusion
@@ -117,6 +117,7 @@ export function CardEntrancePlayback({
     | (Awaited<ReturnType<typeof prepareEntranceAssets>> & {
         request: typeof request;
         startedAt: number;
+        ginkoRig?: ReturnType<typeof prepareGinkoPortrait>;
       })
     | null
   >(null);
@@ -132,14 +133,18 @@ export function CardEntrancePlayback({
       request.preludeUrls
     )
       .then((assets) => {
-        if (!controller.signal.aborted)
-          setLoaded({ request, ...assets, startedAt: performance.now() });
+        if (controller.signal.aborted) return;
+        const ginkoRig =
+          ginko && assets.card
+            ? prepareGinkoPortrait(assets.portrait, request.profile, kahoRelay, controller.signal)
+            : undefined;
+        setLoaded({ request, ...assets, ginkoRig, startedAt: performance.now() });
       })
       .catch(() => {
         if (!controller.signal.aborted) done.current();
       });
     return () => controller.abort();
-  }, [request, sourceValid]);
+  }, [request, sourceValid, ginko, kahoRelay]);
   useEffect(() => {
     if (!ready) return;
     const timer = window.setTimeout(
@@ -155,7 +160,7 @@ export function CardEntrancePlayback({
   // CardLanding mounts first and remains the sole owner of flight and impact.
   const summer = isSummerProfile(profile) ? profile : null;
   const leadIn =
-    ready?.card && !reduced && (profile.id === 'ren' || summer)
+    ready?.card && !reduced && (profile.id === 'ren' || summer || ready.ginkoRig)
       ? {
           presentation,
           image: ready.portrait,
@@ -193,17 +198,7 @@ export function CardEntrancePlayback({
           onInvalid={() => done.current()}
         />
       )}
-      {kahoRelay && !preludeDone && (
-        <GinkoFlowerPrelude
-          source={kahoSource}
-          startedAt={ready?.startedAt ?? null}
-          onDone={() => {
-            setPreludeDone(true);
-            onPreludeDone?.();
-          }}
-          onInvalid={() => done.current()}
-        />
-      )}
+      {kahoRelay && !ready && <WaitingFlower source={kahoSource} />}
       {returning && (
         <WaitingRoomReturn
           source={waitingReturn}
@@ -241,7 +236,6 @@ export function CardEntrancePlayback({
                 blinkImage={ready.blink}
                 startedAt={ready.startedAt + portraitOffset}
                 reduced={reduced}
-                preludeRevealMs={kahoRelay ? kahoTiming.portraitAt - kahoTiming.arrive : 0}
                 onDone={onDone}
               />
             )}
@@ -255,7 +249,17 @@ export function CardEntrancePlayback({
               />
             )}
             {leadIn &&
-              (summer ? (
+              (ready.ginkoRig ? (
+                <GinkoNight
+                  {...leadIn}
+                  leadInRef={leadInRef}
+                  profile={profile}
+                  takeRig={ready.ginkoRig}
+                  backdrop={ready.backdrop}
+                  relay={kahoSource}
+                  onPreludeDone={onPreludeDone}
+                />
+              ) : summer ? (
                 <SummerPortrait
                   {...leadIn}
                   leadInRef={leadInRef}

@@ -1,9 +1,13 @@
 import {
   getCareWindowGate,
+  getKotoriRibbonLayout,
+  type KotoriChoiceAnchor,
   matchesCareDiscardGate,
   withCareMovementPresentation,
   type CareWindowGate,
 } from '@/lib/careMovementPresentation';
+import { captureKotoriChoice } from './kotori-ayumu-effects/kotoriChoice';
+import { KotoriRibbon } from './kotori-ayumu-effects/KotoriRibbon';
 import { CareCardFlight } from './kotori-ayumu-effects/CareCardFlight';
 import { CareCardTrim } from './kotori-ayumu-effects/CareDecor';
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -115,6 +119,7 @@ export function BattleAnimationLayer() {
   const [events, setEvents] = useState<BattleAnimationEvent[]>([]);
   const [discardPumpGeneration, setDiscardPumpGeneration] = useState(0);
   const previousViewRef = useRef<PlayerViewState | null>(null);
+  const previousPublicSeqRef = useRef<number | null>(null);
   const previousAnchorsRef = useRef<BattleAnimationAnchorMaps | null>(null);
   const animationHistory = useRef(createBattleAnimationHistory());
   const [timelineGeneration, setTimelineGeneration] = useState(0);
@@ -128,6 +133,7 @@ export function BattleAnimationLayer() {
     createPublicDiscardRevealQueueState()
   );
   const careGateRef = useRef<CareWindowGate | null>(null);
+  const choiceRef = useRef<{ view: PlayerViewState; anchor: KotoriChoiceAnchor } | null>(null);
   const activeDiscardEventIdRef = useRef<string | null>(null);
   const visibleDiscardSeatsRef = useRef(new Map<string, BattleAnimationSeat>());
   const pendingRecoveriesRef = useRef<PendingRecoveryPresentation[]>([]);
@@ -166,6 +172,14 @@ export function BattleAnimationLayer() {
       refresh();
     };
     const unsubscribe = useGameStore.subscribe((state, previous) => {
+      const view = state.playerViewState;
+      if (view !== previous.playerViewState) {
+        const anchor =
+          effectsEnabled && canPresentAi && !reduceMotion
+            ? captureKotoriChoice(previous.playerViewState, view)
+            : undefined;
+        choiceRef.current = view && anchor ? { view, anchor } : null;
+      }
       if (
         state.ui.battleFeedbackEvents !== previous.ui.battleFeedbackEvents &&
         state.ui.battleFeedbackEvents.some(
@@ -185,13 +199,14 @@ export function BattleAnimationLayer() {
     document.addEventListener(BATTLE_ANIMATION_DRAG_RELEASE, onDragRelease);
     return () => {
       unsubscribe();
+      choiceRef.current = null;
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('scroll', refresh, true);
       document.removeEventListener('transitionend', refresh);
       window.removeEventListener('resize', refresh);
       document.removeEventListener(BATTLE_ANIMATION_DRAG_RELEASE, onDragRelease);
     };
-  }, []);
+  }, [effectsEnabled, canPresentAi, reduceMotion]);
 
   useEffect(() => {
     const scheduledEventTimeouts = scheduledEventTimeoutsRef.current;
@@ -256,6 +271,9 @@ export function BattleAnimationLayer() {
     );
     viewDiffGenerationRef.current = viewDiffGeneration;
     const previousAnchors = previousAnchorsRef.current;
+    const choice =
+      choiceRef.current?.view === playerViewState ? choiceRef.current.anchor : undefined;
+    choiceRef.current = null;
     const timelineReset = animationHistory.current.sync(
       playerViewState
         ? {
@@ -303,9 +321,23 @@ export function BattleAnimationLayer() {
 
     // A choice already awaits the player in authority. Only its UI is deferred until
     // the physical payment/return has finished; no extra command, ACK or rule timer.
+    // A snapshot and its public watermark arrive together. A later log-only
+    // render must not move the lower bound of the next payment past its discard.
+    const publicSeq =
+      publicBattleLog.matchId === playerViewState?.match.matchId
+        ? publicBattleLog.currentPublicSeq
+        : null;
+    const previousPublicSeq = previousPublicSeqRef.current;
+    if (playerViewChanged || timelineReset) previousPublicSeqRef.current = publicSeq;
     const careGate =
       effectsEnabled && canPresentAi && !timelineReset && playerViewChanged
-        ? getCareWindowGate(previousViewState, playerViewState)
+        ? getCareWindowGate(
+            previousViewState,
+            playerViewState,
+            previousPublicSeq !== null && publicSeq !== null
+              ? { fromSeq: previousPublicSeq, toSeq: publicSeq }
+              : undefined
+          )
         : null;
     const oldGate = careGateRef.current;
     if (
@@ -374,7 +406,8 @@ export function BattleAnimationLayer() {
             ),
             previousAnchors,
             nextAnchors,
-            effectsEnabled && canPresentAi
+            effectsEnabled && canPresentAi,
+            choice
           )
         )
       );
@@ -472,7 +505,12 @@ export function BattleAnimationLayer() {
             pendingBatch &&
             matchesCareDiscardGate(gate, pendingBatch)
           ) {
-            discardEvent = { ...discardEvent, kotoriCare: true, careWindowGateId: gate.eventId };
+            discardEvent = {
+              ...discardEvent,
+              kotoriCare: true,
+              kotoriSecSourceId: gate.kotoriSecSourceId,
+              careWindowGateId: gate.eventId,
+            };
           }
           discardQueueRef.current = dequeuePublicDiscardRevealBatch(discardQueueRef.current).state;
           activeDiscardEventIdRef.current = discardEvent.id;
@@ -705,7 +743,9 @@ export function BattleAnimationLayer() {
               (event.render.surface === 'FRONT' ? event.render.imageSrc : undefined) ??
               (event.render.surface === 'FRONT' && event.render.cardCode
                 ? getCardImagePath(event.render.cardCode)
-                : getDeckBackUrl());
+                : event.careMovement?.kotoriSecSourceId && event.render.surface === 'BACK'
+                  ? '/back.jpg'
+                  : getDeckBackUrl());
             const imageAlt = event.render.surface === 'FRONT' ? (event.render.name ?? '') : '';
             return (
               <MovingCard
@@ -1119,13 +1159,20 @@ export function DiscardPresentationBatch({
       : WAITING_ROOM_REVEAL_MOVE_DURATION_MS);
   const viewportWidth = typeof window === 'undefined' ? 1280 : window.innerWidth;
   const viewportHeight = typeof window === 'undefined' ? 720 : window.innerHeight;
-  const layout = getDiscardPresentationBatchLayout({
+  const batchLayout = getDiscardPresentationBatchLayout({
     count: event.cards.length,
     toRect: event.toRect,
     toSeat: event.toSeat,
     viewportWidth,
     viewportHeight,
   });
+  const kotori =
+    event.kotoriCare && effectsEnabled && !reduceMotion && batchLayout.mode === 'SINGLE'
+      ? event.kotoriSecSourceId
+      : undefined;
+  const layout = kotori
+    ? getKotoriRibbonLayout(batchLayout, viewportWidth, viewportHeight)
+    : batchLayout;
   const toRect = normalizePortraitCardRect(event.toRect);
   const labelTop = clamp(
     layout.bounds.top >= 34 ? layout.bounds.top - 26 : layout.bounds.top + 4,
@@ -1288,13 +1335,24 @@ export function DiscardPresentationBatch({
               className="h-full w-full object-cover"
               draggable={false}
             />
-            {event.kotoriCare && effectsEnabled && (
-              <CareCardTrim
+            {kotori ? (
+              <KotoriRibbon
+                sourceId={kotori}
                 kind="KOTORI_DISCARD"
-                discardDuration={WAITING_ROOM_REVEAL_DURATION_MS}
+                duration={WAITING_ROOM_REVEAL_DURATION_MS}
                 timeScale={timeScale}
                 holdAt={holdAt}
               />
+            ) : (
+              event.kotoriCare &&
+              effectsEnabled && (
+                <CareCardTrim
+                  kind="KOTORI_DISCARD"
+                  discardDuration={WAITING_ROOM_REVEAL_DURATION_MS}
+                  timeScale={timeScale}
+                  holdAt={holdAt}
+                />
+              )
             )}
           </motion.div>
         );

@@ -63,6 +63,8 @@ export interface DiscardPresentationBatchEvent {
   readonly id: string;
   readonly kind: 'DISCARD_PRESENTATION_BATCH';
   readonly kotoriCare?: boolean;
+  /** The public SEC actor, never a private inspection candidate. */
+  readonly kotoriSecSourceId?: string;
   readonly careWindowGateId?: string;
   readonly cards: readonly DiscardPresentationCard[];
   readonly toSeat: BattleAnimationSeat;
@@ -103,6 +105,9 @@ export type BattleAnimationEvent =
       /** Decoration is carried by the physical move, not a second overlay flight. */
       readonly careMovement?: {
         readonly kind: CareMovementKind;
+        readonly kotoriSecSourceId?: string;
+        /** Local to a single visible hand flight. Never put in the game store or transport. */
+        readonly chosenFace?: HTMLImageElement;
         readonly delayMs: number;
         /** Public receiving member masks the energy card as it slides below. */
         readonly receiver?: { readonly objectId: string; readonly rect: BattleAnimationRect };

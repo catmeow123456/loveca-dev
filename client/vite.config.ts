@@ -29,12 +29,12 @@ const localImagesDir = path.resolve(__dirname, '../assets/images');
 // Preserve existing hashed URLs; only cache requested entrance art, never precache the full set.
 const entranceAssetNames = [
   ...readdirSync(path.resolve(__dirname, 'src/components/game/card-entrance'))
-    .filter((name) => name.endsWith('.png'))
+    .filter((name) => /\.(?:png|webp)$/.test(name))
     .map((name) => path.parse(name).name),
   'entrance-names-heavy',
 ];
 const entranceAssetPattern = new RegExp(
-  `/assets/(?:${entranceAssetNames.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})-[\\w-]+\\.(?:png|woff2)(?:\\?.*)?$`
+  `/assets/(?:${entranceAssetNames.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})-[\\w-]+\\.(?:png|webp|woff2)(?:\\?.*)?$`
 );
 
 function localImagesFallbackPlugin(): Plugin {

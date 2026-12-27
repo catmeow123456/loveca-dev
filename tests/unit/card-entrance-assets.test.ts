@@ -67,9 +67,19 @@ describe('entrance registration and resources', () => {
       expect(getCardEntranceProfile(`${p.baseCode}0-PP`)).toBeUndefined();
       expect((await p.loadArt()).default).toMatch(/\.png(?:\?|$)/);
       if (p.blink) expect((await p.blink.loadArt()).default).toMatch(/\.png(?:\?|$)/);
-      if (p.loadBackdrop) expect((await p.loadBackdrop()).default).toMatch(/\.png(?:\?|$)/);
+      if (p.loadBackdrop)
+        expect((await p.loadBackdrop()).default).toMatch(/\.(?:png|webp)(?:\?|$)/);
     }
   });
+  it('shares one optional moon scene across all four Ginko prints', async () => {
+    const profiles = ['R+', 'P', 'P+', 'SEC'].map((rarity) =>
+      getCardEntranceProfile(`${entranceCards.ginko}-${rarity}`)
+    );
+    expect(profiles[0]?.id).toBe('ginko');
+    for (const profile of profiles) expect(profile).toBe(profiles[0]);
+    expect((await profiles[0]?.loadBackdrop?.())?.default).toMatch(/moon\.webp(?:\?|$)/);
+  });
+
   it.each(['ok', 'corrupt', 'missing', 'reduced'] as const)(
     'treats scenery as optional and avoids requesting it in reduced motion (%s)',
     async (mode) => {

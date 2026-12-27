@@ -3,13 +3,17 @@ import {
   createBattleAnimationEventsFromViewDiff,
   type BattleAnimationAnchorMaps,
 } from '../../client/src/lib/battleAnimationEvents';
-import { withCareMovementPresentation } from '../../client/src/lib/careMovementPresentation';
+import {
+  withCareMovementPresentation,
+  type KotoriChoiceAnchor,
+} from '../../client/src/lib/careMovementPresentation';
 
 /** Distinct measured rectangles, populated only from this viewer's projection. */
 export function careAnimationEvents(
   before: PlayerViewState,
   after: PlayerViewState,
-  enabled = true
+  enabled = true,
+  choice?: KotoriChoiceAnchor
 ) {
   const anchors = (view: PlayerViewState): BattleAnimationAnchorMaps => ({
     cards: new Map(
@@ -40,6 +44,6 @@ export function careAnimationEvents(
   });
   return {
     ordinary,
-    events: withCareMovementPresentation(before, after, ordinary, previous, next, enabled),
+    events: withCareMovementPresentation(before, after, ordinary, previous, next, enabled, choice),
   };
 }
