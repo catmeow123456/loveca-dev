@@ -9,6 +9,7 @@ import {
 import { getMemberEffectiveCost } from '../domain/rules/member-effective-cost.js';
 import { applyHeartRequirementModifiers } from '../domain/rules/live-requirement-modifiers.js';
 import { FaceState, HeartColor } from '../shared/types/enums.js';
+import { buildPublicFieldActions } from './field-actions.js';
 import {
   createPublicObjectId,
   getSeatByPlayerIndex,
@@ -144,7 +145,10 @@ export function buildEffectFeedbackEvents(
     running = next;
   }
 
-  return foldPassiveTargetsIntoApplied(events);
+  return [
+    ...foldPassiveTargetsIntoApplied(events),
+    ...buildPublicFieldActions(before, after, options),
+  ];
 }
 
 function withoutModifiers(

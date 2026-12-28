@@ -24,6 +24,7 @@ export function notifyBattleAnimationDragRelease(objectId: string, rect: DOMRect
 }
 
 export interface BattleAnimationCardAnchor extends BattleAnimationRect {
+  readonly presentingOrientation?: boolean;
   readonly imageSrc?: string;
 }
 
@@ -346,6 +347,7 @@ export function collectBattleAnimationAnchors(): BattleAnimationAnchorMaps {
     cards.set(objectId, {
       ...measureBattleAnimationCardRect(element),
       imageSrc: findRenderedImageSrc(element),
+      presentingOrientation: !!element.dataset.presentingOrientation,
     });
   });
 
@@ -551,7 +553,10 @@ export function createBattleAnimationEventsFromViewDiff({
       }
     }
 
-    if (previousObject.orientation !== nextObject.orientation) {
+    if (
+      previousObject.orientation !== nextObject.orientation &&
+      !nextAnchors.cards.get(objectId)?.presentingOrientation
+    ) {
       const rect = resolveAnimationRect(nextAnchors, objectId, nextLocation);
       if (rect) {
         otherEvents.push({

@@ -16,7 +16,7 @@ import {
   or,
   typeIs,
 } from '../../../effects/card-selectors.js';
-import { countCardsMatchingSelector } from '../../../effects/conditions.js';
+import { getCardIdsMatchingSelector } from '../../../effects/conditions.js';
 import { payImmediateEffectCosts } from '../../../effects/effect-costs.js';
 import { getEnergyCardIdsByOrientation } from '../../../effects/energy.js';
 import {
@@ -214,10 +214,12 @@ function startMillTopThree(
   );
   if (!millResult || millResult.movedCardIds.length !== MILL_COST_COUNT) return game;
 
-  const hit =
-    countCardsMatchingSelector(millResult.gameState, millResult.movedCardIds, MILL_HIT_SELECTOR) >
-    0;
-  if (!hit) {
+  const matchingCardIds = getCardIdsMatchingSelector(
+    millResult.gameState,
+    millResult.movedCardIds,
+    MILL_HIT_SELECTOR
+  );
+  if (!matchingCardIds.length) {
     const effectId = `${abilityId}:${sourceCardId}:turn-${millResult.gameState.turnCount}:action-${millResult.gameState.actionHistory.length}`;
     return addAction(
       {
@@ -303,6 +305,7 @@ function startMillTopThree(
       sourceCardId,
       step: 'MILL_COST_CHOOSE_EFFECT',
       movedCardIds: millResult.movedCardIds,
+      matchingCardIds,
       refreshCount: millResult.refreshCount,
       conditionMet: true,
     }

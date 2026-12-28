@@ -37,6 +37,7 @@ import {
 } from '@/lib/modifierIconAssets';
 import { useBp9FieldEffects, type Bp9Badge } from './bp9-sec/Bp9FieldEffects';
 import { EffectResultArt } from './EffectResultArt';
+import { Bp67FieldEffects } from './bp67-sec/Bp67FieldEffects';
 import './effectFeedback.css';
 
 export const FEEDBACK_COLORS: Record<HeartColor, string> = {
@@ -304,6 +305,7 @@ export function EffectFeedbackLayer({ enabled: requested = true }: { readonly en
   );
   return (
     <>
+      <Bp67FieldEffects enabled={enabled && !readOnly && !reduced} view={view} log={log} />
       {bp9.overlay}
       {feedback}
     </>
