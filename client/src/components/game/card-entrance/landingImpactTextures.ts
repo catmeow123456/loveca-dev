@@ -72,13 +72,20 @@ async function prepareRingSprite() {
   const outer = center - 8;
   const thickness = outer * 0.16;
   const innerSquared = (outer - thickness) ** 2;
+  // This optional texture lands well after the portrait. A cold Math.atan2
+  // loop over the entire annulus must not monopolise the opening frame.
+  let slice = performance.now();
   for (let y = 0; y < ring.height; y++) {
+    if (y % 16 === 0 && performance.now() - slice >= 2) {
+      await new Promise(requestAnimationFrame);
+      slice = performance.now();
+    }
     const dy = y + 0.5 - center;
     for (let x = 0; x < ring.width; x++) {
       const dx = x + 0.5 - center;
       const squared = dx * dx + dy * dy;
       if (squared > outer * outer || squared < innerSquared) continue;
-      const radius = Math.hypot(dx, dy);
+      const radius = Math.sqrt(squared);
       const turn = Math.atan2(dy, dx) / (Math.PI * 2) + 0.5;
       const sx = Math.floor(turn * strip.width * 4) % strip.width;
       const sy = Math.min(

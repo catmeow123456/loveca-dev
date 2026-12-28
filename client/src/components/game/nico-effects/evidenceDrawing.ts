@@ -1,4 +1,5 @@
 import { glow, mix, spark, stops, type C } from '../card-entrance/ren/light';
+import { fillRaised } from '../contactShadow';
 import type { evidenceMotion } from './evidenceMotion';
 
 type Fill = string | CanvasGradient;
@@ -56,12 +57,10 @@ function photo(c: C, art: HTMLImageElement, name: string) {
 
 /** The cream mount stays in one plane. The cover rolls up from its bottom hinge. */
 export function dossier(c: C, art: HTMLImageElement, name: string, fold: number) {
-  c.save();
-  c.shadowColor = '#1b0816af';
-  c.shadowBlur = 15;
-  c.shadowOffsetY = 7;
-  plate(c, -59, -80, 118, 166, 5, '#6d271b');
-  c.restore();
+  const mount = new Path2D();
+  mount.roundRect(-59, -80, 118, 166, 5);
+  c.fillStyle = '#6d271b';
+  fillRaised(c, mount, '#1b0816af', 15, 7);
   plate(c, -55, -88, 45, 19, 4, '#7c2b24');
   plate(c, -53, -86.5, 41, 11, 3, '#b9433b');
   plate(c, -50, -85, 32, 1.2, 0.6, '#f5c587');
@@ -91,28 +90,23 @@ export function dossier(c: C, art: HTMLImageElement, name: string, fold: number)
 
   const y = mix(66, -77, fold);
   const curve = 15 * Math.sin(fold * Math.PI);
-  c.beginPath();
-  c.moveTo(-58, 80);
-  c.lineTo(-58 - curve * 0.4, y + curve);
-  c.quadraticCurveTo(-58, y, -42, y);
-  c.bezierCurveTo(-19, y - curve, 13, y - 3, 47, y);
-  c.quadraticCurveTo(58, y, 58 + curve * 0.4, y + 4);
-  c.lineTo(58, 80);
-  c.closePath();
+  const cover = new Path2D();
+  cover.moveTo(-58, 80);
+  cover.lineTo(-58 - curve * 0.4, y + curve);
+  cover.quadraticCurveTo(-58, y, -42, y);
+  cover.bezierCurveTo(-19, y - curve, 13, y - 3, 47, y);
+  cover.quadraticCurveTo(58, y, 58 + curve * 0.4, y + 4);
+  cover.lineTo(58, 80);
+  cover.closePath();
   c.save();
-  c.shadowColor = '#27091891';
-  c.shadowOffsetY = -2;
-  c.shadowBlur = 4 + curve * 0.63;
   c.fillStyle = stops(c.createLinearGradient(0, y - curve * 0.48, 0, 82), [
     [0, '#fff1bf'],
     [0.13, '#ffd99a'],
     [0.48, '#d08c51'],
     [1, '#b86335'],
   ]);
-  c.fill();
-  c.restore();
-  c.save();
-  c.clip();
+  fillRaised(c, cover, '#27091891', 4 + curve * 0.63, -2);
+  c.clip(cover);
   c.strokeStyle = '#fde1a4';
   c.lineWidth = 1;
   c.strokeRect(-54, y + 3, 108, 74 - y);
@@ -137,12 +131,10 @@ export function loupe(c: C, lens: Lens, art: HTMLImageElement, name: string) {
   glow(c, 8, 26, 61, 26, '#ffb448', 0.65, -0.32);
   c.save();
   c.rotate(angle);
-  c.shadowColor = '#180a14a1';
-  c.shadowBlur = 9;
-  c.shadowOffsetX = 3;
-  c.shadowOffsetY = 5;
-  plate(c, -5.3, 34, 10.6, 56, 4, '#421f23');
-  c.shadowColor = 'transparent';
+  const handle = new Path2D();
+  handle.roundRect(-5.3, 34, 10.6, 56, 4);
+  c.fillStyle = '#421f23';
+  fillRaised(c, handle, '#180a14a1', 9, 5, 3);
   plate(
     c,
     -5.5,
@@ -165,12 +157,10 @@ export function loupe(c: C, lens: Lens, art: HTMLImageElement, name: string) {
   plate(c, -5.5, 82, 11, 1.4, 0, '#f9bd7a');
   c.restore();
 
-  c.save();
-  c.shadowColor = '#311413bf';
-  c.shadowBlur = 8;
-  c.shadowOffsetY = 5;
-  disc(c, 38, '#603423');
-  c.restore();
+  const rim = new Path2D();
+  rim.arc(0, 0, 38, 0, Math.PI * 2);
+  c.fillStyle = '#603423';
+  fillRaised(c, rim, '#311413bf', 8, 5);
   disc(c, 37, metal);
   disc(c, 34.5, '#593923');
   disc(c, 33, bevel(c, -22, 28));

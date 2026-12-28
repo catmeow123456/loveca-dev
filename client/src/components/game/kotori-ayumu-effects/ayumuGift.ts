@@ -1,4 +1,5 @@
 import { fade, mix, pulse, spark, glow, stops, type C } from '../card-entrance/ren/light';
+import { fillRaised } from '../contactShadow';
 
 type Pose = { x: number; y: number; width: number; rotation: number };
 
@@ -227,15 +228,10 @@ function bell(c: C, m: Motion) {
     [0.91, '#ffc357'],
     [1, '#ffeeb7'],
   ]);
-  c.save();
-  c.shadowColor = '#2c0819aa';
-  c.shadowBlur = 7;
-  c.shadowOffsetY = 3;
-  c.beginPath();
-  c.arc(0, 0, 12.4, 0, Math.PI * 2);
+  const sphere = new Path2D();
+  sphere.arc(0, 0, 12.4, 0, Math.PI * 2);
   c.fillStyle = gold;
-  c.fill();
-  c.restore();
+  fillRaised(c, sphere, '#2c0819aa', 7, 3);
   patch(c, 'M-12 -1 Q0 4 12 -1L12 1 Q0 7 -12 1Z', '#ffdb72', '#a84413');
   c.fillStyle = '#522115';
   c.beginPath();

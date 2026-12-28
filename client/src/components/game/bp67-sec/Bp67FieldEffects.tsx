@@ -1,9 +1,8 @@
-import { useContext, useLayoutEffect, useEffect, useRef } from 'react';
+import { useContext, useLayoutEffect, useRef } from 'react';
 import type { PlayerViewState } from '@game/online';
 import { useGameStore, type PublicBattleLogState } from '@/store/gameStore';
 import { canPresentCardEntrance } from '@/lib/cardEntrancePolicy';
 import { effectPixelRatio } from '@/lib/effectPixelRatio';
-import { onEffectIdle } from '@/lib/effectIdle';
 import { consumePublicTransition, type PublicTransitionCursor } from '@/lib/publicTransition';
 import {
   bp67Duration,
@@ -15,6 +14,7 @@ import {
 import { EffectLoadingContext } from '../EffectLoadingProvider';
 import { measure, stillVisible } from './layout';
 import { holdEnergy, isEnergyReturn } from './energy';
+import { paint } from './paint';
 import './field.css';
 
 type Playing = { cue: Bp67Cue; stop: () => void };
@@ -46,7 +46,6 @@ function play(
   echo: boolean,
   held?: readonly string[]
 ) {
-  const start = performance.now();
   const duration = bp67Duration[cue.kind] * (echo ? 0.71 : 1);
   let disposed = false,
     frame = 0;
@@ -68,21 +67,21 @@ function play(
   // The still background belongs to the existing reveal panel. Freeze it
   // without another animation frame until the panel closes or loses its source.
   const panel = cue.kind === 'glass' || cue.kind === 'sunset';
-  let timer = window.setTimeout(stop, 350);
-  // Do not hold a pose on a slow or failed import.
-  void import('./paint')
-    .then(({ paint }) => {
-      if (disposed || performance.now() - start > 350) return stop();
-      window.clearTimeout(timer);
-      timer = window.setTimeout(stop, panel ? 4500 : delay + duration + 420);
-      const c = canvas.getContext('2d');
+  const timer = window.setTimeout(stop, panel ? 4500 : delay + duration + 420);
+  // The painter ships with the board. Measure after the reveal portal has mounted,
+  // without making the opening frame or a held energy depend on a network request.
+  frame = requestAnimationFrame((ready) => {
+    if (disposed || !host.isConnected) return stop();
+    try {
       const bounds = measure(cue, view, host);
-      if (!bounds || !c) return stop();
+      if (!bounds) return stop();
       const { layout, left, top, inline } = bounds;
       const { width, height } = layout;
       const d = effectPixelRatio(width, height);
       canvas.width = Math.round(width * d);
       canvas.height = Math.round(height * d);
+      const c = canvas.getContext('2d');
+      if (!c) return stop();
       canvas.dataset.bp67Effect = cue.kind;
       canvas.setAttribute('aria-hidden', 'true');
       if (!inline)
@@ -97,14 +96,14 @@ function play(
       c.setTransform(d, 0, 0, d, -left * d, -top * d);
       c.lineJoin = 'round';
       c.lineCap = 'round';
-      const ready = performance.now() + delay;
       const draw = (now: number) => {
         if (disposed || !canvas.isConnected) return stop();
-        const t = (now - ready) / duration;
+        const elapsed = now - ready - delay;
+        const t = elapsed / duration;
         if (t >= 1 && !inline) return stop();
         if (t >= 0) {
           try {
-            if (now - ready <= 550) bounds.refresh?.();
+            if (elapsed > 0 && elapsed <= 550) bounds.refresh?.();
             c.clearRect(left, top, width, height);
             c.save();
             paint(c, cue, Math.min(t, 1), layout, echo);
@@ -116,15 +115,17 @@ function play(
         }
         if (t < 1) frame = requestAnimationFrame(draw);
       };
-      frame = requestAnimationFrame(draw);
-    })
-    .catch(stop);
+      draw(ready);
+    } catch {
+      stop();
+    }
+  });
 }
 
 /** This layer never occludes cards, waits for input or acknowledges commands. */
 export function Bp67FieldEffects({ enabled, view, log }: Props) {
   const allowed = useGameStore((s) => canPresentCardEntrance(s.getBattleSurfaceCapabilities()));
-  const { paused, hidden } = useContext(EffectLoadingContext);
+  const { hidden } = useContext(EffectLoadingContext);
   const active = !!(
     enabled &&
     allowed &&
@@ -133,10 +134,6 @@ export function Bp67FieldEffects({ enabled, view, log }: Props) {
     !view.match.endInfo &&
     hasFieldMember(view)
   );
-  const warm = active && !paused;
-  useEffect(() => {
-    if (warm) return onEffectIdle(() => void import('./paint').catch(() => {}));
-  }, [warm]);
   const root = useRef<HTMLDivElement>(null);
   const cursor = useRef<PublicTransitionCursor | null>(null);
   const plays = useRef(new Set<Playing>());

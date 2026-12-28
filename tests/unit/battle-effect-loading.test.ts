@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlayerViewState } from '../../src/online/types';
+import { HS_BP8_008_ACTIVATED_DISCARD_REPLAY_OTHER_EDELNOTE_MEMBER_ABILITY_ID as IZUMI_REPLAY } from '../../src/application/card-effects/ability-ids';
 import { entranceLoadingPlan } from '../../client/src/lib/entranceLoadingPlan';
 import { cardEntranceProfiles } from '../../client/src/lib/cardEntranceProfiles';
 import { bp8FieldPrints } from '../../client/src/lib/bp8Sec';
@@ -89,6 +90,32 @@ describe('match effect preparation', () => {
       entranceLoadingPlan({ ...view, match: { ...view.match, viewerSeat: 'SECOND' } }, 'save')
         .immediate
     ).toEqual(['ren']);
+  });
+  it('uses the existing smart budget for a public Izumi guest while the player chooses', () => {
+    const view = table({
+      allowed: ['seras-bp8', 'kanata', 'mia', 'ren'],
+      cards: {
+        member: face(print('seras-bp8')),
+        covered: face(print('ren'), 'FIRST', 'BACK'),
+      },
+    });
+    const choice = {
+      ...view,
+      activeEffect: {
+        abilityId: IZUMI_REPLAY,
+        selectableObjectIds: ['other', 'covered', 'member'],
+      },
+    } as unknown as PlayerViewState;
+    const plan = entranceLoadingPlan(choice, 'smart');
+    expect(plan.immediate).toEqual(['seras-bp8', 'mia']);
+    expect(plan.decode).toEqual(['seras-bp8', 'mia']);
+    expect(entranceLoadingPlan(choice, 'save').decode).toEqual(['mia']);
+    expect(entranceLoadingPlan(choice, 'smart', {}, true).decode).toEqual(['mia', 'kanata']);
+    expect(entranceLoadingPlan(view, 'smart').decode).toEqual(['mia', 'kanata']);
+    const opponent = { ...choice, match: { ...choice.match, viewerSeat: 'SECOND' as const } };
+    expect(entranceLoadingPlan(opponent, 'smart').decode).toEqual(['seras-bp8', 'ren']);
+    const restricted = { ...choice, match: { ...choice.match, entranceAssetIds: ['mia'] } };
+    expect(entranceLoadingPlan(restricted, 'smart').decode).toEqual(['mia']);
   });
   it('charges a shared scene only once, and excludes eyes and scenery in reduced motion', () => {
     const ids = ['nozomi', 'hanayo', 'nico'];
