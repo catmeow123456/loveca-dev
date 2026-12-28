@@ -16,6 +16,7 @@ import {
   PL_BP3_009_ACTIVATED_WAIT_SELF_CHOOSE_HEART_ABILITY_ID as WAIT_HEART,
   PL_N_BP3_005_LIVE_START_TWO_MEMBER_ENTRIES_GAIN_SCORE_ABILITY_ID as ENTRY_SCORE,
   PL_N_BP3_017_023_LIVE_START_WAIT_SELF_OPPONENT_COST_LTE_FOUR_WAIT_ABILITY_ID as AI_WAIT,
+  PL_BP9_009_LIVE_START_CHOOSE_ORIGINAL_WAIT_ABILITY_ID as NICO_CHOOSE_WAIT,
   PL_BP9_018_LIVE_START_DISCARD_WAIT_OPPONENT_ORIGINAL_HEART_TWO_ABILITY_ID as NICO_DISCARD_WAIT,
   PL_PB2_018_LIVE_START_DISCARD_THREE_DIFFERENT_BIBI_WAIT_OPPONENT_ABILITY_ID as BIBI_WAIT,
   PL_PR_007_009_LIVE_START_WAIT_SELF_OPPONENT_COST_LTE_FOUR_WAIT_ABILITY_ID as NICO_WAIT,
@@ -154,6 +155,13 @@ const CASES: readonly AbilityCase[] = [
     name: '宮下愛',
     cost: 11,
     timing: 'ACTIVATED',
+  },
+  {
+    abilityId: NICO_CHOOSE_WAIT,
+    code: 'PL!-bp9-009-P',
+    name: '矢澤にこ',
+    cost: 15,
+    timing: 'LIVE_START',
   },
   {
     abilityId: NICO_DISCARD_WAIT,
@@ -470,6 +478,10 @@ function complete(session: GameSession, entry: AbilityCase): void {
       confirm(session, { option: 'activate' });
       confirm(session, { card: OPPONENT });
       break;
+    case NICO_CHOOSE_WAIT:
+      confirm(session, { effects: ['HEART'] });
+      confirm(session, { card: OPPONENT });
+      break;
     case NICO_DISCARD_WAIT:
       confirm(session, { card: HAND[0] });
       confirm(session, { card: OPPONENT });
@@ -555,6 +567,12 @@ function assertOutcome(session: GameSession, entry: AbilityCase, direct = false)
     case NICO_WAIT:
     case AI_WAIT:
       expect(player.memberSlots.cardStates.get(HOST)?.orientation).toBe(OrientationState.WAITING);
+      expect(game.players[1].memberSlots.cardStates.get(OPPONENT)?.orientation).toBe(
+        OrientationState.WAITING
+      );
+      break;
+    case NICO_CHOOSE_WAIT:
+      expect(player.hand.cardIds).toEqual(HAND);
       expect(game.players[1].memberSlots.cardStates.get(OPPONENT)?.orientation).toBe(
         OrientationState.WAITING
       );
@@ -665,7 +683,7 @@ describe('LL-bp8-001 费用15「矢泽日香（矢泽妮可）&宫下爱&赛拉�
       assertOutcome(session, entry, direct);
     }
   });
-  it('完整池为19唯一能力；三个成员别名、组合名与其他罕度都支持，排除AUTO和常时', () => {
+  it('完整池为20唯一能力；三个成员别名、组合名与其他罕度都支持，排除AUTO和常时', () => {
     const session = setup(cardCase(ENTRY_SCORE), false, 0, 'SEC');
     const cards = CASES.map((entry, index) => member(entry.code, `grant-${index}`, entry.name));
     const other = member('PL!SP-bp5-020-N', 'not-granted', '鬼塚夏美');
@@ -681,7 +699,7 @@ describe('LL-bp8-001 费用15「矢泽日香（矢泽妮可）&宫下爱&赛拉�
     expect(new Set(grants.map((copy) => copy.definition.abilityId))).toEqual(
       new Set(CASES.map((entry) => entry.abilityId))
     );
-    expect(grants).toHaveLength(19);
+    expect(grants).toHaveLength(20);
     expect(
       getActivatedAbilityUiConfigs(`LL-bp8-001-SEC`, undefined, {
         game,
@@ -772,6 +790,44 @@ describe('LL-bp8-001 费用15「矢泽日香（矢泽妮可）&宫下爱&赛拉�
     expect(roundtrip(session.state!).liveResolution.liveModifiers).toEqual(
       session.state!.liveResolution.liveModifiers
     );
+  });
+  it('费用15日香的两份授予分别选刀和心，恢复后保留各自来源及中央槽', () => {
+    const session = setup(cardCase(NICO_CHOOSE_WAIT), false, 2);
+    const second = member('TEST-SECOND', 'second', '渡辺曜', P2, 4);
+    setState(
+      session,
+      updatePlayer(registerCards(session.state!, [second]), P2, (p) => ({
+        ...p,
+        memberSlots: placeCardInSlot(p.memberSlots, SlotPosition.LEFT, second.instanceId, {
+          orientation: OrientationState.ACTIVE,
+          face: FaceState.FACE_UP,
+        }),
+      }))
+    );
+    enqueue(session);
+    const pending = session.state!.pendingAbilities;
+    expect(new Set(pending.map((a) => a.abilityInstanceId)).size).toBe(2);
+    setState(session, resolvePendingCardEffects(roundtrip(session.state!)).gameState);
+    for (const [index, branch, id] of [
+      [1, 'BLADE', OPPONENT],
+      [0, 'HEART', second.instanceId],
+    ] as const) {
+      if (session.state!.activeEffect?.abilityId === 'system:select-pending-card-effect')
+        confirm(session, { option: pending[index]!.id });
+      confirm(session, { effects: [branch] });
+      setState(session, roundtrip(session.state!));
+      expect(session.state!.activeEffect).toMatchObject({
+        sourceCardId: HOST,
+        abilityInstanceId: pending[index]!.abilityInstanceId,
+        metadata: { sourceSlot: SlotPosition.CENTER },
+      });
+      confirm(session, { card: id });
+      expect(session.state!.players[1].memberSlots.cardStates.get(id)?.orientation).toBe(
+        OrientationState.WAITING
+      );
+    }
+    expect(session.state!.activeEffect).toBeNull();
+    expect(session.state!.pendingAbilities).toEqual([]);
   });
   it('两张bp8日香分别支付1能量，两份实例各结算并给实际宿主合计4 BLADE', () => {
     const session = setup(cardCase(NICO_ENERGY_BLADE), false, 2);
@@ -942,6 +998,7 @@ describe('LL-bp8-001 费用15「矢泽日香（矢泽妮可）&宫下爱&赛拉�
     CASES.filter(
       (entry) =>
         entry.timing === 'LIVE_START' &&
+        entry.abilityId !== NICO_CHOOSE_WAIT &&
         entry.abilityId !== ENTRY_SCORE &&
         entry.abilityId !== MUSE_SCORE
     )

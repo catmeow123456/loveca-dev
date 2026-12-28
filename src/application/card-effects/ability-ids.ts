@@ -2460,3 +2460,36 @@ export const S_AD2_001_LIVE_START_DISCARD_OTHER_MEMBERS_GAIN_HEART_ABILITY_ID =
   'PL!S-ad2-001:live-start-discard-other-members-gain-heart';
 export const SP_AD1_002_AUTO_HIGH_COST_MEMBER_MOVED_GAIN_TWO_BLADE_ABILITY_ID =
   'PL!SP-ad1-002:auto-high-cost-member-moved-gain-two-blade';
+
+export const PL_BP9_006_LIVE_START_REPLACE_SELF_BIBI_ABILITY_ID =
+  'PL!-bp9-006:live-start-replace-self-bibi';
+export const PL_BP9_009_ON_ENTER_CHOOSE_ORIGINAL_WAIT_ABILITY_ID =
+  'PL!-bp9-009:on-enter-choose-original-wait';
+export const PL_BP9_009_LIVE_START_CHOOSE_ORIGINAL_WAIT_ABILITY_ID =
+  'PL!-bp9-009:live-start-choose-original-wait';
+export const PL_BP9_019_LIVE_START_SIDE_PAIR_GAIN_HEART_ABILITY_ID =
+  'PL!-bp9-019:live-start-side-pair-gain-heart';
+export const PL_BP9_019_LIVE_SUCCESS_MOVE_TO_CENTER_ABILITY_ID =
+  'PL!-bp9-019:live-success-move-to-center';
+export const HS_BP9_009_ACTIVATED_WAIT_GIVE_BLADE_ABILITY_ID =
+  'PL!HS-bp9-009:activated-wait-give-blade';
+export const HS_BP9_009_CONTINUOUS_BELOW_HASUNOSORA_HOST_BLADE_ABILITY_ID =
+  'PL!HS-bp9-009:continuous-below-hasunosora-host-blade';
+export const HS_BP9_009_AUTO_LEAVE_STACK_SELF_ABILITY_ID =
+  'PL!HS-bp9-009:auto-leave-stack-self';
+export const HS_BP9_011_ON_ENTER_DRAW_STACK_MEMBER_ABILITY_ID =
+  'PL!HS-bp9-011:on-enter-draw-stack-member';
+export const HS_BP9_011_CONTINUOUS_THREE_MEMBERS_BELOW_ABILITY_ID =
+  'PL!HS-bp9-011:continuous-three-members-below';
+export const HS_BP9_011_ACTIVATED_STACK_RETURN_DIFFERENT_MEMBER_ABILITY_ID =
+  'PL!HS-bp9-011:activated-stack-return-different-member';
+export const HS_BP9_024_LIVE_START_THREE_BELOW_REDUCE_REQUIREMENT_ABILITY_ID =
+  'PL!HS-bp9-024:live-start-three-below-reduce-requirement';
+export const HS_BP9_024_LIVE_SUCCESS_PURPLE_PAYMENT_SCORE_ABILITY_ID =
+  'PL!HS-bp9-024:live-success-purple-payment-score';
+export const SP_BP9_011_ON_ENTER_STACK_DECK_TOP_ABILITY_ID =
+  'PL!SP-bp9-011:on-enter-stack-deck-top';
+export const SP_BP9_011_LIVE_START_OTHER_LIELLA_BELOW_HEART_ABILITY_ID =
+  'PL!SP-bp9-011:live-start-other-liella-below-heart';
+export const SP_BP9_022_ON_ENTER_RELAY_BELOW_WAIT_OPPONENT_ABILITY_ID =
+  'PL!SP-bp9-022:on-enter-relay-below-wait-opponent';

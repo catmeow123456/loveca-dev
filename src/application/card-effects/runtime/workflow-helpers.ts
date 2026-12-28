@@ -165,3 +165,32 @@ export function recordPayCostAction(
 ): GameState {
   return addAction(game, 'PAY_COST', playerId, payload);
 }
+
+/** Close only this invocation. Any abilities enqueued by its actions remain in the live pool. */
+export function completeCardEffect(
+  game: GameState,
+  source: Pick<
+    PendingAbilityState,
+    'id' | 'abilityId' | 'sourceCardId' | 'controllerId' | 'abilityInstanceId'
+  >,
+  step: string,
+  payload: Readonly<Record<string, unknown>> = {}
+): GameState {
+  return addAction(
+    {
+      ...game,
+      activeEffect: game.activeEffect?.id === source.id ? null : game.activeEffect,
+      pendingAbilities: game.pendingAbilities.filter((item) => item.id !== source.id),
+    },
+    'RESOLVE_ABILITY',
+    source.controllerId,
+    {
+      pendingAbilityId: source.id,
+      abilityId: source.abilityId,
+      sourceCardId: source.sourceCardId,
+      ...(source.abilityInstanceId ? { abilityInstanceId: source.abilityInstanceId } : {}),
+      step,
+      ...payload,
+    }
+  );
+}

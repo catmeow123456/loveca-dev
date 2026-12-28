@@ -1,3 +1,7 @@
+import {
+  countMemberCardsBelowSourceMember,
+  getCardsBelowSourceMember,
+} from '../../../../domain/rules/member-below-queries.js';
 import { baseLiveRequirement } from '../../../../domain/rules/battle-ruleset.js';
 import {
   CardType,
@@ -67,6 +71,8 @@ import {
 } from '../../../../shared/utils/card-identity.js';
 import { cardCodeMatchesBase } from '../../../../shared/utils/card-code.js';
 import {
+  HS_BP9_024_LIVE_START_THREE_BELOW_REDUCE_REQUIREMENT_ABILITY_ID,
+  SP_BP9_011_LIVE_START_OTHER_LIELLA_BELOW_HEART_ABILITY_ID,
   N_BP9_003_LIVE_START_MOVED_MEMBERS_GAIN_BLADE_ABILITY_ID,
   N_BP9_026_LIVE_START_NAMED_MEMBERS_REDUCE_REQUIREMENT_ABILITY_ID,
   BOKUIMA_LIVE_START_REQUIREMENT_ABILITY_ID,
@@ -260,7 +266,96 @@ function mondayMorningReduction(game: GameState, ability: PendingAbilityState) {
   ).length;
 }
 
+function otherLiellaHosts(game: GameState, ability: PendingAbilityState) {
+  if (!isCurrentPendingStageMemberSource(game, ability)) return 0;
+  const player = getPlayerById(game, ability.controllerId)!;
+  return getAllMemberCardIds(player.memberSlots).filter((id) => {
+    const card = getCardById(game, id);
+    return (
+      id !== ability.sourceCardId &&
+      card &&
+      groupAliasIs('Liella!')(card) &&
+      getCardsBelowSourceMember(game, player.id, id).length > 0
+    );
+  }).length;
+}
+
+function hasunosoraHostReduction(game: GameState, ability: PendingAbilityState) {
+  const player = getPlayerById(game, ability.controllerId);
+  if (
+    !player ||
+    !isCurrentLiveCardAbilitySource(game, {
+      ...ability,
+      sourceLifecycleId: getPendingAbilitySourceLifecycleId(game, ability),
+    })
+  )
+    return 0;
+  return getAllMemberCardIds(player.memberSlots).some((id) => {
+    const card = getCardById(game, id);
+    return (
+      card &&
+      groupAliasIs('蓮ノ空')(card) &&
+      countMemberCardsBelowSourceMember(game, player.id, id) >= 3
+    );
+  })
+    ? 2
+    : 0;
+}
+
 const CONDITIONAL_LIVE_MODIFIER_WORKFLOWS: readonly ConditionalLiveModifierWorkflowConfig[] = [
+  {
+    abilityId: SP_BP9_011_LIVE_START_OTHER_LIELLA_BELOW_HEART_ABILITY_ID,
+    stepId: 'SP_BP9_011_OTHER_LIELLA_BELOW',
+    getStartContext: (game, ability) => {
+      const count = otherLiellaHosts(game, ability);
+      return {
+        effectText: `${getAbilityEffectText(ability.abilityId)}（符合条件的其他成员共${count}名，获得${count}个[赤ハート]。）`,
+        actionPayload: { count },
+      };
+    },
+    finish: (game, ability, playerId) => {
+      const count = otherLiellaHosts(game, ability);
+      const hearts = [{ color: HeartColor.RED, count }];
+      const result = count
+        ? addHeartLiveModifierForSourceMember(game, {
+            playerId,
+            sourceCardId: ability.sourceCardId,
+            abilityId: ability.abilityId,
+            hearts,
+          })
+        : null;
+      return {
+        gameState: result?.gameState ?? game,
+        actionPayload: { step: 'GAIN_HEART_FOR_OTHER_HOSTS', hearts: result ? hearts : [] },
+      };
+    },
+  },
+  {
+    abilityId: HS_BP9_024_LIVE_START_THREE_BELOW_REDUCE_REQUIREMENT_ABILITY_ID,
+    stepId: 'HS_BP9_024_THREE_MEMBERS_BELOW',
+    getStartContext: (game, ability) => {
+      const reduction = hasunosoraHostReduction(game, ability);
+      return {
+        effectText: `${getAbilityEffectText(ability.abilityId)}（${reduction ? '符合条件，减少2个[無ハート]' : '条件未满足，必要HEART不变'}。）`,
+        actionPayload: { requirementReduction: reduction },
+      };
+    },
+    finish: (game, ability) => {
+      const requirementReduction = hasunosoraHostReduction(game, ability);
+      return {
+        gameState: requirementReduction
+          ? replaceSourceRequirementModifier(game, ability, {
+              kind: 'REQUIREMENT',
+              liveCardId: ability.sourceCardId,
+              sourceCardId: ability.sourceCardId,
+              abilityId: ability.abilityId,
+              modifiers: [{ color: HeartColor.RAINBOW, countDelta: -requirementReduction }],
+            })
+          : game,
+        actionPayload: { step: 'REDUCE_REQUIREMENT_FOR_THREE_BELOW', requirementReduction },
+      };
+    },
+  },
   {
     abilityId: N_BP9_003_LIVE_START_MOVED_MEMBERS_GAIN_BLADE_ABILITY_ID,
     stepId: 'N_BP9_003_MOVED_MEMBERS_BLADE',

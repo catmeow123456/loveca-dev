@@ -35,7 +35,7 @@ export function getNewLeaveStageEvents(
 
 export function getPendingLeaveStageEvent(
   game: GameState,
-  ability: PendingAbilityState
+  ability: Pick<PendingAbilityState, 'eventIds'>
 ): LeaveStageEvent | null {
   for (const eventId of ability.eventIds) {
     const event = game.eventLog.find((entry) => entry.event.eventId === eventId)?.event;

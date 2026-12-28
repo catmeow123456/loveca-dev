@@ -10,7 +10,7 @@ import { getPendingLeaveStageEvent } from './events.js';
 /** The waiting-room object created by this exact leave event, before any subsequent move. */
 export function isLeaveStageSourceStillInWaitingRoom(
   game: GameState,
-  ability: PendingAbilityState
+  ability: Pick<PendingAbilityState, 'eventIds' | 'sourceCardId' | 'controllerId'>
 ): boolean {
   const event = getPendingLeaveStageEvent(game, ability);
   const player = getPlayerById(game, ability.controllerId);

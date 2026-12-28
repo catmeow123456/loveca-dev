@@ -132,6 +132,8 @@ export interface CardAbilityDefinition {
   readonly observerOnly?: boolean;
   readonly skipQueueWhenTurnLimitReached?: boolean;
   readonly activatedUi?: ActivatedAbilityUiConfig;
+  /** Prefer actual hearts of this color in this LIVE's own payment, never leftover or ALL. */
+  readonly paidHeartPreference?: { readonly color: HeartColor; readonly minCount: number };
   /** Preference used by automatic LIVE Heart allocation before this LIVE_SUCCESS ability resolves. */
   readonly remainingHeartAllocationPreference?: RemainingHeartAllocationPreferenceDefinition;
   /** Explicit compatibility decision for resolving this ON_ENTER ability with its source still in the waiting room. */
