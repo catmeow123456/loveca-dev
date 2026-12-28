@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   collectBp67Cues,
   fieldChoicePanelKey,
+  hasFieldMember,
   pendingEnergyReturn,
   publicFieldReveal,
 } from '../../client/src/lib/bp67Sec';
@@ -249,6 +250,26 @@ function table(
 }
 
 describe('BP6 / BP7 SEC · public field feedback', () => {
+  it.each([
+    ['maki', 'PL!-bp6-006'],
+    ['kanata', 'PL!N-bp7-006'],
+    ['you', 'PL!S-bp7-005'],
+    ['kotori', 'PL!-bp6-003'],
+    ['riko', 'PL!S-bp6-002'],
+    ['kinako', 'PL!SP-bp7-006'],
+    ['mei', 'PL!SP-bp7-007'],
+    ['hime', 'PL!HS-bp6-006'],
+  ] as const)('limits the %s field presentation to its SEC print', (card, base) => {
+    expect(prints[card]).toBe(`${base}-SEC`);
+    for (const rarity of ['SEC', 'P', 'P+', 'R+']) {
+      const print = `${base}-${rarity}`;
+      const { session } = table(card, { print });
+      for (const player of [P1, P2]) {
+        expect(hasFieldMember(session.getPlayerViewState(player)!), print).toBe(rarity === 'SEC');
+      }
+    }
+  });
+
   it.each([
     { miss: false, noMuse: false, grant: true },
     { miss: true, noMuse: false, grant: false },
