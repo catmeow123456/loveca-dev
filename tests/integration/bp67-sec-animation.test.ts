@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   collectBp67Cues,
   fieldChoicePanelKey,
+  pendingEnergyReturn,
   publicFieldReveal,
 } from '../../client/src/lib/bp67Sec';
+import { createBattleAnimationEventsFromViewDiff } from '../../client/src/lib/battleAnimationEvents';
+import { stillVisible } from '../../client/src/components/game/bp67-sec/layout';
 import { consumeEffectFeedback } from '../../client/src/lib/effectFeedback';
 import { consumePublicTransition } from '../../client/src/lib/publicTransition';
 import {
@@ -28,13 +31,18 @@ import {
   createSubmitJudgmentCommand,
   type GameCommand,
 } from '../../src/application/game-commands';
-import { createCardInstance, createHeartRequirement } from '../../src/domain/entities/card';
+import {
+  createCardInstance,
+  createHeartRequirement,
+  type CardInstance,
+} from '../../src/domain/entities/card';
 import { buildPublicFieldActions } from '../../src/online/field-actions';
 import { OnlineMatchService } from '../../src/server/services/online-match-service';
 import { registerCards, updatePlayer } from '../../src/domain/entities/game';
 import { addMemberBelowMember, addCardToStatefulZone } from '../../src/domain/entities/zone';
 import { bp67FieldCards as prints } from '../../src/shared/bp67-field';
 import {
+  BladeHeartEffect,
   CardType,
   GamePhase,
   TurnType,
@@ -73,6 +81,7 @@ function table(
   options: {
     phase?: 'result' | 'judgment' | 'live' | 'enter';
     print?: string;
+    deck?: readonly CardInstance[];
     down?: number;
     opposing?: number;
     miss?: boolean;
@@ -92,13 +101,15 @@ function table(
   const from = member('FROM', 'from', P1, { groupNames });
   const small = member('SMALL', 'small', P1, { cost: 2, groupNames: ['μ’s'] });
   const held = [member('COST', 'cost'), member('COST2', 'cost2')];
-  const deck = Array.from({ length: 15 }, (_, i) =>
-    member('DECK' + i, 'd' + i, P1, {
-      groupNames: noMuse || (card === 'kanata' && miss) ? ['Liella!'] : groupNames,
-      hearts: [{ color: miss && i === 2 ? HeartColor.BLUE : HeartColor.YELLOW, count: 1 }],
-      bladeHearts: [],
-    })
-  );
+  const deck =
+    options.deck ??
+    Array.from({ length: 15 }, (_, i) =>
+      member('DECK' + i, 'd' + i, P1, {
+        groupNames: noMuse || (card === 'kanata' && miss) ? ['Liella!'] : groupNames,
+        hearts: [{ color: miss && i === 2 ? HeartColor.BLUE : HeartColor.YELLOW, count: 1 }],
+        bladeHearts: [],
+      })
+    );
   const energy = (id: string, owner = P1) =>
     createCardInstance(
       { cardCode: 'LL-E-001-SD', cardType: CardType.ENERGY, name: 'Energy' },
@@ -287,6 +298,67 @@ describe('BP6 / BP7 SEC · public field feedback', () => {
     expect(other.objects.obj_d0?.frontInfo).toBeUndefined();
     expect(other.activeEffect?.revealedObjectIds ?? []).toEqual([]);
   });
+  it.each([false, true])(
+    'Kanata marks only qualifying cards in reveal order, including a refresh (%s)',
+    (refresh) => {
+      const mixed = [
+        live('NI-LIVE', 'd0', {
+          bladeHearts: [{ effect: BladeHeartEffect.HEART, heartColor: HeartColor.RAINBOW }],
+        }),
+        member('NI-DRAW', 'd1', P1, { blade: 0, bladeHearts: [{ effect: BladeHeartEffect.DRAW }] }),
+        member('NI-NO-BLADE-HEART', 'd2', P1, { blade: 5 }),
+      ];
+      const g = table('kanata', { deck: refresh ? mixed : [...mixed, live('PRIVATE', 'd3')] });
+      const { before, after, events, cues } = g.activate(MILL);
+      const matches = [true, false, true];
+      expect(cues).toMatchObject([
+        { kind: 'sunset', ids: ['obj_d0', 'obj_d1', 'obj_d2'], hits: matches },
+      ]);
+      const actions = events.flatMap((e) =>
+        e.type === 'EffectFeedback' && e.fieldAction ? [e.fieldAction] : []
+      );
+      expect(actions).toEqual([
+        {
+          kind: 'MILL_MATCHES',
+          publicRevealGeneration: after.activeEffect?.publicRevealGeneration,
+          matches,
+        },
+      ]);
+      expect(JSON.stringify(actions)).not.toMatch(/obj_d|PRIVATE|NI-LIVE|NI-DRAW/);
+      expect(g.session.state!.players[0].waitingRoom.cardIds.length === 0).toBe(refresh);
+      const noHits = [{ kind: 'sunset', hits: [false, false, false] }];
+      const withoutFeedback = events.filter((e) => e.type !== 'EffectFeedback');
+      expect(collectBp67Cues(before, after, withoutFeedback)).toMatchObject(noHits);
+      const stale = {
+        ...after,
+        activeEffect: { ...after.activeEffect!, publicRevealGeneration: 'different' },
+      };
+      expect(collectBp67Cues(before, stale, events)).toMatchObject(noHits);
+      expect(g.advance().cues).toEqual([]);
+      expect(g.active().effectChoice).toBeDefined();
+    }
+  );
+  it('Kanata does not mark an unrelated LIVE, an ordinary printing or a partial public list', () => {
+    const g = table('kanata', {
+      deck: [
+        live('OTHER-LIVE', 'd0', { groupNames: ['Aqours'] }),
+        member('NI-HIT', 'd1'),
+        member('OTHER', 'd2', P1, { groupNames: ['Liella!'] }),
+        member('PRIVATE', 'd3'),
+      ],
+    });
+    const before = g.session.state!;
+    expect(g.activate(MILL).cues).toMatchObject([{ kind: 'sunset', hits: [false, true, false] }]);
+    expect(
+      buildPublicFieldActions(before, g.session.state!, {
+        source: 'PLAYER',
+        isPublicCard: (_, id) => id !== 'd1',
+      })
+    ).toEqual([]);
+    const regular = table('kanata', { print: 'PL!N-bp7-006-R' }).activate(MILL);
+    expect(regular.cues).toEqual([]);
+    expect(regular.events.some((e) => e.type === 'EffectFeedback' && e.fieldAction)).toBe(false);
+  });
   it('Kanata presents both real uses, including partial activation', () => {
     const g = table('kanata', { down: 1 });
     for (const [i, option] of ['activate-two-energy', 'gain-two-blade'].entries()) {
@@ -295,6 +367,7 @@ describe('BP6 / BP7 SEC · public field feedback', () => {
       expect(shown.cues).toMatchObject([
         {
           kind: 'sunset',
+          hits: [true, true, true],
           ids: i ? ['obj_d3', 'obj_d4', 'obj_d5'] : ['obj_d0', 'obj_d1', 'obj_d2'],
         },
       ]);
@@ -305,9 +378,64 @@ describe('BP6 / BP7 SEC · public field feedback', () => {
       );
     }
   });
+  it('Kanata can immediately spend a returned energy, superseding the visual turn', () => {
+    const g = table('kanata', { down: 8 });
+    g.activate(MILL);
+    g.advance();
+    g.select('activate-two-energy');
+    const { before, after, cues } = g.advance();
+    expect(pendingEnergyReturn(before, after)).toEqual({
+      seat: 'FIRST',
+      ids: ['obj_e0', 'obj_e1'],
+    });
+    expect(cues).toMatchObject([{ kind: 'tide', ids: ['obj_e0', 'obj_e1'] }]);
+    expect(stillVisible(cues[0]!, after)).toBe(true);
+    const spent = g.activate(INSPECT).after;
+    expect(spent.objects.obj_e0?.orientation).toBe(OrientationState.WAITING);
+    expect(spent.objects.obj_e1?.orientation).toBe(OrientationState.ACTIVE);
+    expect(stillVisible(cues[0]!, spent)).toBe(false);
+    expect(pendingEnergyReturn(after, spent)).toBeUndefined();
+  });
+
+  it('the normal orientation pulse yields only on the buttons actually being turned by the effect', () => {
+    const g = table('kanata');
+    g.activate(MILL);
+    g.advance();
+    g.select('activate-two-energy');
+    const { before, after } = g.advance();
+    const ids = ['obj_e0', 'obj_e1'];
+    const anchors = (claimed: string[]) => ({
+      cards: new Map(
+        ids.map((id, i) => [
+          id,
+          {
+            left: 20 * i,
+            top: 0,
+            width: 36,
+            height: 50,
+            presentingOrientation: claimed.includes(id),
+          },
+        ])
+      ),
+      zones: new Map(),
+    });
+    const pulses = (claimed: string[]) =>
+      createBattleAnimationEventsFromViewDiff({
+        previousViewState: before,
+        nextViewState: after,
+        previousAnchors: anchors([]),
+        nextAnchors: anchors(claimed),
+      }).flatMap((event) => (event.kind === 'ORIENTATION_CHANGE' ? [event.objectId] : []));
+    expect(pulses([])).toEqual(ids);
+    expect(pulses(['obj_e0'])).toEqual(['obj_e1']);
+    expect(pulses(ids)).toEqual([]);
+  });
+
   it('Kanata shows the public three without inventing a hit', () => {
     const g = table('kanata', { miss: true });
-    expect(g.activate(MILL).cues).toMatchObject([{ kind: 'sunset' }]);
+    const miss = g.activate(MILL);
+    expect(miss.cues).toMatchObject([{ kind: 'sunset', hits: [false, false, false] }]);
+    expect(miss.events.some((e) => e.type === 'EffectFeedback' && e.fieldAction)).toBe(false);
     expect(g.advance().cues).toEqual([]);
     expect(g.active()).toBeFalsy();
   });
@@ -376,7 +504,16 @@ describe('BP6 / BP7 SEC · public field feedback', () => {
       table('mei', { phase: 'live', down: 8 }).choose(undefined, undefined, 'activate').cues
     ).toMatchObject([{ kind: 'soda' }]);
     const g = table('mei', { phase: 'result' });
-    expect(g.choose(undefined, undefined, undefined, true).cues).toMatchObject([
+    const { before, after, cues } = g.choose(undefined, undefined, undefined, true);
+    expect(pendingEnergyReturn(before, after)?.ids).toEqual([
+      'obj_e0',
+      'obj_e1',
+      'obj_e2',
+      'obj_e3',
+      'obj_a',
+      'obj_b',
+    ]);
+    expect(cues).toMatchObject([
       { kind: 'ice', ids: ['obj_a', 'obj_b'] },
       { kind: 'fizz', ids: ['obj_e0', 'obj_e1', 'obj_e2', 'obj_e3', 'obj_a', 'obj_b'] },
     ]);
@@ -540,7 +677,7 @@ it.each(['ONLINE', 'SOLITAIRE'] as const)(
       return cues;
     };
     expect(await run(createActivateAbilityCommand(owner, 'lead', MILL))).toMatchObject([
-      { kind: 'sunset', seat: 'SECOND' },
+      { kind: 'sunset', seat: 'SECOND', hits: [true, true, true] },
     ]);
     let e = session.state!.activeEffect!;
     now = e.publicRevealAutoAdvanceAt!;

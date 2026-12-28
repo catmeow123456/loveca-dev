@@ -18,6 +18,7 @@ import {
   rounded,
 } from '../bp9-sec/drawing';
 import { gleam, ellipse, ramp, line, lens, spill, ribbon, arc } from './light';
+import { contact } from './energy';
 import type { Layout } from './layout';
 
 const green = '#82ffb9',
@@ -114,7 +115,7 @@ export function soda(c: C, t: number, l: Layout, kind: 'soda' | 'ice' | 'fizz') 
   const origin = pay ? from : blossom;
   const end = pay ? blossom : cards[0];
   const path = arc(origin, end, up * Math.min(s * 0.76, Math.abs(end.x - origin.x) * 0.17 + 18));
-  const v = smooth(t, 0.012, 0.636);
+  const v = smooth(t, 0.012, pay ? 0.636 : contact('fizz', 0, cards.length) + 0.065);
   const tail = smooth(t, 0.18, 0.84);
   const base = path(v);
   const draw = time(t, 0, 0.15, 0.48, 0.78);
@@ -149,23 +150,20 @@ export function soda(c: C, t: number, l: Layout, kind: 'soda' | 'ice' | 'fizz') 
     // Stacked energies can be just a few pixels apart. Charge each exposed
     // leading edge at its own position instead of lighting the whole zone.
     cards.forEach((card, i) => {
-      const q = u(
-        t,
-        0.34 + (i * 0.24) / Math.max(cards.length - 1, 1),
-        0.805 + (i * 0.195) / Math.max(cards.length - 1, 1)
-      );
+      const hit = contact('fizz', i, cards.length);
+      const q = u(t, hit - 0.012, Math.min(1, hit + 0.37));
       if (q <= 0 || q >= 1) return;
       const strength = time(q, 0, 0.28, 0.5, 1);
       const x = card.x - card.w * 0.35,
         y = card.y - card.h * 0.44;
       const r = Math.min(card.w, card.h);
-      halo(c, x, y, r * 1.07, r * 1.25, green, 0.72 * strength);
+      halo(c, x, y, r * 0.87, r * 1.06, green, 0.61 * strength);
       c.beginPath();
       c.moveTo(x, y + card.h * 0.81);
       c.lineTo(x, y);
       c.lineTo(x + card.w * 0.56, y);
       stroke(c, '#ebffb8', 1.8, strength);
-      gleam(c, x, y, r * 0.43, lime, strength);
+      gleam(c, x, y, r * 0.34, lime, strength);
       carbon(c, q, p(x, y), r * 0.92, 6);
     });
   } else glint(c, b, smooth(t, 0.35, 0.95), green, a * 0.46);

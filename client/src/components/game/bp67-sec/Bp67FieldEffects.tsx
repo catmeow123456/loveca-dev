@@ -5,13 +5,37 @@ import { canPresentCardEntrance } from '@/lib/cardEntrancePolicy';
 import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { onEffectIdle } from '@/lib/effectIdle';
 import { consumePublicTransition, type PublicTransitionCursor } from '@/lib/publicTransition';
-import { bp67Duration, collectBp67Cues, hasFieldMember, type Bp67Cue } from '@/lib/bp67Sec';
+import {
+  bp67Duration,
+  collectBp67Cues,
+  hasFieldMember,
+  pendingEnergyReturn,
+  type Bp67Cue,
+} from '@/lib/bp67Sec';
 import { EffectLoadingContext } from '../EffectLoadingProvider';
 import { measure, stillVisible } from './layout';
+import { holdEnergy, isEnergyReturn } from './energy';
 import './field.css';
 
 type Playing = { cue: Bp67Cue; stop: () => void };
 type Props = { enabled: boolean; view: PlayerViewState | null; log: PublicBattleLogState };
+
+// Cover a short snapshot/log split without ever turning an upright card
+// back down when a late log finally arrives.
+function waitForLog(before: PlayerViewState, view: PlayerViewState) {
+  const targets = pendingEnergyReturn(before, view);
+  const pose = targets && holdEnergy(view, targets.seat, targets.ids);
+  let held = targets?.ids ?? [];
+  const release = () => {
+    window.clearTimeout(timer);
+    pose?.release();
+    const ids = held;
+    held = [];
+    return ids;
+  };
+  const timer = pose ? window.setTimeout(release, 220) : undefined;
+  return { seq: view.match.seq, release };
+}
 
 function play(
   playing: Set<Playing>,
@@ -19,17 +43,23 @@ function play(
   view: PlayerViewState,
   host: HTMLElement,
   delay: number,
-  echo: boolean
+  echo: boolean,
+  held?: readonly string[]
 ) {
   const start = performance.now();
   const duration = bp67Duration[cue.kind] * (echo ? 0.71 : 1);
   let disposed = false,
     frame = 0;
   const canvas = document.createElement('canvas');
+  const pose =
+    isEnergyReturn(cue) && (!held || cue.ids.every((id) => held.includes(id)))
+      ? holdEnergy(view, cue.seat, cue.ids)
+      : null;
   const stop = () => {
     disposed = true;
     cancelAnimationFrame(frame);
     window.clearTimeout(timer);
+    pose?.release();
     canvas.remove();
     playing.delete(entry);
   };
@@ -38,11 +68,13 @@ function play(
   // The still background belongs to the existing reveal panel. Freeze it
   // without another animation frame until the panel closes or loses its source.
   const panel = cue.kind === 'glass' || cue.kind === 'sunset';
-  const timer = window.setTimeout(stop, panel ? 4500 : delay + duration + 420);
-  // Do not prolong a choice or reserve a card while waiting for the drawing module.
+  let timer = window.setTimeout(stop, 350);
+  // Do not hold a pose on a slow or failed import.
   void import('./paint')
     .then(({ paint }) => {
       if (disposed || performance.now() - start > 350) return stop();
+      window.clearTimeout(timer);
+      timer = window.setTimeout(stop, panel ? 4500 : delay + duration + 420);
       const c = canvas.getContext('2d');
       const bounds = measure(cue, view, host);
       if (!bounds || !c) return stop();
@@ -76,6 +108,7 @@ function play(
             c.clearRect(left, top, width, height);
             c.save();
             paint(c, cue, Math.min(t, 1), layout, echo);
+            if (pose && isEnergyReturn(cue)) pose.draw(cue.kind, t);
             c.restore();
           } catch {
             return stop();
@@ -108,23 +141,39 @@ export function Bp67FieldEffects({ enabled, view, log }: Props) {
   const cursor = useRef<PublicTransitionCursor | null>(null);
   const plays = useRef(new Set<Playing>());
   const seen = useRef(new Set<string>());
+  const waiting = useRef<ReturnType<typeof waitForLog> | null>(null);
   useLayoutEffect(() => {
     if (!active) return;
     const stop = () => {
+      waiting.current?.release();
       for (const p of plays.current) p.stop();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') stop();
     };
+    const onEnergyInput = (e: Event) => {
+      if (
+        !(e.target instanceof Element) ||
+        !e.target.closest('[data-presenting-orientation="bp67"]')
+      )
+        return;
+      waiting.current?.release();
+      for (const p of plays.current) if (isEnergyReturn(p.cue)) p.stop();
+    };
     const onScroll = () => {
+      waiting.current?.release();
       for (const p of plays.current)
         if (p.cue.kind !== 'glass' && p.cue.kind !== 'sunset') p.stop();
     };
+    window.addEventListener('pointerdown', onEnergyInput, true);
+    window.addEventListener('focusin', onEnergyInput, true);
     window.addEventListener('resize', stop);
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('keydown', onKey);
     document.addEventListener('visibilitychange', stop);
     return () => {
+      window.removeEventListener('pointerdown', onEnergyInput, true);
+      window.removeEventListener('focusin', onEnergyInput, true);
       window.removeEventListener('resize', stop);
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('keydown', onKey);
@@ -143,6 +192,14 @@ export function Bp67FieldEffects({ enabled, view, log }: Props) {
       !step || step.reset || !view || !last || last.view.match.turnCount !== view.match.turnCount;
     if (reset) seen.current.clear();
     for (const p of plays.current) if (reset || !view || !stillVisible(p.cue, view)) p.stop();
+    const pending = waiting.current;
+    if (last && view && step?.waiting && !reset && !document.hidden) {
+      if (!pending) waiting.current = waitForLog(last.view, view);
+      else if (pending.seq !== view.match.seq) pending.release();
+      return;
+    }
+    waiting.current = null;
+    const held = pending?.release();
     if (
       !root.current ||
       !last ||
@@ -172,7 +229,7 @@ export function Bp67FieldEffects({ enabled, view, log }: Props) {
       if (repeat) seen.current.add(tag);
       // Bound the total number of backing stores in unusual simultaneous batches.
       if (plays.current.size >= 4) plays.current.values().next().value?.stop();
-      play(plays.current, cue, view, root.current, delay, echo);
+      play(plays.current, cue, view, root.current, delay, echo, held);
     }
   }, [active, log, view]);
   return (

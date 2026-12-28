@@ -910,6 +910,11 @@ export type PublicFieldAction =
       readonly matches: readonly boolean[];
     }
   | {
+      readonly kind: 'MILL_MATCHES';
+      readonly publicRevealGeneration: string;
+      readonly matches: readonly boolean[];
+    }
+  | {
       readonly kind: 'INVOKE_ON_ENTER';
       readonly memberObjectId: string;
       readonly fromObjectId?: string;

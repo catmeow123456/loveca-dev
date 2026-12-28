@@ -1,6 +1,7 @@
 import type { Bp67Cue } from '@/lib/bp67Sec';
 import type { PlayerViewState } from '@game/online';
 import { OrientationState } from '@game/shared/types/enums';
+import { energyButtons } from './energy';
 import { box, type Box } from '../bp9-sec/drawing';
 
 export type Layout = {
@@ -52,7 +53,11 @@ export function stillVisible(cue: Bp67Cue, view: PlayerViewState) {
     return view.objects[cue.source]?.orientation === OrientationState.WAITING;
   if (cue.kind === 'tide' || cue.kind === 'fizz' || cue.kind === 'ice') {
     const ids = view.table.zones[`${cue.seat}_ENERGY_ZONE`]?.objectIds;
-    return cue.ids.every((id) => ids?.includes(id));
+    return cue.ids.every(
+      (id) =>
+        ids?.includes(id) &&
+        (cue.kind === 'ice' || view.objects[id]?.orientation === OrientationState.ACTIVE)
+    );
   }
   return true;
 }
@@ -170,11 +175,12 @@ export function measure(
     case 'fizz':
     case 'tide':
     case 'ice': {
-      const energy = anchor('energy-zone');
-      const nodes = cue.ids.map((id) =>
-        energy?.querySelector(`[data-object-id="${CSS.escape(id)}"]`)
-      );
-      const read = () => nodes.map((n) => rect(n)).filter((v): v is Box => !!v);
+      const nodes = energyButtons(view, cue.seat, cue.ids);
+      // The press target keeps the final box while the button turns inside it.
+      const read = () =>
+        nodes
+          .map((n) => rect(cue.kind === 'ice' ? n : n?.parentElement))
+          .filter((v): v is Box => !!v);
       cards = read();
       if (!cards.length) return null;
       to = cards[0];

@@ -84,6 +84,39 @@ export function buildPublicFieldActions(
       send({ kind: 'REVEAL_MATCHES', color, matches: shown.map((key) => hits.has(key)) });
     }
 
+    if (ability === kanata && code === prints.kanata && p.step === 'MILL_COST_CHOOSE_EFFECT') {
+      const visible = getCardActiveEffect(after);
+      const shown = visible?.revealedCardIds;
+      const moved = list(p.movedCardIds);
+      const hits = new Set(list(p.matchingCardIds));
+      // An empty deck can refresh immediately after the cost. In that case
+      // the public reveal, not the shuffled deck, owns these three faces.
+      if (
+        visible?.sourceCardId !== id ||
+        visible.abilityId !== ability ||
+        visible.controllerId !== action.playerId ||
+        visible.revealToOpponentOnly ||
+        visible.publicRevealAutoAdvanceAt == null ||
+        !visible.publicRevealGeneration ||
+        shown?.length !== 3 ||
+        moved.length !== shown.length ||
+        shown.some(
+          (key, i) =>
+            moved[i] !== key ||
+            !after.cardRegistry.has(key) ||
+            (p.refreshCount !== 1 && !isPublicCard(after, key))
+        ) ||
+        !hits.size ||
+        [...hits].some((key) => !shown.includes(key))
+      )
+        continue;
+      send({
+        kind: 'MILL_MATCHES',
+        publicRevealGeneration: visible.publicRevealGeneration,
+        matches: shown.map((key) => hits.has(key)),
+      });
+    }
+
     if (
       ability === hime &&
       code === prints.hime &&

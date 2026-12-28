@@ -6,6 +6,7 @@ import {
   BP6_006_ACTIVATED_DISCARD_CHOOSE_COLOR_REVEAL_FIVE_MUSE_HAND_BLADE_ABILITY_ID as revealFive,
   BP6_003_LIVE_SUCCESS_PLAY_MEMBER_BELOW_LOW_COST_MUSE_ABILITY_ID as playBelow,
   SP_BP7_006_ON_ENTER_RETURN_ENERGY_RECOVER_LIELLA_MEMBER_ABILITY_ID as recover,
+  SP_BP7_007_LIVE_SUCCESS_MORE_ENERGY_ACTIVATE_SIX_ABILITY_ID as activateSix,
   N_BP7_006_ACTIVATED_MILL_TOP_THREE_CHOOSE_ENERGY_OR_BLADE_ABILITY_ID as mill,
 } from '../../../src/application/card-effects/ability-ids';
 
@@ -42,7 +43,7 @@ export const hasFieldMember = (view: PlayerViewState) =>
 type Scene =
   | { kind: 'glass'; ids: readonly string[]; hits: readonly boolean[]; color: HeartColor }
   | { kind: 'skyline' }
-  | { kind: 'sunset'; ids: readonly string[] }
+  | { kind: 'sunset'; ids: readonly string[]; hits: readonly boolean[] }
   | { kind: 'tide' | 'ice' | 'fizz'; ids: readonly string[] }
   | { kind: 'dusk' | 'soda' }
   | { kind: 'signal'; target: string }
@@ -88,6 +89,38 @@ function stage(view: PlayerViewState, seat: Seat) {
       },
     ];
   });
+}
+
+/** If a remote snapshot wins the race with its log, only keep the old pose
+ * of visible energies which have already become active in this resolution.
+ * The public feedback is still required to play anything. */
+export function pendingEnergyReturn(before: PlayerViewState, after: PlayerViewState) {
+  const effect = before.activeEffect;
+  if (!effect?.sourceObjectId || after.match.entrance || after.match.endInfo) return;
+  const source = effect.sourceObjectId;
+  const code = before.objects[source]?.frontInfo?.cardCode;
+  if (
+    !(
+      code === print.kanata &&
+      effect.abilityId === mill &&
+      effect.publicEffectChoiceAutoAdvanceAt != null
+    ) &&
+    !(code === print.mei && (effect.abilityId === activateSix || effect.canResolveInOrder))
+  )
+    return;
+  for (const seat of ['FIRST', 'SECOND'] as const) {
+    if (!stage(after, seat).some((m) => m.id === source && m.code === code)) continue;
+    const zone = `${seat}_ENERGY_ZONE` as const;
+    const previous = before.table.zones[zone]?.objectIds ?? [];
+    const ids = after.table.zones[zone]?.objectIds?.filter(
+      (id) =>
+        after.objects[id]?.orientation === OrientationState.ACTIVE &&
+        (before.objects[id]?.orientation === OrientationState.WAITING ||
+          (code === print.mei && !previous.includes(id)))
+    );
+    if (ids?.length) return { seat, ids };
+  }
+  return undefined;
 }
 
 /** Never replay a historic trigger from a static layout. The seat advancing
@@ -164,8 +197,16 @@ export function collectBp67Cues(
               e.declarationType === 'ACTIVATE_ABILITY' &&
               e.publicValue === mill
           )
-        )
-          add({ kind: 'sunset', ids: shown });
+        ) {
+          // A delayed log may span both uses. Keep the sea, but never carry
+          // marks from the first public reveal into the second.
+          const result = actions
+            .filter((a) => a.kind === 'MILL_MATCHES')
+            .find((a) => a.publicRevealGeneration === active.publicRevealGeneration);
+          const hits =
+            result?.matches.length === shown.length ? result.matches : shown.map(() => false);
+          add({ kind: 'sunset', ids: shown, hits });
+        }
         if (gains.some((c) => c.kind === 'BLADE' && c.delta === 2)) add({ kind: 'dusk' });
       }
       if (code === print.you) {

@@ -251,23 +251,30 @@ export function reveal(
       halo(c, w * 0.5, y, 0.54 * w, 11, col, smooth(t, 0.57, 0.78) * 0.68);
     }
     for (const [i, b] of cards.entries()) {
-      const v = glass ? i / Math.max(cards.length - 1, 1) : i * 0.46;
-      const peak = clamp(1 - Math.abs(head - v) * 4.4) * (1 - smooth(t, 0.72, 0.98)),
-        hit = !glass || cue.hits[i];
-      const a = hit ? smooth(head, v - 0.16, v + 0.04) : 0;
-      if (!hit) continue;
+      if (!cue.hits[i]) continue;
+      const v = glass ? i / Math.max(cards.length - 1, 1) : 0.12 + i * 0.38;
+      const peak = clamp(1 - Math.abs(head - v) * 4.4) * (1 - smooth(t, 0.72, 0.98));
+      const a = smooth(head, v - (glass ? 0.16 : 0.12), v + 0.04);
       const top = b.y - b.h * 0.5;
       halo(c, b.x, top, b.w * 0.91, b.w * 0.44, col, (0.38 + 0.6 * peak) * a);
       halo(c, b.x, b.y + b.h * 0.51, b.w * 0.88, 12, col, a * 0.47);
-      rounded(c, b.x, b.y, b.w + 2, b.h + 2, b.w * 0.063);
-      stroke(c, col, 5, 0.4 * a);
-      stroke(c, '#fff6cd', 1.8, 0.91 * a);
       if (glass) {
+        rounded(c, b.x, b.y, b.w + 2, b.h + 2, b.w * 0.063);
+        stroke(c, col, 5, 0.4 * a);
+        stroke(c, '#fff6cd', 1.8, 0.91 * a);
         const size = Math.min(20, b.w * 0.23);
         gleam(c, b.x, top - 9, size * (0.43 + 0.85 * peak), col, a, 0.06 + 0.2 * peak);
         gleam(c, b.x + b.w * 0.47, top + b.h * 0.08, size * 0.72, col, a * peak);
       } else {
-        gleam(c, b.x - b.w * 0.45, top + 3, b.w * (0.07 + 0.09 * peak), col, a);
+        rounded(c, b.x, b.y, b.w + 5, b.h + 5, b.w * 0.063 + 2);
+        stroke(c, '#ffad32', 5, 0.85 * a);
+        stroke(c, '#fff6cd', 2.2, 0.97 * a);
+        // The canvas is behind the actual artwork. Place the glint above
+        // the border so even a pale LIVE face never swallows it.
+        const x = b.x - b.w * 0.33;
+        const size = Math.min(18, b.w * 0.22);
+        halo(c, x, top - 4, b.w * 0.45, 11, '#ffb341', a * (0.51 + peak * 0.44));
+        gleam(c, x, top - 6, size * (0.49 + 0.61 * peak), '#ffe488', a, -0.08 + 0.15 * peak, 0.94);
       }
     }
   });

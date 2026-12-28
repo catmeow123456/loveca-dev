@@ -61,3 +61,8 @@
     --candidate-portrait-width: clamp(25px, calc((20cqw - 13px) / 1.4), 70px);
   }
 }
+
+/* The light drives this turn. Do not also start the ordinary CSS transition. */
+.battle-card-mini[data-presenting-orientation='bp67'] {
+  transition: none;
+}

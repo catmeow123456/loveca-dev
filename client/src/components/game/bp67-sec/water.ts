@@ -1,3 +1,4 @@
+import { contact } from './energy';
 import type { Layout } from './layout';
 import {
   type C,
@@ -136,7 +137,11 @@ export function tide(c: C, t: number, l: Layout, blade: boolean, echo: boolean) 
       ]
     : cards;
   targets.forEach((to, i) => {
-    const progress = u(t, 0.06 + 0.088 * i, 1);
+    const start = 0.06 + 0.088 * i;
+    const hit = contact('tide', i, targets.length);
+    // At 0.70 the leading edge touches the energy. The crest reaches its centre
+    // as the card is midway through the turn.
+    const progress = u(t, start, blade ? 1 : start + (hit - start) / 0.7);
     const path = arc(origin, to, (blade ? up : -1) * size * (0.27 + 0.21 * i));
     const f = (v: number) => {
       const point = path(v);
@@ -145,13 +150,25 @@ export function tide(c: C, t: number, l: Layout, blade: boolean, echo: boolean) 
         point.y + size * 0.145 * sin(PI * v * 2) * sin(PI * v)
       );
     };
-    stream(c, f, progress, size * (blade ? 0.68 : 0.86), false);
-    const bright = time(progress, 0.49, 0.74, 0.82, 0.997);
+    // Let the exposed card edges take over from the overlapping crests.
+    const fade = blade ? 1 : 1 - 0.48 * smooth(progress, 0.68, 0.83);
+    withAlpha(c, fade, () => stream(c, f, progress, size * (blade ? 0.68 : 0.86), false));
+    const bright = blade
+      ? time(progress, 0.49, 0.74, 0.82, 0.997)
+      : time(t, hit - 0.01, hit + 0.11, hit + 0.18, 1);
     if (!blade) {
-      rim(c, to, '#ffbf9d', bright);
-      halo(c, to.x, to.y, to.w * 0.95, to.h * 0.87, '#ffad96', 0.57 * bright);
+      rim(c, to, '#ffbf9d', bright, -1);
+      halo(c, to.x, to.y, to.w * 0.79, to.h * 0.8, '#ffad96', 0.37 * bright);
     }
-    gleam(c, to.x, to.y + up * to.h * 0.23, size * 0.145, '#ffedbc', bright, 0.23);
+    gleam(
+      c,
+      blade ? to.x : to.x - to.w * 0.25,
+      to.y + up * to.h * 0.23,
+      blade ? size * 0.145 : Math.min(size * 0.145, to.w * 0.33),
+      '#ffedbc',
+      bright,
+      0.23
+    );
   });
   if (blade) glint(c, b, smooth(t, 0.16, 0.87), '#ffceac', 0.45);
 }
