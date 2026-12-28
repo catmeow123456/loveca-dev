@@ -23,6 +23,7 @@ export function entranceLoadingPlan(
   reduced = false
 ): EntranceLoadingPlan {
   const allowed = new Set<string>(view.match.entranceAssetIds ?? []);
+  if (reduced) allowed.delete('izumi-bp9');
   const plan: EntranceLoadingPlan = { immediate: [], later: [], decode: [] };
   if (!allowed.size || view.match.endInfo) return plan;
   const hand = Object.values(view.table.zones).find(

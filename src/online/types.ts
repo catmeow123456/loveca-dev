@@ -430,6 +430,9 @@ export interface ViewCardObject {
   readonly opponentWaitProtection?: 'IZUMI_EDELNOTE';
   /** Conditional +1 relay reduction into μ’s, derived from own stage and WAITING state. */
   readonly kotoriMuseRelayBonus?: boolean;
+  /** Effective public continuous bonuses only. No hand or pending selection identities. */
+  readonly grantsHimeBlade?: boolean;
+  readonly hasIzumiTrio?: boolean;
   /** Public Ai HEART contributions to this stage member, derived from live modifiers. */
   readonly aiHeartLinks?: readonly {
     readonly sourceObjectId: string;

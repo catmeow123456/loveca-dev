@@ -2801,6 +2801,22 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     },
   },
   {
+    id: 'izumi-bp9',
+    baseCode: entranceCards['izumi-bp9'],
+    name: '桂城泉',
+    loadArt: () => import('../components/game/card-entrance/izumi-bp9.webp'),
+    loadBackdrop: backdrop(
+      'diner-sunset',
+      () => import('../components/game/card-entrance/diner-sunset.webp')
+    ),
+    center: '-50%',
+    mobileHeight: 'min(62%, 80vw)',
+    artAspectRatio: '3 / 2',
+    light: '#ffae6588',
+    // A removable chrome cover, no deformable portrait.
+    mesh: { hair: [0, 0, 1, 1], hairEnd: [1, 1], hem: [0, 0, 1, 1], strength: [0, 0, 0] },
+  },
+  {
     ...summer('dia-pb2'),
     name: '黑泽黛雅',
     loadArt: () => import('../components/game/card-entrance/dia-pb2.png'),

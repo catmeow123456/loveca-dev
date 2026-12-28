@@ -55,6 +55,7 @@ export const entranceCards = {
   mari: 'PL!S-bp6-008',
   kosuzu: 'PL!HS-bp6-013',
   natsumi: 'PL!SP-bp9-009',
+  'izumi-bp9': 'PL!HS-bp9-011',
   'dia-pb2': 'PL!S-pb2-013',
   'ruby-pb2': 'PL!S-pb2-018',
   'chika-pb2': 'PL!S-pb2-019',
@@ -65,8 +66,10 @@ export type EntranceAssetId = keyof typeof entranceCards;
 
 /** Authority, cosmetic preload and player lookup must agree on print-limited entrances. */
 export const natsumiSec = `${entranceCards.natsumi}-SEC`;
+export const izumiBp9Sec = `${entranceCards['izumi-bp9']}-SEC`;
 export function matchesEntrancePrint(base: string, code: string): boolean {
   if (base === entranceCards.natsumi) return code === natsumiSec;
+  if (base === entranceCards['izumi-bp9']) return code === izumiBp9Sec;
   return (
     code === base || (code.startsWith(`${base}-`) && /^[^-]+$/.test(code.slice(base.length + 1)))
   );

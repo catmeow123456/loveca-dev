@@ -5,6 +5,7 @@ import { fieldEffectPreparation } from '@/lib/fieldEffectPreparation';
 import { onEffectIdle } from '@/lib/effectIdle';
 import { EffectLoadingContext } from './EffectLoadingProvider';
 import { warmSea, releaseSea } from './bp8-sec/sea';
+import ingredients from './card-entrance/diner/cheeseburger.webp';
 
 /** The cue reader still owns timing. Only keep public card surfaces for this viewer. */
 export function useFieldEffectAssets(family: 'bp8' | 'bp9', enabled: boolean) {
@@ -19,6 +20,7 @@ export function useFieldEffectAssets(family: 'bp8' | 'bp9', enabled: boolean) {
     [active, paused, view, family, mode]
   );
   const sea = !!hints?.sea;
+  const diner = !!(hints && 'diner' in hints && hints.diner);
   const warm = !!hints;
   const key = JSON.stringify(hints?.prints ?? []);
 
@@ -38,9 +40,10 @@ export function useFieldEffectAssets(family: 'bp8' | 'bp9', enabled: boolean) {
       if (family === 'bp9') void import('./bp9-sec/paintField').catch(() => {});
       if (sea) warmSea();
       const urls = (JSON.parse(key) as string[]).map((code) => path(code));
+      if (diner) urls.unshift(ingredients);
       if (family === 'bp8') urls.push('/back.jpg');
       cache.preload(urls);
     });
-  }, [context, family, warm, sea, key, cache, path]);
+  }, [context, family, warm, sea, diner, key, cache, path]);
   return cache;
 }

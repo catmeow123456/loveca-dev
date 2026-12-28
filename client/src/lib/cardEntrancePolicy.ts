@@ -1,4 +1,5 @@
 import type { PlayerViewState, ViewMemberModifierDelta } from '@game/online';
+import { izumiBp9Sec } from '@game/shared/card-entrance';
 import type { BattleSurfaceCapabilities } from '../store/battleSurfaceCapabilities';
 
 export function canPresentCardEntrance(
@@ -20,7 +21,15 @@ export function tracksOpponentCards(view: PlayerViewState | null): boolean {
     cue.miraiReturn?.sourceObjectId ??
     cue.solitudeRain?.targetObjectId ??
     cue.rinaLiveSwap?.hostObjectId ??
-    cue.shizukuRole?.hostObjectId;
+    cue.shizukuRole?.hostObjectId ??
+    cue.objectIds?.find((key) => {
+      const card = view.objects[key];
+      return (
+        card?.surface === 'FRONT' &&
+        card.frontInfo?.cardCode === izumiBp9Sec &&
+        card.ownerSeat !== view.match.viewerSeat
+      );
+    });
   const target = id ? view.objects[id] : undefined;
   return target?.surface === 'FRONT' && target.ownerSeat !== view.match.viewerSeat;
 }

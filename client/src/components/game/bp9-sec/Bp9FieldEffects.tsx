@@ -1,8 +1,10 @@
 import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useGameStore } from '@/store/gameStore';
-import { bp9Duration, consumeBp9Transition, type Bp9Cue } from '@/lib/bp9Sec';
+import { useGameStore, type BattleAnimationOcclusion } from '@/store/gameStore';
+import { bp9PlayTime, consumeBp9Transition, type Bp9Cue } from '@/lib/bp9Sec';
+import ingredients from '../card-entrance/diner/cheeseburger.webp';
+import { dinerReturnSurface } from '@/lib/hasuDiner';
 import type { FeedbackPresentation } from '@/lib/effectFeedbackPresentation';
 import { canPresentCardEntrance } from '@/lib/cardEntrancePolicy';
 import type { EffectImageCache } from '@/lib/effectImageCache';
@@ -10,9 +12,10 @@ import { useFieldEffectAssets } from '../useFieldEffectAssets';
 import { type Box } from './drawing';
 import { measureField, revealedHandOrigin } from './field';
 
-export type Bp9Badge = 'gather' | 'color' | 'blade';
+export type Bp9Badge = 'gather' | 'color' | 'blade' | 'diner';
 
 interface Play {
+  surfaceSince?: number;
   concurrent: number;
   key: string;
   cue: Bp9Cue;
@@ -47,13 +50,27 @@ function FieldCanvas({
     if (!layout) return stop();
     layout.concurrent = play.concurrent;
     const store = useGameStore.getState();
-    const cards = 'flights' in cue ? cue.flights : cue.kind === 'place' ? [cue] : [];
+    const cards =
+      'flights' in cue
+        ? cue.flights
+        : cue.kind === 'place'
+          ? [cue]
+          : cue.kind === 'stack' && cue.ride
+            ? [cue.ride]
+            : [];
     const owned = cards.map(({ id }) => ({
       eventId: key + ':' + id,
       objectId: id,
       suppressDefaultMovement: true,
     }));
-    const d = effectPixelRatio(layout.w, layout.h, cards.length ? 'card' : 'light');
+    const releaseCards = () => {
+      for (const entry of owned.splice(0)) store.removeBattleAnimationOcclusion(entry.eventId);
+    };
+    const d = effectPixelRatio(
+      layout.w,
+      layout.h,
+      cards.length || cue.kind === 'stack' ? 'card' : 'light'
+    );
     layer.width = Math.round(layout.w * d);
     layer.height = Math.round(layout.h * d);
     c.setTransform(d, 0, 0, d, 0, 0);
@@ -74,6 +91,28 @@ function FieldCanvas({
       if (!disposed) stop();
     };
     const timer = window.setTimeout(abort, 350);
+    let releaseTimer: number | undefined;
+    const surface =
+      cue.kind === 'stack' && cue.tier && store.playerViewState
+        ? dinerReturnSurface(store.playerViewState, cue.source)
+        : undefined;
+    const gate = key + ':return';
+    const release = () => {
+      if (releaseTimer === undefined) return;
+      window.clearTimeout(releaseTimer);
+      releaseTimer = undefined;
+      store.removeBattleAnimationOcclusion(gate);
+    };
+    if (surface) {
+      // Same local surface handoff as the other movement effects. Never send an ACK.
+      store.addBattleAnimationOcclusions([{ eventId: gate, objectId: '', effectSurface: surface }]);
+      const elapsed = play.surfaceSince === undefined ? 0 : performance.now() - play.surfaceSince;
+      releaseTimer = window.setTimeout(
+        release,
+        Math.max(0, (cue.kind === 'stack' && cue.tier === 3 ? 1120 : 480) - elapsed)
+      );
+      window.addEventListener('pointerdown', release, { once: true });
+    }
     window.addEventListener('resize', stop);
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('keydown', onKey);
@@ -86,6 +125,12 @@ function FieldCanvas({
         const image = await cache.load(store.getCardImagePath(code));
         if (!disposed) images.set(code, image);
       });
+      if (cue.kind === 'stack' && cue.tier > 0)
+        loads.push(
+          cache.load(ingredients).then((image) => {
+            if (!disposed) layout.ingredients = image;
+          })
+        );
       const [{ paintField }] = await Promise.all([import('./paintField'), ...loads]);
       if (disposed) return;
       window.clearTimeout(timer);
@@ -93,7 +138,9 @@ function FieldCanvas({
       const draw = (now: number) => {
         if (disposed) return;
         const t = Math.max(0, now - start);
-        if (t >= bp9Duration[cue.kind]) return stop();
+        if (t >= bp9PlayTime(cue)) return stop();
+        // The real bottom edge must already be visible while the final ingredients land.
+        if (cue.kind === 'stack' && cue.ride && t >= 704 && owned.length) releaseCards();
         try {
           // A public cheer strip can still be sliding into position after the choice.
           const current = cue.kind === 'grant' ? measureField(cue, side, images) : layout;
@@ -115,11 +162,13 @@ function FieldCanvas({
       cancelAnimationFrame(frame);
       window.clearTimeout(timer);
       window.removeEventListener('resize', stop);
+      window.removeEventListener('pointerdown', release);
+      release();
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('visibilitychange', onVisibility);
       reduce.removeEventListener('change', stop);
-      for (const entry of owned) store.removeBattleAnimationOcclusion(entry.eventId);
+      releaseCards();
     };
   }, [play, cache]);
   return (
@@ -149,6 +198,7 @@ export function useBp9FieldEffects(enabled: boolean) {
         : null;
     let known: { id: string; box: Box } | null = null;
     let releaseHold: (() => void) | undefined;
+    let heldSurfaceAt: number | undefined;
     const clear = () => setPlays((old) => (old.length ? [] : old));
     const unsubscribe = useGameStore.subscribe((state, previous) => {
       const { playerViewState: view, publicBattleLog: log } = state;
@@ -182,27 +232,47 @@ export function useBp9FieldEffects(enabled: boolean) {
         clear();
         return;
       }
-      if (result.reserve?.length) {
+      if (result.reserve?.length || result.surface) {
         if (releaseHold) return;
-        // The new positions are already public. Keep the ordinary exchange from
-        // playing first, and drop the special move if its event arrives too late.
-        const holds = result.reserve.map((id) => ({
+        // The positions are public. Wait briefly for a split log, without playing
+        // an ordinary move first or flashing a return panel over the animation.
+        const holds: BattleAnimationOcclusion[] = (result.reserve ?? []).map((id) => ({
           eventId: `bp9:hold:${log.currentPublicSeq}:${id}`,
           objectId: id,
           suppressDefaultMovement: true,
         }));
+        if (result.surface) {
+          heldSurfaceAt = performance.now();
+          holds.push({
+            eventId: 'bp9:hold:return:' + log.currentPublicSeq,
+            objectId: '',
+            effectSurface: result.surface,
+          });
+        }
         state.addBattleAnimationOcclusions(holds);
-        const timer = window.setTimeout(() => {
+        const expire = () => {
           cursor = { view, epoch: log.presentationEpoch, publicSeq: log.currentPublicSeq };
           releaseHold?.();
-        }, 220);
+        };
+        const interrupt = (e: KeyboardEvent) => {
+          if (e.key === 'Escape') expire();
+        };
+        const timer = window.setTimeout(expire, 220);
+        if (result.surface) {
+          window.addEventListener('pointerdown', expire, { once: true });
+          window.addEventListener('keydown', interrupt);
+        }
         releaseHold = () => {
           window.clearTimeout(timer);
+          window.removeEventListener('pointerdown', expire);
+          window.removeEventListener('keydown', interrupt);
+          heldSurfaceAt = undefined;
           releaseHold = undefined;
           for (const hold of holds) state.removeBattleAnimationOcclusion(hold.eventId);
         };
         return;
       }
+      const surfaceSince = heldSurfaceAt;
       releaseHold?.();
       if (!result.events.length) return;
       const feedback = result.events.flatMap((e) =>
@@ -211,6 +281,7 @@ export function useBp9FieldEffects(enabled: boolean) {
       const next: Play[] = result.cues.map((cue) => ({
         key: `bp9:${log.presentationEpoch}:${log.currentPublicSeq}:${cue.source}:${cue.kind}`,
         cue,
+        surfaceSince,
         feedback,
         concurrent: result.cues.length,
         side: view.match.viewerSeat === cue.seat ? 'self' : 'opponent',
@@ -236,10 +307,19 @@ export function useBp9FieldEffects(enabled: boolean) {
     return play.cue.kind === 'grant' ? createPortal(canvas, document.body, play.key) : canvas;
   });
   const badge = (item: FeedbackPresentation): Bp9Badge | undefined => {
-    if (item.source || item.target.changes.length !== 1) return;
+    if (item.source) return;
     const [change] = item.target.changes;
     for (const { cue, feedback } of plays) {
       if (!feedback.includes(item.event.eventId)) continue;
+      if (
+        cue.kind === 'stack' &&
+        cue.tier === 3 &&
+        cue.source === item.target.objectId &&
+        item.target.changes.length === 4 &&
+        item.target.changes.every((c) => (c.kind === 'BLADE' || c.kind === 'HEART') && c.delta > 0)
+      )
+        return 'diner';
+      if (item.target.changes.length !== 1) continue;
       if (
         cue.kind === 'gather' &&
         change.kind === 'HEART' &&

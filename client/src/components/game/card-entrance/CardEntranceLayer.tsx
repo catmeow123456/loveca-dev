@@ -156,9 +156,8 @@ function ViewerEntrances({
     if (!preloadKey) return;
     const plan: EntranceLoadingPlan = JSON.parse(preloadKey);
     const first = plan.decode[0];
-    // The LED prelude now hands off to an ordinary scene mesh.
-    // The viewfinder still owns its renderer.
-    const stage = smart && !reduced && first && first !== 'natsumi';
+    // The viewfinder and the serving tray own their physical card renderers.
+    const stage = smart && !reduced && first && first !== 'natsumi' && first !== 'izumi-bp9';
     standby.retain(stage ? first : undefined);
     if (!plan.immediate.length) return;
     let stopReflections: (() => void) | undefined;
@@ -316,6 +315,8 @@ function SynchronizedEntrance({
     ).flatMap((objectId) => {
       const target = getEntranceStageTarget(view, objectId);
       const profile = target && getCardEntranceProfile(target.cardCode);
+      // Reduced motion leaves the printed card in its slot, without a flash of the cover.
+      if (reduced && profile?.id === 'izumi-bp9') return [];
       return target && profile
         ? [
             {

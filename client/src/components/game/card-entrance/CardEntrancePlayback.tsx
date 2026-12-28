@@ -25,6 +25,7 @@ import { waitingReturnTimeline, type WaitingReturnSource } from '@/lib/waitingRe
 import { getCardBackUrl } from '@/lib/imageService';
 import { WaitingRoomReturn } from './WaitingRoomReturn';
 import { NatsumiViewfinder } from './natsumi/NatsumiViewfinder';
+import { DinerEntrance } from './diner/DinerEntrance';
 import { MiaSummer } from './mia/MiaSummer';
 import { KanataSunset } from './kanata/KanataSunset';
 import { ScenicPortrait } from './scenic/ScenicPortrait';
@@ -76,6 +77,7 @@ export function CardEntrancePlayback({
   const sunset = profile.id === 'kanata' && !reduced;
   const mia = profile.id === 'mia' && !reduced;
   const viewfinder = profile.id === 'natsumi' && !reduced;
+  const diner = profile.id === 'izumi-bp9' && !reduced;
   const scenic = !reduced && isScenicPortrait(profile.id) ? profile.id : null;
   const fusion = !reduced && relaySources.length === 2;
   const returning = !reduced && !!waitingReturn;
@@ -264,7 +266,17 @@ export function CardEntrancePlayback({
           />
         ) : (
           <>
-            {viewfinder ? (
+            {diner ? (
+              <DinerEntrance
+                lid={ready.portrait}
+                backdrop={ready.backdrop}
+                name={profile.name}
+                startedAt={ready.startedAt + portraitOffset}
+                target={presentation.target}
+                leadInRef={leadInRef}
+                onDone={onDone}
+              />
+            ) : viewfinder ? (
               <NatsumiViewfinder
                 image={ready.portrait}
                 name={profile.name}
@@ -320,7 +332,9 @@ export function CardEntrancePlayback({
             )}
             {!reduced && (
               <CardLanding
-                leadInRef={viewfinder || scenic || sunset || mia || leadIn ? leadInRef : undefined}
+                leadInRef={
+                  diner || viewfinder || scenic || sunset || mia || leadIn ? leadInRef : undefined
+                }
                 presentation={presentation}
                 startedAt={ready.startedAt + portraitOffset}
                 onImpact={onImpact}

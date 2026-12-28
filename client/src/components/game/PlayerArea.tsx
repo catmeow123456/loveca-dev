@@ -68,6 +68,7 @@ import {
   type BattleUiAnchorId,
 } from '@/lib/battleUiAnchors';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { DinerSeal } from './bp9-sec/DinerSeal';
 import { useGameStore } from '@/store/gameStore';
 import { useAbilityActivationMotion } from './AbilityActivationMotion';
 import { GameCommandType } from '@game/application/game-commands';
@@ -717,6 +718,47 @@ export const PlayerArea = memo(function PlayerArea({
     []
   );
 
+  // A reconnect can temporarily drop the seat. Keep the seal history hook mounted and clear stale cards.
+  const memberSlotSnapshots = [
+    {
+      seat: playerSeat,
+      slot: SlotPosition.LEFT,
+      cardId: getSeatMemberSlotCardId(playerSeat, SlotPosition.LEFT),
+      enteredStageThisTurn:
+        getCardViewObject(getSeatMemberSlotCardId(playerSeat, SlotPosition.LEFT) ?? '')
+          ?.enteredStageThisTurn === true,
+    },
+    {
+      seat: playerSeat,
+      slot: SlotPosition.CENTER,
+      cardId: getSeatMemberSlotCardId(playerSeat, SlotPosition.CENTER),
+      enteredStageThisTurn:
+        getCardViewObject(getSeatMemberSlotCardId(playerSeat, SlotPosition.CENTER) ?? '')
+          ?.enteredStageThisTurn === true,
+    },
+    {
+      seat: playerSeat,
+      slot: SlotPosition.RIGHT,
+      cardId: getSeatMemberSlotCardId(playerSeat, SlotPosition.RIGHT),
+      enteredStageThisTurn:
+        getCardViewObject(getSeatMemberSlotCardId(playerSeat, SlotPosition.RIGHT) ?? '')
+          ?.enteredStageThisTurn === true,
+    },
+  ] as const;
+  const sealViewIdentity = `${matchView?.matchId}:${viewerSeat}:${playerSeat}`;
+  const previousSealStage = useRef<{
+    identity: string;
+    cardIds: readonly (string | null)[];
+  } | null>(null);
+  useLayoutEffect(() => {
+    previousSealStage.current = playerIdentity
+      ? {
+          identity: sealViewIdentity,
+          cardIds: memberSlotSnapshots.map((slot) => slot.cardId),
+        }
+      : null;
+  });
+
   if (!playerIdentity) {
     return null;
   }
@@ -855,43 +897,6 @@ export const PlayerArea = memo(function PlayerArea({
   if (canConfirmEffectCommand) {
     availableBattleActionCommandTypes.push(GameCommandType.CONFIRM_EFFECT_STEP);
   }
-  const memberSlotSnapshots = [
-    {
-      seat: playerSeat,
-      slot: SlotPosition.LEFT,
-      cardId: getSeatMemberSlotCardId(playerSeat, SlotPosition.LEFT),
-      enteredStageThisTurn:
-        getCardViewObject(getSeatMemberSlotCardId(playerSeat, SlotPosition.LEFT) ?? '')
-          ?.enteredStageThisTurn === true,
-    },
-    {
-      seat: playerSeat,
-      slot: SlotPosition.CENTER,
-      cardId: getSeatMemberSlotCardId(playerSeat, SlotPosition.CENTER),
-      enteredStageThisTurn:
-        getCardViewObject(getSeatMemberSlotCardId(playerSeat, SlotPosition.CENTER) ?? '')
-          ?.enteredStageThisTurn === true,
-    },
-    {
-      seat: playerSeat,
-      slot: SlotPosition.RIGHT,
-      cardId: getSeatMemberSlotCardId(playerSeat, SlotPosition.RIGHT),
-      enteredStageThisTurn:
-        getCardViewObject(getSeatMemberSlotCardId(playerSeat, SlotPosition.RIGHT) ?? '')
-          ?.enteredStageThisTurn === true,
-    },
-  ] as const;
-  const sealViewIdentity = `${matchView?.matchId}:${viewerSeat}:${playerSeat}`;
-  const previousSealStage = useRef<{
-    identity: string;
-    cardIds: readonly (string | null)[];
-  } | null>(null);
-  useLayoutEffect(() => {
-    previousSealStage.current = {
-      identity: sealViewIdentity,
-      cardIds: memberSlotSnapshots.map((slot) => slot.cardId),
-    };
-  });
   const selectedBattleActionIntents =
     !isOpponent && viewerSeat === playerSeat && selectedCardId
       ? buildBattleActionIntents({
@@ -1394,6 +1399,16 @@ export const PlayerArea = memo(function PlayerArea({
                             !previousSealStage.current.cardIds.includes(cardId)
                           }
                         />
+                        {showSpecialSeals &&
+                          cardViewObject &&
+                          memberBelowIds.length > 0 &&
+                          !matchView?.endInfo &&
+                          !battleAnimationOccludedObjectIds.has(cardViewObject.publicObjectId) && (
+                            <DinerSeal
+                              host={cardViewObject}
+                              below={memberBelowIds.map(getCardViewObject)}
+                            />
+                          )}
                         <KotoriRelayHeart
                           objectId={cardViewObject?.publicObjectId ?? null}
                           active={cardViewObject?.kotoriMuseRelayBonus}
