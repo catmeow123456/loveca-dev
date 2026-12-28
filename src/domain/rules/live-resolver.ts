@@ -94,6 +94,7 @@ export interface PerformanceResult {
 }
 
 export interface LiveResolutionOptions {
+  readonly paidHeartPreferences?: ReadonlyMap<string, RemainingHeartPreference>;
   readonly remainingHeartPreferences?: readonly RemainingHeartPreference[];
 }
 
@@ -266,6 +267,9 @@ export class LiveResolver {
       };
     }
 
+    if (options.paidHeartPreferences?.size) {
+      return judgeWithHeartPayments(liveCards, heartPool, options);
+    }
     const mergedRequirement = mergeLiveRequirements(liveCards);
     const remainingPool = heartPool.consume(mergedRequirement, {
       remainingHeartPreferences: options.remainingHeartPreferences,
@@ -425,3 +429,111 @@ export class LiveResolver {
  * Live 判定器单例
  */
 export const liveResolver = new LiveResolver();
+
+/**
+ * Reserve a real payment only if the remaining merged requirements are feasible.
+ * Multiple copies compete in LIVE-zone order. The residual pool still uses the
+ * ordinary remaining-heart preferences. Never infer payments from a later pool.
+ */
+function judgeWithHeartPayments(
+  liveCards: readonly { cardId: string; data: LiveCardData }[],
+  pool: HeartPool,
+  options: LiveResolutionOptions
+): { judgments: LiveCardJudgment[]; remainingPool: HeartPool } {
+  const plans = liveCards.map(({ cardId, data }) => ({
+    cardId,
+    data,
+    allocation: new Map<HeartColor, { normal: number; rainbow: number }>(),
+    specific: new Map(
+      [...data.requirements.colorRequirements].filter(
+        ([color]) => color !== HeartColor.RAINBOW && color !== HeartColor.GRAY
+      )
+    ),
+    required: data.requirements.totalRequired,
+  }));
+  let merged = mergeLiveRequirements(liveCards);
+  let available = pool;
+  let remaining = pool.consume(merged, options);
+  if (!remaining) {
+    return {
+      judgments: liveCards.map(({ cardId, data }) => ({
+        liveCardId: cardId,
+        liveCardData: data,
+        isSuccess: false,
+        heartAllocation: null,
+      })),
+      remainingPool: pool,
+    };
+  }
+  for (const plan of plans) {
+    const preference = options.paidHeartPreferences?.get(plan.cardId);
+    if (!preference) continue;
+    const { color, minCount } = preference;
+    const matching = plan.specific.get(color) ?? 0;
+    const specificTotal = [...plan.specific.values()].reduce((sum, n) => sum + n, 0);
+    if (
+      available.getColorCount(color) < minCount ||
+      plan.required - specificTotal + matching < minCount
+    )
+      continue;
+    const covered = Math.min(matching, minCount);
+    const colorRequirements = new Map(merged.colorRequirements);
+    colorRequirements.set(color, (colorRequirements.get(color) ?? 0) - covered);
+    const nextRequirement = { colorRequirements, totalRequired: merged.totalRequired - minCount };
+    const reduced = available.add(color, -minCount);
+    const rest = reduced.consume(nextRequirement, options);
+    if (!rest) continue;
+    plan.allocation.set(color, { normal: minCount, rainbow: 0 });
+    plan.specific.set(color, matching - covered);
+    plan.required -= minCount;
+    merged = nextRequirement;
+    available = reduced;
+    remaining = rest;
+  }
+
+  // Split only the hearts actually consumed. All songs' specific colors precede generic costs.
+  const spent = new Map(
+    Object.values(HeartColor).map((color) => [
+      color,
+      available.getColorCount(color) - remaining.getColorCount(color),
+    ])
+  );
+  for (const plan of plans) {
+    for (const [color, count] of plan.specific) {
+      if (!count) continue;
+      const normal = Math.min(count, spent.get(color) ?? 0);
+      const rainbow = count - normal;
+      spent.set(color, (spent.get(color) ?? 0) - normal);
+      spent.set(HeartColor.RAINBOW, (spent.get(HeartColor.RAINBOW) ?? 0) - rainbow);
+      plan.allocation.set(color, {
+        normal: normal + (plan.allocation.get(color)?.normal ?? 0),
+        rainbow,
+      });
+      plan.required -= count;
+    }
+  }
+  for (const plan of plans) {
+    for (const [color, count] of spent) {
+      const used = Math.min(plan.required, count);
+      if (used <= 0) continue;
+      const prev = plan.allocation.get(color) ?? { normal: 0, rainbow: 0 };
+      plan.allocation.set(
+        color,
+        color === HeartColor.RAINBOW
+          ? { ...prev, rainbow: prev.rainbow + used }
+          : { ...prev, normal: prev.normal + used }
+      );
+      spent.set(color, count - used);
+      plan.required -= used;
+    }
+  }
+  return {
+    judgments: plans.map(({ cardId, data, allocation }) => ({
+      liveCardId: cardId,
+      liveCardData: data,
+      isSuccess: true,
+      heartAllocation: allocation,
+    })),
+    remainingPool: remaining,
+  };
+}

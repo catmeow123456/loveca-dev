@@ -8,6 +8,7 @@ import {
 } from '../../../domain/entities/game.js';
 import { findMemberSlot } from '../../../domain/entities/player.js';
 import {
+  addCardToZone,
   addCardsToZone,
   addMemberBelowMember,
   findMemberBelowSlot,
@@ -16,6 +17,7 @@ import {
   removeCardFromZone,
 } from '../../../domain/entities/zone.js';
 import {
+  createEnterHandEvent,
   createEnterWaitingRoomEvent,
   type CardEffectCause,
   type EnterWaitingRoomEvent,
@@ -31,7 +33,8 @@ import type { EnqueueTriggeredCardEffectsForEnterWaitingRoom } from './enter-wai
 export function stackMainDeckTopBelowStageMember(
   game: GameState,
   playerId: string,
-  hostCardId: string
+  hostCardId: string,
+  cause?: CardEffectCause
 ): { readonly gameState: GameState; readonly movedCardId: string } | null {
   const player = getPlayerById(game, playerId);
   const slot = player ? findMemberSlot(player, hostCardId) : null;
@@ -59,9 +62,39 @@ export function stackMainDeckTopBelowStageMember(
       hostCardId,
       targetSlot: slot,
       sourceZone: ZoneType.MAIN_DECK,
+      cause,
     });
   }
   return { gameState: applyPendingRefreshForPlayer(state, playerId), movedCardId };
+}
+
+/** A card below a host is not itself a stage member. Returning it does not trigger a stage departure. */
+export function returnMemberBelowToHand(
+  game: GameState,
+  playerId: string,
+  hostCardId: string,
+  cardId: string
+): GameState | null {
+  const player = getPlayerById(game, playerId);
+  const slot = player && findMemberSlot(player, hostCardId);
+  const card = getCardById(game, cardId);
+  if (
+    !player ||
+    !slot ||
+    card?.ownerId !== playerId ||
+    !isMemberCardData(card.data) ||
+    !player.memberSlots.memberBelow[slot].includes(cardId)
+  )
+    return null;
+  const returned = updatePlayer(game, playerId, (current) => ({
+    ...current,
+    memberSlots: removeMemberBelowMember(current.memberSlots, slot, cardId),
+    hand: addCardToZone(current.hand, cardId),
+  }));
+  return emitGameEvent(
+    refreshJudgedContinuousLiveScoreDrafts(game, returned),
+    createEnterHandEvent([cardId], ZoneType.MEMBER_SLOT, playerId, playerId)
+  );
 }
 
 export function stackWaitingRoomLiveBelowStageMember(

@@ -455,6 +455,14 @@ export interface LiveResolutionState {
   readonly secondPlayerCheerCardIds: readonly string[];
   /** Live 判定结果（按 Live 卡 ID 映射） */
   readonly liveResults: ReadonlyMap<string, boolean>;
+  /** Only LIVE objects with a payment condition need the immutable judgment-time receipt. */
+  readonly liveHeartPayments?: ReadonlyMap<
+    string,
+    {
+      readonly sourceLifecycleId: string;
+      readonly hearts: readonly HeartIcon[];
+    }
+  >;
   /** 各玩家的 Live 分数 */
   readonly playerScores: ReadonlyMap<string, number>;
   /** 本次 Live 判定后各玩家的余剰/剩余 Heart（plain data，不保存 HeartPool 实例） */

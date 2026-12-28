@@ -1,3 +1,4 @@
+import { isCardAbilitySuppressedByDarkHextech } from '../../domain/hextech/suppression.js';
 import { getCardById, type GameState } from '../../domain/entities/game.js';
 import type { RemainingHeartPreference } from '../../domain/value-objects/heart.js';
 import { TriggerCondition } from '../../shared/types/enums.js';
@@ -44,4 +45,25 @@ export function collectRemainingHeartAllocationPreferences(
         .map((minCount) => ({ color: preference.color, minCount }));
     });
   });
+}
+
+/** Keep a preference bound to the individual LIVE, even for two identical prints. */
+export function collectPaidHeartPreferences(game: GameState, liveCardIds: readonly string[]) {
+  const preferences = new Map<string, RemainingHeartPreference>();
+  for (const cardId of liveCardIds) {
+    const card = getCardById(game, cardId);
+    if (!card || isCardAbilitySuppressedByDarkHextech(game, cardId)) continue;
+    for (const definition of getCardAbilityDefinitionsForCardCode(card.data.cardCode)) {
+      if (
+        definition.implemented &&
+        definition.category === CardAbilityCategory.LIVE_SUCCESS &&
+        definition.sourceZone === CardAbilitySourceZone.LIVE_CARD &&
+        definition.triggerCondition === TriggerCondition.ON_LIVE_SUCCESS &&
+        definition.paidHeartPreference
+      ) {
+        preferences.set(cardId, definition.paidHeartPreference);
+      }
+    }
+  }
+  return preferences;
 }

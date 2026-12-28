@@ -163,7 +163,11 @@ import {
 } from '../domain/rules/live-modifiers.js';
 import { revealCheerCardsFromMainDeck } from './effects/cheer.js';
 import { selectRevealedCheerCardIds } from './effects/cheer-selection.js';
-import { collectRemainingHeartAllocationPreferences } from './effects/remaining-heart-allocation.js';
+import { getCardLifecycleId } from '../domain/rules/card-lifecycle.js';
+import {
+  collectPaidHeartPreferences,
+  collectRemainingHeartAllocationPreferences,
+} from './effects/remaining-heart-allocation.js';
 import { resolveLiveZoneToWaitingRoomTriggers } from './effects/live-zone-waiting-room-triggers.js';
 import { clearLiveProhibitionsUntilLiveEnd } from '../domain/rules/live-prohibitions.js';
 import { clearLiveStartSuppressionsUntilLiveEnd } from '../domain/rules/live-start-suppressions.js';
@@ -1358,6 +1362,10 @@ export class GameService {
       stageMemberCards.push(this.createTemporaryLiveHeartSource(heartBonuses));
     }
     const liveCards = this.getPlayerLiveCards(game, playerId);
+    const paidHeartPreferences = collectPaidHeartPreferences(
+      game,
+      liveCards.map((card) => card.cardId)
+    );
     const remainingHeartPreferences = collectRemainingHeartAllocationPreferences(
       game,
       playerId,
@@ -1376,6 +1384,7 @@ export class GameService {
       cheerCards,
       {
         remainingHeartPreferences,
+        paidHeartPreferences,
       }
     );
 
@@ -1385,8 +1394,20 @@ export class GameService {
     const stateAfterPerformance = game;
 
     const liveResults = new Map(stateAfterPerformance.liveResolution.liveResults);
+    const liveHeartPayments = new Map(stateAfterPerformance.liveResolution.liveHeartPayments);
     for (const judgment of performance.liveJudgments) {
       liveResults.set(judgment.liveCardId, judgment.isSuccess);
+      const id = judgment.liveCardId;
+      liveHeartPayments.delete(id);
+      if (paidHeartPreferences.has(id) && judgment.heartAllocation) {
+        const hearts = [...judgment.heartAllocation].flatMap(([color, { normal }]) =>
+          normal > 0 ? [{ color, count: normal }] : []
+        );
+        liveHeartPayments.set(id, {
+          sourceLifecycleId: getCardLifecycleId(game, 'LIVE_CARD', id),
+          hearts,
+        });
+      }
     }
 
     const scoreBonus = getPlayerLiveScoreModifier(
@@ -1415,6 +1436,9 @@ export class GameService {
       liveResolution: {
         ...stateAfterPerformance.liveResolution,
         liveResults,
+        ...(liveHeartPayments.size || stateAfterPerformance.liveResolution.liveHeartPayments
+          ? { liveHeartPayments }
+          : {}),
         playerScores,
         playerRemainingHearts,
         playerLiveJudgmentHearts,

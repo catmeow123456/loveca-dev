@@ -116,6 +116,8 @@ export interface CardMoveEvent extends BaseGameEvent {
 }
 
 export interface RelayReplacementEventData {
+  /** Present only when this outgoing member had cards below, before any relay cleanup. */
+  readonly withCardsBelow?: { readonly groupKeys: readonly string[] };
   /** Public resting pose immediately before relay removal, for the entrance presentation. */
   readonly orientation?: OrientationState;
   readonly cardId: string;

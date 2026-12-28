@@ -4,7 +4,10 @@
 
 - `runtime/member-below-placement-triggers.ts` 在成员卡实际成为下方卡后写入 `ON_MEMBER_PLACED_BELOW_MEMBER`，记录移动卡、原区、宿主和目标槽。分别检查移动卡自身的 `MEMBER_BELOW` 和宿主的 `STAGE_MEMBER` 自动能力。宿主可用 `placedMemberGroupAlias` 过滤本次放入的成员，限次能力按宿主实例与待处理占用判断。换位随行、LIVE 和能量叠放、未移动均不触发。当前效果完整结束后统一续行。
 - `runtime/transfer-cards-below-members.ts` 在不同己方舞台成员间整批转移下方卡。先校验每张卡所在宿主与选择唯一性，保留能量和其他卡各自的存放方式，整批更新后再逐张记录成员放置。宿主没有离场，能量没有从能量区移出。实际来源和费用由 workflow 记录。
-- `runtime/member-below-movement.ts` 的 `stackMainDeckTopBelowStageMember` 在选定宿主后直接移动牌库顶，处理移动前后必要刷新。下方卡数量变化后重算受影响的已判定常时分数。
+- `runtime/member-below-movement.ts` 的 `stackMainDeckTopBelowStageMember` 在选定宿主后直接移动牌库顶，处理移动前后必要刷新。即时结算可显式传入效果来源，只有成员卡入底时派发成员放置事件。下方卡数量变化后重算受影响的已判定常时分数。
+- `returnMemberBelowToHand` 只移动当前仍在指定己方宿主下方的己方成员卡，记录从成员区进入手牌的事件并更新常时分数。下方卡回手不产生舞台成员离场事件。名称与先前叠入的卡是否相同由调用方重验。
+- `live-modifiers.ts` 的 `BELOW_HOST_BLADE_SOURCES` 按下方卡基础编号及顶层宿主团体查询常时 BLADE。同一宿主下每张适用卡各自提供修正，宿主或下方卡变化后按实时关系重算。
+- `runtime/workflow-helpers.ts` 的 `completeCardEffect` 记录实际步骤并只清除当前调用对应的 active 和 pending。多步效果先建立下一步，最后一步才调用统一续行，期间新增的触发保留在队列中。
 - `runtime/stack-stage-member.ts` 重验两个不同的己方顶层成员。先保存离场前信息并清理移动成员原下方的卡，能量归还原能量卡组，其余进入休息室。只有原顶层成员叠入新宿主下方。分别记录离场、实际进休息室的批次和下方放置，并清理原舞台实例。
 - `placeFaceUpCardInLiveZoneForPlayer` 仅允许从本人手牌或休息室放置已选中的成员或 LIVE，写入正面进区事件并开启检查时点。原能力后续抽牌等动作完成后，规则 10.5.1 才将同一玩家 LIVE 区的正面成员成批移入休息室，按实际批次派发事件。既有只放置 LIVE 的入口保持类型限制。
 - `member-turn-state.ts#selectCardIdsMovedFromLiveZoneToWaitingThisTurn` 使用本回合、己方、指定区域间的实际移动事件。回收或刷新不抹除历史，重新进入 LIVE 区按新对象计数。旧无判心查询另做成员、判心和实体去重过滤。
@@ -61,6 +64,7 @@ runtime action helper 只表达原子动作，不表达完整卡文流程。它�
 - `shared/rules/double-relay.ts#canUseDoubleRelay` 是服务端成员登场选项查询、费用计算与 play handler 共用的许可入口；当前只登记真实卡样本 `PL!SP-bp4-004`、`PL!SP-pb2-000` 与 `PL!-pb2-000`，不是任意卡文解析器。
 - `application/member-play-options.ts` 把双换手作为 `MemberPlayOption(kind=DOUBLE_RELAY)` 投影到统一的手牌成员登场入口；客户端只读取服务端给出的 option id、玩家文案、合法槽位和“恰好选择2个槽位”描述，不再维护双换手卡号白名单。执行仍提交普通 `PLAY_MEMBER_TO_SLOT + relayMode=DOUBLE`，不会进入卡定义特殊登场 pending。
 - 服务端始终重验正好2个不同成员槽位、包含登场目标槽位、槽位当前均有自己的可换手成员，并把两名成员当时的 `effectiveCost` 保存到同一个 `relayReplacements` 事件快照。后续登场能力读取该快照，不从结算时休息室卡面重新计算换手减免或费用合计。
+- 单换手和双换手都在离场前检查每一名被替换成员。仅在该成员下方有卡时记录 `withCardsBelow.groupKeys`，涵盖能量与其他下方卡。团体和下方有卡必须由同一条记录满足，不能跨成员拼接，也不能在再次发动登场能力时套用上次换手记录。
 
 ## 当前公开声援的 LIVE_SUCCESS 来源
 

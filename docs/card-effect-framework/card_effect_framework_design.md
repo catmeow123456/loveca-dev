@@ -143,6 +143,10 @@ defineAbility({
 
 `remainingHeartAllocationPreference` 是 `LIVE_SUCCESS / LIVE_CARD` definition 的窄声明字段，用于存在余 Heart 条件的已实现能力在 LIVE 判定前表达 `{ color, minCount, requiredStageGroupAlias? }`；10/29新增互斥的 `minCounts` 阈值数组，旧单阈值配置保持不变。Circle of Love 声明红色 `[2,4,6]`，collector 按数组顺序展开成现有 scalar preference，`HeartPool` 算法不改，也不增加通用分数优化器。它不是额外需求或结算步骤：收集器只接受 `implemented` 且触发条件为 `ON_LIVE_SUCCESS` 的 definition，舞台团体条件在收集时实时检查；`HeartPool` 仍先保证原 LIVE 需求合法，再在合法方案中最大化可满足的偏好数量并按 definition 顺序稳定裁决。workflow 读取判定后的当前 `playerRemainingHearts`，不得把 `RAINBOW`/All 当作指定颜色，也不得重跑分配或再次消费判定所需 HEART；卡文明示失去剩余 HEART 时才调用 `clearRemainingHeartsForPlayer`，后续能力不得从判定原池恢复已失去的资源。
 
+`paidHeartPreference` 供关心本曲实际用心的 `LIVE_SUCCESS / LIVE_CARD` 能力声明颜色和门槛。判定仍要求整组同时成功。只有声明此偏好的场次才拆分逐曲用量，按 LIVE 区顺序尝试给对应曲目分配达到门槛的同色实心，每次都要保证该曲能容纳且剩余资源仍能满足全组需求。其余消费沿用 `HeartPool.consume` 和余心偏好，拆分时先处理指定色，再分配无色需求。ALL 可以按既有规则补普通色需求，始终与实际同色心分开记录。
+
+`liveResolution.liveHeartPayments` 仅为判定成功且声明偏好的卡保留本次入区身份和分得的非 ALL 心。成功能力按卡片实例及入区身份读取判定快照，避免同名卡、其他曲目、余心变化或重新入区影响已确定的用量。没有记录时不能从合计心数反推本曲支付。
+
 ## 4. Framework layers
 
 ### 4.1 Ability registry

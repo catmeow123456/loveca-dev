@@ -3,7 +3,7 @@
 > 文档类型：专题说明
 > 适用范围：已实现卡效的基础编号登记、完成状态、同编号罕度覆盖、复用模块与测试入口
 > 当前状态：卡牌效果完成状态主登记册；新增或完成卡效时优先同步本文档
-> 最后更新：2026-12-22
+> 最后更新：2026-12-28
 
 本文件是卡效完成状态登记册，按“基础编号”记录。Loveca 中同基础编号不同罕度视为同一张卡，例如 `PL!HS-bp1-004-P` / `PL!HS-bp1-004-R+` / `PL!HS-bp1-004-SEC` 均归为 `PL!HS-bp1-004`。
 
@@ -20,6 +20,31 @@
 - 模块覆盖与 helper 边界：`docs/card-effect-reuse-audit/effect_module_coverage.md`
 - 同构批量扩样本：`docs/card-effect-reuse-audit/card_effect_batch_expansions.md`
 - 缺口与下一步：`docs/card-effect-reuse-audit/module_gap_list.md`
+
+## 2026-12-28 全系列草稿增量
+
+`cards_export_2026-12-28.json`（SHA-256 `84161e5d232993305c8b8bda00cd75cb56b0da45d5171e0361a9457ac0b56069`）共 3063 条。全系列 `status === 'DRAFT'` 有 27 条印刷、26 个基础编号。18 个基础编号已有实现，本批新增 6 张成员、2 张 LIVE，共 9 条印刷。15 段完整中文按时点登记 16 条能力，均已完整实现，以 `baseCardCodes` 覆盖全罕度。费用 15「矢泽日香（矢泽妮可）」的登场和 LIVE 开始共用一段中文。两条起动能力的按钮正文与定义共用各自的卡文常量。
+
+| 基础编号 | 费用或分数、卡名、导出罕度 | 能力时点 | 结算与复用模块 | 测试 |
+| --- | --- | --- | --- | --- |
+| `PL!-bp9-006` | 费用 2「西木野真姬」P | LIVE 开始 | `cards/pl-bp9-006-maki` 在己方有 3 名 BiBi 时可送自身入休息室。按日文两处「てもよい」分别选择离场和登场。可从手牌将费用至多 4 的 BiBi 成员放入离场原槽，派发实际登场事件。 | `pl-bp9-bibi.test.ts` |
+| `PL!-bp9-009` | 费用 15「矢泽日香（矢泽妮可）」P | 登场 | `cards/pl-bp9-009-nico` 仅中央触发。公开选择原本 BLADE 或原本 HEART 至多 2，复用 `shared/opponent-wait-target` 重验目标、保护与待机替代。 | `pl-bp9-bibi.test.ts` |
+| `PL!-bp9-009` | 费用 15「矢泽日香（矢泽妮可）」P | LIVE 开始 | 中央独立触发并重新二选一。下方授予按实际宿主槽位判定，各份授予分别选择和结算。 | `pl-bp9-bibi.test.ts`、`ll-bp8-001-granted-member-below-abilities.test.ts` |
+| `PL!-bp9-019` | 分数 2「狡猾的磁力日」SECL | LIVE 开始 | `cards/pl-bp9-019-zurui-yo-magnetic-today` 将两侧成员分别匹配真姬和日香，允许反站和组合名，不能一人兼任。给两人各 1 桃心至 LIVE 结束。 | `pl-bp9-bibi.test.ts` |
+| `PL!-bp9-019` | 分数 2「狡猾的磁力日」SECL | LIVE 成功 | 独立选择一名符合任一姓名的侧区成员移至中央。中央有人时交换，按实际移动派发事件。 | `pl-bp9-bibi.test.ts` |
+| `PL!HS-bp9-009` | 费用 2「安养寺姬芽」SEC | 起动 | `cards/hs-bp9-009-hime` 以自身待机支付，其他一名己方成员获得 1 刀至 LIVE 结束。 | `hs-bp9-hime-izumi.test.ts` |
+| `PL!HS-bp9-009` | 费用 2「安养寺姬芽」SEC | 常时 | `live-modifiers.ts` 从下方动态给同槽莲之空宿主 1 刀。 | `hs-bp9-hime-izumi.test.ts` |
+| `PL!HS-bp9-009` | 费用 2「安养寺姬芽」SEC | 自动 | 舞台至休息室的离场事件独立触发，重验同次离场的卡仍在休息室，叠至己方有效费用至少 4 的莲之空成员下方。 | `hs-bp9-hime-izumi.test.ts` |
+| `PL!HS-bp9-011` | 费用 17「桂城泉」SEC | 登场 | `cards/hs-bp9-011-izumi` 抽 2 后可从手牌叠入 1 张莲之空成员卡，候选仅自己可见。 | `hs-bp9-hime-izumi.test.ts` |
+| `PL!HS-bp9-011` | 费用 17「桂城泉」SEC | 常时 | `live-modifiers.ts` 仅数自身下方成员卡，至少 3 张时获得桃、绿、蓝心各 1 及 1 刀。 | `hs-bp9-hime-izumi.test.ts` |
+| `PL!HS-bp9-011` | 费用 17「桂城泉」SEC | 起动 | 每回合一次，支付 [E] 后可从手牌叠入莲之空成员卡。实际叠入后可将下方不同名的成员卡回手。下方放置诱发等本次选择结束后续行。 | `hs-bp9-hime-izumi.test.ts` |
+| `PL!HS-bp9-024` | 分数 6「羞耻不过人生的过眼云烟」L | LIVE 开始 | `shared/conditional-live-modifier` 核对单名己方莲之空成员下方至少 3 张成员卡，本曲减 2 无色需求，多个宿主不累计。 | `hs-bp9-024-haji-wa-jinsei-no-kakisute.test.ts` |
+| `PL!HS-bp9-024` | 分数 6「羞耻不过人生的过眼云烟」L | LIVE 成功 | `cards/hs-bp9-024-haji-wa-jinsei-no-kakisute` 按本次判定分给本曲的实际紫心至少 2 个加 1 分。ALL、余心和其他曲目使用的心不计。 | `hs-bp9-024-haji-wa-jinsei-no-kakisute.test.ts`、`live-heart-payments.test.ts` |
+| `PL!SP-bp9-011` | 费用 2「鬼冢冬毬」P、P+ | 登场 | `cards/sp-bp9-011-tomari` 直接将牌库顶 1 张置于自身下方，处理前后刷新，仅成员卡触发成员放置。 | `sp-bp9-tomari.test.ts` |
+| `PL!SP-bp9-011` | 费用 2「鬼冢冬毬」P、P+ | LIVE 开始 | `shared/conditional-live-modifier` 每有一名其他己方 Liella! 成员下方有任意卡，自己获得 1 红心至 LIVE 结束。按宿主人数计。 | `sp-bp9-tomari.test.ts` |
+| `PL!SP-bp9-022` | 费用 7「鬼冢冬毬」N | 登场 | `shared/opponent-wait-target` 核对同一名被换手成员在离场前属于 Liella! 且下方有卡。令对方一名有效费用至多 5 的成员待机。 | `sp-bp9-tomari.test.ts` |
+
+`tests/fixtures/december-28-draft.json` 只保留这 9 条印刷所需字段。`december-28-draft.test.ts` 核对全罕度查询、完整中文、起动正文、登场能力调用范围，以及成员按印刷费用登场和费用不足的处理。
 
 ## 2026-12-26 全系列草稿增量
 

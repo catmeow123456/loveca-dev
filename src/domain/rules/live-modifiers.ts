@@ -313,6 +313,18 @@ const S_BP7_016_CONTINUOUS_STAGE_THREE_GAIN_RED_GREEN_BLUE_HEART_ABILITY_ID =
   'PL!S-bp7-016-N:continuous-stage-three-gain-red-green-blue-heart';
 const SP_BP7_001_CONTINUOUS_BELOW_LIELLA_HOST_GAIN_BLADE_ABILITY_ID =
   'PL!SP-bp7-001-P:continuous-below-liella-host-gain-blade';
+const BELOW_HOST_BLADE_SOURCES = [
+  {
+    base: 'PL!SP-bp7-001',
+    group: 'Liella!',
+    abilityId: SP_BP7_001_CONTINUOUS_BELOW_LIELLA_HOST_GAIN_BLADE_ABILITY_ID,
+  },
+  {
+    base: 'PL!HS-bp9-009',
+    group: '蓮ノ空',
+    abilityId: 'PL!HS-bp9-009:continuous-below-hasunosora-host-blade',
+  },
+] as const;
 const SP_BP7_013_CONTINUOUS_THREE_KALEIDOSCORE_GAIN_PURPLE_HEART_BLADE_ABILITY_ID =
   'PL!SP-bp7-013-N:continuous-three-kaleidoscore-gain-purple-heart-blade';
 const S_BP7_005_CONTINUOUS_AQOURS_HOST_WITH_MEMBER_BELOW_GAIN_BLADE_ABILITY_ID =
@@ -610,6 +622,27 @@ const CONTINUOUS_LIVE_MODIFIER_DEFINITIONS: readonly ContinuousLiveModifierDefin
         abilityId,
         countDelta: count,
       });
+      return [...(heart ? [heart] : []), ...(blade ? [blade] : [])];
+    },
+  },
+  {
+    visibility: PUBLIC_CONTINUOUS_LIVE_MODIFIER_VISIBILITY,
+    baseCardCodes: ['PL!HS-bp9-011'],
+    collect: ({ game, playerId, sourceCardId }) => {
+      if (countMemberCardsBelowSourceMember(game, playerId, sourceCardId) < 3) return [];
+      const source = {
+        playerId,
+        sourceCardId,
+        abilityId: 'PL!HS-bp9-011:continuous-three-members-below',
+      };
+      const heart = createHeartLiveModifierForSourceMember(game, {
+        ...source,
+        hearts: [HeartColor.PINK, HeartColor.GREEN, HeartColor.BLUE].map((color) => ({
+          color,
+          count: 1,
+        })),
+      });
+      const blade = createBladeLiveModifierForSourceMember(game, { ...source, countDelta: 1 });
       return [...(heart ? [heart] : []), ...(blade ? [blade] : [])];
     },
   },
@@ -2365,25 +2398,26 @@ function collectContinuousLiveModifiers(game: GameState): readonly LiveModifierS
         !hostCardId ||
         !hostCard ||
         hostCard.ownerId !== player.id ||
-        !isMemberCardData(hostCard.data) ||
-        !cardBelongsToGroup(hostCard.data, 'Liella!')
+        !isMemberCardData(hostCard.data)
       ) {
         continue;
       }
       for (const sourceCardId of player.memberSlots.memberBelow[slot] ?? []) {
         const sourceCard = getCardById(game, sourceCardId);
-        if (
-          sourceCard?.ownerId !== player.id ||
-          !cardCodeMatchesBase(sourceCard.data.cardCode, 'PL!SP-bp7-001') ||
-          !isMemberCardData(sourceCard.data)
-        ) {
+        if (sourceCard?.ownerId !== player.id || !isMemberCardData(sourceCard.data)) {
           continue;
         }
+        const config = BELOW_HOST_BLADE_SOURCES.find(
+          ({ base, group }) =>
+            cardCodeMatchesBase(sourceCard.data.cardCode, base) &&
+            cardBelongsToGroup(hostCard.data, group)
+        );
+        if (!config) continue;
         const modifier = createBladeLiveModifierForTargetMember(game, {
           playerId: player.id,
           targetMemberCardId: hostCardId,
           sourceCardId,
-          abilityId: SP_BP7_001_CONTINUOUS_BELOW_LIELLA_HOST_GAIN_BLADE_ABILITY_ID,
+          abilityId: config.abilityId,
           countDelta: 1,
         });
         if (modifier) modifiers.push(modifier);

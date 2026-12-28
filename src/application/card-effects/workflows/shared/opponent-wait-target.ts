@@ -1,3 +1,5 @@
+import { hasRelayMemberWithCardsBelow } from '../../../effects/relay-replacements.js';
+import type { GroupIdentityName } from '../../../../shared/utils/card-identity.js';
 import { getCardActiveEffect } from '../../../../domain/entities/game.js';
 import { getStageMemberLifecycleId } from '../../runtime/ability-source-lifecycle.js';
 import {
@@ -16,6 +18,7 @@ import { addMemberActivePhaseSkip } from '../../../../domain/rules/member-active
 import { sumSuccessfulLiveScoreForCardEffect } from '../../../../domain/rules/success-live-score.js';
 import { CardType, OrientationState } from '../../../../shared/types/enums.js';
 import {
+  SP_BP9_022_ON_ENTER_RELAY_BELOW_WAIT_OPPONENT_ABILITY_ID,
   PL_PB2_029_ON_ENTER_ONLY_MUSE_WAIT_LOW_ORIGINAL_BLADE_ABILITY_ID,
   N_BP8_016_ON_ENTER_WAIT_OPPONENT_ORIGINAL_BLADE_TWO_OR_LESS_ABILITY_ID,
   PL_BP8_011_LIVE_START_SUCCESS_SCORE_SIX_WAIT_ORIGINAL_BLADE_THREE_ABILITY_ID,
@@ -56,6 +59,7 @@ import {
 import { registerActiveEffectStepHandler } from '../../runtime/step-registry.js';
 import { queryCardSelection } from '../../runtime/selection-query.js';
 import {
+  completeCardEffect,
   getAbilityEffectText,
   maybeStartConfirmablePendingAbilityConfirmation,
 } from '../../runtime/workflow-helpers.js';
@@ -120,6 +124,7 @@ export interface OpponentWaitTargetWorkflowConfig {
   readonly selector: CardSelector;
   readonly statePredicate?: StageMemberStatePredicate;
   readonly startActionStep: string;
+  readonly relayWithCardsBelowGroup?: GroupIdentityName;
   readonly minOwnStageHeartTotal?: number;
   readonly minSuccessfulLiveScore?: number;
   readonly minOwnStageDifferentBiBiMemberNameCount?: number;
@@ -142,6 +147,20 @@ const lowBladeNonDollchestraOpponentMemberSelector = and(
 );
 
 const OPPONENT_WAIT_TARGET_WORKFLOWS: readonly OpponentWaitTargetWorkflowConfig[] = [
+  {
+    abilityId: SP_BP9_022_ON_ENTER_RELAY_BELOW_WAIT_OPPONENT_ABILITY_ID,
+    effectTextAbilityId: SP_BP9_022_ON_ENTER_RELAY_BELOW_WAIT_OPPONENT_ABILITY_ID,
+    stepId: 'SP_BP9_022_WAIT_OPPONENT',
+    stepText: '请选择对方舞台上1名费用小于等于5的成员变为待机状态。',
+    selectionLabel: '选择要变为待机状态的成员',
+    selector: typeIs(CardType.MEMBER),
+    statePredicate: (game, playerId, cardId) => getMemberEffectiveCost(game, playerId, cardId) <= 5,
+    startActionStep: 'SELECT_OPPONENT_MEMBER',
+    relayWithCardsBelowGroup: 'Liella!',
+    trackTargetLifecycle: true,
+    consumeStaleSelectionAsNoOp: true,
+    confirmNoTargetWithRealtimeText: true,
+  },
   {
     abilityId: N_BP8_016_ON_ENTER_WAIT_OPPONENT_ORIGINAL_BLADE_TWO_OR_LESS_ABILITY_ID,
     effectTextAbilityId: N_BP8_016_ON_ENTER_WAIT_OPPONENT_ORIGINAL_BLADE_TWO_OR_LESS_ABILITY_ID,
@@ -450,7 +469,9 @@ export function registerOpponentWaitTargetWorkflowHandlers(deps: {
           context.continuePendingCardEffects,
           deps.enqueueTriggeredCardEffects
         ),
-      config.minSuccessfulLiveScore !== undefined ? queryCardSelection : undefined
+      config.minSuccessfulLiveScore !== undefined || config.relayWithCardsBelowGroup
+        ? queryCardSelection
+        : undefined
     );
   }
 }
@@ -468,6 +489,26 @@ function startOpponentWaitTargetWorkflow(
     return game;
   }
   const orderedResolution = options.orderedResolution === true;
+
+  if (
+    config.relayWithCardsBelowGroup &&
+    (ability.onEnterInvocation ||
+      !hasRelayMemberWithCardsBelow(
+        ability.metadata?.relayReplacements,
+        config.relayWithCardsBelowGroup
+      ))
+  ) {
+    return (
+      maybeStartConfirmablePendingAbilityConfirmation(game, ability, options, {
+        effectText:
+          getAbilityEffectText(ability.abilityId) + '（本次登场未满足换手条件，不处理。）',
+      }) ??
+      continuePendingCardEffects(
+        completeCardEffect(game, ability, 'SKIP_CONDITION_NOT_MET'),
+        orderedResolution
+      )
+    );
+  }
 
   const successfulLiveScore =
     config.minSuccessfulLiveScore === undefined

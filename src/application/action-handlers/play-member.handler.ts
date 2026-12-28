@@ -1,3 +1,5 @@
+import { getCardsBelowSourceMember } from '../../domain/rules/member-below-queries.js';
+import { getCardGroupIdentityKeys } from '../../shared/utils/card-identity.js';
 import { captureMemberLastKnownInformation } from '../../domain/rules/member-last-known-information.js';
 import type { MemberLastKnownInformation } from '../../domain/events/game-events.js';
 /**
@@ -191,6 +193,15 @@ export const handlePlayMember: ActionHandler<PlayMemberAction> = (
               cardId: replacement.cardId,
               slot: replacement.slot,
               effectiveCost: replacement.effectiveCost,
+              ...(getCardsBelowSourceMember(game, playerId, replacement.cardId).length
+                ? {
+                    withCardsBelow: {
+                      groupKeys: getCardGroupIdentityKeys(
+                        ctx.getCardById(game, replacement.cardId)!.data
+                      ),
+                    },
+                  }
+                : {}),
               orientation:
                 player.memberSlots.cardStates.get(replacement.cardId)?.orientation ??
                 OrientationState.ACTIVE,

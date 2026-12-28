@@ -1,3 +1,17 @@
+import { getGroupIdentityKey, type GroupIdentityName } from '../../shared/utils/card-identity.js';
+
+/** The two facts must belong to one outgoing member, even during a double relay. */
+export function hasRelayMemberWithCardsBelow(value: unknown, group: GroupIdentityName): boolean {
+  return (
+    Array.isArray(value) &&
+    value.some(
+      (entry) =>
+        Array.isArray(entry?.withCardsBelow?.groupKeys) &&
+        entry.withCardsBelow.groupKeys.includes(getGroupIdentityKey(group))
+    )
+  );
+}
+
 interface RelayReplacement {
   readonly cardId: string;
   readonly effectiveCost: number;
