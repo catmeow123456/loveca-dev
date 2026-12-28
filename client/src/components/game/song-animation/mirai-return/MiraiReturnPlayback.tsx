@@ -1,5 +1,5 @@
 import { effectPixelRatio } from '@/lib/effectPixelRatio';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MotionConfigContext } from 'framer-motion';
 import { EffectImageCache } from '@/lib/effectImageCache';
 import { prepareMiraiImages } from './miraiLoading';
@@ -11,6 +11,7 @@ import {
   getBattleWaitingRoomAnchor,
 } from '@/lib/battleUiAnchors';
 import { collectBattleAnimationAnchors } from '@/lib/battleAnimationEvents';
+import { prepareMiraiStage } from './miraiStage';
 import { drawMirai, type Rect } from './miraiDrawing';
 
 const rect = (r?: {
@@ -20,8 +21,11 @@ const rect = (r?: {
   height: number;
 }): Rect | undefined =>
   r?.width && r.height ? { x: r.left, y: r.top, width: r.width, height: r.height } : undefined;
-const anchor = (id: string) =>
-  rect(document.querySelector(`[data-battle-ui-anchor="${id}"]`)?.getBoundingClientRect());
+const anchor = (id: string, pile = false) => {
+  const el = document.querySelector(`[data-battle-ui-anchor="${id}"]`);
+  const surface = pile ? (el?.querySelector('[data-animation-zone-id]') ?? el) : el;
+  return rect(surface?.getBoundingClientRect());
+};
 
 /** Shared production renderer; holdAt/timeScale are supplied only by the isolated visual review. */
 export function MiraiReturnPlayback({
@@ -43,13 +47,12 @@ export function MiraiReturnPlayback({
   const reduced = deviceReduced || motionConfig.reducedMotion === 'always';
   const canvas = useRef<HTMLCanvasElement>(null),
     done = useRef(onDone);
-  done.current = onDone;
+  useLayoutEffect(() => {
+    done.current = onDone;
+  }, [onDone]);
   const [loaded, setLoaded] = useState<HTMLImageElement[] | null>(null);
   useEffect(() => {
-    if (reduced) {
-      setLoaded([]);
-      return;
-    }
+    if (reduced) return;
     const controller = new AbortController();
     prepareMiraiImages(
       images,
@@ -68,11 +71,15 @@ export function MiraiReturnPlayback({
   useEffect(() => {
     const el = canvas.current,
       ctx = el?.getContext('2d');
-    if (!el || !ctx || !loaded) return;
+    if (!el || !ctx) {
+      done.current();
+      return;
+    }
+    if (!reduced && !loaded) return;
     let raf = requestAnimationFrame(() => {
       const board = anchor(BATTLE_UI_ANCHORS.BOARD),
-        waiting = anchor(getBattleWaitingRoomAnchor(source.side)),
-        deck = anchor(getBattleDeckAnchor(source.side, 'main'));
+        waiting = anchor(getBattleWaitingRoomAnchor(source.side), true),
+        deck = anchor(getBattleDeckAnchor(source.side, 'main'), true);
       if (!board || !waiting || !deck) {
         done.current();
         return;
@@ -85,6 +92,15 @@ export function MiraiReturnPlayback({
       const dpr = effectPixelRatio(innerWidth, innerHeight, 'card');
       el.width = innerWidth * dpr;
       el.height = innerHeight * dpr;
+      const sheet = reduced || !loaded ? null : prepareMiraiStage(loaded[0]);
+      const members = loaded?.slice(1, 10) ?? [];
+      const layout = {
+        board,
+        waiting,
+        deck,
+        targets,
+        song: rect(anchors.get(source.sourceObjectId)),
+      };
       const start = performance.now();
       const tick = (now: number) => {
         const elapsed = holdAt ?? (now - start) * timeScale;
@@ -94,24 +110,18 @@ export function MiraiReturnPlayback({
         }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, innerWidth, innerHeight);
-        drawMirai(
-          ctx,
-          elapsed,
-          { board, waiting, deck, targets },
-          loaded[0],
-          loaded.slice(1, 10),
-          loaded[10],
-          reduced
-        );
+        drawMirai(ctx, elapsed, layout, sheet, members, loaded?.[10], reduced);
         if (holdAt === undefined) raf = requestAnimationFrame(tick);
       };
       tick(start);
     });
     const stop = () => done.current();
+    el.addEventListener('contextlost', stop);
     window.addEventListener('resize', stop);
     window.addEventListener('scroll', stop, true);
     return () => {
       cancelAnimationFrame(raf);
+      el.removeEventListener('contextlost', stop);
       window.removeEventListener('resize', stop);
       window.removeEventListener('scroll', stop, true);
     };

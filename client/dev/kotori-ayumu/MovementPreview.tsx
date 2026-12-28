@@ -79,41 +79,40 @@ export function MovementPreview({
       for (const target of cue.targets) {
         const member = anchors.cards.get(target.memberId),
           energy = zone('energy-zone');
-        if (member && energy)
-          movements.push({
-            id: `preview-${target.memberId}`,
-            kind: 'CARD_MOVE',
-            render: render(target.energyId),
-            fromRect: cue.kind === 'AYUMU_GIVE' ? energy : member,
-            toRect:
-              cue.kind === 'AYUMU_GIVE'
-                ? ((Object.values(view.table.zones).some((z) =>
-                    Object.values(z.overlays ?? {})
-                      .flat()
-                      .includes(target.energyId)
-                  )
-                    ? anchors.cards.get(target.energyId)
-                    : undefined) ?? {
-                    ...member,
-                    left: member.left - member.width * 0.1,
-                    top: member.top + member.height * 0.1,
-                  })
-                : energy,
-            fromZoneType: ZoneType.ENERGY_ZONE,
-            toZoneType: ZoneType.MEMBER_SLOT,
-            careMovement: {
-              kind: cue.kind,
-              delayMs: 0,
-              receiver:
-                cue.kind === 'AYUMU_GIVE' ? { objectId: target.memberId, rect: member } : undefined,
-            },
-          });
+        if (!member || !energy) continue;
+        const giving = cue.kind === 'AYUMU_GIVE';
+        const attached = Object.values(view.table.zones).some((z) =>
+          Object.values(z.overlays ?? {})
+            .flat()
+            .includes(target.energyId)
+        );
+        const underMember = (attached && anchors.cards.get(target.energyId)) || {
+          ...member,
+          left: member.left - member.width * 0.1,
+          top: member.top + member.height * 0.1,
+        };
+        movements.push({
+          id: `preview-${target.memberId}`,
+          kind: 'CARD_MOVE',
+          render: render(target.energyId),
+          fromRect: giving ? energy : underMember,
+          toRect: giving ? underMember : energy,
+          fromZoneType: giving ? ZoneType.ENERGY_ZONE : ZoneType.MEMBER_SLOT,
+          toZoneType: giving ? ZoneType.MEMBER_SLOT : ZoneType.ENERGY_ZONE,
+          careMovement: {
+            kind: cue.kind,
+            delayMs: 0,
+            receiver: { objectId: target.memberId, rect: member },
+          },
+        });
       }
     return movements;
   }, [cue]);
   useLayoutEffect(() => {
     const owned = events.filter(
-      (e) => e.kind === 'CARD_MOVE' && e.careMovement?.kind === 'AYUMU_GIVE'
+      (e) =>
+        e.kind === 'CARD_MOVE' &&
+        (e.careMovement?.kind === 'AYUMU_GIVE' || e.careMovement?.kind === 'AYUMU_RETURN')
     );
     const store = useGameStore.getState();
     store.addBattleAnimationOcclusions(
@@ -126,7 +125,9 @@ export function MovementPreview({
   }, [events]);
   const [finished, setFinished] = useState<string[]>([]),
     done = useRef(onDone);
-  done.current = onDone;
+  useLayoutEffect(() => {
+    done.current = onDone;
+  }, [onDone]);
   useEffect(() => {
     if (!events.length || finished.length === events.length) done.current();
   }, [events, finished]);

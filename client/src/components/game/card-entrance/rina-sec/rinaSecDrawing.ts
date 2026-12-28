@@ -1,3 +1,4 @@
+import { drawRinaSignal, rinaScreen } from './rinaSignal';
 import { entranceTimeline } from '@/lib/cardEntranceTimeline';
 import { getLandingFlightFrame } from '@/lib/cardEntranceLanding';
 import {
@@ -22,6 +23,7 @@ export interface RinaSecLayout {
   live: Rect;
   deck: Rect;
   waiting: Rect;
+  otherLives?: readonly Rect[];
   memberRotation?: number;
   side?: 'self' | 'opponent';
 }
@@ -254,45 +256,6 @@ function syncBorder(ctx: CanvasRenderingContext2D, rect: Rect, t: number) {
   ctx.restore();
 }
 
-/** One complete image throughout; scale preserves the card's proportions. */
-function flyWholeLive(
-  ctx: CanvasRenderingContext2D,
-  image: CanvasImageSource,
-  from: Point,
-  to: Point,
-  width: number,
-  height: number,
-  endScale: number,
-  t: number,
-  lift: number,
-  rotation: number,
-  color: string
-) {
-  const p = smooth(t),
-    altitude = Math.sin(p * Math.PI);
-  const point = curve(from, to, p, lift);
-  const scale = mix(1, endScale, p) + altitude * 0.08;
-  card(
-    ctx,
-    image,
-    point,
-    width * scale,
-    height * scale,
-    altitude * 0.65,
-    rotation * smooth(progress(p, 0.45, 1)) - altitude * 0.035
-  );
-  // A restrained coloured edge is the card's response to the board's command.
-  ctx.save();
-  ctx.translate(point.x, point.y);
-  ctx.rotate(rotation * smooth(progress(p, 0.45, 1)) - altitude * 0.035);
-  ctx.globalAlpha = altitude * 0.65;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.25;
-  rounded(ctx, (-width * scale) / 2, (-height * scale) / 2, width * scale, height * scale, 4);
-  ctx.stroke();
-  ctx.restore();
-}
-
 function cornerMarks(ctx: CanvasRenderingContext2D, rect: Rect, color: string, opacity: number) {
   ctx.save();
   ctx.globalAlpha *= clamp(opacity);
@@ -398,25 +361,25 @@ export function drawRinaSec(
     }
     return;
   }
-  const bw = Math.min(135, Math.max(82, member.width * 1.22));
-  const bpos = {
-    x: Math.max(board.x + bw / 2 + 5, Math.min(board.x + board.width - bw / 2 - 5, m.x)),
-    y:
-      layout.side === 'opponent'
-        ? Math.min(board.y + board.height - bw * 0.4, member.y + member.height + bw * 0.43 + 10)
-        : Math.max(board.y + bw * 0.4, member.y - bw * 0.43 - 10),
-  };
+  const bpos = rinaScreen(layout);
+  const bw = bpos.w;
   const oldPart = time < timing.newCueAt;
+  const glowColor = oldPart ? '#ff6fba' : '#36eccf';
   const localTime = oldPart ? time : time - timing.newCueAt;
   const boardAlpha =
     progress(localTime, 0, 120) *
     (1 -
       progress(
         time,
-        oldPart ? timing.newCueAt - 110 : timing.live - 170,
+        oldPart ? timing.newCueAt - 110 : timing.live - 94,
         oldPart ? timing.newCueAt : timing.live
       ));
-  // Board emerges directly above Rina, gives a command, then answers the completed move.
+  // Keep the opaque screen in front of the signal, especially in a narrow row.
+  const flash = Math.sin(Math.PI * progress(localTime, 336, oldPart ? 1010 : 1015));
+  const edge = { x: m.x, y: layout.side === 'opponent' ? member.y + member.height : member.y };
+  glow(ctx, edge, member.width * 0.92, glowColor, boardAlpha * (0.21 + flash * 0.18));
+  glow(ctx, bpos, bw * 0.94, glowColor, boardAlpha * (0.26 + flash * 0.37));
+  drawRinaSignal(ctx, layout, time, oldPart ? images.oldLive : images.newLive);
   cornerMarks(ctx, member, oldPart ? pink : mint, (1 - progress(localTime, 120, 400)) * 0.7);
   for (let i = 0; i < 3; i++) {
     ctx.save();
@@ -439,12 +402,11 @@ export function drawRinaSec(
           : 'switch'
         : 'connect';
   const sourceCenter = oldPart ? l : center(waiting);
-  const side = sourceCenter.x < bpos.x ? -1 : 1;
-  const source = {
-    x: sourceCenter.x - side * (live.width * (oldPart ? 0.5 : 0.34) + 5),
-    y: sourceCenter.y,
-  };
-  const origin = { x: bpos.x + side * bw * 0.49, y: bpos.y };
+  const dx = sourceCenter.x - bpos.x,
+    dy = sourceCenter.y - bpos.y;
+  const toEdge = Math.max(1, Math.abs(dx) / (bw * 0.48), Math.abs(dy) / (bw * 0.32));
+  const origin = { x: bpos.x + dx / toEdge, y: bpos.y + dy / toEdge };
+  const source = { x: sourceCenter.x - dx * 0.05, y: sourceCenter.y - dy * 0.05 };
   const cueStart = oldPart ? timing.oldCueAt : timing.newCueAt + 100;
   const leaveAt = oldPart ? timing.oldLeaveAt : timing.newLeaveAt;
   boardRipple(
@@ -458,79 +420,19 @@ export function drawRinaSec(
   // Draw the physical board in front of the expanding wave's trailing dots.
   faceBoard(ctx, bpos, bw, expression, 1, boardAlpha, (time - timing.newCueAt) / 130);
 
-  if (time < timing.oldLeaveAt) {
-    const pickup = smooth(progress(time, timing.oldLeaveAt - 100, timing.oldLeaveAt));
-    card(
-      ctx,
-      images.oldLive,
-      { x: l.x, y: l.y - pickup * 5 },
-      live.width,
-      live.height,
-      pickup * 0.3
-    );
-    cornerMarks(ctx, live, pink, progress(time, timing.oldLeaveAt - 120, timing.oldLeaveAt));
-  } else if (time < timing.oldArriveAt) {
-    const scale = Math.min(deck.height / live.width, deck.width / live.height);
-    flyWholeLive(
-      ctx,
-      images.oldLive,
-      { x: l.x, y: l.y - 5 },
-      center(deck),
-      live.width,
-      live.height,
-      scale,
-      progress(time, timing.oldLeaveAt, timing.oldArriveAt),
-      Math.min(board.width < 600 ? 40 : 120, board.height * 0.14),
-      Math.PI / 2,
-      pink
-    );
-  }
+  ctx.save();
+  ctx.globalAlpha = boardAlpha * (0.56 + flash * 0.42);
+  ctx.shadowBlur = 6;
+  ctx.shadowColor = glowColor;
+  ctx.strokeStyle = oldPart ? pink : mint;
+  ctx.lineWidth = 1.5;
+  rounded(ctx, bpos.x - bw * 0.457, bpos.y - bw * 0.28, bw * 0.914, bw * 0.56, bw * 0.042);
+  ctx.stroke();
+  ctx.restore();
+
   if (time >= timing.oldArriveAt && oldPart)
     cornerMarks(ctx, deck, pink, 1 - progress(time, timing.oldArriveAt, timing.newCueAt));
-
-  if (time >= timing.newCueAt && time < timing.newLeaveAt) {
-    const pickup = smooth(progress(time, timing.newLeaveAt - 120, timing.newLeaveAt));
-    const source = center(waiting);
-    card(
-      ctx,
-      images.newLive,
-      { x: source.x, y: source.y - pickup * 5 },
-      live.width * 0.68,
-      live.height * 0.68,
-      pickup * 0.3,
-      0,
-      progress(time, timing.newCueAt, timing.newCueAt + 90)
-    );
-    cornerMarks(
-      ctx,
-      {
-        x: source.x - live.width * 0.34,
-        y: source.y - live.height * 0.34,
-        width: live.width * 0.68,
-        height: live.height * 0.68,
-      },
-      mint,
-      progress(time, timing.newLeaveAt - 120, timing.newLeaveAt)
-    );
-  }
-  if (time >= timing.newLeaveAt && time < timing.newArriveAt) {
-    const source = center(waiting);
-    flyWholeLive(
-      ctx,
-      images.newLive,
-      { x: source.x, y: source.y - 5 },
-      l,
-      live.width * 0.68,
-      live.height * 0.68,
-      1 / 0.68,
-      progress(time, timing.newLeaveAt, timing.newArriveAt),
-      Math.min(board.width < 600 ? 82 : 120, board.height * 0.14),
-      0,
-      mint
-    );
-  }
   if (frame.newLiveVisible) {
-    card(ctx, images.newLive, l, live.width, live.height);
     const landed = progress(time, timing.newArriveAt, timing.newArriveAt + 280);
     cornerMarks(ctx, live, mint, 1 - landed);
     const acknowledgement = progress(time, timing.newArriveAt, timing.newArriveAt + 220);

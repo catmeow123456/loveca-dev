@@ -1,3 +1,4 @@
+import type { PlayerViewState, ViewMemberModifierDelta } from '@game/online';
 import type { BattleSurfaceCapabilities } from '../store/battleSurfaceCapabilities';
 
 export function canPresentCardEntrance(
@@ -7,4 +8,38 @@ export function canPresentCardEntrance(
     !capabilities.isReadOnly &&
     ['LOCAL_DEBUG', 'REMOTE_DEBUG', 'SOLITAIRE', 'ONLINE'].includes(capabilities.surface)
   );
+}
+
+/** Keep an already open mobile drawer still while an effect follows its public cards.
+ * Otherwise the player measures the outgoing drawer for one frame, then loses it. */
+export function tracksOpponentCards(view: PlayerViewState | null): boolean {
+  const cue = view?.match.entrance;
+  if (!view || !cue) return false;
+  const id =
+    cue.izumiReplay?.targetObjectId ??
+    cue.miraiReturn?.sourceObjectId ??
+    cue.solitudeRain?.targetObjectId ??
+    cue.rinaLiveSwap?.hostObjectId ??
+    cue.shizukuRole?.hostObjectId;
+  const target = id ? view.objects[id] : undefined;
+  return target?.surface === 'FRONT' && target.ownerSeat !== view.match.viewerSeat;
+}
+
+/** Withhold only the row currently explained by this viewer's entrance cue.
+ * Skipping locally restores the total even while the other seat is watching. */
+export function visibleMemberModifiers(
+  delta: ViewMemberModifierDelta | undefined,
+  id: string | undefined,
+  match: Pick<PlayerViewState['match'], 'entrance' | 'viewerSeat'> | null
+): ViewMemberModifierDelta | undefined {
+  const cue = match?.entrance;
+  if (!delta || !id || !match || !cue?.waitingSeats.includes(match.viewerSeat)) return delta;
+  if (cue.miraiReturn?.targetMemberObjectIds.includes(id)) return { ...delta, bladeDelta: 0 };
+  const rain = cue.solitudeRain;
+  if (
+    cue.shizukuRole?.hostObjectId === id ||
+    (rain?.targetObjectId === id && rain.convertedHeartCount > 0)
+  )
+    return { ...delta, heartDeltas: [] };
+  return delta;
 }

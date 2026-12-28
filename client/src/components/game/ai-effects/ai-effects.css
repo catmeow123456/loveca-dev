@@ -4,74 +4,146 @@
   pointer-events: none;
   z-index: 97;
 }
-.ai-share-flight {
+.ai-share-flight,
+.ai-invitation-guide {
   position: fixed;
+  top: 0;
+  left: 0;
   width: 96px;
   height: 64px;
-  transform-origin: center;
   pointer-events: none;
-  filter: drop-shadow(0 4px 5px #240e2a80);
+  transform-origin: center;
+  filter: drop-shadow(0 4px 4px #2706218c);
 }
+
+.ai-invitation-guide {
+  width: 88px;
+  height: 58px;
+}
+
 .ai-winged-heart {
   width: 100%;
   height: 100%;
   overflow: visible;
 }
+
+.ai-heart-fold,
 .ai-heart-wing {
   transform-box: view-box;
   transform-origin: 62px 56px;
-  animation: ai-wing-beat 0.25s ease-in-out infinite alternate;
 }
-.ai-winged-heart[data-folded] .ai-heart-wing {
-  animation: ai-wing-fold 0.15s ease-in forwards;
+
+.ai-heart-wing {
+  animation: ai-wing-beat 338ms cubic-bezier(0.36, 0, 0.46, 1) infinite;
 }
+.ai-winged-heart[data-folded] .ai-heart-fold {
+  animation: ai-wing-fold 127ms ease-in forwards;
+}
+
+.ai-sleeve-light {
+  position: fixed;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: 4.8%;
+  background: radial-gradient(
+    ellipse 79% 73% at var(--ai-u) var(--ai-v),
+    #fff4cebc,
+    #ff876153 29%,
+    #ff1b6224 52%,
+    #ff1b6200 100%
+  );
+}
+/* A pool on the table outside the receiving edge, then the specular sleeve lip. */
+.ai-sleeve-light::before {
+  content: '';
+  position: absolute;
+  left: var(--ai-u);
+  top: var(--ai-v);
+  width: 158%;
+  height: 126%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse, #ff9566a6, #ff255759 39%, #ff376400 71%);
+  mix-blend-mode: screen;
+}
+.ai-sleeve-light::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid #ffefbd;
+  box-shadow:
+    0 0 6px 1px #ff6276,
+    0 0 18px #ff173d,
+    inset 0 0 8px #ff9890;
+  mask-image: radial-gradient(
+    ellipse 71% 81% at var(--ai-u) var(--ai-v),
+    #000 19%,
+    transparent 94%
+  );
+}
+
 .ai-heart-receipt {
   position: fixed;
+  left: 0;
+  top: 0;
   display: flex;
   align-items: center;
+  justify-content: center;
+  width: 64px;
   gap: 3px;
-  padding: 3px 8px 3px 4px;
-  border-radius: 20px;
+  padding: 3px;
   color: #fff7fa;
-  background: linear-gradient(130deg, #3c1b2cf2, #211625e8);
-  border: 1px solid #d693a5a6;
-  box-shadow: 0 3px 10px #200d2340;
-  font-weight: 700;
-  font-size: 18px;
+  font-weight: 800;
+  font-size: 21px;
+  text-shadow:
+    0 1px 2px #2b0e19,
+    0 1px 5px #4f1025,
+    0 0 8px #931f42;
 }
 .ai-heart-receipt img {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   object-fit: contain;
-}
-.ai-invitation-guide {
-  position: fixed;
-  width: 88px;
-  height: 59px;
-  pointer-events: none;
-  filter: drop-shadow(0 3px 5px #4b102c66);
+  filter: drop-shadow(0 1px 3px #4b1128aa);
 }
 .ai-invitation-card {
+  border-radius: 5% / 3.57%;
+  box-shadow: 0 6px 14px #250e285c;
+}
+.ai-invitation-shine {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 88% 49% at 50% 0%, #ffe9a5ae, #fa2a5c38 52%, transparent),
+    linear-gradient(125deg, transparent 22%, #ffd8c36b 40%, transparent 47%);
   box-shadow:
-    0 7px 17px #250e285c,
-    0 0 0 1px #e8a6b1;
+    inset 0 1px 1px #ffefb9,
+    inset 0 2px 6px #ff7062;
 }
 @keyframes ai-wing-beat {
-  from {
-    transform: rotate(-13deg) scaleY(0.72);
+  0%,
+  100% {
+    transform: rotate(-16deg) skewX(4deg) scale(0.92, 0.69);
   }
-  to {
-    transform: rotate(7deg) scaleY(1);
+  35% {
+    transform: rotate(22deg) skewX(-10deg) scale(0.98, 1.11);
+  }
+  65% {
+    transform: rotate(4deg) scale(1, 0.95);
   }
 }
 @keyframes ai-wing-fold {
   to {
-    transform: rotate(28deg) scaleX(0.12);
+    transform: rotate(-23deg) scale(0.08, 0.6);
     opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ai-heart-wing {
+  .ai-heart-wing,
+  .ai-heart-fold {
     animation: none !important;
   }
 }

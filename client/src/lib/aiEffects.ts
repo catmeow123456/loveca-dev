@@ -79,7 +79,11 @@ export function withAiRecoveryPresentation(
     )
       return event;
     found = true;
-    return { ...event, aiInvitation };
+    return {
+      ...event,
+      aiInvitation,
+      anonymousHandSeat: event.render.toSurface === 'BACK' ? seat : undefined,
+    };
   });
   if (found) return decorated;
   // The opponent's destination is anonymous. Keep only the already-public face until it
@@ -98,6 +102,7 @@ export function withAiRecoveryPresentation(
       toZoneType: ZoneType.HAND,
       toSeat: seat,
       toZoneKey: hand,
+      anonymousHandSeat: seat,
       fromRect,
       toRect,
       aiInvitation,

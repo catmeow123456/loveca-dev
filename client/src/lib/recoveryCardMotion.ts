@@ -4,6 +4,7 @@ import {
   type BattleAnimationSeat,
 } from './battleAnimationEvents';
 import { easeInOut } from 'framer-motion';
+import { BATTLE_UI_ANCHORS } from './battleUiAnchors';
 import {
   RECOVERY_DURATION_MS,
   WAITING_ROOM_REVEAL_COLLECT_DURATION_MS,
@@ -68,6 +69,18 @@ export function recoveryPoseFromBounds(
     height,
     rotation,
   };
+}
+
+/** PlayerArea reserves the final anonymous back. Its bounds include the responsive row scale. */
+export function measureAnonymousHandBack() {
+  const backs = document.querySelectorAll<HTMLElement>(
+    `[data-battle-ui-anchor="${BATTLE_UI_ANCHORS.OPPONENT_HAND}"] > .battle-card-face`
+  );
+  const sleeve = backs[backs.length - 1];
+  const r = sleeve?.getBoundingClientRect();
+  return r?.width && r.height
+    ? { left: r.left, top: r.top, width: r.width, height: r.height, rotation: 0, element: sleeve }
+    : null;
 }
 
 /** Only reads an already-rendered own hand. Anonymous opponent cards are never identified. */

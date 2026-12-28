@@ -1,4 +1,4 @@
-import type { PlayerViewState } from '@game/online/types';
+import type { MatchViewState, PlayerViewState, Seat } from '@game/online/types';
 import { ZoneType } from '@game/shared/types/enums';
 import { getEntranceStageTarget } from './cardEntranceLanding';
 import { supportsRinaSec } from '@/components/game/card-entrance/rina-sec/rinaSecTimeline';
@@ -30,3 +30,23 @@ export function getRinaLiveSwapSource(view: PlayerViewState, imagePath: (code: s
   };
 }
 export type RinaLiveSwapSource = NonNullable<ReturnType<typeof getRinaLiveSwapSource>>;
+
+/** The rule has already compacted LIVE. Only the local return animation still
+ * occupies the old slot. The following songs keep their pre-return positions. */
+export function withRinaReturnGap(
+  liveIds: readonly string[],
+  seat: Seat,
+  swap: NonNullable<MatchViewState['entrance']>['rinaLiveSwap'],
+  occluded: ReadonlySet<string>
+): readonly (string | undefined)[] {
+  if (
+    swap?.phase !== 'RETURN' ||
+    swap.ownerSeat !== seat ||
+    !occluded.has(swap.liveObjectId) ||
+    swap.liveIndex < 0 ||
+    swap.liveIndex >= liveIds.length ||
+    liveIds.length >= 3
+  )
+    return liveIds;
+  return [...liveIds.slice(0, swap.liveIndex), undefined, ...liveIds.slice(swap.liveIndex)];
+}

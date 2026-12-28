@@ -1,8 +1,10 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { BattleAnimationEvent, BattleAnimationRect } from '@/lib/battleAnimationEvents';
+import { measureAnonymousHandBack } from '@/lib/recoveryCardMotion';
 import { CARE_MOVE_MS } from '@/lib/careMovementPresentation';
 import { CareCardTrim } from './CareDecor';
 import { KotoriRibbon } from './KotoriRibbon';
+import { giftPose, paintGift } from './ayumuGift';
 
 // Reuse the already decoded, confirmed choice. There is only one moving face.
 function ChosenFace({ art, path }: { art: HTMLImageElement; path: string }) {
@@ -68,9 +70,6 @@ function receiverClip(rect: BattleAnimationRect): string {
     `Q${r} ${b} ${r - radius} ${b}H${l + radius}Q${l} ${b} ${l} ${b - radius}V${t + radius}Q${l} ${t} ${l + radius} ${t}Z`
   );
 }
-const cubic = (a: number, b: number, c: number, d: number, t: number) =>
-  (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d;
-
 /** Physical card and decoration share a single frame, source pose, destination and finish. */
 export function CareCardFlight({
   event,
@@ -91,7 +90,11 @@ export function CareCardFlight({
     event.careMovement?.kind === 'KOTORI_KEEP' ? event.careMovement.kotoriSecSourceId : undefined;
   const chosen =
     kotori && event.render.surface === 'FRONT' ? event.careMovement?.chosenFace : undefined;
+  const kind = event.careMovement!.kind;
+  const isGift = kind === 'AYUMU_GIVE' || kind === 'AYUMU_RETURN';
   const receiver = event.careMovement?.receiver;
+  const foil = useRef<HTMLCanvasElement>(null);
+  const edge = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null),
     finish = useRef(onDone);
   useLayoutEffect(() => {
@@ -100,12 +103,23 @@ export function CareCardFlight({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const kind = event.careMovement!.kind;
-    const from = pose(event.fromRect, kind === 'AYUMU_GIVE'),
-      to = pose(event.toRect, kind === 'AYUMU_GIVE');
+    const paint = foil.current?.getContext('2d');
+    const anonymousDraw = kind === 'AYUMU_DRAW' && event.anonymousHandSeat !== undefined;
+    const from = pose(event.fromRect, isGift);
+    const destination = pose(event.toRect, isGift);
+    const viewport = { width: innerWidth, height: innerHeight };
     const receiverElement = receiver
-      ? document.querySelector<HTMLElement>(`[data-object-id="${CSS.escape(receiver.objectId)}"]`)
+      ? document.querySelector<HTMLElement>(
+          `[data-battle-ui-anchor*="-stage-"] [data-object-id="${CSS.escape(receiver.objectId)}"]`
+        )
       : null;
+    if (edge.current && receiver) {
+      const energy = kind === 'AYUMU_GIVE' ? from : destination;
+      const nearLeft = energy.x < receiver.rect.left + receiver.rect.width / 2;
+      const nearBottom = energy.y > receiver.rect.top + receiver.rect.height / 2;
+      edge.current.style.setProperty('--gift-light-x', nearLeft ? '6%' : '94%');
+      edge.current.style.setProperty('--gift-light-y', nearBottom ? '92%' : '8%');
+    }
     const duration = CARE_MOVE_MS[kind],
       start = performance.now();
     let frame = 0;
@@ -113,56 +127,74 @@ export function CareCardFlight({
       const elapsed = holdAt ?? (now - start) * timeScale,
         p = clamp(elapsed / duration),
         t = smooth(p);
-      if (holdAt === undefined && elapsed >= duration) {
+      if (
+        (holdAt === undefined && elapsed >= duration) ||
+        (isGift && (innerWidth !== viewport.width || innerHeight !== viewport.height))
+      ) {
         finish.current();
         return;
       }
-      // Raise only the confirmed SEC keep, returning to the exact hand footprint.
+      const back = anonymousDraw ? measureAnonymousHandBack() : null;
+      if (anonymousDraw && !back) {
+        finish.current();
+        return;
+      }
+      const to = back ? pose(back, true) : destination;
+      const gift = isGift ? giftPose(from, to, kind === 'AYUMU_RETURN', p, viewport.width) : null;
       const arch = kotori ? Math.sin(Math.PI * t) : 0;
-      const height = mix(from.height, to.height, t) * (1 + arch * 0.45),
+      const height = gift ? gift.width * 1.4 : mix(from.height, to.height, t) * (1 + arch * 0.45),
         width = (height * 5) / 7;
-      const tuck = kind === 'AYUMU_GIVE' && !!receiver;
-      // Approach from the lower-left, then slide into the real offset energy footprint.
-      // Occlusion begins on contact, never by switching z-index at the final frame.
-      const x = tuck
-        ? cubic(from.x, mix(from.x, to.x, 0.4), to.x - to.width * 0.65, to.x, t)
-        : mix(from.x, to.x, t) +
+      const x =
+        gift?.x ??
+        mix(from.x, to.x, t) +
           arch * Math.min(31, window.innerWidth * 0.046) * (to.x >= from.x ? 1 : -1);
-      const y = tuck
-        ? cubic(from.y, from.y - 12, to.y + to.height * 0.4, to.y, t)
-        : mix(from.y, to.y, t) -
+      const y =
+        gift?.y ??
+        mix(from.y, to.y, t) -
           arch * (to.y < from.y ? -103 : Math.min(41, window.innerHeight * 0.052)) -
           Math.sin(t * Math.PI) * Math.min(46, Math.abs(to.x - from.x) * 0.15 + 16);
       if (receiver && clip.current) {
-        if (receiverElement && !receiverElement.isConnected) {
+        // The member covers the energy on the way in *and* the way out. Sample the
+        // painted bounds so a rested member masks a landscape, not a portrait.
+        const rect = receiverElement?.getBoundingClientRect();
+        if (!receiverElement?.isConnected || !rect?.width || !rect.height) {
           finish.current();
           return;
         }
-        const mask = receiverClip(receiverElement?.getBoundingClientRect() ?? receiver.rect);
+        const mask = receiverClip(rect);
         if (clip.current.getAttribute('d') !== mask) clip.current.setAttribute('d', mask);
+        if (gift && edge.current) {
+          Object.assign(edge.current.style, {
+            top: rect.top + 'px',
+            left: rect.left + 'px',
+            width: rect.width + 'px',
+            height: rect.height + 'px',
+            opacity: String(gift.contact),
+          });
+        }
       }
       el.style.width = `${width}px`;
       el.style.height = `${height}px`;
       el.style.left = `${x - width / 2}px`;
       el.style.top = `${y - height / 2}px`;
-      el.style.opacity = String(kind === 'AYUMU_RETURN' ? 1 - 0.55 * smooth((p - 0.8) / 0.2) : 1);
-      el.style.transform = `rotate(${mix(from.rotation, to.rotation, t) + arch * 6 * (2 * t - 1)}deg)`;
-      el.style.setProperty(
-        '--care-trim-opacity',
-        String(smooth(p / 0.1) * (1 - smooth((p - 0.78) / 0.22)))
-      );
-      el.style.setProperty('--care-wing-angle', `${Math.sin(p * Math.PI * 5) * 10}deg`);
-      el.style.setProperty('--care-bell-angle', `${Math.sin(p * Math.PI * 7) * 9 * (1 - p)}deg`);
-      el.style.setProperty('--care-wrap-open', `${kind === 'AYUMU_RETURN' ? smooth(p) * 15 : 0}px`);
-      el.style.setProperty(
-        '--care-wrap-opacity',
-        String(kind === 'AYUMU_RETURN' ? 1 - smooth((p - 0.2) / 0.65) : 1)
-      );
-      frame = requestAnimationFrame(draw);
+      el.style.transform = gift
+        ? `perspective(800px) rotate(${gift.angle}deg) rotateY(${gift.tilt}deg)`
+        : `rotate(${mix(from.rotation, to.rotation, t) + arch * 6 * (2 * t - 1)}deg)`;
+      if (gift) {
+        el.style.setProperty('--gift-light', String(gift.alpha * (0.54 + 0.35 * gift.shine)));
+        if (paint) paintGift(paint, gift, p);
+      } else {
+        el.style.setProperty(
+          '--care-trim-opacity',
+          String(smooth(p / 0.1) * (1 - smooth((p - 0.78) / 0.22)))
+        );
+        el.style.setProperty('--care-wing-angle', `${Math.sin(p * Math.PI * 5) * 10}deg`);
+      }
+      if (holdAt === undefined) frame = requestAnimationFrame(draw);
     };
     draw(start);
     return () => cancelAnimationFrame(frame);
-  }, [event, holdAt, timeScale, receiver, kotori]);
+  }, [event, holdAt, timeScale, receiver, kotori, kind, isGift]);
   return (
     <>
       {receiver && (
@@ -201,11 +233,20 @@ export function CareCardFlight({
               timeScale={timeScale}
               holdAt={holdAt}
             />
-          ) : (
-            <CareCardTrim kind={event.careMovement!.kind} />
-          )}
+          ) : isGift ? (
+            <canvas
+              ref={foil}
+              width={480}
+              height={504}
+              className="ayumu-wrap"
+              data-care-trim={kind}
+            />
+          ) : kind === 'KOTORI_KEEP' ? (
+            <CareCardTrim kind={kind} />
+          ) : null}
         </div>
       </div>
+      {receiver && <div ref={edge} aria-hidden="true" className="ayumu-contact" />}
     </>
   );
 }

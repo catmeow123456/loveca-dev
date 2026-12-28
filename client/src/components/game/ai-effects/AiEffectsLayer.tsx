@@ -9,20 +9,26 @@ import {
 import { useGameStore } from '@/store/gameStore';
 import { useBattleEffectsEnabled } from '@/lib/battleEffects';
 import { canPresentCardEntrance } from '@/lib/cardEntrancePolicy';
+import { ease, hasRedHeartReceipt, sampleShare } from './aiMotion';
+import { aiHeartLinks, AI_SHARE_MS } from '@/lib/aiEffects';
 import {
-  collectBattleAnimationAnchors,
-  type BattleAnimationRect,
-} from '@/lib/battleAnimationEvents';
-import { aiHeartLinks, AI_SHARE_MS, type AiHeartLink } from '@/lib/aiEffects';
+  advanceShares,
+  queueShare,
+  receiptCount,
+  type PendingShare,
+  type Share,
+} from './aiShareQueue';
 import { MODIFIER_ICON_SOURCE } from '@/lib/modifierIconAssets';
 import { AiWingedHeart } from './AiWingedHeart';
 import './ai-effects.css';
 
-const center = (r: BattleAnimationRect) => ({
-  x: r.left + r.width / 2,
-  y: r.top + r.height * 0.35,
-});
-type Pending = AiHeartLink & { at: number };
+/** Only stage faces. The full anchor collector also measures every hand and zone. */
+function stageCard(id: string) {
+  return document
+    .querySelector(`.battle-card-slot [data-card-surface][data-object-id="${CSS.escape(id)}"]`)
+    ?.getBoundingClientRect();
+}
+
 /** Public projection diff only. No command, rule timer, acknowledgement or modal. */
 export function AiEffectsLayer() {
   const view = useGameStore((s) => s.playerViewState);
@@ -33,12 +39,13 @@ export function AiEffectsLayer() {
   const config = useContext(MotionConfigContext);
   const reduced =
     config.reducedMotion === 'always' || (config.reducedMotion !== 'never' && !!osReduced);
-  const previous = useRef({ view, enabled, epoch });
-  const pending = useRef<Pending[]>([]);
-  const [flights, setFlights] = useState<AiHeartLink[]>([]);
+  const previous = useRef({ view, enabled, epoch, seq: 0 });
+  const pending = useRef<PendingShare[]>([]);
+  const [flights, setFlights] = useState<Share[]>([]);
   useLayoutEffect(() => {
     const before = previous.current;
-    previous.current = { view, enabled, epoch };
+    const seq = useGameStore.getState().publicBattleLog.currentPublicSeq;
+    previous.current = { view, enabled, epoch, seq };
     if (
       !view ||
       !before.view ||
@@ -56,22 +63,33 @@ export function AiEffectsLayer() {
     const links = aiHeartLinks(view),
       keys = new Set(links.map((l) => l.key));
     const old = new Set(aiHeartLinks(before.view).map((l) => l.key));
+    const now = performance.now();
     pending.current = [
       ...pending.current.filter((l) => keys.has(l.key)),
-      ...links.filter((l) => !old.has(l.key)).map((l) => ({ ...l, at: performance.now() + 460 })),
+      ...links
+        .filter((l) => !old.has(l.key))
+        .map((l) => queueShare({ ...l, afterSeq: before.seq, throughSeq: seq }, view.match, now)),
     ];
     setFlights((current) => current.filter((l) => keys.has(l.key)));
   }, [view, enabled, epoch]);
   useAnimationFrame(() => {
-    if (!pending.current.length) return;
-    const now = performance.now();
-    const covered = new Set(
-      useGameStore.getState().ui.battleAnimationOcclusions.map((o) => o.objectId)
+    if (!enabled || !pending.current.length) return;
+    const { playerViewState: latest, publicBattleLog, ui } = useGameStore.getState();
+    // The layout effect reconciles link incarnations and resets the queue on a context change.
+    if (
+      !latest ||
+      latest !== previous.current.view ||
+      publicBattleLog.presentationEpoch !== previous.current.epoch
+    )
+      return;
+    const { waiting, ready } = advanceShares(
+      pending.current,
+      latest.match,
+      ui.battleAnimationOcclusions,
+      performance.now(),
+      Date.now()
     );
-    const ready = pending.current.filter(
-      (l) => now >= l.at && !covered.has(l.sourceId) && !covered.has(l.targetId)
-    );
-    pending.current = pending.current.filter((l) => !ready.includes(l) && now - l.at < 2000);
+    pending.current = waiting;
     if (ready.length) setFlights((current) => [...current, ...ready]);
   });
   if (!enabled) return null;
@@ -81,6 +99,7 @@ export function AiEffectsLayer() {
         <ShareFlight
           key={link.key}
           link={link}
+          count={receiptCount(link, flights)}
           reduced={reduced}
           done={() => setFlights((current) => current.filter((l) => l.key !== link.key))}
         />
@@ -90,13 +109,23 @@ export function AiEffectsLayer() {
 }
 function ShareFlight({
   link,
+  count,
   reduced,
   done,
 }: {
-  link: AiHeartLink;
+  link: Share;
+  count: number;
   reduced: boolean;
   done: () => void;
 }) {
+  // Already-present recipients can have an UPDATE label from the same public batch.
+  // Keep that label, including mixed changes. An entering card usually has no UPDATE.
+  const hasReceipt = useGameStore(
+    (s) =>
+      count > 0 &&
+      hasRedHeartReceipt(s.publicBattleLog.events, s.playerViewState?.match.matchId, link)
+  );
+  const reflection = useRef<HTMLDivElement>(null);
   const x = useMotionValue(0),
     y = useMotionValue(0),
     scale = useMotionValue(0),
@@ -107,55 +136,64 @@ function ShareFlight({
     ro = useMotionValue(0);
   const [folded, setFolded] = useState(false);
   const finish = useRef(done);
-  finish.current = done;
+  useLayoutEffect(() => {
+    finish.current = done;
+  }, [done]);
   const complete = useRef(false);
   useAnimationFrame((elapsed) => {
     if (complete.current) return;
-    const anchors = collectBattleAnimationAnchors(),
-      a = anchors.cards.get(link.sourceId),
-      b = anchors.cards.get(link.targetId);
-    if (!a || !b || elapsed >= AI_SHARE_MS) {
+    const self = link.sourceId === link.targetId;
+    const b = stageCard(link.targetId),
+      a = self ? b : stageCard(link.sourceId);
+    if (!b?.width || !b.height || elapsed >= AI_SHARE_MS) {
       complete.current = true;
       finish.current();
       return;
     }
     const p = elapsed / AI_SHARE_MS;
-    const from = center(a),
-      to = center(b);
-    const t = Math.min(1, Math.max(0, (p - 0.12) / 0.64)),
-      ease = t * t * (3 - 2 * t);
-    const arch =
-      Math.sin(Math.PI * t) * Math.min(85, Math.hypot(to.x - from.x, to.y - from.y) * 0.2 + 25);
-    x.set(from.x + (to.x - from.x) * ease - 48);
-    y.set(from.y + (to.y - from.y) * ease - arch - 32);
-    scale.set(
-      (0.75 + 0.25 * Math.sin(Math.PI * t)) *
-        (p < 0.12 ? p / 0.12 : 1) *
-        (p > 0.78 ? Math.max(0, (0.94 - p) / 0.16) : 1)
-    );
-    angle.set(Math.sin(Math.PI * t) * (to.x >= from.x ? 12 : -12));
-    opacity.set(reduced ? 0 : Math.min(1, p / 0.08));
-    rx.set(Math.max(4, Math.min(innerWidth - 70, to.x - 32)));
-    ry.set(Math.max(4, to.y - 18));
-    ro.set(
-      (reduced ? 1 : Math.max(0, Math.min(1, (p - 0.72) / 0.12))) * Math.min(1, (1 - p) / 0.12)
-    );
-    if (p > 0.76) setFolded(true);
+    // A collapsed opponent drawer can hide one of two sources, but the public gain remains.
+    const pose = a?.width && a.height ? sampleShare(a, b, p, self) : null;
+    if (!reduced && pose) {
+      x.set(pose.x - 48);
+      y.set(pose.y - 32);
+      scale.set(pose.scale);
+      angle.set(pose.direction);
+      opacity.set(pose.opacity);
+      if (!folded && p >= pose.land - 0.06) setFolded(true);
+      const lit = reflection.current;
+      if (lit) {
+        lit.style.transform = `translate3d(${b.left}px, ${b.top}px, 0)`;
+        lit.style.width = `${b.width}px`;
+        lit.style.height = `${b.height}px`;
+        lit.style.setProperty('--ai-u', `${pose.u * 100}%`);
+        lit.style.setProperty('--ai-v', `${pose.v * 100}%`);
+        lit.style.opacity = String(pose.strength);
+      }
+    } else if (!pose) {
+      opacity.set(0);
+      if (reflection.current) reflection.current.style.opacity = '0';
+    }
+    rx.set(Math.max(4, Math.min(innerWidth - 70, b.left + b.width * 0.5 - 32)));
+    ry.set(Math.max(4, b.top + b.height * 0.35 - 18));
+    const receipt =
+      count > 1 || !pose ? ease(0.755, 0.826, p) * (1 - ease(0.93, 1, p)) : pose.receipt;
+    ro.set(reduced ? Math.min(1, (1 - p) / 0.12) : receipt);
   });
   return (
     <div data-ai-share={link.targetId} data-ai-share-source={link.sourceId}>
       {!reduced && (
-        <motion.div
-          className="ai-share-flight"
-          style={{ left: x, top: y, scale, rotate: angle, opacity }}
-        >
-          <AiWingedHeart folded={folded} />
+        <>
+          <div className="ai-sleeve-light" ref={reflection} />
+          <motion.div className="ai-share-flight" style={{ x, y, scale, rotate: angle, opacity }}>
+            <AiWingedHeart folded={folded} />
+          </motion.div>
+        </>
+      )}
+      {count > 0 && !hasReceipt && (
+        <motion.div className="ai-heart-receipt" style={{ x: rx, y: ry, opacity: ro }}>
+          <img src={MODIFIER_ICON_SOURCE.heart_red} alt="" />+{count}
         </motion.div>
       )}
-      <motion.div className="ai-heart-receipt" style={{ left: rx, top: ry, opacity: ro }}>
-        <img src={MODIFIER_ICON_SOURCE.heart_red} alt="" />
-        +1
-      </motion.div>
     </div>
   );
 }

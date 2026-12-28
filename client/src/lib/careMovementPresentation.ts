@@ -217,7 +217,9 @@ export function withCareMovementPresentation(
           previous.cards.get(target.energyId) ?? previous.cards.get(target.memberId),
           next.cards.get(target.energyId) ?? newZone('energy-zone'),
           ZoneType.MEMBER_SLOT,
-          ZoneType.ENERGY_ZONE
+          ZoneType.ENERGY_ZONE,
+          0,
+          target.memberId
         );
     }
     if (cue.kind === 'AYUMU_RETURN') {

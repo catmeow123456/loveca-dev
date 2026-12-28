@@ -82,6 +82,7 @@ describe('Ai cosmetic public projection and successful recovery', () => {
       if (invitation?.kind === 'CARD_MOVE') {
         expect(invitation.aiInvitation?.publicCardCode).toBe('TEST-waiting-member');
         expect(invitation.render.toSurface).toBe(viewer === P1 ? 'FRONT' : 'BACK');
+        expect(invitation.anonymousHandSeat).toBe(viewer === P1 ? undefined : 'FIRST');
       }
       if (viewer === P2) expect(next.objects['obj_waiting-member']).toBeUndefined();
       expect(

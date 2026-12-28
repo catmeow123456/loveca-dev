@@ -2,7 +2,7 @@ import type { CardEntranceProfile } from './cardEntranceProfiles';
 import type { EffectImageCache } from './effectImageCache';
 
 export const ENTRANCE_LOAD_TIMEOUT_MS = 2000;
-/** A ready portrait can be borrowed. Cold requests keep the original deadline and abort path. */
+/** The portrait and physical card must be ready. Decorations share their deadline, never extend it. */
 export async function prepareEntranceAssets(
   profile: CardEntranceProfile,
   cardUrl: string | null,
@@ -18,6 +18,7 @@ export async function prepareEntranceAssets(
   backdrop: HTMLImageElement | null;
 }> {
   const pendingImages: HTMLImageElement[] = [];
+  const decorations = new Set<HTMLImageElement>();
   let timer: ReturnType<typeof setTimeout>;
   let abort: () => void = () => {};
   let stopped = false;
@@ -25,52 +26,65 @@ export async function prepareEntranceAssets(
   const guard = () => {
     if (stopped || signal.aborted) throw abortError();
   };
-  const load = async (url: string) => {
+  const load = async (url: string, required = true) => {
     guard();
     const warm = portraits?.ready(url);
     if (warm) return warm;
     const image = makeImage();
     pendingImages.push(image);
+    if (!required) decorations.add(image);
+    image.fetchPriority = required ? 'high' : 'low';
+    image.decoding = 'async';
     image.src = url;
     await image.decode();
     guard();
     if (!image.naturalWidth || !image.naturalHeight) throw new Error('Empty entrance image');
+    decorations.delete(image);
     return image;
   };
-  const optional = async (art?: CardEntranceProfile['loadArt']) => {
+  const optional = async (art?: CardEntranceProfile['loadArt'], after?: Promise<unknown>) => {
     if (!art) return null;
     try {
       const { default: url } = await art();
-      return await load(url);
+      // A second full-size eye texture can starve the main portrait on a cold
+      // connection. Resolve both URLs together, but give the portrait the link first.
+      if (after) await after;
+      return await load(url, false);
     } catch {
-      // A missing eye patch or scene keeps the original portrait. Cancellation
-      // and the common preparation deadline still end this presentation.
+      // Missing scenery or eyes keep the intact portrait. Cancellation still wins.
       guard();
       return null;
     }
   };
-  const interrupted = new Promise<never>((_, reject) => {
+  const deadline = new Promise<null>((resolve, reject) => {
     abort = () => reject(abortError());
     signal.addEventListener('abort', abort, { once: true });
-    timer = setTimeout(() => reject(new Error('Entrance asset timeout')), ENTRANCE_LOAD_TIMEOUT_MS);
+    timer = setTimeout(() => resolve(null), ENTRANCE_LOAD_TIMEOUT_MS);
   });
   try {
     guard();
-    return await Promise.race([
-      Promise.all([
-        profile.loadArt().then(({ default: url }) => load(url)),
-        cardUrl ? load(cardUrl) : Promise.resolve(null),
-        optional(reduced ? undefined : profile.blink?.loadArt),
-        optional(!reduced && cardUrl ? profile.loadBackdrop : undefined),
-        // Prelude faces and backs share the same cancellable decode deadline.
-        Promise.all([...new Set(preludeCardUrls)].map(load)),
-        // Share the existing preparation deadline; a missing font keeps a readable fallback.
-        typeof document === 'undefined'
-          ? Promise.resolve()
-          : document.fonts.load('900 32px "Loveca Entrance"', profile.name).catch(() => {}),
-      ]).then(([portrait, card, blink, backdrop]) => ({ portrait, card, blink, backdrop })),
-      interrupted,
+    const portrait = profile.loadArt().then(({ default: url }) => load(url));
+    const required = Promise.all([
+      portrait,
+      cardUrl ? load(cardUrl) : Promise.resolve(null),
+      Promise.all([...new Set(preludeCardUrls)].map((url) => load(url))),
     ]);
+    const [faces, blink, backdrop] = await Promise.all([
+      Promise.race([required, deadline]),
+      Promise.race([optional(reduced ? undefined : profile.blink?.loadArt, portrait), deadline]),
+      Promise.race([optional(!reduced && cardUrl ? profile.loadBackdrop : undefined), deadline]),
+      typeof document === 'undefined'
+        ? undefined
+        : Promise.race([
+            document.fonts.load('900 32px "Loveca Entrance"', profile.name).catch(() => {}),
+            deadline,
+          ]),
+    ]);
+    guard();
+    if (!faces) throw new Error('Entrance asset timeout');
+    // Late images must not appear partway through the shot. Never detach borrowed art.
+    for (const image of decorations) image.removeAttribute('src');
+    return { portrait: faces[0], card: faces[1], blink, backdrop };
   } catch (error) {
     for (const image of pendingImages) image.removeAttribute('src');
     throw error;

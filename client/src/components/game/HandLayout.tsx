@@ -39,6 +39,7 @@ export function HandLayout({
     poses: Map<string, HandPose>;
     width: number;
     cardWidth: number;
+    maxScroll: number;
   } | null>(null);
   const slotAnimations = useRef(new Map<HTMLElement, { animation: Animation; end: number }>());
   const scrollAdjustment = useRef(0);
@@ -55,10 +56,9 @@ export function HandLayout({
     const measure = () => {
       // Resolve responsive clamp()/calc() values even while the hand is empty.
       const cardWidth = parseFloat(getComputedStyle(cardSize).width);
+      const width = viewport.clientWidth;
       setSize((current) =>
-        current.width === viewport.clientWidth && current.cardWidth === cardWidth
-          ? current
-          : { width: viewport.clientWidth, cardWidth }
+        current.width === width && current.cardWidth === cardWidth ? current : { width, cardWidth }
       );
     };
     measure();
@@ -138,6 +138,17 @@ export function HandLayout({
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
+    // Projections can replace the array on every command. Even setting scrollLeft
+    // to its old value forces layout when a new effect has just mounted.
+    const previous = previousLayout.current;
+    if (
+      previous?.maxScroll === maxScroll &&
+      previous.width === size.width &&
+      previous.cardWidth === size.cardWidth &&
+      previous.ids.length === cardIds.length &&
+      previous.ids.every((id, index) => id === cardIds[index])
+    )
+      return;
     // Shrinking the canvas can clamp scrollLeft before layout effects run.
     const before = lastScrollLeft.current;
     const gainedCards = cardIds.filter((id) => !previousIds.current.includes(id));
@@ -157,7 +168,7 @@ export function HandLayout({
     previousIds.current = cardIds;
     setScrollLeft(viewport.scrollLeft);
     followingEnd.current = atEnd;
-  }, [cardIds, maxScroll]);
+  }, [cardIds, maxScroll, size.width, size.cardWidth]);
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
@@ -216,6 +227,7 @@ export function HandLayout({
         animations.delete(slot);
       }
     }
+    if (!contentChanged && !resized && previous?.maxScroll === maxScroll) return;
     canvas.querySelectorAll<HTMLElement>('[data-hand-card-slot]').forEach((slot, index) => {
       const id = cardIds[index];
       const pose = poses.get(id)!;
@@ -247,6 +259,7 @@ export function HandLayout({
       poses,
       width: size.width,
       cardWidth: size.cardWidth,
+      maxScroll,
     };
   });
 

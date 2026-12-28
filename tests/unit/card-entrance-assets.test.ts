@@ -243,9 +243,10 @@ describe('entrance registration and resources', () => {
       const work = prepareEntranceAssets(profile, null, new AbortController().signal, make).then(
         ready
       );
+      await vi.waitFor(() => expect(images).toHaveLength(1));
+      expect(images[0]!.src).toBe('portrait.png');
+      images[0]!.gate.resolve();
       await vi.waitFor(() => expect(images).toHaveLength(2));
-      images.find((i) => i.src === 'portrait.png')!.gate.resolve();
-      await Promise.resolve();
       expect(ready).not.toHaveBeenCalled();
       const eyes = images.find((i) => i.src === 'eyes.png')!;
       if (fails) eyes.gate.reject(new Error('eye decode failed'));
@@ -275,7 +276,7 @@ describe('entrance registration and resources', () => {
     images[0]!.gate.resolve();
     expect(await work).toMatchObject({ portrait: images[0], card: null, blink: null });
   });
-  it('ends preparation when only the eye image stalls and ignores its late completion', async () => {
+  it('keeps ready art and the scene if the eyes stall, without extending the deadline', async () => {
     vi.useFakeTimers();
     const { images, make } = imageFactory();
     const original = cardEntranceProfiles[0]!;
@@ -285,20 +286,56 @@ describe('entrance registration and resources', () => {
         ...original,
         loadArt: art('portrait.png'),
         blink: { ...original.blink!, loadArt: art('eyes.png') },
+        loadBackdrop: art('scene.png'),
       },
-      null,
+      'card.png',
       new AbortController().signal,
-      make
+      make,
+      ['relay.png']
     ).then(ready);
-    const rejected = expect(work).rejects.toThrow('timeout');
     await vi.advanceTimersByTimeAsync(0);
     images.find((i) => i.src === 'portrait.png')!.gate.resolve();
-    await vi.advanceTimersByTimeAsync(ENTRANCE_LOAD_TIMEOUT_MS);
-    await rejected;
-    expect(images.every((i) => i.removeAttribute.mock.calls[0]?.[0] === 'src')).toBe(true);
-    images.find((i) => i.src === 'eyes.png')!.gate.resolve();
     await vi.advanceTimersByTimeAsync(0);
+    const eye = images.find((i) => i.src === 'eyes.png')!;
+    for (const image of images) {
+      const optional = image === eye || image.src === 'scene.png';
+      expect(image).toMatchObject({ fetchPriority: optional ? 'low' : 'high' });
+      if (image !== eye) image.gate.resolve();
+    }
+    await vi.advanceTimersByTimeAsync(ENTRANCE_LOAD_TIMEOUT_MS - 1);
     expect(ready).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await work;
+    expect(ready.mock.calls[0]?.[0]).toMatchObject({
+      portrait: { src: 'portrait.png' },
+      card: { src: 'card.png' },
+      blink: null,
+      backdrop: { src: 'scene.png' },
+    });
+    expect(eye.removeAttribute).toHaveBeenCalledWith('src');
+    for (const image of images)
+      if (image !== eye) expect(image.removeAttribute).not.toHaveBeenCalled();
+    eye.gate.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ready).toHaveBeenCalledTimes(1);
+  });
+  it('does not start a scene request after a timed-out import or discard the ready portrait', async () => {
+    vi.useFakeTimers();
+    const { images, make } = imageFactory();
+    const scene = deferred<{ default: string }>();
+    const work = prepareEntranceAssets(
+      { ...plainProfile, loadArt: art('portrait.png'), loadBackdrop: () => scene.promise },
+      'card.png',
+      new AbortController().signal,
+      make
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    for (const image of images) image.gate.resolve();
+    await vi.advanceTimersByTimeAsync(ENTRANCE_LOAD_TIMEOUT_MS);
+    expect(await work).toMatchObject({ portrait: { src: 'portrait.png' }, backdrop: null });
+    scene.resolve({ default: 'late.png' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(images).toHaveLength(2);
   });
   it('does not start a late blink import after skip and releases already decoded images', async () => {
     const { images, make } = imageFactory();
@@ -341,7 +378,7 @@ describe('entrance registration and resources', () => {
     images[0]!.gate.resolve();
     expect((await work).portrait.src).toBe('portrait.png');
   });
-  it('font preparation shares the existing timeout even when images are ready', async () => {
+  it('uses fallback type if the font is still pending at the common deadline', async () => {
     vi.useFakeTimers();
     const font = deferred<void>();
     vi.stubGlobal('document', { fonts: { load: () => font.promise } });
@@ -352,13 +389,32 @@ describe('entrance registration and resources', () => {
       new AbortController().signal,
       make
     );
-    const rejected = expect(work).rejects.toThrow('timeout');
     await vi.advanceTimersByTimeAsync(0);
     images[0]!.gate.resolve();
     await vi.advanceTimersByTimeAsync(ENTRANCE_LOAD_TIMEOUT_MS);
-    await rejected;
+    expect((await work).portrait).toBe(images[0]);
     font.resolve();
   });
+  it.each(['card.png', 'relay.png'])(
+    'still requires %s even when everything else is ready',
+    async (url) => {
+      vi.useFakeTimers();
+      const { images, make } = imageFactory();
+      const work = prepareEntranceAssets(
+        { ...plainProfile, loadArt: art('portrait.png') },
+        'card.png',
+        new AbortController().signal,
+        make,
+        ['relay.png']
+      );
+      const rejected = expect(work).rejects.toThrow('timeout');
+      await vi.advanceTimersByTimeAsync(0);
+      for (const image of images) if (image.src !== url) image.gate.resolve();
+      await vi.advanceTimersByTimeAsync(ENTRANCE_LOAD_TIMEOUT_MS);
+      await rejected;
+      for (const image of images) expect(image.removeAttribute).toHaveBeenCalledWith('src');
+    }
+  );
   it('cancellation prevents a late import from starting a new image', async () => {
     const gate = deferred<{ default: string }>(),
       controller = new AbortController();

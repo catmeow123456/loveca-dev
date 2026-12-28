@@ -8,7 +8,7 @@ import { cardEdges, bounce } from '@/components/game/card-entrance/cardEdgeLight
 import { fade, glow, pulse, scaleCanvas } from '@/components/game/card-entrance/ren/light';
 import { type Role, themes, composition, fold, handoff } from './roles';
 import { openPortrait, type Site } from './portrait';
-import { layout } from './drape';
+import { layout, type Stage } from './drape';
 import { Caption } from './name';
 import { doubleRibbons } from './relay';
 import { shows } from './scenes';
@@ -55,6 +55,7 @@ export function Reprise({
     if (!board || !box?.width || !box.height || !card) return complete.current();
     const { width: w, height: h, top, left } = box,
       fh = Math.min(h * 0.24, w * 0.54);
+    const edges = cardEdges(board, box, presentation.target.objectId);
     // A folded opponent field has no landing slot. Only form the public card in
     // the centre. CardLanding measures the actual stage again before flight.
     const origin: Site = site ?? {
@@ -146,8 +147,7 @@ export function Reprise({
       const room = layout(scaleCanvas(plate, w, h, 1.34), w, h, k, backdrop);
       const behind = scaleCanvas(b.querySelector<HTMLCanvasElement>('.rp-mid')!, w, h, 1.32);
       const fore = scaleCanvas(f.querySelector('canvas')!, w, h, 1.67);
-      const edges = cardEdges(board, box, presentation.target.objectId);
-      const play = shows[k](room, profile.mesh);
+      let play: Stage | undefined;
       const deliver = double
         ? doubleRibbons(
             box,
@@ -165,6 +165,11 @@ export function Reprise({
         try {
           if (t >= handoff + 194) {
             stop();
+            return;
+          }
+          play ??= shows[k](room, profile.mesh);
+          if (t < open) {
+            raf = requestAnimationFrame(tick);
             return;
           }
           const appear = fade(open, open + (double ? 626 : 288), t),
@@ -226,7 +231,15 @@ export function Reprise({
           lost();
         }
       };
-      tick(performance.now());
+      // Sample the backdrop on a separate frame during a lead-in. The invitation,
+      // Rina board or return flight keeps the screen until the actual stage opens.
+      // Double relays have an earlier, negative opening time of their own.
+      const now = performance.now();
+      if (now - startedAt < open) {
+        b.style.opacity = '0';
+        title.style.opacity = '0';
+        raf = requestAnimationFrame(tick);
+      } else tick(now);
     } catch (e) {
       console.error('Reprise prepare', e);
       lost();

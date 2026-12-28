@@ -21,8 +21,11 @@ export function ShizukuRolePlayback({
   onDone: () => void;
 }) {
   const done = useRef(onDone);
-  done.current = onDone;
-  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => {
+    done.current = onDone;
+  }, [onDone]);
+  const [loaded, setLoaded] = useState(false);
+  const ready = reduced || loaded;
   const [frame, setFrame] = useState<{ elapsed: number; layout: ShizukuRoleLayout } | null>(null);
   const valid = useGameStore((s) =>
     sameEntranceTarget(
@@ -34,10 +37,7 @@ export function ShizukuRolePlayback({
     if (!valid) done.current();
   }, [valid]);
   useEffect(() => {
-    if (reduced) {
-      setReady(true);
-      return;
-    }
+    if (reduced) return;
     let cancelled = false;
     const fail = () => {
       if (!cancelled) {
@@ -56,7 +56,7 @@ export function ShizukuRolePlayback({
     ).then(() => {
       if (!cancelled) {
         clearTimeout(timer);
-        setReady(true);
+        setLoaded(true);
       }
     }, fail);
     return () => {
@@ -85,7 +85,11 @@ export function ShizukuRolePlayback({
       done.current();
       return;
     }
-    const layout = { board, waiting, member, stacked: stacked ?? member };
+    // The silent marker is already laid out, including rotation, scale and the stack counter inset.
+    const bookmark = document
+      .querySelector(`[data-shizuku-role-marker="${CSS.escape(source.hostObjectId)}"]`)
+      ?.getBoundingClientRect();
+    const layout = { board, waiting, member, stacked: stacked ?? member, bookmark };
     const started = performance.now();
     let raf = 0;
     let revealed = false;

@@ -1,8 +1,10 @@
 import { FIRST_ENTRANCE_BATCH_BYTES } from './effectAssetPolicy';
 import type { PlayerViewState } from '@game/online/types';
 import { ZoneType } from '@game/shared/types/enums';
+import { HS_BP8_008_ACTIVATED_DISCARD_REPLAY_OTHER_EDELNOTE_MEMBER_ABILITY_ID as IZUMI_REPLAY } from '@game/application/card-effects/ability-ids';
 import type { EffectLoadingMode } from './battleEffectStorage';
 import { cardEntranceProfiles, getCardEntranceProfile } from './cardEntranceProfiles';
+import { getPublicStageMemberTarget } from './cardEntranceLanding';
 
 declare const __ENTRANCE_DOWNLOAD_BYTES__: Record<string, number>;
 const byId = new Map(cardEntranceProfiles.map((p) => [p.id, p]));
@@ -13,8 +15,7 @@ export interface EntranceLoadingPlan {
   decode: string[];
 }
 
-/** Look at the viewer's own face-up hand only. All other candidates come from the
- * pre-existing unordered, combined cosmetic manifest, never from the opponent's hand. */
+/** Only the viewer's hand and public replay choices may reorder the combined manifest. */
 export function entranceLoadingPlan(
   view: PlayerViewState,
   mode: EffectLoadingMode,
@@ -28,6 +29,16 @@ export function entranceLoadingPlan(
     (zone) => zone.zone === ZoneType.HAND && zone.ownerSeat === view.match.viewerSeat
   );
   const priority = new Set<string>();
+  // Izumi's guest is already on stage. Use the public target list while the
+  // player chooses, never the discard candidates, hidden cards or a guessed target.
+  const effect = view.activeEffect;
+  if (mode === 'smart' && !reduced && effect?.abilityId === IZUMI_REPLAY) {
+    for (const id of effect.selectableObjectIds ?? []) {
+      const target = getPublicStageMemberTarget(view, id);
+      const profile = target && getCardEntranceProfile(target.cardCode);
+      if (profile && allowed.has(profile.id)) priority.add(profile.id);
+    }
+  }
   for (const id of hand?.objectIds ?? []) {
     const obj = view.objects[id];
     if (obj?.surface !== 'FRONT' || !obj.frontInfo || obj.ownerSeat !== view.match.viewerSeat)

@@ -2,7 +2,8 @@ import { KotoriRelayHeart } from './kotori-ayumu-effects/KotoriRelayHeart';
 import { IzumiProtection, IZUMI_PROTECTION_DESCRIPTION } from './izumi-protection/IzumiProtection';
 import { getPresentationPortalRoot, useTextPresentation } from '@/lib/appPresentation';
 import { useBattleEffectsEnabled } from '@/lib/battleEffects';
-import { canPresentCardEntrance } from '@/lib/cardEntrancePolicy';
+import { canPresentCardEntrance, visibleMemberModifiers } from '@/lib/cardEntrancePolicy';
+import { withRinaReturnGap } from '@/lib/rinaLiveSwap';
 import { SerasLockSeal, SERAS_LOCK_DESCRIPTION } from './seras-inspection/SerasLockSeal';
 /**
  * 玩家区域组件
@@ -1435,7 +1436,11 @@ export const PlayerArea = memo(function PlayerArea({
             )}
             {card && (
               <CardModifierBadgeStack
-                modifierDelta={card.modifierDelta}
+                modifierDelta={visibleMemberModifiers(
+                  card.modifierDelta,
+                  cardViewObject?.publicObjectId,
+                  showSpecialSeals ? matchView : null
+                )}
                 className={cn(
                   insetModifiers &&
                     'right-auto -left-1 top-auto gap-0.5 [&>div]:min-w-0 [&>div]:px-0.5',
@@ -1445,11 +1450,7 @@ export const PlayerArea = memo(function PlayerArea({
                       ? '-bottom-1.5'
                       : isOpponent
                         ? 'bottom-full mb-1'
-                        : 'top-full mt-1'),
-                  showSpecialSeals &&
-                    matchView?.entrance?.solitudeRain?.targetObjectId ===
-                      cardViewObject?.publicObjectId &&
-                    'invisible'
+                        : 'top-full mt-1')
                 )}
               />
             )}
@@ -2318,6 +2319,13 @@ export const PlayerArea = memo(function PlayerArea({
     );
   };
 
+  const displayedLiveIds = withRinaReturnGap(
+    liveCardIds,
+    playerSeat,
+    showSpecialSeals ? matchView?.entrance?.rinaLiveSwap : undefined,
+    battleAnimationOccludedObjectIds
+  );
+
   // 桌面空槽保留成员列宽，LIVE 实卡在槽位中保持横牌比例并居中。
   const renderLiveSlot = (slotIndex: number) => {
     const restriction = matchView?.hextech?.restrictions?.find((entry) => entry.seat === playerSeat);
@@ -2343,7 +2351,7 @@ export const PlayerArea = memo(function PlayerArea({
         ? `原第${slotIndex + 1}格 LIVE 灰心需求+${grayIncrease}；成员牌清理后不顺延`
         : '',
     ].filter(Boolean);
-    const cardId = liveCardIds[slotIndex];
+    const cardId = displayedLiveIds[slotIndex];
     return (
       <div
         key={slotIndex}
