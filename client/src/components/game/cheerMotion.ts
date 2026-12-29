@@ -1,3 +1,4 @@
+import { ticketLights } from './song-animation/live-songs/ticket';
 import { drawMarquee, drawConverted, type RinCheer, type RinCheerRef } from './bp8-sec/cheer';
 import { hasSnowHalationIgnition } from '@/lib/snowHalation';
 import {
@@ -139,6 +140,7 @@ function waterline(
 export function playCheerMotion(options: {
   rinCheer?: RinCheerRef;
   aquarium?: boolean;
+  ticket?: { code: string; index: number };
   panel: HTMLElement;
   cards: CheerMotionCard[];
   members: Map<HeartColor, number>;
@@ -296,6 +298,15 @@ export function playCheerMotion(options: {
   const initialScroll = stripNode?.scrollLeft ?? 0;
   let expectedScroll = initialScroll;
   const scrollStops: { at: number; left: number }[] = [{ at: 0, left: initialScroll }];
+  const lamps: { x: number; y: number; w: number; h: number; delay: number }[] = [];
+  const ticket = !reduced && options.ticket && strip && stripNode ? options.ticket : undefined;
+  const booth = ticket && stripNode?.querySelectorAll('[data-cheer-card-id]')[ticket.index];
+  const stub = ticket && booth ? localRect(booth) : null;
+  const jacket = ticket && stub ? new Image() : null;
+  if (ticket && jacket) {
+    jacket.src = useGameStore.getState().getCardImagePath(ticket.code);
+    root.dataset.miraiTicket = String(options.cards.length);
+  }
   const cardLayer = document.createElement('div');
   cardLayer.className = 'cheer-motion-cards';
   if (strip)
@@ -318,6 +329,14 @@ export function playCheerMotion(options: {
     if (!image || rect.width === 0) return;
 
     const delay = i * stagger;
+    if (ticket)
+      lamps.push({
+        x: rect.x + initialScroll + rect.width / 2,
+        y: rect.y + rect.height / 2,
+        w: rect.width,
+        h: rect.height,
+        delay,
+      });
     if (strip && stripNode) {
       const left = Math.min(
         stripNode.scrollWidth - stripNode.clientWidth,
@@ -587,7 +606,9 @@ export function playCheerMotion(options: {
       }
     }
     progress.textContent = `翻牌 ${flipped}/${options.cards.length}`;
-    if (options.aquarium && !reduced && strip) waterline(ctx, strip, clamp(time / endAt));
+    if (jacket && strip && stub && lamps.length) {
+      ticketLights(ctx, strip, stub, jacket, lamps, expectedScroll, time, emergeAt);
+    } else if (options.aquarium && !reduced && strip) waterline(ctx, strip, clamp(time / endAt));
     if (rin) drawMarquee(ctx, tokens, time, strip, expectedScroll, emergeAt, options.speed);
     for (const token of tokens) {
       const local = time - token.delay;

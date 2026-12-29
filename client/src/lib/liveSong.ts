@@ -1,7 +1,8 @@
 import type { PlayerViewState, Seat } from '@game/online/types';
 import { liveSongBases, type LiveSongWindow } from '@game/shared/live-song';
 import { cardCodeMatchesBase } from '@game/shared/utils/card-code';
-import { ZoneType } from '@game/shared/types/enums';
+import { S_BP6_021_ON_CHEER_SEND_NO_BLADE_AQOURS_MEMBER_ADDITIONAL_CHEER_ABILITY_ID as ticketAbility } from '@game/application/card-effects/ability-ids';
+import { CardType, ZoneType } from '@game/shared/types/enums';
 
 /** The waterline accompanies a public flip only. It does not predict the
  * later three-card assignment or change the source of the cheer. */
@@ -28,6 +29,96 @@ export function showsPublicSong(
         );
       })
   );
+}
+
+/** Keep only the public selection and its position, never a previous view. */
+export function miraiSelection(view: PlayerViewState | null) {
+  const effect = view?.activeEffect;
+  if (
+    !view ||
+    effect?.abilityId !== ticketAbility ||
+    !effect.publicCardSelectionAutoAdvanceAt ||
+    effect.revealedObjectIds?.length !== 1 ||
+    !effect.sourceObjectId ||
+    !effect.controllerSeat
+  )
+    return null;
+  const id = effect.revealedObjectIds[0],
+    source = effect.sourceObjectId,
+    seat = effect.controllerSeat;
+  const live = view.objects[source],
+    selected = view.objects[id];
+  if (
+    live?.surface !== 'FRONT' ||
+    live.abilitiesSuppressed ||
+    !live.frontInfo ||
+    !cardCodeMatchesBase(live.frontInfo.cardCode, 'PL!S-bp6-021') ||
+    !Object.values(view.table.zones).some(
+      (z) => z.zone === ZoneType.LIVE_ZONE && z.ownerSeat === seat && z.objectIds?.includes(source)
+    ) ||
+    selected?.surface !== 'FRONT' ||
+    !selected.publiclyRevealed ||
+    selected.frontInfo?.cardType !== CardType.MEMBER ||
+    selected.ownerSeat !== seat
+  )
+    return null;
+  const from = (view.table.zones.SHARED_RESOLUTION_ZONE?.objectIds ?? []).filter(
+    (key) => view.objects[key]?.ownerSeat === seat
+  );
+  const index = from.indexOf(id);
+  if (index < 0) return null;
+  const { matchId, viewerSeat, seq } = view.match;
+  return {
+    matchId,
+    viewerSeat,
+    seq,
+    effectId: effect.id,
+    seat,
+    from,
+    stub: { id, index, code: selected.frontInfo.cardCode },
+  };
+}
+
+/** Pair the public ticket with the actual fresh flips in this judgment.
+ * Keep ordinary flips if the moved member was re-hidden in a refresh.
+ * Neither the member cost nor the contents of the deck predict the lights. */
+export function miraiTicket(
+  before: ReturnType<typeof miraiSelection>,
+  after: PlayerViewState | null,
+  seat: Seat | null,
+  added: readonly { objectId: string }[]
+) {
+  if (
+    !before ||
+    !after ||
+    before.seat !== seat ||
+    before.matchId !== after.match.matchId ||
+    before.viewerSeat !== after.match.viewerSeat ||
+    before.seq >= after.match.seq ||
+    before.effectId === after.activeEffect?.id ||
+    !added.length ||
+    added.length > 4
+  )
+    return;
+  const { id } = before.stub;
+  const to = after.table.zones.SHARED_RESOLUTION_ZONE?.objectIds ?? [];
+  if (
+    to.includes(id) ||
+    after.objects[id]?.surface !== 'FRONT' ||
+    !Object.values(after.table.zones).some(
+      (z) => z.zone === ZoneType.WAITING_ROOM && z.ownerSeat === seat && z.objectIds?.includes(id)
+    ) ||
+    !added.every(
+      ({ objectId: key }) =>
+        !before.from.includes(key) &&
+        to.includes(key) &&
+        after.objects[key]?.ownerSeat === seat &&
+        after.objects[key]?.surface === 'FRONT' &&
+        after.objects[key].publiclyRevealed
+    )
+  )
+    return;
+  return before.stub;
 }
 
 export interface LiveSongPresentation extends LiveSongWindow {
@@ -60,7 +151,32 @@ export function getLiveSongPresentation(view: PlayerViewState): LiveSongPresenta
     return null;
   const seat = card.controllerSeat;
   let focusSeat = seat;
+  if (result.kind === 'glass' && (!Number.isInteger(result.lost) || result.lost < 1)) return null;
+  if (result.kind === 'door') {
+    const waiting = zones.find((z) => z.zone === ZoneType.WAITING_ROOM && z.ownerSeat === seat);
+    if (
+      result.points < 1 ||
+      result.points !== subjects.length ||
+      new Set(subjects).size !== subjects.length ||
+      !subjects.every(
+        (id) =>
+          id &&
+          waiting?.objectIds?.includes(id) &&
+          view.objects[id]?.surface === 'FRONT' &&
+          view.objects[id].frontInfo?.cardType === CardType.LIVE
+      )
+    )
+      return null;
+  }
   if (
+    result.kind === 'aurora' &&
+    (subjects.length !== 3 ||
+      new Set(subjects).size !== 3 ||
+      !subjects.every((id) => id && view.objects[id]?.controllerSeat === seat))
+  )
+    return null;
+  if (
+    result.kind === 'aurora' ||
     result.kind === 'sunny' ||
     result.kind === 'polarity' ||
     result.kind === 'attraction' ||
@@ -113,7 +229,10 @@ export function getLiveSongPresentation(view: PlayerViewState): LiveSongPresenta
             ? (obj.frontInfo?.cardCode ?? null)
             : null;
         })
-      : result.kind === 'sunny' || result.kind === 'spotlight' || result.kind === 'polarity'
+      : result.kind === 'door' ||
+          result.kind === 'sunny' ||
+          result.kind === 'spotlight' ||
+          result.kind === 'polarity'
         ? subjects.map((id) => (id ? (view.objects[id]?.frontInfo?.cardCode ?? null) : null))
         : [];
   return {

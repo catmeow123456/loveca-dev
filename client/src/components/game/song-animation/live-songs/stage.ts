@@ -173,7 +173,14 @@ export function wash(s: Stage, col: string, alpha: number) {
 }
 
 /** Reveal sleeves under the set. The facing pair of edges takes the local light. */
-export function reflect(s: Stage, origin: Point, col: string, power: number, other = col) {
+export function reflect(
+  s: Stage,
+  origin: Point,
+  col: string,
+  power: number,
+  other = col,
+  exposure = 1
+) {
   const { cards, c, w, h, song, targets, cue } = s;
   c.save();
   c.globalCompositeOperation = 'destination-out';
@@ -183,7 +190,7 @@ export function reflect(s: Stage, origin: Point, col: string, power: number, oth
     const subject = targets.includes(b);
     if (subject && cue.result.kind === 'attraction') continue;
     const priority = subject || song === b;
-    c.globalAlpha = priority ? 0.96 : b.primary ? 0.78 : 0.36;
+    c.globalAlpha = priority ? 0.96 : exposure * (b.primary ? 0.78 : 0.36);
     rounded(c, b);
     c.fill();
     if (!priority && b.primary) {
@@ -240,7 +247,7 @@ export function land(s: Stage, origin: Point, t: number, col: string, at = 0.75)
   const q = ease(t, at - 0.23, at);
   const path = (v: number) => arc(origin, song, v, u * 0.18);
   const p = path(q);
-  if (q > 0) {
+  if (q > 0 && origin !== song) {
     filament(c, path, q + ease(t, at, at + 0.105) * 0.83, 0.82, col, 2, 0.92);
     glint(c, p, u * (0.059 + 0.061 * Math.sin(q * Math.PI)), col, 1 - ease(t, at, at + 0.06));
   }

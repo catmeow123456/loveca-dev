@@ -1,4 +1,4 @@
-import { hasAquarium } from '@/lib/liveSong';
+import { hasAquarium, miraiSelection, miraiTicket } from '@/lib/liveSong';
 import type { RinCheerRef } from './bp8-sec/cheer';
 import { MotionConfigContext } from 'framer-motion';
 import { useTextPresentation } from '@/lib/appPresentation';
@@ -40,6 +40,7 @@ interface Cursor {
   phase: SubPhase;
   open: boolean;
   ids: Record<Seat, string[]>;
+  selection: ReturnType<typeof miraiSelection>;
 }
 
 export function useCheerRevealMotion(input: {
@@ -67,6 +68,7 @@ export function useCheerRevealMotion(input: {
   const cancel = useRef<(() => void) | null>(null);
   const pending = useRef<{
     cards: CheerMotionCard[];
+    ticket: ReturnType<typeof miraiTicket>;
     before: Map<HeartColor, number>;
     judgmentBefore: Map<HeartColor, number>;
     labels: typeof labels.current;
@@ -108,6 +110,7 @@ export function useCheerRevealMotion(input: {
           epoch,
           phase: input.phase,
           open: input.isOpen,
+          selection: miraiSelection(view),
           ids: {
             FIRST: store.getResolutionCardIdsForSeat('FIRST'),
             SECOND: store.getResolutionCardIdsForSeat('SECOND'),
@@ -154,12 +157,17 @@ export function useCheerRevealMotion(input: {
         }
       pending.current = {
         cards: added,
+        ticket:
+          input.phase === SubPhase.PERFORMANCE_JUDGMENT && prev.phase === input.phase
+            ? miraiTicket(prev.selection, view, input.seat, added)
+            : undefined,
         before,
         judgmentBefore,
         labels: prev.seat === next.seat ? oldLabels : [],
         firstBatch: prev.ids[input.seat!].length === 0,
       };
-      const owners = added.map((card) => ({
+      const ticket = pending.current.ticket;
+      const owners = [...added, ...(ticket ? [{ objectId: ticket.id }] : [])].map((card) => ({
         eventId: `cheer:${next.matchId}:${next.seq}:${card.objectId}`,
         objectId: card.objectId,
         suppressDefaultMovement: true,
@@ -182,6 +190,7 @@ export function useCheerRevealMotion(input: {
       cancel.current = playCheerMotion({
         panel: input.panel.current,
         cards: batch.cards,
+        ticket: batch.ticket,
         rinCheer: input.rinCheer,
         aquarium: input.phase === SubPhase.PERFORMANCE_JUDGMENT && hasAquarium(view, input.seat),
         before: batch.before,

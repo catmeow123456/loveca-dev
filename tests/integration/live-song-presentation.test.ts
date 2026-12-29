@@ -6,6 +6,7 @@ import {
   createConfirmStepCommand as step,
   createConfirmEffectStepCommand as confirm,
   createAutoAdvancePublicRevealCommand,
+  createAutoAdvancePublicCardSelectionCommand,
   createSubmitJudgmentCommand,
   type GameCommand,
 } from '../../src/application/game-commands';
@@ -26,7 +27,12 @@ import {
 import { projectPlayerViewState } from '../../src/online/projector';
 import { liveSongBases } from '../../src/shared/live-song';
 import { createBattleAnimationEventsFromViewDiff } from '../../client/src/lib/battleAnimationEvents';
-import { getLiveSongPresentation, hasAquarium } from '../../client/src/lib/liveSong';
+import {
+  getLiveSongPresentation,
+  hasAquarium,
+  miraiSelection,
+  miraiTicket,
+} from '../../client/src/lib/liveSong';
 import {
   visibleMemberModifiers,
   tracksOpponentCards,
@@ -35,6 +41,7 @@ import { live, member, P1, P2 } from '../helpers/modifier-workflow-fixtures';
 
 // These workflows must resolve normally even when the entrance barrier is enabled.
 const ordinary = {
+  ticket: 'PL!S-bp6-021',
   spectrum: 'PL!N-bp7-025',
   dawn: 'PL!N-bp7-026',
   train: 'PL!S-bp7-020',
@@ -42,8 +49,22 @@ const ordinary = {
   cage: 'PL!HS-bp5-020',
 } as const;
 const codes = { ...liveSongBases, ...ordinary };
-type Song = 'sunny' | 'polarity' | 'aquarium' | 'spotlight' | keyof typeof ordinary;
+type Song =
+  | 'dreamer'
+  | 'door'
+  | 'aurora'
+  | 'glass'
+  | 'sunny'
+  | 'polarity'
+  | 'aquarium'
+  | 'spotlight'
+  | keyof typeof ordinary;
 const songs: Song[] = [
+  'dreamer',
+  'door',
+  'aurora',
+  'glass',
+  'ticket',
   'sunny',
   'polarity',
   'spectrum',
@@ -56,6 +77,11 @@ const songs: Song[] = [
 ];
 const score: Record<Song, number> = {
   sunny: 6,
+  dreamer: 5,
+  door: 5,
+  aurora: 7,
+  glass: 5,
+  ticket: 8,
   polarity: 2,
   spectrum: 1,
   dawn: 5,
@@ -85,7 +111,7 @@ function match(
   {
     mode = 'LOCAL',
     duo,
-    print = 'SECL',
+    print = ['dreamer', 'door', 'aurora', 'glass', 'ticket'].includes(song) ? 'L' : 'SECL',
     other,
     miss,
     total,
@@ -108,14 +134,15 @@ function match(
   const lineup = [0, 1, 2].map((i) =>
     member('STAGE-' + i, 'm' + i, P1, {
       name: duo && i === 2 ? '星空凛&小泉花阳' : names[i],
-      cost: i === 0 || (!miss && i === 2) ? 11 : 5,
+      cost:
+        song === 'aurora' ? (i === 2 && miss ? 5 : 5 + i) : i === 0 || (!miss && i === 2) ? 11 : 5,
       blade: i === 0 ? base - 2 : 1,
       groupNames,
       hearts: [{ color: H.RED, count: 3 }],
     })
   );
   const target = member('SOLO', 'opponent', P2, {
-    hearts: [{ color: H.RED, count: miss ? 3 : 6 }],
+    hearts: [{ color: H.RED, count: song === 'glass' ? 2 + (total ?? 3) : miss ? 3 : 6 }],
   });
   const ids = [song, ...(other ? [other] : [])].map((k, i) =>
     live(codes[k] + '-' + print, 'live' + i, {
@@ -124,7 +151,16 @@ function match(
     })
   );
   const colors = palette ?? [H.BLUE, H.GREEN, H.RED];
-  const deck = Array.from({ length: 34 }, (_, i) => {
+  const refresh = song === 'dreamer' && !miss;
+  const deck = Array.from({ length: refresh ? 7 : 34 }, (_, i) => {
+    if (song === 'door' && !miss && i >= ids.length && i < ids.length + (total ?? 2))
+      return live('HIT-' + i, 'deck' + i);
+    if (song === 'ticket' && i === 2)
+      return member('CHOSEN', 'deck2', P1, {
+        groupNames: ['Aqours'],
+        cost: total ?? 17,
+        bladeHearts: [],
+      });
     const noHearts = (song === 'dawn' || other === 'dawn') && !miss && (i === 3 || i === 4);
     const rgb = song === 'aquarium' && miss;
     const markers = noHearts
@@ -143,7 +179,11 @@ function match(
   g = updatePlayer(g, P1, (p) => ({
     ...p,
     hand: { ...p.hand, cardIds: ids.map((c) => c.instanceId) },
-    mainDeck: { ...p.mainDeck, cardIds: deck.map((c) => c.instanceId) },
+    mainDeck: {
+      ...p.mainDeck,
+      cardIds: deck.slice(0, refresh ? 6 : deck.length).map((c) => c.instanceId),
+    },
+    waitingRoom: { ...p.waitingRoom, cardIds: refresh ? ['deck6'] : [] },
     memberSlots: [Slot.LEFT, Slot.CENTER, Slot.RIGHT].reduce(
       (slots, pos, i) =>
         empty && i === 1
@@ -172,7 +212,7 @@ function match(
       ),
     }));
   }
-  if (song === 'spotlight') {
+  if (song === 'spotlight' || song === 'glass') {
     const second = live('TEST-LIVE', 'second', {
       requirements: createHeartRequirement({ [H.RAINBOW]: 2 }),
     });
@@ -221,8 +261,16 @@ function match(
   expect(view(P2).match.entrance).toBeUndefined();
   expect(hasAquarium(view(P2), 'FIRST')).toBe(false);
   send(step(P1, Phase.LIVE_SET_FIRST_PLAYER));
-  if (song === 'spotlight' && !failed) send(createSetLiveCardCommand(P2, 'second'));
+  if ((song === 'spotlight' || song === 'glass') && !failed)
+    send(createSetLiveCardCommand(P2, 'second'));
   send(step(P2, Phase.LIVE_SET_SECOND_PLAYER));
+  function showSelection() {
+    const f = state().activeEffect!;
+    now = f.publicCardSelectionAutoAdvanceAt! + 1;
+    send(
+      createAutoAdvancePublicCardSelectionCommand(P1, f.id, f.publicCardSelectionAutoAdvanceAt!)
+    );
+  }
   function untilWait() {
     for (let i = 0; i < 30; i++) {
       const {
@@ -237,7 +285,9 @@ function match(
       if (f) {
         const who = f.awaitingPlayerId ?? f.controllerId;
         const options = f.selectableCardIds ?? [];
-        if (f.publicRevealAutoAdvanceAt && f.publicRevealGeneration) {
+        if (f.publicCardSelectionAutoAdvanceAt) {
+          showSelection();
+        } else if (f.publicRevealAutoAdvanceAt && f.publicRevealGeneration) {
           now = f.publicRevealAutoAdvanceAt + 1;
           send(
             createAutoAdvancePublicRevealCommand(
@@ -281,6 +331,7 @@ function match(
     state,
     view,
     session,
+    showSelection,
     untilWait,
     ack,
     expire: (t: number) => {
@@ -305,7 +356,15 @@ describe('public LIVE song presentations', () => {
     (song) => {
       const expected =
         song === 'polarity' ? ['polarity', 'attraction'] : song in ordinary ? [] : [song];
-      for (const print of ['L', 'SECL']) {
+      const prints =
+        song === 'dreamer'
+          ? ['L', 'SRL']
+          : song === 'door'
+            ? ['L', 'SRL', 'SECL']
+            : ['aurora', 'glass', 'ticket'].includes(song)
+              ? ['L']
+              : ['L', 'SECL'];
+      for (const print of prints) {
         const f = match(song, { print });
         const seen: string[] = [];
         for (let w = f.untilWait(); w; w = f.untilWait()) {
@@ -562,6 +621,139 @@ describe('public LIVE song presentations', () => {
       ).toEqual(['live0', 'live1']);
     }
   );
+  it('finishes an actual deck refresh before the +2 and skips the show without that refresh', () => {
+    const f = match('dreamer');
+    expect(f.untilWait()?.liveSong?.result).toEqual({ kind: 'dreamer' });
+    expect(f.state().liveResolution.liveModifiers).toContainEqual(
+      expect.objectContaining({ kind: 'SCORE', liveCardId: 'live0', countDelta: 2 })
+    );
+    expect(settle(match('dreamer', { miss: true }))).toEqual([]);
+  });
+
+  it('admits only the announced LIVE hits that reached the public waiting room', () => {
+    const f = match('door', { mode: 'REMOTE' });
+    expect(f.view(P2).activeEffect?.publicRevealGeneration).toBeDefined();
+    expect(f.view(P2).match.entrance).toBeUndefined();
+    expect(f.untilWait()?.liveSong).toMatchObject({
+      result: { kind: 'door', points: 2 },
+      subjectCardIds: ['deck1', 'deck2'],
+    });
+    const v = f.view(P2);
+    expect(getLiveSongPresentation(v)?.faces).toEqual(['HIT-1', 'HIT-2']);
+    expect(
+      getLiveSongPresentation({
+        ...v,
+        objects: { ...v.objects, obj_deck1: { ...v.objects.obj_deck1, surface: 'BACK' } },
+      })
+    ).toBeNull();
+    expect(
+      projectPlayerViewState(f.state(), P2, { spectator: true }).match.entrance?.liveSong
+    ).toBeUndefined();
+    expect(f.ack()).toBe(true);
+    expect(f.ack(P2)).toBe(true);
+    expect(f.untilWait()).toBeNull();
+    expect(settle(match('door', { miss: true }))).toEqual([]);
+  });
+
+  it('uses a separate public reveal and actual score for each door in one LIVE', () => {
+    const f = match('door', { other: 'door', total: 5 });
+    const first = f.untilWait()!;
+    expect(first.liveSong?.result).toEqual({ kind: 'door', points: 3 });
+    expect(first.liveSong?.reprise).toBeUndefined();
+    expect(f.ack()).toBe(true);
+    const second = f.untilWait()!;
+    expect(second.liveSong?.result).toEqual({ kind: 'door', points: 2 });
+    expect(second.liveSong?.reprise).toBe(true);
+    const previous = first.liveSong!.subjectCardIds;
+    expect(second.liveSong?.subjectCardIds.some((id) => previous.includes(id))).toBe(false);
+    expect(f.ack()).toBe(true);
+    expect(f.untilWait()).toBeNull();
+  });
+
+  it('anchors three different members and shortens only the second earned aurora', () => {
+    const f = match('aurora', { other: 'aurora', mode: 'REMOTE' });
+    const first = f.untilWait()!;
+    expect(first.liveSong?.subjectCardIds).toEqual(['m0', 'm1', 'm2']);
+    expect(first.liveSong?.reprise).toBeUndefined();
+    expect(f.ack(P2)).toBe(true);
+    expect(f.ack()).toBe(true);
+    const second = f.untilWait()!;
+    expect(second.liveSong?.reprise).toBe(true);
+    expect(f.ack(P1, first.id)).toBe(false);
+    expect(f.expire(second.deadlineAt)).toBe(true);
+    expect(f.untilWait()).toBeNull();
+    expect(f.state().liveResolution.liveModifiers.filter((m) => m.kind === 'SCORE')).toHaveLength(
+      2
+    );
+    expect(settle(match('aurora', { miss: true }))).toEqual([]);
+    expect(settle(match('aurora', { empty: true }))).toEqual([]);
+  });
+
+  it.each([0, 1, 2, 5])('accounts for %i actually lost hearts, with at most one award', (total) => {
+    const f = match('glass', { total });
+    expect(settle(f)).toEqual(total ? [{ kind: 'glass', lost: total, scored: total >= 2 }] : []);
+    expect(f.state().liveResolution.liveModifiers.filter((m) => m.kind === 'SCORE')).toHaveLength(
+      total >= 2 ? 1 : 0
+    );
+  });
+
+  it('does not shatter the same remaining hearts twice', () => {
+    const f = match('glass', { other: 'glass', total: 3 });
+    expect(settle(f)).toEqual([{ kind: 'glass', lost: 3, scored: true }]);
+  });
+
+  it('never creates an additional cheer presentation for a declined ticket', () => {
+    const f = match('ticket');
+    f.send(step(P1, Phase.PERFORMANCE_LIVE_START_EFFECTS));
+    const v = f.view(P2);
+    f.send(confirm(P1, f.state().activeEffect!.id, undefined, undefined, undefined, undefined, []));
+    expect(f.state().entranceRuntime?.pending).toBeFalsy();
+    expect(f.view(P2).table.zones.SHARED_RESOLUTION_ZONE.objectIds).toEqual(
+      v.table.zones.SHARED_RESOLUTION_ZONE.objectIds
+    );
+    expect(miraiTicket(miraiSelection(v), f.view(P2), 'FIRST', [])).toBeUndefined();
+  });
+
+  it.each([4, 9, 10, 17, 20, 25])(
+    'ties the ticket only to the real extra flips for %i cost',
+    (total) => {
+      const f = match('ticket', { total, mode: 'REMOTE' });
+      f.send(step(P1, Phase.PERFORMANCE_LIVE_START_EFFECTS));
+      const choice = f.state().activeEffect!;
+      expect(miraiSelection(f.view())).toBeNull();
+      expect(choice.stepId).toBe('S_BP6_021_SELECT_REVEALED_CHEER_TO_WAITING_ROOM');
+      f.send(confirm(P1, choice.id, undefined, undefined, undefined, undefined, ['deck2']));
+      expect(f.view(P2).activeEffect?.publicCardSelectionAutoAdvanceAt).toBeDefined();
+      const previous = [f.view(P1), f.view(P2)];
+      f.showSelection();
+      expect(f.state().entranceRuntime?.pending).toBeFalsy();
+      for (const [i, seat] of [P1, P2].entries()) {
+        const v = f.view(seat),
+          before = previous[i];
+        const added = (v.table.zones.SHARED_RESOLUTION_ZONE.objectIds ?? [])
+          .filter((key) => !before.table.zones.SHARED_RESOLUTION_ZONE.objectIds?.includes(key))
+          .map((objectId) => ({ objectId }));
+        expect(added).toHaveLength(Math.min(4, Math.floor(total / 5)));
+        expect(miraiTicket(miraiSelection(before), v, 'FIRST', added)).toEqual(
+          added.length ? { id: 'obj_deck2', code: 'CHOSEN', index: 1 } : undefined
+        );
+        expect(miraiTicket(miraiSelection(before), v, 'SECOND', added)).toBeUndefined();
+        expect(miraiTicket(miraiSelection(v), v, 'FIRST', added)).toBeUndefined();
+        expect(
+          miraiTicket(
+            miraiSelection(before),
+            {
+              ...v,
+              objects: { ...v.objects, obj_deck2: { ...v.objects.obj_deck2, surface: 'BACK' } },
+            },
+            'FIRST',
+            added
+          )
+        ).toBeUndefined();
+      }
+    }
+  );
+
   it.each(['aquarium', 'spotlight'] as const)(
     'does not create a %s window for a miss or tie',
     (song) => {

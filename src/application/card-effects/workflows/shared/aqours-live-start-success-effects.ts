@@ -1,3 +1,4 @@
+import { continueAfterLiveSong } from '../../runtime/live-song.js';
 import {
   isLiveCardData,
   isMemberCardData,
@@ -625,9 +626,7 @@ function resolveDeckRefreshedLiveSuccessScore(
     sourceCard.ownerId === player.id &&
     isLiveCardData(sourceCard.data) &&
     player.liveZone.cardIds.includes(ability.sourceCardId);
-  const deckRefreshedThisTurn = player
-    ? hasPlayerRefreshedDeckThisTurn(game, player.id)
-    : false;
+  const deckRefreshedThisTurn = player ? hasPlayerRefreshedDeckThisTurn(game, player.id) : false;
   const scoreBonus = sourceLiveInOwnLiveZone && deckRefreshedThisTurn ? 2 : 0;
   let state: GameState = {
     ...game,
@@ -644,7 +643,8 @@ function resolveDeckRefreshedLiveSuccessScore(
     );
   }
 
-  return continuePendingCardEffects(
+  return continueAfterLiveSong(
+    game,
     addAction(state, 'RESOLVE_ABILITY', ability.controllerId, {
       pendingAbilityId: ability.id,
       abilityId: ability.abilityId,
@@ -659,7 +659,10 @@ function resolveDeckRefreshedLiveSuccessScore(
       deckRefreshedThisTurn,
       scoreBonus,
     }),
-    orderedResolution
+    ability,
+    scoreBonus > 0 ? { kind: 'dreamer' } : null,
+    orderedResolution,
+    continuePendingCardEffects
   );
 }
 
@@ -777,7 +780,8 @@ function resolveOpponentRemainingHeartsLiveSuccessScore(
     );
   }
 
-  return continuePendingCardEffects(
+  return continueAfterLiveSong(
+    game,
     addAction(state, 'RESOLVE_ABILITY', player.id, {
       pendingAbilityId: ability.id,
       abilityId: ability.abilityId,
@@ -792,7 +796,12 @@ function resolveOpponentRemainingHeartsLiveSuccessScore(
       lostTotalCount: clearResult.lostTotalCount,
       scoreBonus,
     }),
-    orderedResolution
+    ability,
+    clearResult.lostTotalCount > 0
+      ? { kind: 'glass', lost: clearResult.lostTotalCount, scored: scoreBonus > 0 }
+      : null,
+    orderedResolution,
+    continuePendingCardEffects
   );
 }
 

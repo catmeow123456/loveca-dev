@@ -1,5 +1,10 @@
-import type { GameState, PendingAbilityState } from '../../../domain/entities/game.js';
-import { liveSongBases, type LiveSongResult } from '../../../shared/live-song.js';
+import { isLiveCardData } from '../../../domain/entities/card.js';
+import {
+  getCardActiveEffect,
+  type GameState,
+  type PendingAbilityState,
+} from '../../../domain/entities/game.js';
+import { liveSongBases, liveSongScore, type LiveSongResult } from '../../../shared/live-song.js';
 import { FaceState, HeartColor } from '../../../shared/types/enums.js';
 import { cardCodeMatchesBase } from '../../../shared/utils/card-code.js';
 import { selectRevealedCheerCardIds } from '../../effects/cheer-selection.js';
@@ -35,7 +40,9 @@ export function continueAfterLiveSong(
     return resume(state, ordered);
 
   const { subjects = [], ...result } = shot;
-  if (result.kind === 'aquarium') {
+  const expected = liveSongScore(result);
+  if (expected !== undefined) {
+    if (result.kind === 'glass' && result.lost < 1) return resume(state, ordered);
     const score = (g: GameState) =>
       g.liveResolution.liveModifiers.reduce(
         (sum, m) =>
@@ -48,7 +55,7 @@ export function continueAfterLiveSong(
             : sum,
         0
       );
-    if (score(state) <= score(before)) return resume(state, ordered);
+    if (score(state) - score(before) !== expected) return resume(state, ordered);
   }
 
   if (
@@ -93,9 +100,35 @@ export function continueAfterLiveSong(
     result.kind === 'aquarium'
       ? new Set(selectRevealedCheerCardIds(state, controllerId))
       : undefined;
+  // Only those hits that were public in this exact reveal and are still in
+  // the public waiting room may accompany the score. Never re-read the deck.
+  const reveal = result.kind === 'door' ? getCardActiveEffect(before) : null;
+  const owner = state.players.find((p) => p.id === controllerId);
+  if (
+    result.kind === 'door' &&
+    (reveal?.sourceCardId !== id ||
+      reveal.abilityId !== abilityId ||
+      result.points < 1 ||
+      result.points !== subjects.length ||
+      new Set(subjects).size !== subjects.length)
+  )
+    return resume(state, ordered);
+  if (result.kind === 'aurora' && (subjects.length !== 3 || new Set(subjects).size !== 3))
+    return resume(state, ordered);
   const subjectCardIds = subjects.map((key) => {
     if (!key) return null;
     if (cheers) return cheers.has(key) ? key : null;
+    if (result.kind === 'door') {
+      const hit = state.cardRegistry.get(key);
+      return reveal?.revealedCardIds?.includes(key) &&
+        owner?.waitingRoom.cardIds.includes(key) &&
+        hit &&
+        isLiveCardData(hit.data)
+        ? key
+        : null;
+    }
+    if (result.kind === 'aurora' && !Object.values(owner?.memberSlots.slots ?? {}).includes(key))
+      return null;
     return state.players.some(
       ({ memberSlots }) =>
         Object.values(memberSlots.slots).includes(key) &&
@@ -104,7 +137,7 @@ export function continueAfterLiveSong(
       ? key
       : null;
   });
-  if (result.kind !== 'aquarium') {
+  if (result.kind !== 'aquarium' && result.kind !== 'dreamer' && result.kind !== 'glass') {
     if (!subjectCardIds.length || subjectCardIds.some((target) => !target))
       return resume(state, ordered);
   }
@@ -120,7 +153,8 @@ export function continueAfterLiveSong(
           m.abilityId === abilityId &&
           m.sourceCardId !== id
       )) ||
-    (result.kind === 'aquarium' &&
+    (expected !== undefined &&
+      expected > 0 &&
       before.liveResolution.liveModifiers.some(
         (m) =>
           m.kind === 'SCORE' &&

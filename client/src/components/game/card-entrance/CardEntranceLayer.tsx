@@ -1,3 +1,4 @@
+import { nightBackdrops, loadNight } from '../song-animation/live-songs/nightAssets';
 import { sunnyTextures, loadSunny } from '../song-animation/live-songs/sunny/assets';
 import { getLiveSongPresentation, showsPublicSong } from '@/lib/liveSong';
 import { LiveSongPlayback } from '../song-animation/live-songs/LiveSongPlayback';
@@ -134,7 +135,19 @@ function ViewerEntrances({
   usePreloadImages(rainImages, smart ? solitudeRainPreloadUrls(view) : []);
   const warmSong = smart && shouldPreloadBokuhika(view);
   const warmSunny = smart && !reduced && showsPublicSong(view, 'sunny');
+  const warmBay = smart && !reduced && showsPublicSong(view, 'dreamer');
+  const warmGalaxy =
+    smart && !reduced && (showsPublicSong(view, 'door') || showsPublicSong(view, 'aurora'));
+  const warmNight = warmBay || warmGalaxy || (smart && !reduced && showsPublicSong(view, 'glass'));
+  useEffect(() => {
+    if (warmNight)
+      return onEffectIdle(() => {
+        void loadNight().catch(() => {});
+      });
+  }, [warmNight]);
   usePreloadImages(songImages, [
+    ...(warmBay ? [nightBackdrops.dreamer] : []),
+    ...(warmGalaxy ? [nightBackdrops.door] : []),
     ...(warmSunny ? sunnyTextures : []),
     ...(warmSong ? bokuhikaImageUrls : []),
   ]);

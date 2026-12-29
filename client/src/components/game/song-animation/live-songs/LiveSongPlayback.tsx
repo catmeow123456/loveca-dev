@@ -5,18 +5,23 @@ import type { EffectImageCache } from '@/lib/effectImageCache';
 import type { LiveSongPresentation } from '@/lib/liveSong';
 import { HeartColor } from '@game/shared/types/enums';
 import type { EffectFeedbackChange } from '@game/online';
-import type { LiveSongResult } from '@game/shared/live-song';
+import { liveSongScore, type LiveSongResult } from '@game/shared/live-song';
 import { EffectFeedbackValue } from '../../EffectFeedbackLayer';
 import { measure, land, reflect, rim, wash, type Stage } from './stage';
 import { clamp, ease, fade, pulse } from './paint';
 import { polarity, exchange } from './magnet';
 import { aquarium } from './aquarium';
 import { spotlight } from './spotlight';
+import { nightBackdrop, loadNight } from './nightAssets';
 import { loadSunny, sunnyTextures } from './sunny/assets';
 import './liveSongs.css';
 
 const timing: Record<LiveSongResult['kind'], number> = {
   sunny: 2460,
+  dreamer: 3440,
+  door: 2210,
+  aurora: 2470,
+  glass: 1160,
   polarity: 1530,
   attraction: 1070,
   aquarium: 2880,
@@ -24,18 +29,19 @@ const timing: Record<LiveSongResult['kind'], number> = {
 };
 
 function changeFor(result: LiveSongResult): EffectFeedbackChange[] {
+  const points = liveSongScore(result);
+  if (points !== undefined) return points > 0 ? [{ kind: 'SCORE', delta: points }] : [];
   switch (result.kind) {
     case 'sunny':
       return [{ kind: 'BLADE', delta: result.blades }];
     case 'attraction':
       return [];
     case 'spotlight':
-      if (!result.scored) return [];
-      break;
+      return result.scored ? [{ kind: 'SCORE', delta: 1 }] : [];
     case 'polarity':
       return [0, 1].map(() => ({ kind: 'HEART', color: HeartColor.PINK, delta: 1 }));
   }
-  return [{ kind: 'SCORE', delta: 1 }];
+  return [];
 }
 function draw(s: Stage, t: number, move?: ReturnType<typeof exchange>) {
   const {
@@ -87,11 +93,14 @@ export function LiveSongPlayback({
     const labels = Array.from(node.querySelectorAll<HTMLElement>('.effect-result-label'));
     const swap = result.kind === 'attraction';
     const sunny = result.kind === 'sunny';
+    const backdrop = nightBackdrop(result.kind);
+    const nocturne = !reduced && (result.kind === 'glass' || !!backdrop);
     const direct = sunny || result.kind === 'polarity' || result.kind === 'spotlight';
-    const ms = reduced ? (sunny ? 440 : 480) : reprise ? (sunny ? 900 : 860) : timing[result.kind];
+    let ms = reduced ? (sunny ? 440 : 480) : reprise ? (sunny ? 900 : 860) : timing[result.kind];
     const preparedAt = performance.now();
-    let start = preparedAt + (swap ? 0 : reduced ? 40 : sunny ? 90 : 185);
-    const hit = reprise ? 0.53 : direct ? 0.6 : 0.795;
+    let start =
+      preparedAt + (swap ? 0 : reduced ? 40 : sunny ? 90 : result.kind === 'glass' ? 42 : 185);
+    const hit = reprise ? 0.53 : direct ? 0.6 : result.kind === 'glass' ? 0.66 : 0.795;
     const art = useGameStore.getState().getCardImagePath;
     const folded =
       direct &&
@@ -107,18 +116,35 @@ export function LiveSongPlayback({
       : reduced || reprise || (direct && !folded)
         ? []
         : cue.faces.map((code) => (code ? art(code) : null));
-    if (!sunny) for (const url of urls) if (url) void images.load(url).catch(() => {});
+    if (!sunny && !nocturne) for (const url of urls) if (url) void images.load(url).catch(() => {});
     let faces: Stage['faces'] | undefined;
     let layout: ReturnType<typeof measure>, move: ReturnType<typeof exchange>;
     let raf = 0,
       settle = 0,
       done = false;
     let sky: ReturnType<typeof import('./sunny/sunlight').sunnyScene> | undefined;
-    let preparing = sunny;
+    let evening: typeof import('./night').night | undefined;
+    let background: HTMLImageElement | undefined;
+    let preparing = sunny || nocturne;
+    const ready = async (cache: EffectImageCache, url: string | null | undefined) =>
+      url ? cache.load(url).catch(() => undefined) : undefined;
+    if (nocturne) {
+      void Promise.all([
+        loadNight().then((m) => {
+          if (!done && preparing) evening = m.night;
+        }),
+        ready(songImages, reprise ? null : backdrop).then((image) => {
+          if (!done && preparing) background = image;
+        }),
+        ...urls.map((url) => ready(images, url)),
+      ])
+        .catch(() => {})
+        .finally(() => {
+          preparing = false;
+        });
+    }
     if (sunny) {
       const textures = reduced || reprise ? [] : sunnyTextures;
-      const ready = async (cache: EffectImageCache, url: string | null) =>
-        url ? cache.load(url).catch(() => undefined) : undefined;
       void Promise.all([
         loadSunny(),
         Promise.all(urls.map((url) => ready(images, url))),
@@ -157,6 +183,9 @@ export function LiveSongPlayback({
         }
         preparing = false;
       }
+      // A missing optional chunk must never spend a full fireworks window
+      // showing an empty canvas. Give the real award the still-cue duration.
+      if (nocturne && !preparing && !evening) ms = 480;
       const t = (now - start) / ms;
       if (document.hidden || t >= 1) return finish();
       if (t >= 0) {
@@ -191,16 +220,19 @@ export function LiveSongPlayback({
           }
           if (layout) {
             const { stage: s } = layout;
-            if (reduced) {
+            const still = reduced || (nocturne && !evening);
+            if (still) {
               if (direct && s.focusVisible) s.targets.forEach((b) => rim(s.c, b, '#ffcc99', 0.73));
-              else if (!direct && s.sourceVisible) rim(s.c, s.song, '#ffcc99', 0.73);
+              else if (!direct && s.sourceVisible)
+                rim(s.c, s.song, result.kind === 'glass' ? '#ff3866' : '#ffcc99', 0.73);
             } else {
               s.c.clearRect(0, 0, s.w, s.h);
               canvas.style.opacity = String(fade(t, 0, 0.116, 0.827, 1));
-              draw(s, t, move);
+              if (evening) evening(s, t, background);
+              else draw(s, t, move);
             }
-            const alpha = reduced ? 1 : fade(t, hit - 0.044, hit + 0.034, 0.92, 1);
-            const scale = reduced
+            const alpha = still ? 1 : fade(t, hit - 0.044, hit + 0.034, 0.92, 1);
+            const scale = still
               ? 1
               : 0.85 +
                 0.15 * ease(t, hit - 0.055, hit + 0.047) +
@@ -210,7 +242,7 @@ export function LiveSongPlayback({
               const fit = direct && !s.focusVisible && s.mobile ? 0.78 : 1;
               el.style.transform = 'translate(-50%,-50%) scale(' + scale * fit + ')';
             }
-            if (reduced) {
+            if (still) {
               // Keep a still cue without repeatedly depositing more light.
               window.clearTimeout(settle);
               settle = window.setTimeout(finish, ms * (1 - clamp(t)));
