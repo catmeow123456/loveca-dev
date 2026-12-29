@@ -16,7 +16,7 @@ import type {
   LeaveStageEvent,
 } from '../../../domain/events/game-events.js';
 import {
-  createEnterStageEvent,
+  createCardEffectEnterStageEvent,
   createEnterWaitingRoomEvent,
   createLeaveStageEvent,
 } from '../../../domain/events/game-events.js';
@@ -171,11 +171,10 @@ export function playMemberFromZoneToStageSlotWithReplacement(
     movedToStageThisTurn: [...currentPlayer.movedToStageThisTurn, options.cardId],
   }));
 
-  const enterStageEvent = createEnterStageEvent(
+  const enterStageEvent = createCardEffectEnterStageEvent(
     options.cardId,
     options.sourceZone,
     options.toSlot,
-    card.ownerId,
     player.id
   );
   state = emitGameEvent(state, enterStageEvent);
@@ -342,11 +341,10 @@ export function playMemberFromZoneToEmptySlot(
     state = updateResolutionZone(state, removeFromSharedZone);
   }
 
-  const enterStageEvent = createEnterStageEvent(
+  const enterStageEvent = createCardEffectEnterStageEvent(
     options.cardId,
     options.sourceZone,
     options.toSlot,
-    card.ownerId,
     player.id
   );
 

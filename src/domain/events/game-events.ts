@@ -129,6 +129,8 @@ export interface RelayReplacementEventData {
  * 成员登场事件
  */
 export interface EnterStageEvent extends CardMoveEvent {
+  /** Present only for a card effect placement. The effect may be controlled by the other player. */
+  readonly cardEffectControllerId?: string;
   readonly eventType: TriggerCondition.ON_ENTER_STAGE;
   readonly toZone: ZoneType.MEMBER_SLOT;
   /** 登场的槽位 */
@@ -717,6 +719,20 @@ export function createEnterStageEvent(
     replacedMemberEffectiveCost:
       relay?.replacedMemberEffectiveCost ?? firstReplacement?.effectiveCost ?? undefined,
     relayReplacements: relayReplacements.length > 0 ? relayReplacements : undefined,
+  };
+}
+
+/** An effect placement is distinct from playing from hand (including relay) or moving slots. */
+export function createCardEffectEnterStageEvent(
+  cardInstanceId: string,
+  fromZone: ZoneType,
+  toSlot: SlotPosition,
+  playerId: string,
+  cardEffectControllerId: string = playerId
+): EnterStageEvent {
+  return {
+    ...createEnterStageEvent(cardInstanceId, fromZone, toSlot, playerId, playerId),
+    cardEffectControllerId,
   };
 }
 

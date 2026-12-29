@@ -329,7 +329,8 @@ function finishPlPb1018NicoSelectEmptySlot(
     game,
     currentPlayerId,
     [{ cardId: selectedCardId, toSlot: selectedSlot }],
-    OrientationState.WAITING
+    OrientationState.WAITING,
+    workflow.controllerId
   );
   if (!playResult) {
     return skipCurrentNicoPlayer(

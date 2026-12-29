@@ -5,7 +5,7 @@ import { isMemberCardData } from '../../domain/entities/card.js';
 import { recordPositionMove } from '../../domain/entities/player.js';
 import { removeCardFromZone } from '../../domain/entities/zone.js';
 import {
-  createEnterStageEvent,
+  createCardEffectEnterStageEvent,
   createMemberSlotMovedEvent,
   createMemberStateChangedEvent,
 } from '../../domain/events/game-events.js';
@@ -598,7 +598,8 @@ export function playMembersFromWaitingRoomToEmptySlots(
     readonly cardId: string;
     readonly toSlot: SlotPosition;
   }[],
-  orientation: OrientationState = OrientationState.ACTIVE
+  orientation: OrientationState = OrientationState.ACTIVE,
+  cardEffectControllerId: string = playerId
 ): PlayMembersFromWaitingRoomResult | null {
   const player = getPlayerById(game, playerId);
   const uniqueCardIds = new Set(placements.map((placement) => placement.cardId));
@@ -682,12 +683,12 @@ export function playMembersFromWaitingRoomToEmptySlots(
   for (const playedMember of playedMembers) {
     gameState = emitGameEvent(
       gameState,
-      createEnterStageEvent(
+      createCardEffectEnterStageEvent(
         playedMember.cardId,
         ZoneType.WAITING_ROOM,
         playedMember.toSlot,
         playerId,
-        playerId
+        cardEffectControllerId
       )
     );
   }
@@ -803,7 +804,7 @@ export function playMemberBelowCardToEmptySlot(
   });
   gameState = emitGameEvent(
     refreshJudgedContinuousLiveScoreDrafts(game, gameState),
-    createEnterStageEvent(options.cardId, ZoneType.MEMBER_SLOT, options.toSlot, playerId, playerId)
+    createCardEffectEnterStageEvent(options.cardId, ZoneType.MEMBER_SLOT, options.toSlot, playerId)
   );
 
   return {

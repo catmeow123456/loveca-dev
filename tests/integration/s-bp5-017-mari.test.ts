@@ -19,7 +19,7 @@ import {
 } from '../../src/domain/entities/zone';
 import { confirmActiveEffectStep } from '../../src/application/card-effect-runner';
 import { GameService } from '../../src/application/game-service';
-import { S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID } from '../../src/application/card-effects/ability-ids';
+import { S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID } from '../../src/application/card-effects/ability-ids';
 import { addHeartLiveModifierForSourceMember } from '../../src/domain/rules/live-modifiers';
 import {
   CardType,
@@ -56,8 +56,8 @@ function createLive(cardCode: string, name: string, blueRequirement: number): Li
   };
 }
 
-function runLiveStart(game: GameState): GameState {
-  const result = new GameService().executeCheckTiming(game, [TriggerCondition.ON_LIVE_START]);
+function runLiveSuccess(game: GameState): GameState {
+  const result = new GameService().executeCheckTiming(game, [TriggerCondition.ON_LIVE_SUCCESS]);
   expect(result.success).toBe(true);
   return result.gameState;
 }
@@ -65,7 +65,7 @@ function runLiveStart(game: GameState): GameState {
 function setupMariState(options: {
   readonly sources?: readonly ReturnType<typeof createCardInstance>[];
   readonly liveCards: readonly ReturnType<typeof createCardInstance>[];
-  readonly mutateBeforeLiveStart?: (
+  readonly mutateBeforeLiveSuccess?: (
     game: GameState,
     sources: readonly ReturnType<typeof createCardInstance>[]
   ) => GameState;
@@ -103,11 +103,15 @@ function setupMariState(options: {
     );
     return { ...player, memberSlots, liveZone };
   });
-  game = options.mutateBeforeLiveStart?.(game, sources) ?? game;
+  game = options.mutateBeforeLiveSuccess?.(game, sources) ?? game;
+  game = updateLiveResolution(game, (resolution) => ({
+    ...resolution,
+    liveResults: new Map(options.liveCards.map((card) => [card.instanceId, true])),
+  }));
   return { game, sources };
 }
 
-describe('PL!S-bp5-017-N Mari live-start workflow', () => {
+describe('PL!S-bp5-017-N Mari live-success workflow', () => {
   it('opens a realtime confirm-only bridge and gains blue Heart from LIVE-zone requirements', () => {
     const liveCards = [
       createCardInstance(
@@ -123,10 +127,10 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
     ];
     const { game, sources } = setupMariState({ liveCards });
 
-    const preview = runLiveStart(game);
+    const preview = runLiveSuccess(game);
 
     expect(preview.activeEffect).toMatchObject({
-      abilityId: S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
+      abilityId: S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
       sourceCardId: sources[0]!.instanceId,
       metadata: { confirmOnlyPendingAbility: true },
     });
@@ -136,7 +140,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
       preview.liveResolution.liveModifiers.some(
         (modifier) =>
           modifier.kind === 'HEART' &&
-          modifier.abilityId === S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID
+          modifier.abilityId === S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID
       )
     ).toBe(false);
 
@@ -148,7 +152,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
       target: 'SOURCE_MEMBER',
       hearts: [{ color: HeartColor.BLUE, count: 1 }],
       sourceCardId: sources[0]!.instanceId,
-      abilityId: S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
+      abilityId: S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
     });
   });
 
@@ -162,7 +166,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
     ];
     const { game, sources } = setupMariState({
       liveCards,
-      mutateBeforeLiveStart: (state, [source]) =>
+      mutateBeforeLiveSuccess: (state, [source]) =>
         addHeartLiveModifierForSourceMember(state, {
           playerId: PLAYER1,
           sourceCardId: source!.instanceId,
@@ -171,7 +175,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
         })!.gameState,
     });
 
-    const preview = runLiveStart(game);
+    const preview = runLiveSuccess(game);
     expect(preview.activeEffect?.effectText).toContain('必要[青ハート]合计3');
     expect(preview.activeEffect?.effectText).toContain('实际不获得[青ハート]');
     const resolved = confirmActiveEffectStep(preview, PLAYER1, preview.activeEffect!.id);
@@ -180,7 +184,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
       resolved.liveResolution.liveModifiers.some(
         (modifier) =>
           modifier.kind === 'HEART' &&
-          modifier.abilityId === S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID
+          modifier.abilityId === S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID
       )
     ).toBe(false);
   });
@@ -195,7 +199,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
     ];
     const { game } = setupMariState({
       liveCards,
-      mutateBeforeLiveStart: (state) =>
+      mutateBeforeLiveSuccess: (state) =>
         updateLiveResolution(state, (liveResolution) => ({
           ...liveResolution,
           liveModifiers: [
@@ -211,7 +215,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
         })),
     });
 
-    const preview = runLiveStart(game);
+    const preview = runLiveSuccess(game);
     expect(preview.activeEffect?.effectText).toContain('必要[青ハート]合计4');
     expect(preview.activeEffect?.effectText).toContain('实际获得[青ハート]');
     const resolved = confirmActiveEffectStep(preview, PLAYER1, preview.activeEffect!.id);
@@ -222,7 +226,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
       target: 'SOURCE_MEMBER',
       hearts: [{ color: HeartColor.BLUE, count: 1 }],
       sourceCardId: 'mari-source',
-      abilityId: S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
+      abilityId: S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
     });
   });
 
@@ -235,7 +239,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
       ),
     ];
     const { game, sources } = setupMariState({ liveCards });
-    const preview = runLiveStart(game);
+    const preview = runLiveSuccess(game);
     const sourceLeft = updatePlayer(preview, PLAYER1, (player) => ({
       ...player,
       memberSlots: removeCardFromSlot(player.memberSlots, SlotPosition.LEFT),
@@ -247,7 +251,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
       resolved.liveResolution.liveModifiers.some(
         (modifier) =>
           modifier.kind === 'HEART' &&
-          modifier.abilityId === S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID
+          modifier.abilityId === S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID
       )
     ).toBe(false);
     expect(
@@ -256,7 +260,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
           (action) =>
             action.type === 'RESOLVE_ABILITY' &&
             action.payload.abilityId ===
-              S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID
+              S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID
         )
         .at(-1)?.payload
     ).toMatchObject({
@@ -289,7 +293,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
       ),
     ];
     const { game } = setupMariState({ sources, liveCards });
-    const orderSelection = runLiveStart(game);
+    const orderSelection = runLiveSuccess(game);
 
     expect(orderSelection.activeEffect?.canResolveInOrder).toBe(true);
     const resolved = confirmActiveEffectStep(
@@ -309,7 +313,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
         target: 'SOURCE_MEMBER',
         hearts: [{ color: HeartColor.BLUE, count: 1 }],
         sourceCardId: source.instanceId,
-        abilityId: S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
+        abilityId: S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
       });
     }
   });
@@ -335,7 +339,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
       ),
     ];
     const { game } = setupMariState({ sources, liveCards });
-    const orderSelection = runLiveStart(game);
+    const orderSelection = runLiveSuccess(game);
 
     const preview = confirmActiveEffectStep(
       orderSelection,
@@ -353,7 +357,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
         (modifier) =>
           modifier.kind === 'HEART' &&
           modifier.sourceCardId === sources[1]!.instanceId &&
-          modifier.abilityId === S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID
+          modifier.abilityId === S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID
       )
     ).toBe(false);
     const resolved = confirmActiveEffectStep(preview, PLAYER1, preview.activeEffect!.id);
@@ -363,7 +367,7 @@ describe('PL!S-bp5-017-N Mari live-start workflow', () => {
       target: 'SOURCE_MEMBER',
       hearts: [{ color: HeartColor.BLUE, count: 1 }],
       sourceCardId: sources[1]!.instanceId,
-      abilityId: S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
+      abilityId: S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
     });
   });
 });

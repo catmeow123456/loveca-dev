@@ -7,10 +7,12 @@ import {
   type GameState,
   type PendingAbilityState,
 } from '../../../../domain/entities/game.js';
+import { sumOwnLiveZoneRequiredHearts } from '../../../../domain/rules/live-card-effective-requirement.js';
 import { addHeartLiveModifierForSourceMember } from '../../../../domain/rules/live-modifiers.js';
 import { HeartColor, ZoneType } from '../../../../shared/types/enums.js';
 import { groupAliasIs } from '../../../effects/card-selectors.js';
 import { startPendingActiveEffect } from '../../runtime/active-effect.js';
+import { isCurrentPendingStageMemberSource } from '../../runtime/source-member.js';
 import { registerPendingAbilityStarterHandler } from '../../runtime/starter-registry.js';
 import { registerActiveEffectStepHandler } from '../../runtime/step-registry.js';
 import {
@@ -91,7 +93,7 @@ function getBp6002LiveStartConfirmationConfig(
   game: GameState,
   ability: PendingAbilityState
 ): { readonly effectText: string } {
-  const context = getBp6002LiveStartContext(game, ability.controllerId);
+  const context = getBp6002LiveStartContext(game, ability);
   return {
     effectText: `${getAbilityEffectText(ability.abilityId)}（LIVE区Aqours：${
       context.allAqoursLive ? '已满足' : '未满足'
@@ -299,10 +301,7 @@ function resolveBp6002LiveStartAqoursRequirementGainAllHeart(
     return game;
   }
 
-  const { liveCardIds, requirementTotal, conditionMet } = getBp6002LiveStartContext(
-    game,
-    player.id
-  );
+  const { liveCardIds, requirementTotal, conditionMet } = getBp6002LiveStartContext(game, ability);
 
   let state: GameState = {
     ...game,
@@ -338,13 +337,14 @@ function resolveBp6002LiveStartAqoursRequirementGainAllHeart(
 
 function getBp6002LiveStartContext(
   game: GameState,
-  playerId: string
+  ability: PendingAbilityState
 ): {
   readonly liveCardIds: readonly string[];
   readonly allAqoursLive: boolean;
   readonly requirementTotal: number;
   readonly conditionMet: boolean;
 } {
+  const playerId = ability.controllerId;
   const player = getPlayerById(game, playerId);
   const liveCardIds = player?.liveZone.cardIds ?? [];
   const allAqoursLive =
@@ -359,18 +359,14 @@ function getBp6002LiveStartContext(
       );
     });
   const requirementTotal = allAqoursLive
-    ? liveCardIds.reduce((total, cardId) => {
-        const card = getCardById(game, cardId);
-        return card && isLiveCardData(card.data)
-          ? total + sumRequirementColors(card.data.requirements.colorRequirements)
-          : total;
-      }, 0)
+    ? sumOwnLiveZoneRequiredHearts(game, playerId, REQUIREMENT_COLORS)
     : 0;
   return {
     liveCardIds,
     allAqoursLive,
     requirementTotal,
-    conditionMet: allAqoursLive && requirementTotal >= 12,
+    conditionMet:
+      allAqoursLive && requirementTotal >= 12 && isCurrentPendingStageMemberSource(game, ability),
   };
 }
 
@@ -447,13 +443,6 @@ function isWaitingRoomAqoursLive(game: GameState, playerId: string, cardId: stri
     player.waitingRoom.cardIds.includes(cardId) &&
     isLiveCardData(card.data) &&
     groupAliasIs(AQOURS)(card)
-  );
-}
-
-function sumRequirementColors(colorRequirements: ReadonlyMap<HeartColor, number>): number {
-  return REQUIREMENT_COLORS.reduce(
-    (total, color) => total + (colorRequirements.get(color) ?? 0),
-    0
   );
 }
 

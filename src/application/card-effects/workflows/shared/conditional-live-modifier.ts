@@ -2,7 +2,7 @@ import {
   countMemberCardsBelowSourceMember,
   getCardsBelowSourceMember,
 } from '../../../../domain/rules/member-below-queries.js';
-import { baseLiveRequirement } from '../../../../domain/rules/battle-ruleset.js';
+import { sumOwnLiveZoneRequiredHearts } from '../../../../domain/rules/live-card-effective-requirement.js';
 import {
   CardType,
   GamePhase,
@@ -104,13 +104,13 @@ import {
   PR_CENTER_LIVE_ZONE_SCORE_EIGHT_GAIN_LIVE_TOTAL_SCORE_ABILITY_ID,
   SP_BP4_028_LIVE_START_ACTIVE_ENERGY_SCORE_ABILITY_ID,
   SP_BP1_026_LIVE_START_DIFFERENT_LIELLA_REPLACE_REQUIREMENT_ABILITY_ID,
-  PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
+  PL_S_BP5_013_LIVE_SUCCESS_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
   S_BP6_010_LIVE_START_RED_REQUIREMENT_GAIN_RED_HEART_ABILITY_ID,
   S_BP7_020_LIVE_START_ALL_STAGE_MEMBERS_ACTIVE_REDUCE_COLORLESS_REQUIREMENT_ABILITY_ID,
 } from '../../ability-ids.js';
 import { getStageMemberCardIdsByOrientation } from '../../../effects/stage-targets.js';
 import { isCurrentLiveCardAbilitySource } from '../../runtime/source-live.js';
-import { isCurrentStageMemberAbilitySource } from '../../runtime/source-member.js';
+import { isCurrentPendingStageMemberSource } from '../../runtime/source-member.js';
 import { getPendingAbilitySourceLifecycleId } from '../../runtime/ability-source-lifecycle.js';
 import {
   getAbilityEffectText,
@@ -760,7 +760,7 @@ const CONDITIONAL_LIVE_MODIFIER_WORKFLOWS: readonly ConditionalLiveModifierWorkf
     colorLabel: '[赤ハート]',
   }),
   createLiveRequirementGainHeartWorkflow({
-    abilityId: PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
+    abilityId: PL_S_BP5_013_LIVE_SUCCESS_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
     stepId: PL_S_BP5_013_GREEN_REQUIREMENT_GAIN_HEART_STEP_ID,
     color: HeartColor.GREEN,
     colorLabel: '[緑ハート]',
@@ -904,14 +904,6 @@ function resolveConditionalLiveModifierWorkflow(
     }),
     orderedResolution
   );
-}
-
-function isCurrentPendingStageMemberSource(game: GameState, ability: PendingAbilityState): boolean {
-  return isCurrentStageMemberAbilitySource(game, {
-    controllerId: ability.controllerId,
-    sourceCardId: ability.sourceCardId,
-    sourceLifecycleId: getPendingAbilitySourceLifecycleId(game, ability),
-  });
 }
 
 function finishPlNBp3005MemberEntriesScore(
@@ -1146,8 +1138,8 @@ function createLiveRequirementGainHeartWorkflow(
     readonly sourceInStage: boolean;
     readonly conditionMet: boolean;
   } => {
-    const requirementTotal = sumOwnLiveZoneRequirement(game, playerId, config.color);
-    const sourceInStage = isSourceMemberInOwnStage(game, playerId, ability.sourceCardId);
+    const requirementTotal = sumOwnLiveZoneRequiredHearts(game, playerId, [config.color]);
+    const sourceInStage = isCurrentPendingStageMemberSource(game, ability);
     return {
       requirementTotal,
       sourceInStage,
@@ -1208,36 +1200,6 @@ function createLiveRequirementGainHeartWorkflow(
       };
     },
   };
-}
-
-function isSourceMemberInOwnStage(
-  game: GameState,
-  playerId: string,
-  sourceCardId: string
-): boolean {
-  const player = getPlayerById(game, playerId);
-  if (!player || !Object.values(player.memberSlots.slots).includes(sourceCardId)) {
-    return false;
-  }
-  const source = getCardById(game, sourceCardId);
-  return source !== null && isMemberCardData(source.data);
-}
-
-function sumOwnLiveZoneRequirement(game: GameState, playerId: string, color: HeartColor): number {
-  const player = getPlayerById(game, playerId);
-  if (!player) {
-    return 0;
-  }
-
-  return player.liveZone.cardIds.reduce((total, cardId) => {
-    const card = getCardById(game, cardId);
-    if (!card || !isLiveCardData(card.data)) {
-      return total;
-    }
-    return (
-      total + (baseLiveRequirement(game, card.data.requirements).colorRequirements.get(color) ?? 0)
-    );
-  }, 0);
 }
 
 function finishBokuimaLiveStartRequirementReduction(

@@ -1,0 +1,99 @@
+{
+  "PL!N-bp9-005-P+": {
+    "cardCode": "PL!N-bp9-005-P+",
+    "cardType": "MEMBER",
+    "nameJp": "宮下愛",
+    "nameCn": "宫下爱",
+    "groupNames": [
+      "虹ヶ咲"
+    ],
+    "unitName": "「DiverDiva」",
+    "cost": 4,
+    "blade": 0,
+    "hearts": [
+      {
+        "color": "RED",
+        "count": 1
+      },
+      {
+        "color": "BLUE",
+        "count": 1
+      }
+    ],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "RED"
+      }
+    ],
+    "cardTextCn": "【LIVE开始时】从以下选择１项。自己的舞台上存在与此成员名称不同的『DiverDiva』的成员的场合，改为选择２项。可以选择重复的选项。\n・LIVE结束时为止，存在于自己的舞台的１名其他的『DiverDiva』的成员的费用变为与此成员相同。\n・LIVE结束时为止，存在于自己的舞台的１名『DiverDiva』的成员获得[ブレード]。"
+  },
+  "PL!N-bp9-007-P": {
+    "cardCode": "PL!N-bp9-007-P",
+    "cardType": "MEMBER",
+    "nameJp": "優木せつ菜",
+    "nameCn": "优木雪菜",
+    "groupNames": [
+      "虹ヶ咲"
+    ],
+    "unitName": "「A・ZU・NA」",
+    "cost": 13,
+    "blade": 6,
+    "hearts": [
+      {
+        "color": "PINK",
+        "count": 1
+      },
+      {
+        "color": "RED",
+        "count": 2
+      },
+      {
+        "color": "BLUE",
+        "count": 1
+      }
+    ],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "RED"
+      }
+    ],
+    "cardTextCn": "【登场】此卡因自己的卡片的效果登场的场合，LIVE结束时为止，获得「【常时】LIVE的合计分数＋１。」。"
+  },
+  "PL!N-bp9-025-SECL": {
+    "cardCode": "PL!N-bp9-025-SECL",
+    "cardType": "LIVE",
+    "nameJp": "Sweet Eyes",
+    "nameCn": "Sweet Eyes",
+    "groupNames": [
+      "虹ヶ咲"
+    ],
+    "bladeHearts": [
+      {
+        "effect": "HEART",
+        "heartColor": "ORANGE"
+      }
+    ],
+    "score": 4,
+    "requirements": [
+      {
+        "color": "RED",
+        "count": 1
+      },
+      {
+        "color": "YELLOW",
+        "count": 1
+      },
+      {
+        "color": "BLUE",
+        "count": 1
+      },
+      {
+        "color": "RAINBOW",
+        "count": 7
+      }
+    ],
+    "cardTextCn": "【LIVE成功时】选择存在于自己的舞台的１名『虹咲』的成员。从因声援被公开的自己的卡片中，将至多１张持有与选择的成员持有的HEART相同颜色的BLADE HEART的成员卡加入手牌。因声援被公开的自己的卡牌中存在持有[オレンジブレード]的卡片的场合，改为将至多２张加入手牌。"
+  }
+}

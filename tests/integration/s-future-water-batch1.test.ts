@@ -26,7 +26,7 @@ import { createGameSession } from '../../src/application/game-session';
 import { resolvePendingCardEffects } from '../../src/application/card-effect-runner';
 import {
   S_BP5_006_ON_ENTER_WAIT_DISCARD_LOOK_TOP_ABILITY_ID,
-  PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
+  PL_S_BP5_013_LIVE_SUCCESS_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
   S_BP6_005_ON_ENTER_LOOK_TOP_THREE_COLOR_MEMBER_ABILITY_ID,
   S_BP6_008_ACTIVATED_PLAY_AQOURS_MEMBER_TO_SOURCE_SLOT_ABILITY_ID,
   S_BP6_010_LIVE_START_RED_REQUIREMENT_GAIN_RED_HEART_ABILITY_ID,
@@ -127,7 +127,7 @@ function forceMainPhase(game: GameState): GameState {
     ...game,
     currentPhase: GamePhase.MAIN_PHASE,
     currentSubPhase: SubPhase.NONE,
-    currentTurnType: TurnType.NORMAL,
+    currentTurnType: TurnType.FIRST_PLAYER_TURN,
     activePlayerIndex: 0,
     waitingPlayerId: null,
   };
@@ -196,6 +196,7 @@ describe('未来水卡组 执行批次1 focused workflows', () => {
         (summary): summary is Record<string, unknown> =>
           typeof summary === 'object' &&
           summary !== null &&
+          'summaryStatus' in summary &&
           summary.summaryStatus === 'STARTED'
       );
     expect(startedSummary).toMatchObject({
@@ -223,6 +224,7 @@ describe('未来水卡组 执行批次1 focused workflows', () => {
         (summary): summary is Record<string, unknown> =>
           typeof summary === 'object' &&
           summary !== null &&
+          'summaryStatus' in summary &&
           summary.summaryStatus === 'COMPLETED'
       );
     expect(completedSummary).toMatchObject({
@@ -575,7 +577,7 @@ describe('未来水卡组 执行批次1 focused workflows', () => {
         ...player.liveZone,
         cardIds: [live.instanceId],
         cardStates: new Map([
-          [live.instanceId, { orientation: OrientationState.ACTIVE, face: FaceState.FACE_DOWN }],
+          [live.instanceId, { orientation: OrientationState.ACTIVE, face: FaceState.FACE_UP }],
         ]),
       },
       memberSlots: placeCardInSlot(player.memberSlots, SlotPosition.CENTER, source.instanceId, {
@@ -587,9 +589,9 @@ describe('未来水卡组 执行批次1 focused workflows', () => {
       ...game,
       pendingAbilities: [
         createPendingAbility(
-          PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
+          PL_S_BP5_013_LIVE_SUCCESS_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
           source.instanceId,
-          TriggerCondition.ON_LIVE_START
+          TriggerCondition.ON_LIVE_SUCCESS
         ),
       ],
     };
@@ -611,7 +613,7 @@ describe('未来水卡组 执行批次1 focused workflows', () => {
       playerId: PLAYER1,
       hearts: [createHeartIcon(HeartColor.GREEN, 1)],
       sourceCardId: source.instanceId,
-      abilityId: PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
+      abilityId: PL_S_BP5_013_LIVE_SUCCESS_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
     });
   });
 
@@ -639,7 +641,7 @@ describe('未来水卡组 执行批次1 focused workflows', () => {
         ...player.liveZone,
         cardIds: [live.instanceId],
         cardStates: new Map([
-          [live.instanceId, { orientation: OrientationState.ACTIVE, face: FaceState.FACE_DOWN }],
+          [live.instanceId, { orientation: OrientationState.ACTIVE, face: FaceState.FACE_UP }],
         ]),
       },
       memberSlots: placeCardInSlot(player.memberSlots, SlotPosition.CENTER, source.instanceId, {
@@ -651,9 +653,9 @@ describe('未来水卡组 执行批次1 focused workflows', () => {
       ...game,
       pendingAbilities: [
         createPendingAbility(
-          PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
+          PL_S_BP5_013_LIVE_SUCCESS_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
           source.instanceId,
-          TriggerCondition.ON_LIVE_START
+          TriggerCondition.ON_LIVE_SUCCESS
         ),
       ],
     };

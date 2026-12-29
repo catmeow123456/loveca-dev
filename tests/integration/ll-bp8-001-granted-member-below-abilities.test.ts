@@ -5,6 +5,7 @@ import {
   PL_BP8_018_LIVE_START_PAY_ONE_ENERGY_GAIN_TWO_BLADE_ABILITY_ID as NICO_ENERGY_BLADE,
   BP6_021_LIVE_SUCCESS_SEND_MUSE_MEMBER_SCORE_RECOVER_MUSE_LIVE_ABILITY_ID as RUSH,
   BP5_009_ACTIVATED_DISCARD_TWO_RECOVER_PURPLE_REQUIREMENT_LIVE_ABILITY_ID as PURPLE_LIVE,
+  N_BP9_005_LIVE_START_DIVERDIVA_CHOICES_ABILITY_ID as AI_DIVA,
   N_BP1_005_LIVE_START_DISCARD_GAIN_ONE_BLADE_ABILITY_ID as DISCARD_BLADE,
   N_SD1_005_ACTIVATED_DISCARD_TWO_RECOVER_NIJIGASAKI_MEMBER_ABILITY_ID as NIJI_MEMBER,
   N_SD2_005_LIVE_START_DISCARD_GAIN_HEART_ABILITY_ID as DISCARD_HEART,
@@ -171,6 +172,7 @@ const CASES: readonly AbilityCase[] = [
     timing: 'LIVE_START',
   },
   { abilityId: NICO_WAIT, code: 'PL!-PR-009-PR', name: '矢澤にこ', cost: 4, timing: 'LIVE_START' },
+  { abilityId: AI_DIVA, code: 'PL!N-bp9-005-P+', name: '宮下愛', cost: 4, timing: 'LIVE_START' },
   { abilityId: AI_WAIT, code: 'PL!N-bp3-017-N', name: '宮下愛', cost: 4, timing: 'LIVE_START' },
   {
     abilityId: BIBI_WAIT,
@@ -269,14 +271,17 @@ function setup(entry: AbilityCase, direct = false, copies = 1, rarity = 'R＋'):
         P1,
         entry.cost,
         entry.name === '宮下愛' ? '虹ヶ咲' : entry.name === '矢澤にこ' ? "μ's" : '蓮ノ空',
-        entry.name === '矢澤にこ' ? 'BiBi' : undefined
+        entry.name === '矢澤にこ' ? 'BiBi' : entry.abilityId === AI_DIVA ? 'DiverDiva' : undefined
       )
     : member(`LL-bp8-001-${rarity}`, HOST, '矢澤にこ&宮下愛&セラス 柳田 リリエンフェルト', P1, 15);
   const below = Array.from({ length: copies }, (_, index) =>
     member(entry.code, index === 0 ? BELOW : `${BELOW}-${index}`, entry.name, P1, entry.cost)
   );
   const waiting = member('TEST-MEMBER', TARGET, '天王寺璃奈', P1, 2, '虹ヶ咲');
-  const ownWaiting = member('TEST-OWN', OWN_WAITING, '高坂穂乃果', P1, 2, "μ's", 'BiBi');
+  const ownWaiting =
+    entry.abilityId === AI_DIVA
+      ? member('TEST-OWN', OWN_WAITING, '朝香果林', P1, 2, '虹ヶ咲', 'DiverDiva')
+      : member('TEST-OWN', OWN_WAITING, '高坂穂乃果', P1, 2, "μ's", 'BiBi');
   const opponent = member('TEST-OPPONENT', OPPONENT, '渡辺曜', P2, 4);
   const hand = [
     member('TEST-NICO', HAND[0]!, '矢澤にこ', P1, 2, "μ's", 'BiBi'),
@@ -478,6 +483,12 @@ function complete(session: GameSession, entry: AbilityCase): void {
       confirm(session, { option: 'activate' });
       confirm(session, { card: OPPONENT });
       break;
+    case AI_DIVA:
+      confirm(session, { effects: ['COST'] });
+      confirm(session, { card: OWN_WAITING });
+      confirm(session, { effects: ['BLADE'] });
+      confirm(session, { card: OWN_WAITING });
+      break;
     case NICO_CHOOSE_WAIT:
       confirm(session, { effects: ['HEART'] });
       confirm(session, { card: OPPONENT });
@@ -570,6 +581,13 @@ function assertOutcome(session: GameSession, entry: AbilityCase, direct = false)
       expect(game.players[1].memberSlots.cardStates.get(OPPONENT)?.orientation).toBe(
         OrientationState.WAITING
       );
+      break;
+    case AI_DIVA:
+      expect(modifier('MEMBER_COST_SET')).toMatchObject({
+        memberCardId: OWN_WAITING,
+        setTo: direct ? 4 : 15,
+      });
+      expect(modifier('BLADE')).toMatchObject({ targetMemberCardId: OWN_WAITING, countDelta: 1 });
       break;
     case NICO_CHOOSE_WAIT:
       expect(player.hand.cardIds).toEqual(HAND);
@@ -683,7 +701,7 @@ describe('LL-bp8-001 费用15「矢泽日香（矢泽妮可）&宫下爱&赛拉�
       assertOutcome(session, entry, direct);
     }
   });
-  it('完整池为20唯一能力；三个成员别名、组合名与其他罕度都支持，排除AUTO和常时', () => {
+  it('完整池为21唯一能力；三个成员别名、组合名与其他罕度都支持，排除AUTO和常时', () => {
     const session = setup(cardCase(ENTRY_SCORE), false, 0, 'SEC');
     const cards = CASES.map((entry, index) => member(entry.code, `grant-${index}`, entry.name));
     const other = member('PL!SP-bp5-020-N', 'not-granted', '鬼塚夏美');
@@ -699,7 +717,7 @@ describe('LL-bp8-001 费用15「矢泽日香（矢泽妮可）&宫下爱&赛拉�
     expect(new Set(grants.map((copy) => copy.definition.abilityId))).toEqual(
       new Set(CASES.map((entry) => entry.abilityId))
     );
-    expect(grants).toHaveLength(20);
+    expect(grants).toHaveLength(21);
     expect(
       getActivatedAbilityUiConfigs(`LL-bp8-001-SEC`, undefined, {
         game,
@@ -998,6 +1016,7 @@ describe('LL-bp8-001 费用15「矢泽日香（矢泽妮可）&宫下爱&赛拉�
     CASES.filter(
       (entry) =>
         entry.timing === 'LIVE_START' &&
+        entry.abilityId !== AI_DIVA &&
         entry.abilityId !== NICO_CHOOSE_WAIT &&
         entry.abilityId !== ENTRY_SCORE &&
         entry.abilityId !== MUSE_SCORE
