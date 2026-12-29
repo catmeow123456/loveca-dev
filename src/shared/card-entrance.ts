@@ -1,6 +1,7 @@
 import type { SlotPosition, OrientationState } from './types/enums.js';
 import type { PendingAbilityState } from '../domain/entities/game.js';
 import type { HeartIcon } from '../domain/entities/card.js';
+import type { LiveSongWindow } from './live-song.js';
 
 /** Theatre presentation only; rules remain shared by base code. */
 export const isShizukuSec = (code: string) => code === 'PL!N-bp7-003-SEC';
@@ -33,6 +34,7 @@ export const entranceCards = {
   maki: 'PL!-bp6-006',
   'hime-bp6': 'PL!HS-bp6-006',
   nico: 'PL!-pb2-018',
+  'nico-bp9': 'PL!-bp9-009',
   kotori: 'PL!-bp6-003',
   riko: 'PL!S-bp6-002',
   nozomi: 'PL!-pb2-016',
@@ -55,6 +57,7 @@ export const entranceCards = {
   mari: 'PL!S-bp6-008',
   kosuzu: 'PL!HS-bp6-013',
   natsumi: 'PL!SP-bp9-009',
+  'izumi-bp9': 'PL!HS-bp9-011',
   'dia-pb2': 'PL!S-pb2-013',
   'ruby-pb2': 'PL!S-pb2-018',
   'chika-pb2': 'PL!S-pb2-019',
@@ -65,8 +68,10 @@ export type EntranceAssetId = keyof typeof entranceCards;
 
 /** Authority, cosmetic preload and player lookup must agree on print-limited entrances. */
 export const natsumiSec = `${entranceCards.natsumi}-SEC`;
+export const izumiBp9Sec = `${entranceCards['izumi-bp9']}-SEC`;
 export function matchesEntrancePrint(base: string, code: string): boolean {
   if (base === entranceCards.natsumi) return code === natsumiSec;
+  if (base === entranceCards['izumi-bp9']) return code === izumiBp9Sec;
   return (
     code === base || (code.startsWith(`${base}-`) && /^[^-]+$/.test(code.slice(base.length + 1)))
   );
@@ -104,6 +109,7 @@ export interface EntranceWait {
   };
   /** Each listed LIVE card already received this bonus. One window covers the batch. */
   readonly snowHalationSuccess?: { readonly scoreBonus: number; readonly afterglow?: true };
+  readonly liveSong?: LiveSongWindow & { readonly subjectCardIds: readonly (string | null)[] };
   /** Completed, fixed conversion. Counts are authority results, not client eligibility inputs. */
   readonly solitudeRain?: {
     readonly sourceCardId: string;

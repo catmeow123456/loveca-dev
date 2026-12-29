@@ -1,0 +1,56 @@
+.diner-room {
+  position: fixed;
+  opacity: 0;
+  background-color: #10323b;
+  background-repeat: no-repeat;
+  mask-image: radial-gradient(
+    ellipse 74% 75% at 50% 42%,
+    #000 38%,
+    #000e 56%,
+    #0006 78%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+.diner-cover {
+  position: fixed;
+  z-index: 62;
+  opacity: 0;
+  max-width: none;
+  pointer-events: none;
+  transform-origin: 50% 85%;
+}
+.card-entrance-presentation[data-profile='izumi-bp9'] > .card-entrance-skip {
+  z-index: 63;
+}
+.card-entrance-presentation[data-profile='izumi-bp9'] .card-landing-card::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: var(--diner-lit, 0);
+  border: 1px solid #fff5c1;
+  box-shadow:
+    0 0 0 2px #bf603f,
+    0 0 0 3px #ffe39e,
+    0 2px 18px 2px #ffb94796,
+    inset 0 0 11px #ffe88d97;
+  background: linear-gradient(
+    116deg,
+    transparent calc(var(--diner-foil) - 10%),
+    #ffc19c55 var(--diner-foil),
+    #fffce974 calc(var(--diner-foil) + 2%),
+    #b0faff35 calc(var(--diner-foil) + 8%),
+    transparent calc(var(--diner-foil) + 19%)
+  );
+}
+.card-entrance-presentation[data-profile='izumi-bp9'] .card-landing-impact canvas {
+  filter: sepia(0.87) saturate(2.4) hue-rotate(-18deg);
+}
+@media (max-width: 600px) {
+  .card-entrance-presentation[data-profile='izumi-bp9'] > .card-entrance-skip {
+    top: auto;
+    bottom: max(56px, 9%);
+  }
+}

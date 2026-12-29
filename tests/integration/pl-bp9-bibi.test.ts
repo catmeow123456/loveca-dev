@@ -14,6 +14,8 @@ import { createEnterStageEvent } from '../../src/domain/events/game-events';
 import { addLiveModifier } from '../../src/domain/rules/live-modifiers';
 import { addMemberWaitProtectionUntilLiveEnd } from '../../src/domain/rules/member-wait-protections';
 import { moveMemberBetweenSlots } from '../../src/application/effects/member-state';
+import { bibiLight, currentBibiLight } from '../../client/src/lib/bibiLights';
+import { consumeEffectFeedback } from '../../client/src/lib/effectFeedback';
 import { projectPlayerViewState } from '../../src/online/projector';
 import {
   HeartColor as H,
@@ -94,6 +96,39 @@ const foe = (id: string, blade: number, heart: number) =>
   });
 const foes = [foe('blade', 2, 3), foe('heart', 3, 2), foe('neither', 3, 3)];
 describe('PL!-bp9-009 费用15「矢泽日香（矢泽妮可）」', () => {
+  it.each(['BLADE', 'HEART'] as const)('仅向双方展示 %s 的实际目标，换席不回放', (branch) => {
+    const t = setup({ inHand: [printed('nico')], energyCount: 15, foes });
+    t.play('nico');
+    t.branch(branch);
+    const id = branch.toLowerCase();
+    const view = (player: string) => projectPlayerViewState(t.state(), player);
+    const before = view(P1);
+    const read = () => ({
+      context: 'FIRST',
+      events: t.events(),
+      currentPublicSeq: t.events().at(-1)?.seq ?? 0,
+    });
+    const initial = consumeEffectFeedback(null, read());
+    expect(t.events().some((e) => e.type === 'EffectFeedback' && e.fieldAction)).toBe(false);
+    t.pick(id);
+    const { events, cursor } = consumeEffectFeedback(initial.cursor, read());
+    const waits = events.filter((e) => e.fieldAction?.kind === 'WAIT_OPPONENT');
+    expect(waits).toHaveLength(1);
+    expect(waits[0]!.fieldAction).toEqual({ kind: 'WAIT_OPPONENT', objectId: 'obj_' + id });
+    for (const who of [P1, P2]) {
+      expect(bibiLight(waits[0]!, view(who))).toEqual({
+        source: 'obj_nico',
+        seat: 'FIRST',
+        opponents: ['obj_' + id],
+      });
+    }
+    expect(bibiLight(waits[0]!, before)).toBeUndefined();
+    expect(consumeEffectFeedback(cursor, read()).events).toEqual([]);
+    expect(consumeEffectFeedback(initial.cursor, { ...read(), context: 'SECOND' }).events).toEqual(
+      []
+    );
+  });
+
   it('中央登场和 LIVE 开始独立选择，额外刀和心不改变原本值', () => {
     const t = setup({ inHand: [printed('nico')], energyCount: 15, foes });
     t.play('nico');
@@ -136,6 +171,11 @@ describe('PL!-bp9-009 费用15「矢泽日香（矢泽妮可）」', () => {
     expect(t.effect().selectableCardIds).toEqual(['heart']);
     t.pick('heart');
     expect(t.history(T.ON_MEMBER_STATE_CHANGED)).toHaveLength(2);
+    expect(
+      t
+        .events()
+        .flatMap((e) => (e.type === 'EffectFeedback' && e.fieldAction ? [e.fieldAction] : []))
+    ).toEqual([{ kind: 'WAIT_OPPONENT', objectId: 'obj_heart' }]);
     for (const id of ['blade', 'heart'])
       expect(t.state().players[1].memberSlots.cardStates.get(id)?.orientation).toBe(O.WAITING);
     expect(t.state().players[1].memberSlots.cardStates.get('neither')?.orientation).toBe(O.ACTIVE);
@@ -153,6 +193,7 @@ describe('PL!-bp9-009 费用15「矢泽日香（矢泽妮可）」', () => {
     t.branch('BLADE');
     expect(t.effect()).toBeNull();
     expect(t.history(T.ON_MEMBER_STATE_CHANGED)).toHaveLength(0);
+    expect(t.events().some((e) => e.type === 'EffectFeedback' && e.fieldAction)).toBe(false);
   });
   it.each(['protected', 'later', 'reenter', 'replacement'])('重验目标与待机替代 %s', (mode) => {
     const t = setup({
@@ -178,6 +219,52 @@ describe('PL!-bp9-009 费用15「矢泽日香（矢泽妮可）」', () => {
     expect(t.effect()).toBeNull();
     expect(t.history(T.ON_MEMBER_STATE_CHANGED)).toHaveLength(0);
     expect(count(t.state(), 'nico', H.PURPLE)).toBe(mode === 'replacement' ? 4 : 2);
+    const field = t
+      .events()
+      .filter((e) => e.type === 'EffectFeedback')
+      .filter((e) => e.fieldAction);
+    if (mode !== 'replacement') return expect(field).toHaveLength(0);
+    expect(field).toHaveLength(1);
+    const event = field[0]!;
+    expect(event.fieldAction).toEqual({
+      kind: 'WINTER_RETURN',
+      liveObjectId: 'obj_winter',
+      objectIds: ['obj_blade'],
+    });
+    for (const who of [P1, P2]) {
+      const view = projectPlayerViewState(t.state(), who);
+      const light = bibiLight(event, view);
+      expect(light).toEqual({
+        source: 'obj_nico',
+        seat: 'FIRST',
+        opponents: ['obj_blade'],
+        song: 'obj_winter',
+      });
+      expect(bibiLight({ ...event, targets: [] }, view)).toBeUndefined();
+      const foe = view.objects.obj_blade;
+      expect(
+        bibiLight(event, {
+          ...view,
+          objects: {
+            ...view.objects,
+            obj_blade: { ...foe, surface: 'BACK', frontInfo: undefined },
+          },
+        })
+      ).toBeUndefined();
+      expect(bibiLight({ ...event, fieldAction: undefined }, view)).toBeUndefined();
+      expect(
+        currentBibiLight(light!, {
+          ...view,
+          table: {
+            ...view.table,
+            zones: {
+              ...view.table.zones,
+              FIRST_SUCCESS_ZONE: { ...view.table.zones.FIRST_SUCCESS_ZONE!, objectIds: [] },
+            },
+          },
+        })
+      ).toBeFalsy();
+    }
   });
 });
 

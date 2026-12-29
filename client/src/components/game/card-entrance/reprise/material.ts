@@ -11,6 +11,7 @@ import breeze from './breeze.glsl?raw';
 
 import auroraLight from './aurora.glsl?raw';
 import petalsLight from './petals.glsl?raw';
+import deckLight from './deck.glsl?raw';
 import fireworksLight from './fireworks.glsl?raw';
 import regaliaLight from './regalia.glsl?raw';
 import verandaLight from './veranda.glsl?raw';
@@ -59,6 +60,7 @@ const material: Record<Role, string> = {
   nozomi: auroraLight,
   hanayo: petalsLight,
   nico: fireworksLight,
+  'nico-bp9': deckLight,
   kasumi: regaliaLight,
   'sumire-pb2': verandaLight,
   seras: silkLight,

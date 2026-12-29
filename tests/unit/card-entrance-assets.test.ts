@@ -69,10 +69,10 @@ describe('entrance registration and resources', () => {
     expect(() => defineEntranceProfiles([first, { ...first, baseCode: 'OTHER' }])).toThrow();
     for (const p of cardEntranceProfiles) {
       expect(getCardEntranceProfile(`${p.baseCode}-SEC`)).toBe(p);
-      if (p.baseCode !== entranceCards.natsumi)
+      if (p.baseCode !== entranceCards.natsumi && p.baseCode !== entranceCards['izumi-bp9'])
         expect(getCardEntranceProfile(`${p.baseCode}-FUTURE`)).toBe(p);
       expect(getCardEntranceProfile(`${p.baseCode}0-PP`)).toBeUndefined();
-      expect((await p.loadArt()).default).toMatch(/\.png(?:\?|$)/);
+      expect((await p.loadArt()).default).toMatch(/\.(?:png|webp)(?:\?|$)/);
       if (p.blink) expect((await p.blink.loadArt()).default).toMatch(/\.png(?:\?|$)/);
       if (p.loadBackdrop)
         expect((await p.loadBackdrop()).default).toMatch(/\.(?:png|webp)(?:\?|$)/);
@@ -115,23 +115,21 @@ describe('entrance registration and resources', () => {
     expect(images[1]!.removeAttribute).toHaveBeenCalledWith('src');
     cache.clear();
   });
-  it('keeps BP9 Natsumi SEC-only in authority, preload and the stage lookup', () => {
-    const code = 'PL!SP-bp9-009-SEC';
-    expect(isEntranceCard(code)).toBe(true);
-    expect(collectEntranceAssetIds([code, code])).toEqual(['natsumi']);
-    expect(getCardEntranceProfile(code)?.id).toBe('natsumi');
-    for (const other of [
-      'PL!SP-bp9-009',
-      'PL!SP-bp9-009-R',
-      'PL!SP-bp9-009-P',
-      code + '-ALT',
-      'PL!SP-bp9-009-FUTURE',
-    ]) {
-      expect(isEntranceCard(other)).toBe(false);
-      expect(collectEntranceAssetIds([other])).toEqual([]);
-      expect(getCardEntranceProfile(other)).toBeUndefined();
+  it.each(['natsumi', 'izumi-bp9'] as const)(
+    'keeps BP9 %s SEC-only in authority, preload and the stage lookup',
+    (id) => {
+      const base = entranceCards[id];
+      const code = base + '-SEC';
+      expect(isEntranceCard(code)).toBe(true);
+      expect(collectEntranceAssetIds([code, code])).toEqual([id]);
+      expect(getCardEntranceProfile(code)?.id).toBe(id);
+      for (const other of [base, base + '-R', base + '-P', code + '-ALT', base + '-FUTURE']) {
+        expect(isEntranceCard(other)).toBe(false);
+        expect(collectEntranceAssetIds([other])).toEqual([]);
+        expect(getCardEntranceProfile(other)).toBeUndefined();
+      }
     }
-  });
+  );
 
   it('shares one optional moon scene across all four Ginko prints', async () => {
     const profiles = ['R+', 'P', 'P+', 'SEC'].map((rarity) =>

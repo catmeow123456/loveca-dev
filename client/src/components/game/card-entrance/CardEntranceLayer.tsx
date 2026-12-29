@@ -1,3 +1,7 @@
+import { nightBackdrops, loadNight } from '../song-animation/live-songs/nightAssets';
+import { sunnyTextures, loadSunny } from '../song-animation/live-songs/sunny/assets';
+import { getLiveSongPresentation, showsPublicSong } from '@/lib/liveSong';
+import { LiveSongPlayback } from '../song-animation/live-songs/LiveSongPlayback';
 import { getSnowHalationPresentation } from '@/lib/snowHalation';
 import { SnowHalationPlayback } from '../song-animation/snow-halation/SnowHalationPlayback';
 import { getSetsushizuCannon } from '@/lib/setsushizuCannon';
@@ -130,7 +134,31 @@ function ViewerEntrances({
   usePreloadImages(miraiImages, smart ? miraiPreloadUrls(view, imagePath) : []);
   usePreloadImages(rainImages, smart ? solitudeRainPreloadUrls(view) : []);
   const warmSong = smart && shouldPreloadBokuhika(view);
-  usePreloadImages(songImages, warmSong ? bokuhikaImageUrls : []);
+  const warmSunny = smart && !reduced && showsPublicSong(view, 'sunny');
+  const warmBay = smart && !reduced && showsPublicSong(view, 'dreamer');
+  const warmGalaxy =
+    smart && !reduced && (showsPublicSong(view, 'door') || showsPublicSong(view, 'aurora'));
+  const warmNight = warmBay || warmGalaxy || (smart && !reduced && showsPublicSong(view, 'glass'));
+  useEffect(() => {
+    if (warmNight)
+      return onEffectIdle(() => {
+        void loadNight().catch(() => {});
+      });
+  }, [warmNight]);
+  usePreloadImages(songImages, [
+    ...(warmBay ? [nightBackdrops.dreamer] : []),
+    ...(warmGalaxy ? [nightBackdrops.door] : []),
+    ...(warmSunny ? sunnyTextures : []),
+    ...(warmSong ? bokuhikaImageUrls : []),
+  ]);
+  useEffect(() => {
+    if (!warmSunny) return;
+    return onEffectIdle(() => {
+      void loadSunny()
+        .then((m) => m.prepareSunny())
+        .catch(() => {});
+    });
+  }, [warmSunny]);
   useEffect(() => {
     if (warmSong && !reduced) void loadBokuhikaRenderer();
   }, [warmSong, reduced]);
@@ -156,9 +184,8 @@ function ViewerEntrances({
     if (!preloadKey) return;
     const plan: EntranceLoadingPlan = JSON.parse(preloadKey);
     const first = plan.decode[0];
-    // The LED prelude now hands off to an ordinary scene mesh.
-    // The viewfinder still owns its renderer.
-    const stage = smart && !reduced && first && first !== 'natsumi';
+    // The viewfinder and the serving tray own their physical card renderers.
+    const stage = smart && !reduced && first && first !== 'natsumi' && first !== 'izumi-bp9';
     standby.retain(stage ? first : undefined);
     if (!plan.immediate.length) return;
     let stopReflections: (() => void) | undefined;
@@ -264,6 +291,10 @@ function SynchronizedEntrance({
   const [cannonDone, setCannonDone] = useState(false);
   const finishCannon = useCallback(() => setCannonDone(true), []);
   const activeCannon = playVisuals && viewerWaiting && !reduced && !cannonDone ? cannon : undefined;
+  const [liveSong] = useState(() => getLiveSongPresentation(view));
+  const [liveSongDone, setLiveSongDone] = useState(false);
+  const finishLiveSong = useCallback(() => setLiveSongDone(true), []);
+  const activeLiveSong = playVisuals && viewerWaiting && !liveSongDone ? liveSong : null;
   const [snow] = useState(() => getSnowHalationPresentation(view));
   const [snowDone, setSnowDone] = useState(false);
   const finishSnow = useCallback(() => setSnowDone(true), []);
@@ -306,6 +337,7 @@ function SynchronizedEntrance({
     wait.rinaLiveSwap ||
     wait.honokaMemory ||
     wait.shizukuRole ||
+    wait.liveSong ||
     wait.snowHalationSuccess ||
     wait.bokuhikaSuccess ||
     wait.miraiReturn ||
@@ -316,6 +348,8 @@ function SynchronizedEntrance({
     ).flatMap((objectId) => {
       const target = getEntranceStageTarget(view, objectId);
       const profile = target && getCardEntranceProfile(target.cardCode);
+      // Reduced motion leaves the printed card in its slot, without a flash of the cover.
+      if (reduced && profile?.id === 'izumi-bp9') return [];
       return target && profile
         ? [
             {
@@ -359,6 +393,7 @@ function SynchronizedEntrance({
     !activeMemory &&
     !activeRole &&
     !activeSong &&
+    !activeLiveSong &&
     !activeSnow &&
     !activeCannon &&
     !activeRain &&
@@ -414,7 +449,15 @@ function SynchronizedEntrance({
   return (
     <>
       <div className="absolute inset-0 z-[59]" aria-hidden="true" />
-      {activeSnow ? (
+      {activeLiveSong ? (
+        <LiveSongPlayback
+          cue={activeLiveSong}
+          songImages={songImages}
+          images={images}
+          reduced={reduced}
+          onDone={finishLiveSong}
+        />
+      ) : activeSnow ? (
         <SnowHalationPlayback
           awards={activeSnow}
           afterglow={wait.snowHalationSuccess?.afterglow === true}

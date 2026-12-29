@@ -1,10 +1,6 @@
+import { continueAfterLiveSong } from '../../runtime/live-song.js';
 import { isLiveCardData } from '../../../../domain/entities/card.js';
-import {
-  addAction,
-  getCardById,
-  type GameState,
-  type PendingAbilityState,
-} from '../../../../domain/entities/game.js';
+import { addAction, getCardById, type GameState } from '../../../../domain/entities/game.js';
 import {
   addPlayerScoreLiveModifierForTargetMember,
   collectLiveModifiers,
@@ -47,7 +43,8 @@ export function registerNBp8031EutopiaWorkflowHandlers(): void {
           scoreDelta = 1;
         }
       }
-      return context.continuePendingCardEffects(
+      return continueAfterLiveSong(
+        game,
         addAction(state, 'RESOLVE_ABILITY', ability.controllerId, {
           pendingAbilityId: ability.id,
           abilityId: ABILITY_ID,
@@ -59,10 +56,15 @@ export function registerNBp8031EutopiaWorkflowHandlers(): void {
           granted: granted !== null,
           actualScoreDelta: scoreDelta,
         }),
-        options.orderedResolution === true
+        ability,
+        granted && recipient
+          ? { kind: 'spotlight', scored: scoreDelta > 0, subjects: [recipient.memberCardId] }
+          : null,
+        options.orderedResolution === true,
+        context.continuePendingCardEffects
       );
     },
-    (game, _ability: PendingAbilityState) => {
+    (game) => {
       const recipient = getRecipient(game);
       const card = recipient ? getCardById(game, recipient.memberCardId) : null;
       const stepText =

@@ -13,6 +13,8 @@ export type StageLayout = {
   origin?: Box;
   concurrent?: number;
   images: ReadonlyMap<string, HTMLImageElement>;
+  ingredients?: HTMLImageElement;
+  below?: Box;
 };
 export const { sin, cos, PI, min, max } = Math;
 export const tau = 2 * PI;

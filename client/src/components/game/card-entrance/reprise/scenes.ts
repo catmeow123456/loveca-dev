@@ -11,6 +11,7 @@ import { station } from './station';
 import { meadow } from './meadow';
 import { aurora } from './aurora';
 import { petals } from './petals';
+import { deck } from './deck';
 import { fireworks } from './fireworks';
 import { regalia } from './regalia';
 import { veranda } from './veranda';
@@ -53,6 +54,7 @@ export const shows: Record<Role, (r: Room, mesh: EntranceMeshProfile) => Stage> 
   nozomi: aurora,
   hanayo: petals,
   nico: fireworks,
+  'nico-bp9': deck,
   kasumi: regalia,
   'sumire-pb2': veranda,
   seras: silk,

@@ -1,3 +1,4 @@
+import { continueAfterLiveSong } from '../../runtime/live-song.js';
 import { getCardsBelowSourceMember } from '../../../../domain/rules/member-below-queries.js';
 import { getCurrentTurnLiveZoneEntries } from '../../../effects/current-turn-live-zone-entries.js';
 import {
@@ -835,7 +836,8 @@ function resolveAuroraFlowerLiveStart(
       })
     : stateWithoutPending;
 
-  return continuePendingCardEffects(
+  return continueAfterLiveSong(
+    game,
     addAction(stateAfterScore, 'RESOLVE_ABILITY', player.id, {
       pendingAbilityId: ability.id,
       abilityId: ability.abilityId,
@@ -850,7 +852,12 @@ function resolveAuroraFlowerLiveStart(
       conditionMet,
       scoreBonus,
     }),
-    orderedResolution
+    ability,
+    conditionMet
+      ? { kind: 'aurora', subjects: matchingStageMembers.map((member) => member.cardId) }
+      : null,
+    orderedResolution,
+    continuePendingCardEffects
   );
 }
 

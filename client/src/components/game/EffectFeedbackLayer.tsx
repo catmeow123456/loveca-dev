@@ -36,6 +36,7 @@ import {
   MODIFIER_ICON_SOURCE,
 } from '@/lib/modifierIconAssets';
 import { useBp9FieldEffects, type Bp9Badge } from './bp9-sec/Bp9FieldEffects';
+import { useBibiLights, winterDelay } from './bibi/useBibiLights';
 import { EffectResultArt } from './EffectResultArt';
 import { Bp67FieldEffects } from './bp67-sec/Bp67FieldEffects';
 import './effectFeedback.css';
@@ -107,7 +108,10 @@ function sourceTarget(id: string, view: PlayerViewState): EffectFeedbackTarget |
     ? { objectId: id, zoneKey: entry[0] as EffectFeedbackTarget['zoneKey'], changes: [] }
     : null;
 }
-type MountedFeedback = FeedbackPresentation & { host: HTMLElement };
+type MountedFeedback = FeedbackPresentation & {
+  host: HTMLElement;
+  winter?: { cancelled: boolean };
+};
 function hasGain(item: FeedbackPresentation) {
   return item.target.changes.some(isEffectFeedbackGain);
 }
@@ -148,6 +152,11 @@ export function EffectFeedbackLayer({ enabled: requested = true }: { readonly en
     }))
   );
   const bp9 = useBp9FieldEffects(enabled && !readOnly && !reduced);
+  const { root: lightRoot, present: presentLight } = useBibiLights(
+    enabled && !readOnly && !reduced,
+    view,
+    log.presentationEpoch
+  );
   const cursor = useRef<EffectFeedbackCursor | null>(null);
   const active = useRef<MountedFeedback[]>([]);
   const frame = useRef(0);
@@ -178,6 +187,7 @@ export function EffectFeedbackLayer({ enabled: requested = true }: { readonly en
     const now = performance.now();
     const updates: FeedbackPresentationUpdate<MountedFeedback>[] = [];
     for (const event of result.events) {
+      const returning = presentLight(event);
       const targets: MountedFeedback[] = [];
       for (const target of event.targets) {
         if (!isEffectFeedbackTargetCurrent(target, view)) continue;
@@ -187,7 +197,10 @@ export function EffectFeedbackLayer({ enabled: requested = true }: { readonly en
         const host = findHost(target, view);
         const changes = getEffectFeedbackPresentationChanges(event.mode, target.changes);
         if (!host || !changes.length) continue;
+        const winter =
+          returning && target.objectId === event.sourceObjectId ? returning : undefined;
         targets.push({
+          winter,
           id: `${event.eventId}:${key}`,
           key,
           event,
@@ -195,7 +208,7 @@ export function EffectFeedbackLayer({ enabled: requested = true }: { readonly en
           source: false,
           host,
           startedAt: now,
-          endsAt: now + (reduced ? 240 : EFFECT_FEEDBACK_DURATION_MS),
+          endsAt: now + (reduced ? 240 : EFFECT_FEEDBACK_DURATION_MS) + (winter ? winterDelay : 0),
         });
       }
       updates.push(...targets);
@@ -234,6 +247,7 @@ export function EffectFeedbackLayer({ enabled: requested = true }: { readonly en
       const next = active.current.filter(
         (p) =>
           latest &&
+          !p.winter?.cancelled &&
           performance.now() < p.endsAt &&
           p.host.isConnected &&
           isEffectFeedbackTargetCurrent(p.target, latest) &&
@@ -257,16 +271,18 @@ export function EffectFeedbackLayer({ enabled: requested = true }: { readonly en
     };
     cancelAnimationFrame(frame.current);
     tick();
-  }, [view, log, enabled, readOnly, reduced]);
+  }, [view, log, enabled, readOnly, reduced, presentLight]);
   const feedback = (
     <div
       aria-hidden="true"
       data-effect-feedback-layer
       className="pointer-events-none fixed inset-0 z-[48] overflow-hidden"
     >
+      <div ref={lightRoot} className="absolute inset-0" />
       {playing.map((item) => (
         <FeedbackFrame key={item.id} item={item} badge={bp9.badge(item)}>
           {!reduced &&
+            !item.winter &&
             createPortal(<EffectResultArt item={item} colorFor={colorFor} />, item.host, item.id)}
           {!item.source && (
             <div
@@ -289,7 +305,8 @@ export function EffectFeedbackLayer({ enabled: requested = true }: { readonly en
                 }}
                 transition={{
                   duration: reduced ? 0.22 : hasGain(item) ? 0.95 : 1.2,
-                  delay: !reduced && hasGain(item) ? 0.25 : 0,
+                  delay:
+                    !reduced && hasGain(item) ? 0.25 + (item.winter ? winterDelay / 1000 : 0) : 0,
                   times: [0, hasGain(item) ? 0.23 : 0.2, hasGain(item) ? 0.7 : 0.88, 1],
                 }}
               >

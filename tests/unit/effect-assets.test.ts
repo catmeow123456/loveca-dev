@@ -6,6 +6,7 @@ import { cardEntranceProfiles } from '../../client/src/lib/cardEntranceProfiles'
 import { bokuhikaImageUrls } from '../../client/src/components/game/song-animation/bokuhikaAssets';
 import { miraiCover } from '../../client/src/lib/miraiReturn';
 import bay from '../../client/src/components/game/card-entrance/setsushizu/bay.webp';
+import ingredients from '../../client/src/components/game/card-entrance/diner/cheeseburger.webp';
 import ring from '../../client/src/components/game/card-entrance/impact-textures/Shock_wave_ring0011.png';
 import font from '../../client/src/components/game/card-entrance/fonts/entrance-names-heavy.woff2';
 
@@ -37,7 +38,8 @@ describe('effect assets in the production cache policy', () => {
     }
   });
   it('includes nested scenery, impact, song and type assets without matching ordinary card URLs', () => {
-    for (const asset of [bay, ring, font, miraiCover, ...bokuhikaImageUrls]) checkMatch(asset);
+    for (const asset of [bay, ingredients, ring, font, miraiCover, ...bokuhikaImageUrls])
+      checkMatch(asset);
     for (const url of [
       '/assets/text-font.woff2',
       '/assets/kanata-X2rteT5h.js',

@@ -42,7 +42,11 @@ export function consumeEffectFeedback(
   for (const event of [...input.events].sort((a, b) => a.seq - b.seq)) {
     if (
       event.type !== 'EffectFeedback' ||
-      event.fieldAction ||
+      // A winter receipt belongs to the numeric event. Nico's ordinary beam
+      // shares this cursor so reconnects and backfill obey the same floor.
+      (event.fieldAction &&
+        event.fieldAction.kind !== 'WINTER_RETURN' &&
+        event.fieldAction.kind !== 'WAIT_OPPONENT') ||
       event.seq <= cursor.floor ||
       event.seq > input.currentPublicSeq ||
       seen.has(event.eventId)

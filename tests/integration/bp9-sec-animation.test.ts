@@ -48,6 +48,7 @@ import {
 } from '../helpers/modifier-workflow-fixtures';
 import { daydream, openLive, cheer, yoshiko } from '../helpers/s-bp9-aqours';
 import summer from '../fixtures/sp-bp9-009-natsumi.json';
+import { codes, printed } from '../helpers/december-28-draft';
 
 const energyData = { name: '能量', cardType: CardType.ENERGY, cardCode: 'LL-E-001-SD' } as const;
 const energy = (i: number, owner = P1) => createCardInstance(energyData, owner, 'energy-' + i);
@@ -495,7 +496,7 @@ describe('BP9 SEC public stage effects', () => {
   });
 });
 
-describe('BP9 Natsumi entrance in the match service', () => {
+describe('BP9 SEC entrances in the match service', () => {
   async function setup(mode: 'ONLINE' | 'SOLITAIRE', print = summer.cardCode, count = 16) {
     let now = 1000;
     const service = new OnlineMatchService({ recorder: null, now: () => now });
@@ -518,13 +519,21 @@ describe('BP9 Natsumi entrance in the match service', () => {
     });
     const { session, matchId } = match;
     const owner = match.participants.FIRST.playerId;
-    const lead = member(print, 'natsumi', owner, { ...liella, cost: 15 });
-    const secret = member('PRIVATE-CARD', 'private', owner);
+    const diner = print.startsWith('PL!HS-bp9-011-');
+    const lead = diner
+      ? member(print, 'izumi', owner, { ...printed('izumi').data, cardCode: print })
+      : member(print, 'natsumi', owner, { ...liella, cost: 15 });
+    const secret = member(
+      'PRIVATE-CARD',
+      'private',
+      owner,
+      diner ? { groupNames: ['蓮ノ空'] } : {}
+    );
     const energies = Array.from({ length: count }, (_, i) => energy(i, owner));
     const base = registerCards(session.state!, [lead, secret, ...energies]);
     const stage = updatePlayer(base, owner, (p) => ({
       ...p,
-      hand: { ...p.hand, cardIds: ['natsumi', 'private'] },
+      hand: { ...p.hand, cardIds: [lead.instanceId, 'private'] },
       energyZone: energies.reduce((z, c) => addCardToStatefulZone(z, c.instanceId), {
         ...p.energyZone,
         cardIds: [],
@@ -558,7 +567,7 @@ describe('BP9 Natsumi entrance in the match service', () => {
     const play = () =>
       command(
         'first',
-        createPlayMemberToSlotCommand(owner, 'natsumi', Slot.LEFT, { relayMode: 'NONE' })
+        createPlayMemberToSlotCommand(owner, lead.instanceId, Slot.LEFT, { relayMode: 'NONE' })
       );
     const ack = (user: string, entranceId: string) =>
       command(user, {
@@ -571,6 +580,11 @@ describe('BP9 Natsumi entrance in the match service', () => {
       snapshot,
       play,
       ack,
+      stack: () =>
+        command(
+          'first',
+          createConfirmEffectStepCommand(owner, session.state!.activeEffect!.id, 'private')
+        ),
       elapse: () => {
         now += ENTRANCE_WAIT_LIMIT_MS;
       },
@@ -606,6 +620,51 @@ describe('BP9 Natsumi entrance in the match service', () => {
       ).toHaveLength(15);
     }
   );
+  it.each(['ONLINE', 'SOLITAIRE'] as const)(
+    '17费桂城泉在 %s 只等正常登场，确认后抽二，实际叠入时无第二次等待',
+    async (mode) => {
+      const s = await setup(mode, codes.izumi, 17);
+      expect((await s.play())?.success).toBe(true);
+      const wait = (await s.snapshot()).match.entrance!;
+      expect(wait.objectIds).toEqual(['obj_izumi']);
+      const hand = () => s.session.state!.players[0].hand.cardIds;
+      expect(hand()).toEqual(['private']);
+      if (mode === 'ONLINE') {
+        const other = await s.snapshot('second');
+        expect(other.match.entrance).toEqual(wait);
+        expect((await s.ack('second', wait.id))?.success).toBe(true);
+        expect(hand()).toEqual(['private']);
+        expect((await s.snapshot()).match.entrance?.waitingSeats).toEqual(['FIRST']);
+      }
+      expect((await s.ack('first', wait.id))?.success).toBe(true);
+      const before = await s.snapshot();
+      expect(before.match.entrance).toBeUndefined();
+      expect(before.activeEffect?.stepId).toBe('HS_BP9_011_STACK');
+      expect(hand()).toHaveLength(3);
+      if (mode === 'ONLINE')
+        expect(JSON.stringify(await s.snapshot('second'))).not.toContain('PRIVATE-CARD');
+      const seq = s.session.getCurrentPublicEventSeq();
+      expect((await s.stack())?.success).toBe(true);
+      const after = await s.snapshot();
+      expect(after.match.entrance).toBeUndefined();
+      expect(hand()).toHaveLength(2);
+      expect(collectBp9Cues(before, after, s.session.getPublicEventsSince(seq))).toMatchObject([
+        { kind: 'stack', tier: 1, source: 'obj_izumi' },
+      ]);
+      expect((await s.ack('first', wait.id))?.success).toBe(false);
+      expect(hand()).toHaveLength(2);
+    }
+  );
+  it('17费泉超时只续接一次抽二，迟到确认失效', async () => {
+    const s = await setup('ONLINE', codes.izumi, 17);
+    expect((await s.play())?.success).toBe(true);
+    const wait = (await s.snapshot()).match.entrance!;
+    s.elapse();
+    expect((await s.snapshot()).match.entrance).toBeUndefined();
+    expect((await s.snapshot()).activeEffect?.stepId).toBe('HS_BP9_011_STACK');
+    expect((await s.ack('second', wait.id))?.success).toBe(false);
+    expect(s.session.state!.players[0].hand.cardIds).toHaveLength(3);
+  });
   it('expires without a browser and does not extend the original deadline', async () => {
     const s = await setup('ONLINE');
     expect((await s.play())?.success).toBe(true);
@@ -619,6 +678,8 @@ describe('BP9 Natsumi entrance in the match service', () => {
   it.each([
     { print: 'PL!SP-bp9-009-R', count: 16, ok: true },
     { print: summer.cardCode, count: 14, ok: false },
+    { print: 'PL!HS-bp9-011-P', count: 17, ok: true },
+    { print: codes.izumi, count: 16, ok: false },
   ])(
     'creates no wait for a different printing or a failed payment ($print/$count)',
     async ({ print, count, ok }) => {

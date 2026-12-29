@@ -110,6 +110,34 @@
 [data-bp9-badge='color'] .effect-result-label-anchor {
   animation: bp9-heart-arrival 90ms linear 700ms backwards;
 }
+/* Keep the four actual changes together on the sleeve, clear of the serving tray. */
+[data-bp9-badge='diner'] .effect-result-label-anchor {
+  translate: 7px 0;
+}
+[data-bp9-badge='diner'] .effect-result-label--gain {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  max-width: none;
+  gap: 1px 5px;
+  border-radius: 8px;
+  background: radial-gradient(ellipse, #2b1019aa 6%, #28162966 56%, transparent 88%);
+}
+@media (max-width: 640px) {
+  [data-bp9-badge='diner'] .effect-result-label--gain {
+    column-gap: 3px;
+    line-height: 23px;
+  }
+  [data-bp9-badge='diner'] .effect-result-value {
+    gap: 1px;
+  }
+  [data-bp9-badge='diner'] .effect-result-value img {
+    width: 17px;
+    height: 17px;
+  }
+  [data-bp9-badge='diner'] .effect-result-value b {
+    font-size: 15px;
+  }
+}
 @keyframes bp9-heart-arrival {
   from {
     opacity: 0;

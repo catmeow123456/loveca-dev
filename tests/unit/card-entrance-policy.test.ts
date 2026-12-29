@@ -57,10 +57,15 @@ it('storage failures do not prevent entering a battle or toggling', () => {
 });
 
 it('retains the opponent board only for public cues that measure an opponent card', () => {
-  function view(cue: object, surface = 'FRONT', viewerSeat = 'SECOND') {
+  function view(
+    cue: object,
+    surface = 'FRONT',
+    viewerSeat = 'SECOND',
+    cardCode = 'PL!HS-bp9-011-SEC'
+  ) {
     return {
       match: { viewerSeat, entrance: cue },
-      objects: { guest: { surface, ownerSeat: 'FIRST' } },
+      objects: { guest: { surface, ownerSeat: 'FIRST', frontInfo: { cardCode } } },
     } as unknown as PlayerViewState;
   }
 
@@ -70,6 +75,7 @@ it('retains the opponent board only for public cues that measure an opponent car
     { solitudeRain: { targetObjectId: 'guest' } },
     { rinaLiveSwap: { hostObjectId: 'guest' } },
     { shizukuRole: { hostObjectId: 'guest' } },
+    { objectIds: ['gone', 'guest'] },
   ]) {
     expect(tracksOpponentCards(view(cue))).toBe(true);
     expect(tracksOpponentCards(view(cue, 'FRONT', 'FIRST'))).toBe(false);
@@ -77,6 +83,9 @@ it('retains the opponent board only for public cues that measure an opponent car
   }
   expect(tracksOpponentCards(view({ izumiReplay: { targetObjectId: 'gone' } }))).toBe(false);
   expect(tracksOpponentCards(view({ setsushizuCannon: { sourceObjectId: 'guest' } }))).toBe(false);
+  expect(
+    tracksOpponentCards(view({ objectIds: ['guest'] }, 'FRONT', 'SECOND', 'PL!HS-bp9-011-P'))
+  ).toBe(false);
   expect(tracksOpponentCards(null)).toBe(false);
 });
 

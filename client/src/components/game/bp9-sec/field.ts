@@ -51,6 +51,30 @@ export function measureField(
     wait: rect(),
     hand: rect(),
   };
+  if (cue.kind === 'zip' || cue.kind === 'stack' || cue.kind === 'unstack') {
+    // A tapped card, a pile and a target may have different bounds from their slot.
+    const stageCard = (slot: string, id: string) =>
+      rect(
+        anchor('stage-' + slot.toLowerCase())?.querySelector(`[data-object-id="${CSS.escape(id)}"]`)
+      );
+    const target = stageCard(cue.slot, cue.source);
+    if (!target.w) return null;
+    slots[cue.slot] = target;
+    if (cue.kind === 'zip') {
+      const from = stageCard(cue.from, cue.giver);
+      if (!from.w) return null;
+      slots[cue.from] = from;
+    }
+    if (cue.kind === 'stack' && cue.ride) {
+      layout.wait = rect(anchor('waiting-room')?.querySelector('.battle-waiting-room-pile'));
+      layout.below = rect(
+        anchor('stage-' + cue.slot.toLowerCase())?.querySelector(
+          `[data-battle-stacked-member="${CSS.escape(cue.ride.id)}"]`
+        )
+      );
+      if (!layout.wait.w || !layout.below.w) return null;
+    }
+  }
   if (cue.kind === 'place') {
     const live = anchor('live-zone')?.querySelector(`[data-battle-live-slot="${cue.liveIndex}"]`);
     const pile = anchor('waiting-room')?.querySelector('.battle-waiting-room-pile');

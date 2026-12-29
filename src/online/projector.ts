@@ -15,7 +15,11 @@ import { getHextechDefinition } from '../domain/hextech/catalog.js';
 import { getHextechActivation, getHextechSearch } from '../application/hextech/abilities.js';
 import { getPlayerById, getCardById } from '../domain/entities/game.js';
 import { isShizukuSec } from '../shared/card-entrance.js';
-import { N_BP7_003_ACTIVATED_MILL_FIVE_STACK_MEMBER_COPY_PRINTED_HEARTS_ABILITY_ID } from '../application/card-effects/ability-ids.js';
+import {
+  N_BP7_003_ACTIVATED_MILL_FIVE_STACK_MEMBER_COPY_PRINTED_HEARTS_ABILITY_ID,
+  HS_BP9_009_CONTINUOUS_BELOW_HASUNOSORA_HOST_BLADE_ABILITY_ID as HIME_SUPPORT,
+  HS_BP9_011_CONTINUOUS_THREE_MEMBERS_BELOW_ABILITY_ID as IZUMI_TRIO,
+} from '../application/card-effects/ability-ids.js';
 import {
   MAIN_PHASE_ACTIVE_PLAYER_COMMAND_TYPES,
   OWN_DESK_FREE_DRAG_COMMAND_TYPES,
@@ -469,6 +473,17 @@ export function projectPlayerViewState(
               return seat ? [seat] : [];
             }),
             deadlineAt: game.entranceRuntime.pending.deadlineAt,
+            ...(game.entranceRuntime.pending.liveSong && !options.spectator
+              ? {
+                  liveSong: {
+                    result: game.entranceRuntime.pending.liveSong.result,
+                    reprise: game.entranceRuntime.pending.liveSong.reprise,
+                    subjectObjectIds: game.entranceRuntime.pending.liveSong.subjectCardIds.map(
+                      (id) => (id ? createPublicObjectId(id) : null)
+                    ),
+                  },
+                }
+              : {}),
             ...(game.entranceRuntime.pending.setsushizuCannon && !options.spectator
               ? {
                   setsushizuCannon: {
@@ -1306,6 +1321,14 @@ function addMemberSlotZones(
                   : []
               ),
           hasRemainingLimitedActivatedAbility: hasRemainingLimitedActivatedAbility || undefined,
+          hasIzumiTrio:
+            (!game.isEnded &&
+              memberBelowIds.length >= 3 &&
+              liveModifiers.some(
+                (m) =>
+                  m.kind === 'BLADE' && m.abilityId === IZUMI_TRIO && m.sourceCardId === occupantId
+              )) ||
+            undefined,
           nicoEvidence:
             !game.isEnded && cardCodeMatchesBase(occupant.data.cardCode, 'PL!-bp8-009')
               ? {
@@ -1345,6 +1368,17 @@ function addMemberSlotZones(
       if (member) {
         upsertViewObject(objects, member, ownerSeat, 'FRONT', undefined, undefined, {
           enteredStageThisTurn: movedToStageThisTurn.includes(memberId),
+          grantsHimeBlade:
+            (!game.isEnded &&
+              liveModifiers.some(
+                (m) =>
+                  m.kind === 'BLADE' &&
+                  m.target === 'TARGET_MEMBER' &&
+                  m.targetMemberCardId === occupantId &&
+                  m.sourceCardId === memberId &&
+                  m.abilityId === HIME_SUPPORT
+              )) ||
+            undefined,
         });
       }
     }
@@ -1554,6 +1588,8 @@ function upsertViewObject(
     | 'activatedAbilityProhibition'
     | 'opponentWaitProtection'
     | 'kotoriMuseRelayBonus'
+    | 'grantsHimeBlade'
+    | 'hasIzumiTrio'
     | 'aiHeartLinks'
     | 'nicoEvidence'
   > & {
@@ -1585,6 +1621,8 @@ function upsertViewObject(
       surface === 'FRONT' ? metadata?.activatedAbilityProhibition : undefined,
     opponentWaitProtection: surface === 'FRONT' ? metadata?.opponentWaitProtection : undefined,
     kotoriMuseRelayBonus: surface === 'FRONT' ? metadata?.kotoriMuseRelayBonus : undefined,
+    grantsHimeBlade: surface === 'FRONT' ? metadata?.grantsHimeBlade : undefined,
+    hasIzumiTrio: surface === 'FRONT' ? metadata?.hasIzumiTrio : undefined,
     aiHeartLinks: surface === 'FRONT' ? metadata?.aiHeartLinks : undefined,
     nicoEvidence: surface === 'FRONT' ? metadata?.nicoEvidence : undefined,
   };

@@ -1,6 +1,7 @@
 import type { PlayerViewState, PublicEvent, Seat } from '@game/online';
 import { consumePublicTransition } from './publicTransition';
-import { natsumiSec } from '@game/shared/card-entrance';
+import { izumiBp9Sec, natsumiSec } from '@game/shared/card-entrance';
+import { hasuCues, himeBp9Sec, pendingDiner, type HasuCue } from './hasuDiner';
 import { GamePhase, OrientationState, SubPhase } from '@game/shared/types/enums';
 import {
   S_BP9_006_ACTIVATED_DISCARD_AQOURS_SELF_POSITION_CHANGE_ABILITY_ID as SWAP,
@@ -16,13 +17,14 @@ import {
 const yoshiko = 'PL!S-bp9-006-SEC';
 const shizuku = 'PL!N-bp9-003-SEC';
 const rina = 'PL!N-bp9-009-SEC';
-export const bp9FieldPrints = [yoshiko, natsumiSec, rina, shizuku];
+export const bp9FieldPrints = [yoshiko, natsumiSec, rina, shizuku, himeBp9Sec, izumiBp9Sec];
 const slots = ['LEFT', 'CENTER', 'RIGHT'] as const;
 type Slot = (typeof slots)[number];
 type Flight = { id: string; from: Slot; to: Slot; print: string; resting?: boolean };
 type Transfer = Flight & { start: number; end: number };
 type Target = { id: string; slot: Slot };
 type Result =
+  | HasuCue
   | { kind: 'swap'; flights: Flight[] }
   | { kind: 'grant'; ids: string[] }
   | { kind: 'gather' | 'give'; flights: Transfer[]; lit: Target[]; off: Target[] }
@@ -47,7 +49,16 @@ export const bp9Duration = {
   place: 975,
   color: 928,
   blade: 880,
+  zip: 800,
+  stack: 1260,
+  unstack: 400,
 } as const;
+
+export function bp9PlayTime(cue: Bp9Cue) {
+  if (cue.kind !== 'stack') return bp9Duration[cue.kind];
+  if (cue.tier === 3) return cue.ride ? 1730 : bp9Duration.stack;
+  return cue.ride ? 930 : 670;
+}
 
 function stage(view: PlayerViewState, seat: Seat) {
   return slots.flatMap((slot) => {
@@ -71,7 +82,8 @@ function stage(view: PlayerViewState, seat: Seat) {
     ];
   });
 }
-type Member = ReturnType<typeof stage>[number];
+export type Bp9Member = ReturnType<typeof stage>[number];
+type Member = Bp9Member;
 const yellow = (m: Member) =>
   m.info.modifierDelta?.heartDeltas?.find((h) => h.color === 'YELLOW')?.count ?? 0;
 
@@ -112,8 +124,15 @@ export function collectBp9Cues(
     if (!actions.length && !confirmedChoice) continue;
     const post = stage(after, seat);
     const leads = post.filter((m) => bp9FieldPrints.includes(m.info.cardCode));
-    if (!leads.length) continue;
+    const hasDiner = leads.some(
+      (m) => m.info.cardCode === izumiBp9Sec || m.info.cardCode === himeBp9Sec
+    );
+    const himeUnder = post.some((m) =>
+      Array.from(m.under.keys()).some((id) => after.objects[id]?.grantsHimeBlade)
+    );
+    if (!leads.length && !himeUnder) continue;
     const pre = stage(before, seat);
+    if (hasDiner || himeUnder) cues.push(...hasuCues(before, after, seat, pre, post, actions));
     const moves = actions.filter(
       (e) => e.type === 'CardMovedPublic' || e.type === 'CardRevealedAndMoved'
     );
@@ -132,6 +151,7 @@ export function collectBp9Cues(
         active?.sourceObjectId === m.id && active.controllerSeat === seat ? active.abilityId : null;
       const add = (result: Result) => cues.push({ ...result, seat, source: m.id, slot: m.slot });
       const code = m.info.cardCode;
+      if (code === izumiBp9Sec || code === himeBp9Sec) continue;
       if (code === yoshiko) {
         if (ability === SWAP && prev.slot !== m.slot && moved(m.id, 'MEMBER_SLOT', 'MEMBER_SLOT')) {
           const flights: Flight[] = [
@@ -312,10 +332,20 @@ function pendingExchange(before: PlayerViewState, after: PlayerViewState): strin
 export function consumeBp9Transition(...args: Parameters<typeof consumePublicTransition>) {
   const result = consumePublicTransition(...args);
   const [previous, view] = args;
+  const seat = previous?.view.activeEffect?.controllerSeat;
+  const diner =
+    result.waiting && previous && seat
+      ? pendingDiner(previous.view, view, stage(previous.view, seat), stage(view, seat))
+      : undefined;
   return {
     ...result,
     cues:
       previous && result.events.length ? collectBp9Cues(previous.view, view, result.events) : [],
-    reserve: previous && result.waiting ? pendingExchange(previous.view, view) : undefined,
+    reserve: diner?.ride
+      ? [diner.ride]
+      : previous && result.waiting
+        ? pendingExchange(previous.view, view)
+        : undefined,
+    surface: diner?.surface,
   };
 }
