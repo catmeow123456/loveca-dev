@@ -7,8 +7,10 @@ const menu = (page: Page) => page.getByRole('button', { name: /^起动/ }).last(
 const snapshot = (page: Page) =>
   page.evaluate(async () => (await import('./activationProbe.ts')).snapshot());
 type EdgeStyle = 'rainbow' | 'flow' | 'flow-original' | 'ink';
-async function prepare(page: Page, style?: EdgeStyle) {
-  await page.goto(`/activation.html${style ? `?edge=${style}` : ''}`);
+async function prepare(page: Page, style?: EdgeStyle, table: 'flat' | 'cloud' = 'flat') {
+  const params = new URLSearchParams({ table });
+  if (style) params.set('edge', style);
+  await page.goto(`/activation.html?${params}`);
   await expect(source(page)).toBeVisible();
   await page.waitForFunction(() =>
     [...document.images]
@@ -92,6 +94,39 @@ test('real activation: original card lifts, rainbow travels, then exactly one co
   expect(await source(page).getAttribute('data-ability-activation')).toBeNull();
   expect(errors).toEqual([]);
 });
+
+for (const narrow of [false, true])
+  test(`projected member stays still on hover, lifts with the rainbow and settles once, ${narrow ? 'mobile' : 'desktop'}`, async ({
+    page,
+  }) => {
+    if (narrow) await page.setViewportSize({ width: 390, height: 844 });
+    await prepare(page, 'rainbow', 'cloud');
+    // Match the full-height game. The review status wraps to two lines on
+    // narrow screens and otherwise resizes the whole board on submission.
+    await page.addStyleTag({ content: '.review-bar { display: none }' });
+    const card = source(page);
+    const rest = (await card.boundingBox())!;
+    await card.hover();
+    await page.waitForTimeout(250);
+    expect(await card.boundingBox()).toEqual(rest);
+
+    const before = await snapshot(page);
+    await activate(page);
+    await expect(card.locator('[data-ability-activation-ink]')).toHaveCount(1);
+    await pauseLiftAt(page, 450);
+    const raised = (await card.boundingBox())!;
+    expect(raised.width / rest.width).toBeGreaterThan(1.08);
+    expect(raised.width / rest.width).toBeLessThan(1.18);
+    expect(raised.y + raised.height / 2).toBeLessThan(rest.y + rest.height / 2);
+    expect((await snapshot(page)).seq).toBe(before.seq);
+    await expect(floor(page)).toHaveCount(1);
+    await expect
+      .poll(async () => (await snapshot(page)).activationCount)
+      .toBe(before.activationCount + 1);
+    await expect(ink(page)).toHaveCount(0);
+    await expect(floor(page)).toHaveCount(0);
+    expect(await card.boundingBox()).toEqual(rest);
+  });
 
 for (const style of ['rainbow', 'flow', 'ink'] as const)
   for (const narrow of [false, true])
