@@ -71,7 +71,7 @@ export function getLiveSongPresentation(view: PlayerViewState): LiveSongPresenta
     focusSeat = view.objects[subjects[0]].controllerSeat;
   }
   const faces =
-    result.kind === 'dawn' || result.kind === 'aquarium'
+    result.kind === 'aquarium'
       ? subjects.map((id) => {
           if (!id) return null;
           const obj = view.objects[id];

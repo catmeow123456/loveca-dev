@@ -10,24 +10,15 @@ import { EffectFeedbackValue } from '../../EffectFeedbackLayer';
 import { measure, land, reflect, rim, wash, type Stage } from './stage';
 import { clamp, ease, fade, pulse } from './paint';
 import { polarity, exchange } from './magnet';
-import { dawn, spectrum } from './sunlight';
 import { aquarium } from './aquarium';
-import { train } from './train';
 import { spotlight } from './spotlight';
-import { film } from './film';
-import { cage } from './cage';
 import './liveSongs.css';
 
 const timing: Record<LiveSongResult['kind'], number> = {
   polarity: 1530,
   attraction: 1070,
-  spectrum: 1770,
-  dawn: 2140,
   aquarium: 2880,
-  train: 1740,
   spotlight: 1690,
-  shutter: 1930,
-  cage: 2130,
 };
 
 function changeFor(result: LiveSongResult): EffectFeedbackChange[] {
@@ -39,8 +30,6 @@ function changeFor(result: LiveSongResult): EffectFeedbackChange[] {
       break;
     case 'polarity':
       return [0, 1].map(() => ({ kind: 'HEART', color: HeartColor.PINK, delta: 1 }));
-    case 'train':
-      return [{ kind: 'REQUIREMENT', color: HeartColor.RAINBOW, delta: -1 }];
   }
   return [{ kind: 'SCORE', delta: 1 }];
 }
@@ -48,9 +37,8 @@ function draw(s: Stage, t: number, move?: ReturnType<typeof exchange>) {
   const {
     cue: { result, reprise },
   } = s;
-  if (reprise) {
-    const col =
-      result.kind === 'aquarium' ? '#89fff1' : result.kind === 'spectrum' ? '#ebadff' : '#ffcf98';
+  if (reprise && result.kind === 'aquarium') {
+    const col = '#89fff1';
     wash(s, '#0c1331', 0.35);
     reflect(s, s.song, col, 0.8);
     land(s, s.center, t, col, 0.55);
@@ -61,20 +49,10 @@ function draw(s: Stage, t: number, move?: ReturnType<typeof exchange>) {
       return polarity(s, t);
     case 'attraction':
       return move?.paint(t);
-    case 'spectrum':
-      return spectrum(s, t, result.colors);
-    case 'dawn':
-      return dawn(s, t);
     case 'aquarium':
       return aquarium(s, t);
-    case 'train':
-      return train(s, t, result.signal === 'ready');
     case 'spotlight':
       return spotlight(s, t, result.scored);
-    case 'shutter':
-      return film(s, t, result.count, result.drew);
-    case 'cage':
-      return cage(s, t, result.count);
   }
 }
 
@@ -99,17 +77,9 @@ export function LiveSongPlayback({
     const labels = Array.from(node.querySelectorAll<HTMLElement>('.effect-result-label'));
     const swap = result.kind === 'attraction';
     const direct = result.kind === 'polarity' || result.kind === 'spotlight';
-    const quick = result.kind === 'train' && result.signal === 'ready';
-    const ms = reduced ? 480 : reprise ? 860 : quick ? 1030 : timing[result.kind];
+    const ms = reduced ? 480 : reprise ? 860 : timing[result.kind];
     const start = performance.now() + (swap ? 0 : reduced ? 40 : 185);
-    const hit =
-      reprise || quick
-        ? 0.53
-        : direct
-          ? 0.6
-          : result.kind === 'aquarium' || result.kind === 'shutter' || result.kind === 'cage'
-            ? 0.795
-            : 0.725;
+    const hit = reprise ? 0.53 : direct ? 0.6 : 0.795;
     const art = useGameStore.getState().getCardImagePath;
     const folded =
       direct &&
@@ -145,6 +115,7 @@ export function LiveSongPlayback({
       if (document.hidden || t >= 1) return finish();
       if (t >= 0) {
         try {
+          if (layout?.moved()) clear();
           if (!layout) {
             faces ??= urls.map((url) => (url ? images.ready(url) : undefined));
             layout = measure(canvas, cue, faces);

@@ -1,5 +1,3 @@
-import { continueAfterLiveSong } from '../../runtime/live-song.js';
-import type { LiveSongResult } from '../../../../shared/live-song.js';
 import {
   countMemberCardsBelowSourceMember,
   getCardsBelowSourceMember,
@@ -22,6 +20,7 @@ import {
   type GameAction,
   type GameState,
   type LiveModifierState,
+  type LiveRequirementModifierState,
   type PendingAbilityState,
 } from '../../../../domain/entities/game.js';
 import { getAllMemberCardIds } from '../../../../domain/entities/zone.js';
@@ -168,7 +167,6 @@ interface ConditionalLiveModifierStartContext {
 
 interface ConditionalLiveModifierFinishContext {
   readonly gameState: GameState;
-  readonly song?: LiveSongResult;
   readonly actionPayload: Readonly<Record<string, unknown>>;
 }
 
@@ -436,9 +434,7 @@ const CONDITIONAL_LIVE_MODIFIER_WORKFLOWS: readonly ConditionalLiveModifierWorkf
               liveCardId: ability.sourceCardId,
               sourceCardId: ability.sourceCardId,
               abilityId: ability.abilityId,
-              modifiers: [
-                { color: HeartColor.RAINBOW, countDelta: -condition.requirementReduction },
-              ],
+              modifiers: [{ color: HeartColor.RAINBOW, countDelta: -condition.requirementReduction }],
             }
           : null
       );
@@ -536,12 +532,7 @@ const CONDITIONAL_LIVE_MODIFIER_WORKFLOWS: readonly ConditionalLiveModifierWorkf
       const conditionMet = entryCount >= 2 && sourceIsCurrent;
       return {
         effectText: `${getAbilityEffectText(PL_N_BP3_005_LIVE_START_TWO_MEMBER_ENTRIES_GAIN_SCORE_ABILITY_ID)}（本回合自己的成员已登场${entryCount}次，${!sourceIsCurrent ? '原成员已离场，不增加LIVE合计[スコア]' : conditionMet ? '满足条件，实际LIVE合计[スコア]+1' : '未满足条件，不增加LIVE合计[スコア]'}。）`,
-        actionPayload: {
-          entryCount,
-          sourceIsCurrent,
-          conditionMet,
-          scoreBonus: conditionMet ? 1 : 0,
-        },
+        actionPayload: { entryCount, sourceIsCurrent, conditionMet, scoreBonus: conditionMet ? 1 : 0 },
       };
     },
     finish: finishPlNBp3005MemberEntriesScore,
@@ -904,18 +895,14 @@ function resolveConditionalLiveModifierWorkflow(
       (candidate) => candidate.id !== ability.id
     ),
   };
-  return continueAfterLiveSong(
-    game,
+  return continuePendingCardEffects(
     addAction(stateWithoutPending, 'RESOLVE_ABILITY', player.id, {
       pendingAbilityId: ability.id,
       abilityId: ability.abilityId,
       sourceCardId: ability.sourceCardId,
       ...finishContext.actionPayload,
     }),
-    ability,
-    finishContext.song ?? null,
-    orderedResolution,
-    continuePendingCardEffects
+    orderedResolution
   );
 }
 
@@ -1409,7 +1396,8 @@ function finishDreamWithYouScoreBonus(
       modifier.sourceCardId === effect.sourceCardId &&
       modifier.abilityId === effect.abilityId
   );
-  const previousScoreBonus = previousModifier?.kind === 'SCORE' ? previousModifier.countDelta : 0;
+  const previousScoreBonus =
+    previousModifier?.kind === 'SCORE' ? previousModifier.countDelta : 0;
   let state = replaceLiveModifier(
     { ...game, activeEffect: null },
     {
@@ -1717,7 +1705,6 @@ function finishHsBp5BardCageLiveStartScoreBonus(
 
   return {
     gameState: state,
-    song: isConditionMet ? { kind: 'cage', count: highCostHasunosoraMemberCount } : undefined,
     actionPayload: {
       step: 'APPLY_SCORE_BONUS',
       effectText: getAbilityEffectText(HS_BP5_020_LIVE_START_HIGH_COST_HASUNOSORA_SCORE_ABILITY_ID),
@@ -2086,12 +2073,9 @@ function finishBp4021HeartbeatLiveStartSuccessScoreModifier(
   effect: PendingAbilityState,
   playerId: string
 ): ConditionalLiveModifierFinishContext {
-  const successLiveScore = sumSuccessfulLiveScoreForCardEffect(
-    game,
+  const successLiveScore = sumSuccessfulLiveScoreForCardEffect(game, playerId, effect.sourceCardId, [
     playerId,
-    effect.sourceCardId,
-    [playerId]
-  );
+  ]);
   const reducesRequirement = successLiveScore >= 6;
   const gainsScore = successLiveScore >= 9;
   let state: GameState = {
@@ -2629,7 +2613,11 @@ function getStageBladeTotalContext(
   playerId: string
 ): StageBladeTotalContext {
   const sourceInLiveZone = isSourceLiveInOwnLiveZone(game, playerId, ability.sourceCardId);
-  const stageMemberCardIds = getStageMemberCardIdsMatching(game, playerId, typeIs(CardType.MEMBER));
+  const stageMemberCardIds = getStageMemberCardIdsMatching(
+    game,
+    playerId,
+    typeIs(CardType.MEMBER)
+  );
   const liveModifiers = collectLiveModifiers(game);
   const stageMemberBladeCounts = stageMemberCardIds.map((memberCardId) =>
     getMemberEffectiveBladeCount(game, playerId, memberCardId, liveModifiers)
@@ -2877,7 +2865,6 @@ function finishSBp7020AllStageMembersActiveRequirementReduction(
   );
   return {
     gameState: state,
-    song: context.conditionMet ? { kind: 'train', signal: 'ready' } : undefined,
     actionPayload: {
       step: 'APPLY_ALL_STAGE_MEMBERS_ACTIVE_REQUIREMENT_REDUCTION',
       sourceInLiveZone: context.sourceInLiveZone,
@@ -2905,7 +2892,8 @@ function getAllStageMembersActiveRequirementContext(
   const activeMemberCardIds = stageMemberCardIds.filter((cardId) => activeMemberIds.has(cardId));
   const stageMemberCount = stageMemberCardIds.length;
   const activeMemberCount = activeMemberCardIds.length;
-  const allStageMembersActive = stageMemberCount > 0 && activeMemberCount === stageMemberCount;
+  const allStageMembersActive =
+    stageMemberCount > 0 && activeMemberCount === stageMemberCount;
   const conditionMet = sourceInLiveZone && allStageMembersActive;
   return {
     sourceInLiveZone,

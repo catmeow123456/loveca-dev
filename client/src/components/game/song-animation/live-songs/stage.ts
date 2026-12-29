@@ -28,8 +28,6 @@ export interface Stage {
   cards: Sleeve[];
   song: Box;
   targets: Box[];
-  deck: Box | undefined;
-  far: Box | undefined;
   slots: Box[];
   sourceVisible: boolean;
   focusVisible: boolean;
@@ -68,20 +66,9 @@ export function measure(
   };
   const anchor = (name: string) =>
     root.querySelector<HTMLElement>('[data-battle-ui-anchor="' + name + '"]');
-  const find = (name: string) => {
-    const el = anchor(name);
-    return el ? box(el) : undefined;
-  };
   const side = cue.opponent ? 'opponent' : 'self';
   const areas = ['left', 'center', 'right'].map((k) => anchor(side + '-stage-' + k));
-  const slots = areas.flatMap((el) => {
-    if (!el) return [];
-    // Departure lights belong to actual members. The exchange, in contrast,
-    // still needs the centre of a vacant destination.
-    if (cue.result.kind === 'train' && !el.querySelector('[data-card-surface][data-object-id]'))
-      return [];
-    return [box(el)];
-  });
+  const slots = areas.flatMap((el) => (el ? [box(el)] : []));
   const selector =
     '[data-card-surface],.battle-hand-zone .battle-card-face,.battle-deck-pile:has(img),[data-battle-ui-anchor$="-energy-zone"] [data-object-id]';
   const cards: Sleeve[] = [];
@@ -155,14 +142,25 @@ export function measure(
     song,
     targets,
     slots,
-    deck: find(side + '-main-deck'),
-    far: find(side + '-waiting-room'),
     sourceVisible: !!source,
     focusVisible,
     foldedSeat,
     faces,
   };
-  return { stage, areas, top, left };
+  // A docked sidebar changes the play area without a window resize. While
+  // it slides, the real cards relayout each frame. Check the surface before
+  // painting and resample the *resting* stacks only if it actually moved.
+  const moved = () => {
+    if (!root.isConnected) return true;
+    const next = root.getBoundingClientRect();
+    return (
+      next.left !== outer.left ||
+      next.width !== outer.width ||
+      next.top !== outer.top ||
+      next.height !== outer.height
+    );
+  };
+  return { stage, areas, top, left, moved };
 }
 
 export function wash(s: Stage, col: string, alpha: number) {

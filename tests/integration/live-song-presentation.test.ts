@@ -33,7 +33,16 @@ import {
 } from '../../client/src/lib/cardEntrancePolicy';
 import { live, member, P1, P2 } from '../helpers/modifier-workflow-fixtures';
 
-type Song = Exclude<LiveSongResult['kind'], 'attraction'>;
+// These workflows must resolve normally even when the entrance barrier is enabled.
+const ordinary = {
+  spectrum: 'PL!N-bp7-025',
+  dawn: 'PL!N-bp7-026',
+  train: 'PL!S-bp7-020',
+  shutter: 'PL!S-bp9-019',
+  cage: 'PL!HS-bp5-020',
+} as const;
+const codes = { ...liveSongBases, ...ordinary };
+type Song = Exclude<LiveSongResult['kind'], 'attraction'> | keyof typeof ordinary;
 const songs: Song[] = [
   'polarity',
   'spectrum',
@@ -60,6 +69,7 @@ interface Case {
   other?: Song;
   miss?: boolean;
   total?: number;
+  palette?: H[];
   waiting?: boolean;
   empty?: boolean;
   failed?: boolean;
@@ -69,7 +79,7 @@ interface Case {
  * support members deliberately exercise only the printed song workflows. */
 function match(
   song: Song,
-  { mode = 'LOCAL', print = 'SECL', other, miss, total, waiting, empty, failed }: Case = {}
+  { mode = 'LOCAL', print = 'SECL', other, miss, total, waiting, empty, failed, palette }: Case = {}
 ) {
   let now = Date.now();
   const session = createGameSession({
@@ -94,12 +104,12 @@ function match(
     hearts: [{ color: H.RED, count: miss ? 3 : 6 }],
   });
   const ids = [song, ...(other ? [other] : [])].map((k, i) =>
-    live(liveSongBases[k] + '-' + print, 'live' + i, {
+    live(codes[k] + '-' + print, 'live' + i, {
       score: score[k],
       requirements: createHeartRequirement({ [H.RAINBOW]: 3 }),
     })
   );
-  const colors = [H.BLUE, H.GREEN, H.RED];
+  const colors = palette ?? [H.BLUE, H.GREEN, H.RED];
   const deck = Array.from({ length: 34 }, (_, i) => {
     const noHearts = (song === 'dawn' || other === 'dawn') && !miss && (i === 3 || i === 4);
     const rgb = song === 'aquarium' && miss;
@@ -109,7 +119,7 @@ function match(
         ? i === 33
           ? colors
           : [H.RED]
-        : [miss ? H.RED : colors[i % 3]];
+        : [miss ? H.RED : colors[i % colors.length]];
     return member('TEST-' + i, 'deck' + i, P1, {
       groupNames: i === 33 && song === 'train' && miss ? ['Liella!'] : ['Aqours'],
       bladeHearts: markers.map((heartColor) => ({ effect: BladeHeartEffect.HEART, heartColor })),
@@ -262,11 +272,7 @@ describe('public LIVE song presentations', () => {
     'uses the actual %s workflow, regardless of print or presentation policy',
     (song) => {
       const expected =
-        song === 'polarity'
-          ? ['polarity', 'attraction']
-          : song === 'train'
-            ? ['train', 'train']
-            : [song];
+        song === 'polarity' ? ['polarity', 'attraction'] : song in ordinary ? [] : [song];
       for (const print of ['L', 'SECL']) {
         const f = match(song, { print });
         const seen: string[] = [];
@@ -299,6 +305,21 @@ describe('public LIVE song presentations', () => {
         };
         expect(after(f)).toEqual(after(baseline));
       }
+    }
+  );
+  it.each([2, 3, 4, 5, 6])(
+    'resolves %d distinct CDCS colours without a presentation wait',
+    (count) => {
+      const palette = [H.PINK, H.RED, H.YELLOW, H.GREEN, H.BLUE, H.PURPLE].slice(0, count);
+      const f = match('spectrum', { palette: [...palette].reverse() });
+      expect(settle(f)).toEqual([]);
+      expect(
+        f
+          .state()
+          .liveResolution.liveModifiers.some(
+            (m) => m.kind === 'SCORE' && m.liveCardId === 'live0' && m.countDelta === 1
+          )
+      ).toBe(count >= 3);
     }
   );
   it('hands the exchange to the stacks without suppressing ordinary slot moves', () => {
@@ -357,12 +378,20 @@ describe('public LIVE song presentations', () => {
       { kind: 'attraction', from: Slot.LEFT },
     ]);
   });
-  it('keeps the two train discounts independent, including the public bottom reveal', () => {
-    expect(settle(match('train', { miss: true }))).toEqual([{ kind: 'train', signal: 'ready' }]);
-    expect(settle(match('train', { waiting: true }))).toEqual([
-      { kind: 'train', signal: 'bottom' },
-    ]);
-    expect(settle(match('train', { miss: true, waiting: true }))).toEqual([]);
+  it('applies both train discounts without adding presentation waits at LIVE start', () => {
+    for (const waiting of [true, false]) {
+      for (const miss of [true, false]) {
+        const f = match('train', { waiting, miss, mode: 'REMOTE' });
+        expect(settle(f)).toEqual([]);
+        expect(
+          f
+            .state()
+            .liveResolution.liveModifiers.filter(
+              (m) => m.kind === 'REQUIREMENT' && m.sourceCardId === 'live0'
+            )
+        ).toHaveLength(Number(!waiting) + Number(!miss));
+      }
+    }
   });
   it('focuses the opposing soloist but only displays a real gain', () => {
     const f = match('spotlight', { failed: true });
@@ -375,23 +404,17 @@ describe('public LIVE song presentations', () => {
     expect(getLiveSongPresentation(f.view(P2))?.focusSeat).toBe('SECOND');
     expect(f.state().liveResolution.playerScores.get(P2) ?? 0).toBe(0);
   });
-  it.each([15, 16, 17])(
-    'counts %d public cheers and never reveals a draw through the cue',
-    (total) => {
-      const f = match('shutter', { total });
-      const wait = f.untilWait();
-      expect(f.state().liveResolution.firstPlayerCheerCardIds.length).toBe(total);
-      expect(f.state().players[0].hand.cardIds.length).toBe(total === 16 ? 2 : 1);
-      if (total === 15) expect(wait).toBeNull();
-      else {
-        expect(f.view(P2).match.entrance?.liveSong).toEqual({
-          result: { kind: 'shutter', count: total, drew: total === 16 },
-          subjectObjectIds: [],
-        });
-        expect(wait?.cardIds).toEqual(['live0']);
-      }
-    }
-  );
+  it.each([15, 16, 17])('keeps normal feedback and the real draw for %d cheers', (total) => {
+    const f = match('shutter', { total });
+    expect(settle(f)).toEqual([]);
+    expect(f.state().liveResolution.firstPlayerCheerCardIds.length).toBe(total);
+    expect(f.state().players[0].hand.cardIds.length).toBe(total === 16 ? 2 : 1);
+    expect(
+      f
+        .state()
+        .liveResolution.liveModifiers.some((m) => m.kind === 'SCORE' && m.sourceCardId === 'live0')
+    ).toBe(total >= 16);
+  });
   it('maps exactly three distinct public cards and does not retain a concealed image', () => {
     const f = match('aquarium');
     expect(f.untilWait()?.liveSong?.subjectCardIds).toEqual(['deck32', 'deck31', 'deck33']);
@@ -414,9 +437,9 @@ describe('public LIVE song presentations', () => {
     expect(getLiveSongPresentation(hidden('obj_live0'))).toBeNull();
   });
   it('waits for both remote players, rejects stale ACKs and resumes ordered resolution only once', () => {
-    const f = match('spectrum', { mode: 'REMOTE', other: 'spectrum' });
+    const f = match('aquarium', { mode: 'REMOTE', other: 'aquarium' });
     const first = f.untilWait()!;
-    expect(first.liveSong?.result.kind).toBe('spectrum');
+    expect(first.liveSong?.result.kind).toBe('aquarium');
     expect(first.liveSong?.reprise).toBeUndefined();
     expect(f.ack('outsider')).toBe(false);
     expect(f.ack(P1)).toBe(true);
@@ -434,17 +457,21 @@ describe('public LIVE song presentations', () => {
       2
     );
   });
-  it('retains distinct windows for different songs resolved together', () => {
-    const f = match('spectrum', { other: 'dawn' });
-    expect(f.untilWait()?.liveSong?.result.kind).toBe('spectrum');
-    expect(f.ack()).toBe(true);
-    const next = f.untilWait()!;
-    expect(next.liveSong?.result.kind).toBe('dawn');
-    expect(next.liveSong?.reprise).toBeUndefined();
-    expect(f.ack()).toBe(true);
-    expect(f.untilWait()).toBeNull();
-  });
-  it.each(songs.filter((k) => !['polarity', 'train', 'shutter'].includes(k)))(
+  it.each(['spectrum', 'dawn', 'aquarium'] as const)(
+    'keeps both score changes when CDCS resolves with %s',
+    (other) => {
+      const f = match('spectrum', { other });
+      expect(settle(f)).toEqual(other === 'aquarium' ? [{ kind: 'aquarium' }] : []);
+      expect(
+        f
+          .state()
+          .liveResolution.liveModifiers.filter((m) => m.kind === 'SCORE')
+          .map((m) => m.sourceCardId)
+          .sort()
+      ).toEqual(['live0', 'live1']);
+    }
+  );
+  it.each(['aquarium', 'spotlight'] as const)(
     'does not create a %s window for a miss or tie',
     (song) => {
       expect(settle(match(song, { miss: true }))).toEqual([]);

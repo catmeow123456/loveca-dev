@@ -35,13 +35,7 @@ export function continueAfterLiveSong(
     return resume(state, ordered);
 
   const { subjects = [], ...result } = shot;
-  const isSelfScore =
-    result.kind === 'dawn' ||
-    result.kind === 'aquarium' ||
-    result.kind === 'spectrum' ||
-    result.kind === 'shutter' ||
-    result.kind === 'cage';
-  if (isSelfScore) {
+  if (result.kind === 'aquarium') {
     const score = (g: GameState) =>
       g.liveResolution.liveModifiers.reduce(
         (sum, m) =>
@@ -57,24 +51,6 @@ export function continueAfterLiveSong(
     if (score(state) <= score(before)) return resume(state, ordered);
   }
 
-  if (result.kind === 'train') {
-    const reduction = (g: GameState) =>
-      g.liveResolution.liveModifiers.reduce(
-        (sum, m) =>
-          m.kind === 'REQUIREMENT' &&
-          m.sourceCardId === id &&
-          m.liveCardId === id &&
-          m.abilityId === abilityId
-            ? sum +
-              m.modifiers.reduce(
-                (total, x) => (x.color === HeartColor.RAINBOW ? total - x.countDelta : total),
-                0
-              )
-            : sum,
-        0
-      );
-    if (reduction(state) <= reduction(before)) return resume(state, ordered);
-  }
   if (
     result.kind === 'polarity' &&
     !subjects.every((key) =>
@@ -96,7 +72,7 @@ export function continueAfterLiveSong(
   // A card can legitimately contribute after it has left the current cheer reveal.
   // Retain its colour position, never its identity or its new, potentially hidden, zone.
   const cheers =
-    result.kind === 'dawn' || result.kind === 'aquarium'
+    result.kind === 'aquarium'
       ? new Set(selectRevealedCheerCardIds(state, controllerId))
       : undefined;
   const subjectCardIds = subjects.map((key) => {
@@ -116,7 +92,7 @@ export function continueAfterLiveSong(
   }
 
   const reprise =
-    isSelfScore &&
+    result.kind === 'aquarium' &&
     before.liveResolution.liveModifiers.some(
       (m) =>
         m.kind === 'SCORE' &&
