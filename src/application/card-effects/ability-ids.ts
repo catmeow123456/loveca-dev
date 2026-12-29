@@ -770,7 +770,8 @@ export const SP_BP5_017_CONTINUOUS_HAND_SELF_COST_MINUS_MOVED_LIELLA_ABILITY_ID 
 export const S_BP5_015_ON_ENTER_MILL_TOP_TEN_ABILITY_ID = 'PL!S-bp5-015-N:on-enter-mill-top-ten';
 export const S_BP5_016_LIVE_START_HIGHER_COST_THAN_ALL_OPPONENT_STAGE_GAIN_TWO_BLADE_ABILITY_ID =
   'PL!S-bp5-016-N:live-start-higher-cost-than-all-opponent-stage-gain-two-blade';
-export const S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID =
+// Retain the serialized ability ID for existing matches. Timing comes from the definition.
+export const S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID =
   'PL!S-bp5-017-N:live-start-blue-requirement-gain-blue-heart';
 export const SP_BP5_020_ACTIVATED_PAY_TWO_ENERGY_DRAW_ONE_ABILITY_ID =
   'PL!SP-bp5-020:activated-pay-two-energy-draw-one';
@@ -965,7 +966,8 @@ export const PL_S_BP5_010_CONTINUOUS_RED_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PL
   'PL!S-bp5-010:continuous-red-heart-five-opponent-live-requirement-plus-one';
 export const PL_S_BP5_011_ON_ENTER_BLUE_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID =
   'PL!S-bp5-011:on-enter-blue-heart-five-opponent-live-requirement-plus-one';
-export const PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID =
+// Retain the serialized ability ID for existing matches. Timing comes from the definition.
+export const PL_S_BP5_013_LIVE_SUCCESS_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID =
   'PL!S-bp5-013:live-start-green-requirement-four-gain-green-heart';
 export const PL_S_BP5_001_ON_ENTER_RELAY_FROM_NO_ABILITY_DRAW_ABILITY_ID =
   'PL!S-bp5-001:on-enter-relay-from-no-ability-draw-one';
@@ -2238,10 +2240,16 @@ export const N_BP9_003_ACTIVATED_REVEAL_PLACE_MEMBER_DRAW_ABILITY_ID =
   'PL!N-bp9-003:activated-reveal-place-member-draw';
 export const N_BP9_003_LIVE_START_MOVED_MEMBERS_GAIN_BLADE_ABILITY_ID =
   'PL!N-bp9-003:live-start-moved-members-gain-blade';
+export const N_BP9_005_LIVE_START_DIVERDIVA_CHOICES_ABILITY_ID =
+  'PL!N-bp9-005:live-start-diverdiva-choices';
+export const N_BP9_007_ON_ENTER_OWN_EFFECT_GAIN_SCORE_ABILITY_ID =
+  'PL!N-bp9-007:on-enter-own-effect-gain-score';
 export const N_BP9_009_ACTIVATED_MILL_PLACE_NIJIGASAKI_ABILITY_ID =
   'PL!N-bp9-009:activated-mill-place-nijigasaki';
 export const N_BP9_009_LIVE_START_MOVED_MEMBERS_CHOOSE_HEART_ABILITY_ID =
   'PL!N-bp9-009:live-start-moved-members-choose-heart';
+export const N_BP9_025_LIVE_SUCCESS_MATCHING_CHEER_TO_HAND_ABILITY_ID =
+  'PL!N-bp9-025:live-success-matching-cheer-to-hand';
 export const N_BP9_026_LIVE_START_NAMED_MEMBERS_REDUCE_REQUIREMENT_ABILITY_ID =
   'PL!N-bp9-026:live-start-named-members-reduce-requirement';
 

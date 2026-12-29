@@ -2,10 +2,12 @@ import { isDeepStrictEqual } from 'node:util';
 import { GameCommandType, type GameCommand } from '../../src/application/game-commands';
 import {
   GENERIC_DISCARD_LOOK_TOP_ABILITY_ID,
+  HS_BP5_002_ACTIVATED_PAY_TWO_ENERGY_PLAY_LOW_COST_MEMBER_ABILITY_ID as SAYAKA_PLAY,
   HS_BP6_001_LIVE_SUCCESS_CHEER_TO_TOP_ABILITY_ID,
   HS_BP6_005_LIVE_SUCCESS_DOLLCHESTRA_MEMBER_REVEALED_CHEER_TO_HAND_ABILITY_ID,
   HS_PB1_002_ACTIVATED_REVEAL_SAYAKA_MEMBER_STACK_BELOW_ABILITY_ID as SAYAKA_STACK,
   PB1_019_ACTIVATED_ABILITY_ID,
+  PL_PB1_018_ON_ENTER_BOTH_PLAY_LOW_COST_MEMBERS_WAITING_ABILITY_ID as NICO_PLAY,
   RIN_ACTIVATED_ABILITY_ID,
   S_BP6_021_ON_CHEER_SEND_NO_BLADE_AQOURS_MEMBER_ADDITIONAL_CHEER_ABILITY_ID,
 } from '../../src/application/card-effects/ability-ids';
@@ -138,6 +140,9 @@ export function withLegacyWaitingSelectionSequence(input: LegacyReplayInput): Ga
 export function withLegacyReplayHistory(input: LegacyHistoryComparison): GameState {
   const { before, expected, command, decision } = input;
   if (!isJuneV1Replay(input)) return expected;
+
+  const entryHistory = withLegacyEffectEntryController(input);
+  if (entryHistory !== expected) return entryHistory;
 
   const cheerHistory = withLegacyRevealedCheerMovement(input);
   if (cheerHistory !== expected) return cheerHistory;
@@ -393,6 +398,72 @@ export function withLegacyReplayHistory(input: LegacyHistoryComparison): GameSta
       { ...resolve, sequence: resolve.sequence + 1 },
     ],
   };
+}
+
+const legacyEntrySteps = new Map([
+  [SAYAKA_PLAY, 'HS_BP5_002_SELECT_EMPTY_STAGE_SLOT'],
+  [NICO_PLAY, 'PL_PB1_018_SELECT_EMPTY_STAGE_SLOT'],
+]);
+
+/** Nico lets each player choose a slot, but the original effect controller places both members. */
+function withLegacyEffectEntryController(input: LegacyHistoryComparison): GameState {
+  const { before, expected, command, decision } = input;
+  const effect = getCardActiveEffect(before);
+  if (
+    command.type !== GameCommandType.CONFIRM_EFFECT_STEP ||
+    decision.decisionType !== 'ACTIVE_EFFECT_SUBMITTED' ||
+    !effect ||
+    legacyEntrySteps.get(effect.abilityId) !== effect.stepId ||
+    decision.abilityId !== effect.abilityId ||
+    decision.stepId !== effect.stepId ||
+    decision.sourceCardObjectId !== effect.sourceCardId ||
+    command.effectId !== effect.id ||
+    command.playerId !== effect.awaitingPlayerId ||
+    (effect.abilityId === SAYAKA_PLAY && command.playerId !== effect.controllerId) ||
+    before.cardRegistry.get(effect.sourceCardId)?.ownerId !== effect.controllerId
+  )
+    return expected;
+
+  const slot = command.selectedSlot;
+  const cardId = effect.metadata?.selectedWaitingRoomCardId;
+  const player = before.players.find((p) => p.id === command.playerId);
+  const after = expected.players.find((p) => p.id === command.playerId);
+  const resolve = expected.actionHistory[before.actionHistory.length];
+  const entry = expected.eventLog[before.eventLog.length];
+  const event = entry?.event;
+  if (
+    !slot ||
+    !effect.selectableSlots?.includes(slot) ||
+    typeof cardId !== 'string' ||
+    player?.memberSlots.slots[slot] !== null ||
+    !player.waitingRoom.cardIds.includes(cardId) ||
+    after?.memberSlots.slots[slot] !== cardId ||
+    after.waitingRoom.cardIds.includes(cardId) ||
+    resolve?.type !== 'RESOLVE_ABILITY' ||
+    resolve.playerId !== command.playerId ||
+    resolve.payload.abilityId !== effect.abilityId ||
+    resolve.payload.sourceCardId !== effect.sourceCardId ||
+    resolve.payload.step !== 'PLAY_LOW_COST_MEMBER_FROM_WAITING_ROOM' ||
+    resolve.payload.playedCardId !== cardId ||
+    resolve.payload.toSlot !== slot ||
+    entry?.sequence !== before.eventSequence + 1 ||
+    event?.eventType !== TriggerCondition.ON_ENTER_STAGE ||
+    event.fromZone !== ZoneType.WAITING_ROOM ||
+    event.toZone !== ZoneType.MEMBER_SLOT ||
+    event.cardInstanceId !== cardId ||
+    event.toSlot !== slot ||
+    event.controllerId !== command.playerId ||
+    event.ownerId !== command.playerId ||
+    'cardEffectControllerId' in event
+  )
+    return expected;
+
+  const eventLog = [...expected.eventLog];
+  eventLog[before.eventLog.length] = {
+    ...entry,
+    event: { ...event, cardEffectControllerId: effect.controllerId },
+  };
+  return { ...expected, eventLog };
 }
 
 const CHEER_MOVEMENT_EVENT_ID = 'legacy-comparison:revealed-cheer-movement';

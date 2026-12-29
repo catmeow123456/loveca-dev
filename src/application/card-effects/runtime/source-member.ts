@@ -1,7 +1,14 @@
-import { getPlayerById, type GameState } from '../../../domain/entities/game.js';
+import {
+  getPlayerById,
+  type GameState,
+  type PendingAbilityState,
+} from '../../../domain/entities/game.js';
 import { findMemberSlot } from '../../../domain/entities/player.js';
 import type { SlotPosition } from '../../../shared/types/enums.js';
-import { getStageMemberLifecycleId } from './ability-source-lifecycle.js';
+import {
+  getPendingAbilitySourceLifecycleId,
+  getStageMemberLifecycleId,
+} from './ability-source-lifecycle.js';
 
 export function getSourceMemberSlot(
   game: GameState,
@@ -26,4 +33,15 @@ export function isCurrentStageMemberAbilitySource(
     (context.sourceLifecycleId === undefined ||
       getStageMemberLifecycleId(game, context.sourceCardId) === context.sourceLifecycleId)
   );
+}
+
+export function isCurrentPendingStageMemberSource(
+  game: GameState,
+  ability: PendingAbilityState
+): boolean {
+  return isCurrentStageMemberAbilitySource(game, {
+    controllerId: ability.controllerId,
+    sourceCardId: ability.sourceCardId,
+    sourceLifecycleId: getPendingAbilitySourceLifecycleId(game, ability),
+  });
 }
