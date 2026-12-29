@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { GameBoard } from '@/components/game/GameBoard';
 import { StageField } from '@/components/game/cloud-stage/StageField';
+import { LocalStageField, useStagePreferences } from '@/components/game/cloud-stage/useLocalStage';
 import {
   AbilityActivationStyleContext,
   type AbilityActivationStyle,
@@ -14,7 +15,7 @@ import {
 } from '../../../tests/helpers/ability-activation-fixture';
 import './review.css';
 applyTheme('dark');
-const cloudStage = new URLSearchParams(location.search).get('table') === 'cloud';
+const reviewStage = new URLSearchParams(location.search).get('table') === 'cloud';
 const store = () => useGameStore.getState();
 let scenario: ActivationScenario = 'stage';
 export function prepare() {
@@ -25,6 +26,8 @@ export function prepare() {
 }
 prepare();
 function App() {
+  const preferences = useStagePreferences();
+  const stage = reviewStage ? preferences : undefined;
   const view = useGameStore((s) => s.playerViewState);
   const [selected, setSelected] = React.useState<ActivationScenario>('stage');
   const [edgeStyle, setEdgeStyle] = React.useState<AbilityActivationStyle>(() => {
@@ -81,10 +84,10 @@ function App() {
             : '点击卡牌，再点击牌上方的起动效果。切换特效会自动重新准备，可反复对比。'}
         </span>
       </header>
-      <main className={cloudStage ? 'review-board cloud-stage' : 'review-board'}>
-        {cloudStage && <StageField />}
+      <main className={`review-board ${stage?.className ?? ''}`}>
+        {stage?.enabled && !LocalStageField && <StageField />}
         <AbilityActivationStyleContext.Provider value={edgeStyle}>
-          <GameBoard />
+          <GameBoard cloudStage={stage} />
         </AbilityActivationStyleContext.Provider>
       </main>
     </>

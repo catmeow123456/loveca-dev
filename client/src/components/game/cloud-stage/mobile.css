@@ -32,6 +32,9 @@
     background: none;
     border-color: #9d80c36b;
   }
+  .cloud-stage .battle-mobile-seat-summary [data-mobile-player-status-seat] > .truncate {
+    color: inherit;
+  }
   .cloud-stage .battle-mobile-seat-summary button[aria-pressed='true'] .battle-zone-label {
     color: #fff7fc;
     text-shadow: none;

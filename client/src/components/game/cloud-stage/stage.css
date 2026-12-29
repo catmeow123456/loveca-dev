@@ -3,20 +3,12 @@
 @import './depth.css';
 @import './mobile.css';
 @import './controls.css';
+@import './scenes/cloud/scene.css';
+@import './scenes/after-school/scene.css';
+@import './scene-picker.css';
 
 .cloud-stage {
-  --ink: #2c295e;
-  --milk: linear-gradient(170deg, #fffef7f2, #f4ebffe8 53%, #fff0f2ed);
-  --plum: linear-gradient(160deg, #7870bb, #514786 65%, #474078);
-  --pink: linear-gradient(#ff9cc7 0%, #ff618b 48%, #e93978 100%);
-  --metal: #ffe4a9;
-  --lacquer:
-    inset 0 1px 1px #fff, inset 0 -2px 3px #9a578854, 0 0 0 1px #af759969, 0 3px 7px #31195857;
-  --crystal: linear-gradient(135deg, #cdceff66, #6c64bf69 54%, #c3c0ec7d);
-  --rim:
-    inset 1px 1px 1px #fff9, inset -1px -1px 1px #b5b2f0be, inset 0 0 13px #e5def66b,
-    0 0 0 1px #6752b675, 0 5px 13px #2619495c;
-  background: #5659ae url('./art/cloud-stage.png') center/100% 100% no-repeat;
+  background: var(--stage-ground);
 }
 .cloud-stage > .battle-table {
   background: transparent;
@@ -30,18 +22,14 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at 50% 47%, #fffff500 43%, #4d308e12 92%),
-    linear-gradient(160deg, #ffe2cf14, transparent 54%, #ffbaf118);
+  background: var(--stage-sunlight);
 }
 .cloud-stage::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at center 60%, #9070ff22 6%, #26206be8 87%),
-    linear-gradient(150deg, #a8cfff78, transparent 32% 65%, #ff92d568);
+  background: var(--stage-live-light);
   opacity: 0;
   transition: opacity 0.6s;
 }
@@ -50,7 +38,7 @@
 }
 
 .cloud-stage img:is([src='/back.jpg'], [src$='/back.webp'], [src*='/back.webp?']) {
-  content: url('./art/blossom-back.png');
+  content: var(--stage-back);
 }
 @media (max-width: 767px) {
   .cloud-stage {
@@ -65,9 +53,6 @@
 /* The shared mulligan stays keyboard-operable and owns the entire opening. */
 .cloud-stage .mulligan-surface,
 .cloud-stage .mulligan-detail-pane {
-  --bg-surface: #2c2a59;
-  --bg-elevated: #443d76;
-  --bg-overlay: #363362;
   --text-primary: #fff8fe;
   --text-secondary: #e4dffa;
   --text-muted: #d7d1ee;
@@ -76,7 +61,6 @@
   color: var(--text-primary);
   border: 1px solid #fbe2b5a6;
   border-radius: 20px;
-  background: linear-gradient(142deg, #4d4786f7, #2a2756f7 56%, #302657f7);
   box-shadow:
     0 14px 40px #25135080,
     inset 0 1px 0 #ffeffc63;

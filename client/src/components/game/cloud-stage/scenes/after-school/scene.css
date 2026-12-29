@@ -1,0 +1,155 @@
+.stage-scene-preview.stage-scene-after-school {
+  background-image: url('./preview.webp');
+}
+
+.cloud-stage.stage-scene-after-school {
+  --ink: #183154;
+  --plum: linear-gradient(172deg, #3a628a, #233d66 66%, #1e385e);
+  --milk: linear-gradient(150deg, #fffef8f7, #ecf8ffe6 70%, #dce7f5f3);
+  --pink: linear-gradient(180deg, #ff8293, #f54b68 57%, #dc3050);
+  --crystal: linear-gradient(154deg, #fffcf4b5, #c1e1eee0 46%, #8cb7d4c2);
+  --rim: 0 1px 0 #fefcf8, inset 0 0 0 1px #fffd, 0 1px 1px 2px #33527327, 0 7px 16px #1234584a;
+  --lacquer: 0 1px 0 #fefcf8, inset 0 0 0 1px #fffd, 0 1px 1px 2px #33527342, 0 6px 10px #1c425435;
+  --stage-ground: #6093b3 url('./roof.webp') center bottom / 100% 101.32% no-repeat;
+  --stage-back: url('./ribbon-back.svg');
+  --stage-staff: url('./staff.svg');
+  --stage-sunlight:
+    radial-gradient(ellipse 34% 55% at 50% 51%, #163e6c5e 14%, #204d7950 67%, transparent 100%),
+    radial-gradient(ellipse 25% 40% at 0% 14%, #ffd7ab54 0%, transparent 100%),
+    linear-gradient(143deg, #ffd18f17, transparent 32%, #254b6e25 95%);
+  --stage-live-light:
+    radial-gradient(ellipse at center 57%, transparent 12%, #1b365b80 93%),
+    linear-gradient(145deg, #ffe0a887, transparent 42% 60%, #ff99b553);
+}
+
+/* The rehearsal mark sits in the gap between the energy tray and the hand. */
+@media (min-width: 1100px) {
+  .stage-scene-after-school:not(:has(.battle-auxiliary-rail[data-open='true']))
+    .stage-field::before {
+    content: '';
+    position: absolute;
+    left: 21.7%;
+    bottom: 4.55%;
+    width: 12.5%;
+    height: 8.75%;
+    opacity: 0.64;
+    transform: rotate(-7deg) skewX(-10deg);
+    background: url('./water.svg') center / 100% 100% no-repeat;
+    filter: drop-shadow(0 0.7px 0.55px #ffffffce);
+  }
+}
+
+/* Late afternoon light from the left, even during a LIVE. */
+.stage-scene-after-school .stage-field canvas {
+  opacity: 0.38;
+}
+.stage-scene-after-school .sky-spotlights {
+  background: linear-gradient(126deg, #ffe1a96b, transparent 32%, #f4ecb220 45%, transparent 60%);
+}
+.stage-scene-after-school .sky-spotlights i {
+  --light: #ffe7b465;
+  --angle: -32deg;
+}
+.stage-scene-after-school .sky-spotlights i:nth-child(even) {
+  display: none;
+}
+.stage-scene-after-school .sky-spotlights i:nth-child(3) {
+  --source: 23%;
+}
+
+.stage-scene-after-school .battle-support-zone,
+.stage-scene-after-school .battle-success-zone,
+.stage-scene-after-school .absolute > div.flex:has(> div > [data-zone-id='main-deck']) {
+  background: var(--crystal);
+  border-color: #fff2d5f0;
+  backdrop-filter: blur(13px) saturate(0.8);
+  box-shadow: var(--rim);
+}
+.stage-scene-after-school .battle-success-zone {
+  background: linear-gradient(145deg, #cee4eeac, #5982a9cf 70%, #5183a7c9);
+}
+.stage-scene-after-school .battle-success-zone .battle-zone-header::before,
+.stage-scene-after-school .battle-success-zone .battle-zone-header::after {
+  content: '♪';
+  color: #ffecad;
+}
+.stage-scene-after-school [data-player-identity-seat]::before {
+  content: '★';
+  color: #ffdc81;
+}
+.stage-scene-after-school :is([data-zone-id='main-deck'], .battle-support-zone) .battle-mini-action,
+.stage-scene-after-school
+  .battle-phase-surface
+  button:not([data-battle-ui-anchor='phase-primary-action']) {
+  color: var(--ink);
+  background: var(--milk);
+  border-color: #fffefa;
+}
+.stage-scene-after-school [data-battle-ui-anchor='opponent-hand'] > .battle-card-face {
+  border-color: #fff1c5;
+  box-shadow:
+    0 0 0 1px #71452488,
+    0 3px 6px #17284c70,
+    2px 9px 11px #1824424a;
+}
+.stage-scene-after-school [data-perspective-surface='desktop-opponent'] + div::before {
+  filter: drop-shadow(0 1px 1px #2035536a) drop-shadow(0 2px 3px #25354f7d);
+}
+.stage-scene-after-school [data-perspective-surface='desktop-opponent'] + div > span {
+  color: #fffced !important;
+  text-shadow: 0 1px 3px #10264b !important;
+}
+.stage-scene-after-school [data-battle-live-slot] > span:only-child {
+  border-color: #fff9df;
+  background:
+    linear-gradient(140deg, #355c84f2, #1e4063e3 80%),
+    repeating-linear-gradient(40deg, #9ccbee 0 10px, #37628f 10px 12px);
+  box-shadow:
+    0 2px 4px #1026478c,
+    inset 0 0 0 3px #dfeeed47,
+    inset 0 -3px 10px #2946689f;
+}
+.stage-scene-after-school [data-battle-live-slot] > span:only-child::before {
+  color: #fffdf1;
+  font-family: Avenir, Georgia, serif;
+  letter-spacing: 0.1em;
+}
+.stage-scene-after-school [data-battle-live-slot] > span:only-child::after {
+  mask: none;
+  border: 1px dashed #afcce8a1;
+  background: linear-gradient(90deg, #65bdff 0 33.33%, #ff636e 33.33% 66.66%, #66e8a0 66.66% 100%)
+    50% 75% / 37% 4% no-repeat;
+}
+.stage-scene-after-school .battle-live-requirements {
+  filter: drop-shadow(0 1px 2px #13294799);
+}
+.stage-scene-after-school .battle-success-slot > .battle-card-face.border-dashed {
+  background: #24486651;
+  border-color: #fffef2;
+}
+.stage-scene-after-school
+  .battle-card-slot[data-zone-id^='slot-']
+  [data-card-surface]:not(.rotate-90) {
+  --cast: 3px 5px 6px #15244055, 6px 13px 15px #1b364d63;
+}
+.stage-scene-after-school .mulligan-surface,
+.stage-scene-after-school .mulligan-detail-pane {
+  --bg-surface: #162c4e;
+  --bg-elevated: #2c4e76;
+  --bg-overlay: #233d66;
+  background: linear-gradient(142deg, #355f83f7, #152947fa 75%, #213f63f7);
+}
+@media (max-width: 767px) {
+  .cloud-stage.stage-scene-after-school {
+    background-position: 17% top;
+    background-size: auto 100%;
+  }
+  .stage-scene-after-school .battle-mobile-actions button:not([aria-pressed='true']) {
+    background: var(--plum);
+  }
+  body:has(.cloud-stage.stage-scene-after-school) .solo-trigger {
+    background: #dbf1fa;
+    color: #183154;
+    border-color: #89add5;
+  }
+}

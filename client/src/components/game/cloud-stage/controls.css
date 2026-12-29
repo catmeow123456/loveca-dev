@@ -116,6 +116,13 @@
       var(--battle-viewport-height, 100dvh) - var(--control-height) - var(--edge) - 64px
     );
   }
+  /* A floating log covers the left 420px without reserving any board width.
+     Keep the scene picker beside it while leaving the card plane untouched. */
+  .cloud-stage:has(.battle-side-panel[data-docked='false'])
+    .battle-toolbar-settings
+    .battle-toolbar-menu {
+    left: 420px;
+  }
 }
 @media (min-width: 768px) and (max-height: 660px) {
   body:has(.cloud-stage:not(.cloud-rehearsal)) .solo-assistant {

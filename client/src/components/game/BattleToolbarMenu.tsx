@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { LocalStageSetting } from './cloud-stage/useLocalStage';
-import { BookOpen, Flower2, Layers, Settings2 } from 'lucide-react';
+import { BookOpen, Layers, Settings2 } from 'lucide-react';
+import { StageScenePicker } from './cloud-stage/StageScenePicker';
 import { ThemeToggle } from '@/components/common';
 import { PresentationModeButton } from '@/components/common/PresentationModeButton';
 import { BattleEffectsToggle } from './BattleEffectsToggle';
@@ -143,6 +144,25 @@ export function BattleSettingsMenu({
       <BattleToolbarMenu label="对战设置" icon={<Settings2 size={16} />} compact={compact}>
         {(close) => (
           <>
+            {import.meta.env.DEV && cloudStage && (
+              <button
+                type="button"
+                role="switch"
+                aria-label="立体舞台"
+                aria-checked={cloudStage.enabled}
+                className="button-ghost flex min-h-12 w-full items-center justify-between gap-4 px-2"
+                onClick={() => cloudStage.onChange(!cloudStage.enabled)}
+              >
+                <span>立体舞台</span>
+                <span className="flex items-center gap-1 text-xs">
+                  <Layers size={16} aria-hidden="true" />
+                  {cloudStage.enabled ? '已开启' : '已关闭'}
+                </span>
+              </button>
+            )}
+            {import.meta.env.DEV && cloudStage?.enabled && (
+              <StageScenePicker scene={cloudStage.scene} onSceneChange={cloudStage.onSceneChange} />
+            )}
             <div className="flex min-h-12 items-center justify-between gap-4 px-2">
               <span>Excel 模式</span>
               <PresentationModeButton compact />
@@ -160,22 +180,6 @@ export function BattleSettingsMenu({
               <span>界面主题</span>
               <ThemeToggle />
             </div>
-            {import.meta.env.DEV && cloudStage && (
-              <button
-                type="button"
-                role="switch"
-                aria-label="云上花舞台"
-                aria-checked={cloudStage.enabled}
-                className="button-ghost flex min-h-12 w-full items-center justify-between gap-4 px-2"
-                onClick={() => cloudStage.onChange(!cloudStage.enabled)}
-              >
-                <span>云上花舞台</span>
-                <span className="flex items-center gap-1 text-xs">
-                  <Flower2 size={16} aria-hidden="true" />
-                  {cloudStage.enabled ? '已开启' : '已关闭'}
-                </span>
-              </button>
-            )}
             {showBattleEffects && (
               <div className="flex min-h-12 items-center justify-between gap-4 px-2">
                 <span>对战特效</span>

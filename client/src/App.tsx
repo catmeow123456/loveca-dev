@@ -1594,7 +1594,7 @@ function AppContent() {
     const cloudStage =
       import.meta.env.DEV && gameBriefingMode && !capabilities.isReadOnly ? localStage : undefined;
     return withPublicTableLayer(
-      <BattleViewportShell className={cloudStage?.enabled ? 'cloud-stage' : undefined}>
+      <BattleViewportShell className={cloudStage?.className}>
         <AppSurfaceTiming surface="game" dataSource="battle-view" />
         <GameBoard
           cloudStage={cloudStage}

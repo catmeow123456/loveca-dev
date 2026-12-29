@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import { stageScenes } from '../../src/components/game/cloud-stage/scenes/catalog';
+
 const source = (page: Page, id = 'source') =>
   page.locator(`[data-ability-activation-source="${id}"]`).first();
 const ink = (page: Page) => page.locator('[data-ability-activation-ink]');
@@ -127,6 +129,90 @@ for (const narrow of [false, true])
     await expect(floor(page)).toHaveCount(0);
     expect(await card.boundingBox()).toEqual(rest);
   });
+
+test('switching scenery keeps the same game, card and activation, independently of table mode', async ({
+  page,
+}) => {
+  await prepare(page, 'rainbow', 'cloud');
+  await page.addStyleTag({ content: '.review-bar { display: none }' });
+  const settings = page.getByRole('button', { name: '对战设置', exact: true });
+  const picker = page.getByRole('group', { name: '舞台场景' });
+  const cloud = picker.getByRole('radio', { name: '云上花舞台' });
+  const roof = picker.getByRole('radio', { name: '放学后' });
+  const board = page.locator('.review-board');
+  const before = await snapshot(page);
+  const card = source(page);
+  const print = await card.elementHandle();
+  const rest = await card.boundingBox();
+  await settings.click();
+  await expect(cloud).toBeChecked();
+  await expect(board).toHaveCSS('background-image', /cloud-stage\.png/);
+  await roof.check();
+  await expect(board).toHaveCSS('background-image', /roof\.webp/);
+  await page.keyboard.press('Escape');
+  expect(await print!.evaluate((node) => node.isConnected)).toBe(true);
+  expect(await card.boundingBox()).toEqual(rest);
+  expect(await snapshot(page)).toEqual(before);
+
+  await page.getByRole('button', { name: '切换到普通桌面' }).click();
+  await expect(board).not.toHaveClass(/cloud-stage/);
+  await settings.click();
+  await expect(picker).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '切换到立体舞台' }).click();
+  await expect(board).toHaveCSS('background-image', /roof\.webp/);
+  expect(await snapshot(page)).toEqual(before);
+
+  await activate(page);
+  await expect(ink(page)).toHaveCount(1);
+  await pauseLiftAt(page, 450);
+  expect((await card.boundingBox())!.width).toBeGreaterThan(rest!.width * 1.08);
+  await expect
+    .poll(async () => (await snapshot(page)).activationCount)
+    .toBe(before.activationCount + 1);
+  await expect(floor(page)).toHaveCount(0);
+  await page.reload();
+  await settings.click();
+  await expect(roof).toBeChecked();
+  await roof.press('ArrowLeft');
+  await expect(cloud).toBeChecked();
+  await expect(board).toHaveCSS('background-image', /cloud-stage\.png/);
+});
+
+test('mobile falls back to cloud and loads artwork for each registered scene', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('loveca.cloud-stage.scene', 'retired'));
+  await prepare(page, 'rainbow', 'cloud');
+  await page.addStyleTag({ content: '.review-bar { display: none }' });
+  await page.getByRole('button', { name: '对战设置', exact: true }).click();
+  const picker = page.getByRole('group', { name: '舞台场景' });
+  await expect(picker.getByRole('radio', { name: '云上花舞台' })).toBeChecked();
+  for (const { id, name } of stageScenes) {
+    await picker.getByRole('radio', { name, exact: true }).check();
+    const preview = picker.locator(`.stage-scene-preview.stage-scene-${id}`);
+    const board = page.locator(`.review-board.stage-scene-${id}`);
+    for (const surface of [preview, board]) {
+      await surface.evaluate(async (node) => {
+        const style = getComputedStyle(node);
+        const images = [style.backgroundImage];
+        if (node.classList.contains('review-board')) {
+          images.push(
+            style.getPropertyValue('--stage-back'),
+            style.getPropertyValue('--stage-staff')
+          );
+        }
+        for (const css of images) {
+          const url = css.match(/url\((['"]?)(.+?)\1\)/)?.[2];
+          if (!url)
+            throw new Error(`Missing stage image for ${node.className} in ${css.slice(0, 100)}`);
+          const image = new Image();
+          image.src = url;
+          await image.decode();
+        }
+      });
+    }
+  }
+});
 
 for (const style of ['rainbow', 'flow', 'ink'] as const)
   for (const narrow of [false, true])
