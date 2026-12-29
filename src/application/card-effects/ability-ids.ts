@@ -2240,10 +2240,16 @@ export const N_BP9_003_ACTIVATED_REVEAL_PLACE_MEMBER_DRAW_ABILITY_ID =
   'PL!N-bp9-003:activated-reveal-place-member-draw';
 export const N_BP9_003_LIVE_START_MOVED_MEMBERS_GAIN_BLADE_ABILITY_ID =
   'PL!N-bp9-003:live-start-moved-members-gain-blade';
+export const N_BP9_005_LIVE_START_DIVERDIVA_CHOICES_ABILITY_ID =
+  'PL!N-bp9-005:live-start-diverdiva-choices';
+export const N_BP9_007_ON_ENTER_OWN_EFFECT_GAIN_SCORE_ABILITY_ID =
+  'PL!N-bp9-007:on-enter-own-effect-gain-score';
 export const N_BP9_009_ACTIVATED_MILL_PLACE_NIJIGASAKI_ABILITY_ID =
   'PL!N-bp9-009:activated-mill-place-nijigasaki';
 export const N_BP9_009_LIVE_START_MOVED_MEMBERS_CHOOSE_HEART_ABILITY_ID =
   'PL!N-bp9-009:live-start-moved-members-choose-heart';
+export const N_BP9_025_LIVE_SUCCESS_MATCHING_CHEER_TO_HAND_ABILITY_ID =
+  'PL!N-bp9-025:live-success-matching-cheer-to-hand';
 export const N_BP9_026_LIVE_START_NAMED_MEMBERS_REDUCE_REQUIREMENT_ABILITY_ID =
   'PL!N-bp9-026:live-start-named-members-reduce-requirement';
 

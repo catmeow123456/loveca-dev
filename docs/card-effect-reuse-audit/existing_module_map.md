@@ -21,6 +21,16 @@
 - 同构批量扩样本：`docs/card-effect-reuse-audit/card_effect_batch_expansions.md`
 - 缺口与下一步：`docs/card-effect-reuse-audit/module_gap_list.md`
 
+## 2026-12-29 虹咲新增卡
+
+`cards_export_2026-12-29.json`（SHA-256 `c8c75319eff449fd874165bf8a771eb9f7cec048d81c8fa51e0019df24143ad8`）共 3066 条。相对 12 月 28 日新增 3 条 DRAFT 印刷，对应 2 张成员、1 张 LIVE。下列 3 条能力均已完整实现，按 `baseCardCodes` 覆盖全罕度。各条 `effectText` 与导出中文逐字一致，均无起动按钮。
+
+| 基础编号 | 费用或分数、卡名、导出罕度 | 能力时点 | 结算与复用模块 | 测试 |
+| --- | --- | --- | --- | --- |
+| `PL!N-bp9-005` | 费用4「宫下爱」 P+ | LIVE 开始 | `cards/n-bp9-005-ai.ts` 先按己方舞台有无异名 DiverDiva 确定选择 1 或 2 次，可重复选。费用仅改其他 DiverDiva，读取来源有效费用或离场前最终信息。加刀可选自己。复用公开分支、费用设定、目标加刀和下方授予，按实际宿主结算。 | `december-29-nijigasaki.test.ts`、`ll-bp8-001-granted-member-below-abilities.test.ts` |
+| `PL!N-bp9-007` | 费用13「优木雪菜」 P | 登场 | `shared/on-enter-gain-live-total-score.ts` 新增 `OWN_CARD_EFFECT_ENTRY`，按触发事件的卡效控制者判断。因己方卡效登场时，直到 LIVE 结束前获得合计分数 +1，绑定本次登场的成员。普通出牌、换手、对方效果和重发登场能力均不加分。 | `december-29-nijigasaki.test.ts`、`on-enter-gain-live-total-score.test.ts`、`n-bp3-007-setsuna.test.ts` |
+| `PL!N-bp9-025` | 分数4「Sweet Eyes」 SECL | LIVE 成功 | `cards/n-bp9-025-sweet-eyes.ts` 先选己方舞台 1 名虹咲成员，再按有效 HEART 与有效判心同色匹配己方声援成员。复用 `effects/cheer-selection.ts` 区分本次声援历史和仍可移动的卡。至多回手 1 张，有橙判心则至多 2 张。公开选卡确认后整批重验，复用声援移动事件及后续触发。 | `december-29-nijigasaki.test.ts` |
+
 ## 2026-12-28 全系列草稿增量
 
 `cards_export_2026-12-28.json`（SHA-256 `84161e5d232993305c8b8bda00cd75cb56b0da45d5171e0361a9457ac0b56069`）共 3063 条。全系列 `status === 'DRAFT'` 有 27 条印刷、26 个基础编号。18 个基础编号已有实现，本批新增 6 张成员、2 张 LIVE，共 9 条印刷。15 段完整中文按时点登记 16 条能力，均已完整实现，以 `baseCardCodes` 覆盖全罕度。费用 15「矢泽日香（矢泽妮可）」的登场和 LIVE 开始共用一段中文。两条起动能力的按钮正文与定义共用各自的卡文常量。
@@ -543,7 +553,7 @@ JSON三层审计覆盖以上4个基础编号的6条印刷、6条能力段落；�
 
 | 基础编号 | 覆盖与卡牌 | 实现与复用边界 | focused tests |
 | --- | --- | --- | --- |
-| `LL-bp8-001` | 当前 `R+`，DRAFT；费用15「矢泽日香（矢泽妮可）&宫下爱&赛拉丝·柳田·利林费尔德」；基础编号全罕度 | 三段完整实现。单卡 `cards/ll-bp8-001-nico-ai-seras.ts` 承载登场／LIVE成功私密检视6张、任选任意成员；点击单张成员直接提交并进入公开停留，展示结束后叠入同一宿主规则对象，余牌成组入休息室。不选保留“全部放置入休息室”，无额外选卡确认按钮。新增窄动作 `runtime/inspection-member-below.ts`，不绕经休息室。常时复用由叶月恋晋升的 `runtime/granted-member-below-abilities.ts`，仅三个姓名授予起动／LIVE开始；14种唯一能力均接通原卡与宿主的完整流程。同 abilityId 的两张下方卡分别入队、排序、计次与叠加，pending/activeEffect/SCORE 保留实例；触发后授予卡移除不取消已诱发能力，自身费用与修正绑定宿主生命周期。 | `ll-bp8-001-nico-ai-seras.test.ts`、`ll-bp8-001-granted-member-below-abilities.test.ts`、Ren授予回归、classification/token/text governance |
+| `LL-bp8-001` | 当前 `R+`，DRAFT；费用15「矢泽日香（矢泽妮可）&宫下爱&赛拉丝·柳田·利林费尔德」；基础编号全罕度 | 三段完整实现。单卡 `cards/ll-bp8-001-nico-ai-seras.ts` 承载登场／LIVE成功私密检视6张、任选任意成员；点击单张成员直接提交并进入公开停留，展示结束后叠入同一宿主规则对象，余牌成组入休息室。不选保留“全部放置入休息室”，无额外选卡确认按钮。新增窄动作 `runtime/inspection-member-below.ts`，不绕经休息室。常时复用由叶月恋晋升的 `runtime/granted-member-below-abilities.ts`，仅三个姓名授予起动／LIVE开始；21 种唯一能力均接通原卡与宿主的完整流程，含费用 4「宫下爱」的 DiverDiva 重复选项。同 abilityId 的两张下方卡分别入队、排序、计次与叠加，pending/activeEffect/SCORE 保留实例；触发后授予卡移除不取消已诱发能力，自身费用与修正绑定宿主生命周期。 | `ll-bp8-001-nico-ai-seras.test.ts`、`ll-bp8-001-granted-member-below-abilities.test.ts`、Ren授予回归、classification/token/text governance |
 | `PL!S-pb2-000` | 当前 `DUO`、`R`；费用15「松浦果南&小原鞠莉」；基础编号全罕度 | 三段完整实现。双换手扩展既有白名单及费用/命令入口，本身不限团体；登场抽2弃2复用 `shared/draw-then-discard.ts`，独立能力 ID 保留全角数字完整正文。单卡 `cards/s-pb2-000-kanan-mari.ts` 通过 `effects/relay-entry-provenance.ts` 核对触发事件截止时本回合最近一次登场与两名 Aqours 换手记录；至多2张 Aqours LIVE 有序置顶复用由费用10栞子晋升的 `shared/waiting-room-live-to-deck-top.ts`。非空选择先双方公开、到期整体重验再一次移动；0选不创建展示。 | `s-pb2-000-kanan-mari.test.ts`、`relay-entry-provenance.test.ts`、`n-pb1-010-shioriko.test.ts`、`draw-then-discard.test.ts`、member-cost-payment/member-play-options/cost-calculator |
 | `PL!N-bp8-022` | 当前 `N`，DRAFT；费用13「三船栞子」；基础编号全罕度 | 常时完整实现。`domain/rules/live-modifiers.ts` 动态复用己方其他顶层虹咲成员计数与 SOURCE_MEMBER BLADE 构造，不计宿主、对方或下方成员，不持久化临时加成，不新增 workflow。 | `n-bp8-022-shioriko.test.ts`、`live-modifiers.test.ts`、classification/token/text governance |
 

@@ -129,8 +129,11 @@ import {
   PL_BP8_015_LIVE_SUCCESS_DRAW_ONE_DISCARD_ONE_ABILITY_ID,
   N_BP9_003_ACTIVATED_REVEAL_PLACE_MEMBER_DRAW_ABILITY_ID,
   N_BP9_003_LIVE_START_MOVED_MEMBERS_GAIN_BLADE_ABILITY_ID,
+  N_BP9_005_LIVE_START_DIVERDIVA_CHOICES_ABILITY_ID,
+  N_BP9_007_ON_ENTER_OWN_EFFECT_GAIN_SCORE_ABILITY_ID,
   N_BP9_009_ACTIVATED_MILL_PLACE_NIJIGASAKI_ABILITY_ID,
   N_BP9_009_LIVE_START_MOVED_MEMBERS_CHOOSE_HEART_ABILITY_ID,
+  N_BP9_025_LIVE_SUCCESS_MATCHING_CHEER_TO_HAND_ABILITY_ID,
   N_BP9_026_LIVE_START_NAMED_MEMBERS_REDUCE_REQUIREMENT_ABILITY_ID,
   N_BP8_003_LIVE_SUCCESS_LOOK_TOP_FIVE_NO_BLADE_HEART_NIJIGASAKI_MEMBER_ABILITY_ID,
   N_BP8_021_ACTIVATED_DISCARD_TWO_PLACE_NIJIGASAKI_LIVE_REDUCE_NEXT_LIVE_SET_LIMIT_ABILITY_ID,
@@ -3285,10 +3288,16 @@ const N_BP9_003_ACTIVATED_REVEAL_PLACE_MEMBER_DRAW_EFFECT_TEXT =
   '【起动】【１回合１次】将手牌的１张『虹咲』的成员卡公开：将因此被公开的成员卡正面朝上放置于自己的LIVE卡区。此后，抽１张卡。';
 const N_BP9_003_LIVE_START_MOVED_MEMBERS_GAIN_BLADE_EFFECT_TEXT =
   '【LIVE开始时】此回合自己从LIVE卡区放置入休息室的『虹咲』的成员卡每有１张，LIVE结束时为止，获得[ブレード]。';
+const N_BP9_005_LIVE_START_DIVERDIVA_CHOICES_EFFECT_TEXT =
+  '【LIVE开始时】从以下选择１项。自己的舞台上存在与此成员名称不同的『DiverDiva』的成员的场合，改为选择２项。可以选择重复的选项。\n・LIVE结束时为止，存在于自己的舞台的１名其他的『DiverDiva』的成员的费用变为与此成员相同。\n・LIVE结束时为止，存在于自己的舞台的１名『DiverDiva』的成员获得[ブレード]。';
+const N_BP9_007_ON_ENTER_OWN_EFFECT_GAIN_SCORE_EFFECT_TEXT =
+  '【登场】此卡因自己的卡片的效果登场的场合，LIVE结束时为止，获得「【常时】LIVE的合计分数＋１。」。';
 const N_BP9_009_ACTIVATED_MILL_PLACE_NIJIGASAKI_EFFECT_TEXT =
   '【起动】【１回合１次】将卡组顶的１张卡片放置入休息室：因此放置入休息室的卡片为『虹咲』的卡片的场合，可以将该卡正面朝上放置于自己的LIVE卡区。';
 const N_BP9_009_LIVE_START_MOVED_MEMBERS_CHOOSE_HEART_EFFECT_TEXT =
   '【LIVE开始时】此回合从自己的LIVE卡区将『虹咲』的成员卡放置入休息室的场合，指定１个任意的HEART的颜色。那些卡片中存在持有该颜色的HEART的卡片的场合，LIVE结束时为止，获得１个该颜色的HEART。';
+const N_BP9_025_LIVE_SUCCESS_MATCHING_CHEER_TO_HAND_EFFECT_TEXT =
+  '【LIVE成功时】选择存在于自己的舞台的１名『虹咲』的成员。从因声援被公开的自己的卡片中，将至多１张持有与选择的成员持有的HEART相同颜色的BLADE HEART的成员卡加入手牌。因声援被公开的自己的卡牌中存在持有[オレンジブレード]的卡片的场合，改为将至多２张加入手牌。';
 const N_BP9_026_LIVE_START_NAMED_MEMBERS_REDUCE_REQUIREMENT_EFFECT_TEXT =
   '【LIVE开始时】「中须霞」，存在于自己的舞台，或此回合从自己的LIVE卡区被放置入休息室的场合，此卡的必要HEART减少[無ハート]。对于「樱坂雫」、「天王寺璃奈」、「三船栞子」也处理以上效果。';
 
@@ -4751,6 +4760,26 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
     effectText: N_BP9_003_LIVE_START_MOVED_MEMBERS_GAIN_BLADE_EFFECT_TEXT,
   },
   {
+    abilityId: N_BP9_005_LIVE_START_DIVERDIVA_CHOICES_ABILITY_ID,
+    baseCardCodes: ['PL!N-bp9-005'],
+    category: CardAbilityCategory.LIVE_START,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_LIVE_START,
+    queued: true,
+    implemented: true,
+    effectText: N_BP9_005_LIVE_START_DIVERDIVA_CHOICES_EFFECT_TEXT,
+  },
+  {
+    abilityId: N_BP9_007_ON_ENTER_OWN_EFFECT_GAIN_SCORE_ABILITY_ID,
+    baseCardCodes: ['PL!N-bp9-007'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    queued: true,
+    implemented: true,
+    effectText: N_BP9_007_ON_ENTER_OWN_EFFECT_GAIN_SCORE_EFFECT_TEXT,
+  },
+  {
     abilityId: N_BP9_009_ACTIVATED_MILL_PLACE_NIJIGASAKI_ABILITY_ID,
     baseCardCodes: ['PL!N-bp9-009'],
     category: CardAbilityCategory.ACTIVATED,
@@ -4774,6 +4803,16 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
     queued: true,
     implemented: true,
     effectText: N_BP9_009_LIVE_START_MOVED_MEMBERS_CHOOSE_HEART_EFFECT_TEXT,
+  },
+  {
+    abilityId: N_BP9_025_LIVE_SUCCESS_MATCHING_CHEER_TO_HAND_ABILITY_ID,
+    baseCardCodes: ['PL!N-bp9-025'],
+    category: CardAbilityCategory.LIVE_SUCCESS,
+    sourceZone: CardAbilitySourceZone.LIVE_CARD,
+    triggerCondition: TriggerCondition.ON_LIVE_SUCCESS,
+    queued: true,
+    implemented: true,
+    effectText: N_BP9_025_LIVE_SUCCESS_MATCHING_CHEER_TO_HAND_EFFECT_TEXT,
   },
   {
     abilityId: N_BP9_026_LIVE_START_NAMED_MEMBERS_REDUCE_REQUIREMENT_ABILITY_ID,

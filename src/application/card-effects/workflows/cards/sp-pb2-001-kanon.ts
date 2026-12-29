@@ -10,7 +10,7 @@ import {
   type PendingAbilityState,
 } from '../../../../domain/entities/game.js';
 import {
-  createEnterStageEvent,
+  createCardEffectEnterStageEvent,
   type EnterStageEvent,
   type EnterWaitingRoomEvent,
 } from '../../../../domain/events/game-events.js';
@@ -674,11 +674,10 @@ function playInspectedMemberToEmptySlot(
   }
   const state = emitGameEvent(
     moveResult.gameState,
-    createEnterStageEvent(
+    createCardEffectEnterStageEvent(
       selectedCardId,
       ZoneType.INSPECTION_ZONE,
       selectedSlot,
-      card.ownerId,
       player.id
     )
   );
