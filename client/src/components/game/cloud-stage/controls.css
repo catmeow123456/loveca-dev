@@ -1,0 +1,178 @@
+/* Keep the regular room, log, viewpoint and settings actions available. */
+@media (min-width: 768px) {
+  .cloud-stage:not(.cloud-rehearsal) .battle-desktop-toolbar {
+    gap: 4px;
+    padding: 3px 6px;
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--bg-surface) 91%, transparent);
+    border: 1px solid #fcddffc4;
+    box-shadow: var(--rim);
+    backdrop-filter: blur(12px);
+  }
+  .cloud-stage .battle-desktop-toolbar > .flex {
+    gap: 3px;
+  }
+  .cloud-stage .battle-desktop-toolbar .battle-toolbar-control {
+    min-height: 32px;
+    height: 32px;
+    padding-inline: 7px;
+    border-radius: 20px;
+    gap: min(4px, var(--tool-label, 12px));
+    font-size: var(--tool-label, 12px);
+  }
+  .cloud-stage .battle-toolbar-control span {
+    font-size: var(--tool-label, 12px);
+  }
+  /* Online rooms add chat, a spectator count and sometimes a Hextech menu.
+     Keep their controls inside the space reserved beside the card backs. */
+  .cloud-stage [data-battle-room-actions] {
+    gap: 3px;
+  }
+  .cloud-stage [data-battle-room-actions] > div,
+  .cloud-stage .battle-desktop-toolbar:has([data-battle-room-actions]) .battle-toolbar-settings {
+    --tool-label: 0px;
+  }
+  .cloud-stage .battle-toolbar-control [data-room-format] {
+    font-size: 0;
+    margin-left: 0;
+  }
+  .cloud-stage .battle-toolbar-control > span.absolute,
+  .cloud-stage .battle-toolbar-control [data-room-spectators] {
+    font-size: 11px;
+  }
+  .cloud-stage:has(.battle-desktop-toolbar .hextech-summary) {
+    --hextech-space: 32px;
+  }
+  .cloud-stage .battle-desktop-toolbar .hextech-summary > summary {
+    position: relative;
+    min-height: 32px;
+    padding: 3px 5px;
+    gap: 0;
+    font-size: 0;
+  }
+  .cloud-stage .battle-desktop-toolbar .hextech-summary-ready {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    background: var(--bg-surface);
+    border-radius: 50%;
+  }
+  .cloud-stage .battle-desktop-toolbar .hextech-emblem {
+    width: 19px;
+    height: 22px;
+  }
+  .cloud-stage .battle-desktop-toolbar .hextech-summary-chevron {
+    display: none;
+  }
+  .cloud-stage .battle-desktop-toolbar .battle-table-switch {
+    color: var(--accent-primary);
+    gap: min(4px, var(--mode-label, 12px));
+  }
+  .cloud-stage .battle-table-switch span {
+    font-size: var(--mode-label, 12px);
+  }
+  .cloud-stage .battle-mode-controls > :is(:first-child, .w-px),
+  .cloud-stage .battle-perspective-switch > svg {
+    display: none;
+  }
+  .cloud-stage .battle-perspective-switch,
+  .cloud-stage .battle-perspective-switch label {
+    height: 32px;
+  }
+  .cloud-stage .battle-perspective-switch label {
+    width: 32px;
+  }
+  .cloud-stage .battle-toolbar-menu {
+    border-radius: 18px;
+  }
+  body:has(.cloud-stage:not(.cloud-rehearsal)) .solo-assistant {
+    top: auto;
+    bottom: max(112px, 76px + 4.55dvh);
+    right: 1.4vw;
+  }
+  body:has(.cloud-stage:not(.cloud-rehearsal)) .solo-panel {
+    max-height: 65dvh;
+  }
+}
+/* A docked log takes 420px. Keep icon hit targets and the two seat labels
+   in a single row without crossing the opponent's hand. */
+@media (min-width: 768px) {
+  .cloud-stage:has(.battle-auxiliary-rail[data-open='true']) {
+    --tool-label: 0px;
+    --hand-guard: 317px;
+    --mode-label: 0px;
+    --tool-gap: 0px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1365px) {
+  .cloud-stage {
+    --tool-label: 0px;
+    --hand-guard: 458px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1060px) {
+  .cloud-stage {
+    --hand-guard: 317px;
+    --mode-label: 0px;
+    --tool-gap: 0px;
+  }
+}
+@media (min-width: 768px) {
+  .cloud-stage .battle-mode-controls > button:not(.button-secondary) {
+    font-size: var(--mode-label, 12px);
+    gap: min(6px, var(--mode-label, 12px));
+    padding-inline: 8px;
+  }
+  .cloud-stage .battle-desktop-toolbar .battle-mode-controls,
+  .cloud-stage .battle-desktop-toolbar > .flex:first-child {
+    gap: var(--tool-gap, 3px);
+  }
+  /* Limit the spread of card backs, not their size. Only public counts are displayed. */
+  .cloud-stage:not(.cloud-rehearsal) [data-battle-ui-anchor='opponent-hand'] {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: center;
+    justify-items: center;
+    margin-inline: auto;
+    width: max-content;
+    max-width: calc(100% - 2 * (var(--hand-guard, 572px) + var(--hextech-space, 0px)));
+  }
+  .cloud-stage:not(.cloud-rehearsal) [data-battle-ui-anchor='opponent-hand'] > div {
+    position: relative;
+    left: auto !important;
+    top: auto;
+    transform: none !important;
+    margin-inline: -0.48vw;
+    scale: 0.94;
+  }
+  .cloud-stage .battle-toolbar-settings,
+  .cloud-stage .battle-toolbar-settings > .relative {
+    position: static;
+  }
+  .cloud-stage .battle-toolbar-settings .battle-toolbar-menu {
+    left: max(0px, 100% - 18rem);
+    right: auto;
+    max-height: calc(
+      var(--battle-viewport-height, 100dvh) - var(--control-height) - var(--edge) - 64px
+    );
+  }
+  /* A floating log covers the left 420px without reserving any board width.
+     Keep the scene picker beside it while leaving the card plane untouched. */
+  .cloud-stage:has(.battle-side-panel[data-docked='false'])
+    .battle-toolbar-settings
+    .battle-toolbar-menu {
+    left: 420px;
+  }
+}
+@media (min-width: 768px) and (max-height: 660px) {
+  body:has(.cloud-stage:not(.cloud-rehearsal)) .solo-assistant {
+    bottom: 92px;
+    right: 5px;
+  }
+  body:has(.cloud-stage:not(.cloud-rehearsal)) .solo-trigger {
+    font-size: 0;
+    padding-inline: 9px;
+    gap: 0;
+  }
+}

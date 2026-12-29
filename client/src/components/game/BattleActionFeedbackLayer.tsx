@@ -1,3 +1,4 @@
+import { frameTransform, getMemberFrame, type MemberFrame } from '@/lib/cardFrame';
 import { getPresentationPortalRoot } from '@/lib/appPresentation';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -20,6 +21,7 @@ interface FeedbackPosition {
   readonly top: number;
   readonly width: number;
   readonly height: number;
+  readonly frame?: MemberFrame;
 }
 
 function getFallbackPosition(): FeedbackPosition {
@@ -174,11 +176,16 @@ function AnchoredBadge({
     isIntent &&
       'border-[color:color-mix(in_srgb,var(--semantic-info)_58%,transparent)] bg-[color:color-mix(in_srgb,var(--semantic-info)_12%,transparent)] shadow-[0_0_13px_color-mix(in_srgb,var(--semantic-info)_26%,transparent)]'
   );
-  const frameStyle = {
-    left: position.left - frameWidth / 2 - fixedViewportOffset.left,
-    top: position.top - frameHeight / 2 - fixedViewportOffset.top,
+  const box = position.frame?.style ?? {
+    left: position.left - frameWidth / 2,
+    top: position.top - frameHeight / 2,
     width: frameWidth,
     height: frameHeight,
+  };
+  const frameStyle = {
+    ...box,
+    left: box.left - fixedViewportOffset.left,
+    top: box.top - fixedViewportOffset.top,
   };
 
   return (
@@ -190,6 +197,7 @@ function AnchoredBadge({
           data-battle-feedback-frame={tone}
           className={frameClassName}
           style={frameStyle}
+          transformTemplate={frameTransform(position.frame)}
           initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
           animate={
             reduceMotion
@@ -257,6 +265,7 @@ function resolveAnchorPosition(anchor?: BattleFeedbackAnchor): FeedbackPosition 
     top: rect.top + rect.height / 2,
     width: rect.width,
     height: rect.height,
+    frame: getMemberFrame(element, rect),
   };
 }
 

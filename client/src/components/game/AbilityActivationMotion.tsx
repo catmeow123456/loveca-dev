@@ -187,27 +187,34 @@ function ActivationInk({
     const origin = getComputedStyle(target).transformOrigin.split(' ').map(Number.parseFloat);
     const originX = origin[0] / target.offsetWidth;
     const originY = origin[1] / target.offsetHeight;
+    // The projected print locks transform to suppress pointer hover. Lift it on
+    // independent axes inside its tilted plane, leaving room for LIVE and the hand.
+    const projected = target.closest('.cloud-stage .battle-card-slot[data-zone-id^="slot-"]');
+    const rest = projected ? { translate: '0 0', scale: '1' } : { transform: REST_TRANSFORM };
+    const raised = projected
+      ? { translate: '0 -3.5%', scale: '1.12' }
+      : { transform: HOVER_TRANSFORM };
     const lift = reduced
       ? null
       : target.animate(
           [
             {
-              transform: REST_TRANSFORM,
+              ...rest,
               offset: 0,
               easing: 'cubic-bezier(.18,.75,.25,1)',
             },
             {
-              transform: HOVER_TRANSFORM,
+              ...raised,
               offset: LIFT_END,
               easing: 'ease-in-out',
             },
             {
-              transform: HOVER_TRANSFORM,
+              ...raised,
               offset: SETTLE_START,
               easing: 'cubic-bezier(.45,0,.65,1)',
             },
             {
-              transform: REST_TRANSFORM,
+              ...rest,
               offset: 1,
             },
           ],
@@ -238,13 +245,13 @@ function ActivationInk({
       if (floor) {
         const elevation =
           smooth(t / LIFT_END) * (1 - smooth((t - SETTLE_START) / (1 - SETTLE_START)));
-        // The footprint follows the card's planar enlargement, not its perspective
-        // magnification. Keep the shadow on the table, with 10% more separation.
-        const floorScale = 1 + (HOVER_SCALE - 1) * elevation;
+        // The smaller lift on the tilted mat needs a shorter cast shadow.
+        const heightFactor = projected ? elevation * 0.5 : elevation;
+        const floorScale = 1 + (HOVER_SCALE - 1) * heightFactor;
         const width = target.offsetWidth * floorScale;
         const height = target.offsetHeight * floorScale;
         floor.style.left = `${target.offsetLeft - (width - target.offsetWidth) * originX}px`;
-        floor.style.top = `${target.offsetTop - (height - target.offsetHeight) * originY + target.offsetHeight * 0.176 * elevation}px`;
+        floor.style.top = `${target.offsetTop - (height - target.offsetHeight) * originY + target.offsetHeight * 0.176 * heightFactor}px`;
         floor.style.width = `${width}px`;
         floor.style.height = `${height}px`;
         floor.style.rotate = floorRotation;

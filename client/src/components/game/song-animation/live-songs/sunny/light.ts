@@ -1,8 +1,10 @@
+import { appendCardFrame, type MemberFrame } from '@/lib/cardFrame';
 import {
   ease,
   fade,
   pulse,
   point,
+  cardPoint,
   rand,
   mix,
   clamp,
@@ -151,12 +153,20 @@ export function flare(s: Arena, t: number, amount: number) {
 // Soft shadows are cached at two aspect ratios. Drawing five nested strokes leaves
 // visible terraces on a bright background, particularly on a retina display.
 const shapes = new Map<string, HTMLCanvasElement>();
+// Opposite columns have different silhouettes. Release each projected cache
+// with its measurement when the scene ends or the board moves.
+const projected = new WeakMap<MemberFrame, Map<string, HTMLCanvasElement>>();
 function diffusion(c: Ink, b: Box, color: string, a: number, blur: number, dx = 0, dy = 0) {
   if (a < 0.012) return;
   const k = color + '_' + blur + '_' + (b.w > b.h),
     m = b.w > b.h ? 116 : 224,
     w = 160;
-  let tile = shapes.get(k);
+  let cache = shapes;
+  if (b.frame) {
+    cache = projected.get(b.frame) ?? new Map();
+    projected.set(b.frame, cache);
+  }
+  let tile = cache.get(k);
   if (!tile) {
     tile = document.createElement('canvas');
     tile.width = w + 164;
@@ -167,9 +177,9 @@ function diffusion(c: Ink, b: Box, color: string, a: number, blur: number, dx = 
     q.shadowOffsetX = 480;
     q.fillStyle = color;
     q.beginPath();
-    q.roundRect(82 - 480, 82, w, m, 9);
+    appendCardFrame(q, 82 - 480, 82, w, m, 9, b.frame);
     q.fill();
-    shapes.set(k, tile);
+    cache.set(k, tile);
   }
   c.save();
   c.globalAlpha *= clamp(a);
@@ -298,11 +308,12 @@ export function face(
       c.stroke();
     }
     c.globalAlpha = 1;
-    const gl = point(b.x + b.w * (-0.38 + 0.76 * glare), b.y - b.h * 0.494);
+    const gl = cardPoint(b, -0.38 + 0.76 * glare, -0.494);
+    const foot = cardPoint(b, 0.18, 0.496);
     const flash = sin(PI * glare);
     glint(c, gl, b.w * (0.065 + 0.142 * flash), '#ffdf68', gain * (0.24 + flash * 0.74), 0.11);
     spot(c, gl.x, gl.y, b.w * 0.74, b.h * 0.048, '#fffcad', gain * 0.85);
-    spot(c, b.x + 0.18 * b.w, b.y + 0.496 * b.h, b.w * 0.64, b.h * 0.046, '#fffaa6', gain * 0.9);
+    spot(c, foot.x, foot.y, b.w * 0.64, b.h * 0.046, '#fffaa6', gain * 0.9);
   }
   c.restore();
 }

@@ -1,3 +1,4 @@
+import { appendCardFrame, getMemberFrame } from '@/lib/cardFrame';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import type { BattleAnimationRect } from '@/lib/battleAnimationEvents';
@@ -44,6 +45,7 @@ export function NicoEvidencePlayback({
     photo.decoding = 'async';
     if (!reduced) photo.src = imageFor(cue.cardCode);
     const host = member.getBoundingClientRect();
+    const hostFrame = getMemberFrame(member, host);
     const w = innerWidth,
       h = innerHeight;
     const layout = evidenceLayout(host, w, h);
@@ -51,7 +53,13 @@ export function NicoEvidencePlayback({
     const origin =
       from && !reduced ? { x: from.left + from.width / 2, y: from.top + from.height / 2 } : edge;
     const silhouettes = cardEdges(board, new DOMRect(), cue.hostId);
-    silhouettes.push({ x: host.left, y: host.top, w: host.width, h: host.height });
+    silhouettes.push({
+      x: host.left,
+      y: host.top,
+      w: host.width,
+      h: host.height,
+      frame: hostFrame,
+    });
     // Keep the high-DPI drawing surface around this path instead of the whole viewport.
     const pad = 232 * u;
     const x = Math.max(0, Math.floor(Math.min(target.x, origin.x) - pad));
@@ -99,7 +107,15 @@ export function NicoEvidencePlayback({
           if (m.file > 0) {
             c.beginPath();
             c.rect(x - 1, y - 1, width + 2, height + 2);
-            c.roundRect(host.left, host.top, host.width, host.height, host.width * 0.052);
+            appendCardFrame(
+              c,
+              host.left,
+              host.top,
+              host.width,
+              host.height,
+              host.width * 0.052,
+              hostFrame
+            );
             c.clip('evenodd');
           }
           c.translate(m.point.x, m.point.y);

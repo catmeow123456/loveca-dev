@@ -1,10 +1,11 @@
 import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import type { LiveSongPresentation } from '@/lib/liveSong';
-import type { Box, Ink, Point } from '../paint';
+import { measureBox, type Box, type Ink, type Point } from '../paint';
 export * from '../paint';
 export type Card = Box & {
   id: string;
   echo?: HTMLImageElement;
+  inLiveZone?: boolean;
   role: 'lead' | 'choir' | 'live' | 'other';
 };
 export interface Arena {
@@ -63,15 +64,7 @@ export function layout(
     width: w + 'px',
     height: h + 'px',
   });
-  const box = (el: Element) => {
-    const r = el.getBoundingClientRect();
-    return {
-      x: r.left + r.width / 2 - left,
-      y: r.top + r.height / 2 - top,
-      w: r.width,
-      h: r.height,
-    };
-  };
+  const box = (el: Element) => measureBox(el, left, top);
   const cards: Card[] = [],
     reserve: Box[] = [],
     control: Box[] = [];
@@ -79,7 +72,8 @@ export function layout(
   const stageSel = '[data-battle-ui-anchor*="-stage-"],[data-battle-ui-anchor$="-live-zone"]';
   const nodes: Element[] = [];
   for (const el of root.querySelectorAll<HTMLElement>('[data-card-surface]')) {
-    if (!el.closest(stageSel)) continue;
+    const area = el.closest(stageSel);
+    if (!area) continue;
     const b = box(el),
       id = el.dataset.objectId ?? '';
     if (b.w < 5 || b.h < 5 || b.y < 0 || b.y > h || b.x < 0 || b.x > w) continue;
@@ -95,6 +89,7 @@ export function layout(
     cards.push({
       ...b,
       id,
+      inLiveZone: area.getAttribute('data-battle-ui-anchor')?.endsWith('-live-zone'),
       role:
         id === target ? 'lead' : id === cue.source ? 'live' : ids.includes(id) ? 'choir' : 'other',
     });
@@ -147,7 +142,7 @@ export function layout(
     far = choir[0].y + toward * choir[0].h * 0.5;
   // Leave occupied central LIVE slots alone. In a double set the gap is asymmetrical.
   for (const b of cards) {
-    if (b.w <= b.h || Math.abs(b.x - w / 2) > b.w * 0.79) continue;
+    if (!b.inLiveZone || b.w <= b.h || Math.abs(b.x - w / 2) > b.w * 0.79) continue;
     const d = (b.y - far) * toward,
       span = (near - far) * toward;
     if (d <= 0 || d >= span) continue;

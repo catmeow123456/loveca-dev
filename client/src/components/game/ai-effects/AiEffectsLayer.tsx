@@ -8,6 +8,7 @@ import {
 } from 'framer-motion';
 import { useGameStore } from '@/store/gameStore';
 import { useBattleEffectsEnabled } from '@/lib/battleEffects';
+import { applyMemberFrame, getMemberFrame } from '@/lib/cardFrame';
 import { canPresentCardEntrance } from '@/lib/cardEntrancePolicy';
 import { ease, hasRedHeartReceipt, sampleShare } from './aiMotion';
 import { aiHeartLinks, AI_SHARE_MS } from '@/lib/aiEffects';
@@ -24,9 +25,9 @@ import './ai-effects.css';
 
 /** Only stage faces. The full anchor collector also measures every hand and zone. */
 function stageCard(id: string) {
-  return document
-    .querySelector(`.battle-card-slot [data-card-surface][data-object-id="${CSS.escape(id)}"]`)
-    ?.getBoundingClientRect();
+  return document.querySelector(
+    `.battle-card-slot [data-card-surface][data-object-id="${CSS.escape(id)}"]`
+  );
 }
 
 /** Public projection diff only. No command, rule timer, acknowledgement or modal. */
@@ -143,8 +144,9 @@ function ShareFlight({
   useAnimationFrame((elapsed) => {
     if (complete.current) return;
     const self = link.sourceId === link.targetId;
-    const b = stageCard(link.targetId),
-      a = self ? b : stageCard(link.sourceId);
+    const target = stageCard(link.targetId);
+    const b = target?.getBoundingClientRect(),
+      a = self ? b : stageCard(link.sourceId)?.getBoundingClientRect();
     if (!b?.width || !b.height || elapsed >= AI_SHARE_MS) {
       complete.current = true;
       finish.current();
@@ -162,11 +164,24 @@ function ShareFlight({
       if (!folded && p >= pose.land - 0.06) setFolded(true);
       const lit = reflection.current;
       if (lit) {
-        lit.style.transform = `translate3d(${b.left}px, ${b.top}px, 0)`;
-        lit.style.width = `${b.width}px`;
-        lit.style.height = `${b.height}px`;
-        lit.style.setProperty('--ai-u', `${pose.u * 100}%`);
-        lit.style.setProperty('--ai-v', `${pose.v * 100}%`);
+        const frame = getMemberFrame(target, b);
+        if (frame) {
+          applyMemberFrame(lit, frame);
+        } else {
+          Object.assign(lit.style, {
+            left: '',
+            top: '',
+            borderRadius: '',
+            transform: `translate3d(${b.left}px, ${b.top}px, 0)`,
+            width: `${b.width}px`,
+            height: `${b.height}px`,
+          });
+        }
+        // The incident edge is in screen coordinates. On a turned print the
+        // original top-left corner is on the right, so map it back to the sleeve.
+        const turned = frame && frame.corners[0].x > 0.5;
+        lit.style.setProperty('--ai-u', `${(turned ? pose.v : pose.u) * 100}%`);
+        lit.style.setProperty('--ai-v', `${(turned ? 1 - pose.u : pose.v) * 100}%`);
         lit.style.opacity = String(pose.strength);
       }
     } else if (!pose) {

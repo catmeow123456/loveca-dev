@@ -1,0 +1,35 @@
+/* Also the fallback for the standalone rehearsal and the effect review pages. */
+.cloud-stage {
+  --ink: #2c295e;
+  --milk: linear-gradient(170deg, #fffef7f2, #f4ebffe8 53%, #fff0f2ed);
+  --plum: linear-gradient(160deg, #7870bb, #514786 65%, #474078);
+  --pink: linear-gradient(#ff9cc7 0%, #ff618b 48%, #e93978 100%);
+  --metal: #ffe4a9;
+  --lacquer:
+    inset 0 1px 1px #fff, inset 0 -2px 3px #9a578854, 0 0 0 1px #af759969, 0 3px 7px #31195857;
+  --crystal: linear-gradient(135deg, #cdceff66, #6c64bf69 54%, #c3c0ec7d);
+  --rim:
+    inset 1px 1px 1px #fff9, inset -1px -1px 1px #b5b2f0be, inset 0 0 13px #e5def66b,
+    0 0 0 1px #6752b675, 0 5px 13px #2619495c;
+  --stage-ground: #5659ae url('../../art/cloud-stage.webp') center / 100% 100% no-repeat;
+  --stage-back: url('../../art/blossom-back.webp');
+  --stage-staff: url('../../art/staff.svg');
+  --stage-sunlight:
+    radial-gradient(ellipse at 50% 47%, #fffff500 43%, #4d308e12 92%),
+    linear-gradient(160deg, #ffe2cf14, transparent 54%, #ffbaf118);
+  --stage-live-light:
+    radial-gradient(ellipse at center 60%, #9070ff22 6%, #26206be8 87%),
+    linear-gradient(150deg, #a8cfff78, transparent 32% 65%, #ff92d568);
+}
+
+.cloud-stage .mulligan-surface,
+.cloud-stage .mulligan-detail-pane {
+  --bg-surface: #2c2a59;
+  --bg-elevated: #443d76;
+  --bg-overlay: #363362;
+  background: linear-gradient(142deg, #4d4786f7, #2a2756f7 56%, #302657f7);
+}
+
+.stage-scene-preview.stage-scene-cloud {
+  background-image: url('./preview.webp');
+}

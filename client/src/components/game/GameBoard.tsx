@@ -41,6 +41,8 @@ import {
   type DragOverEvent,
   type DragEndEvent,
 } from '@dnd-kit/core';
+import type { BattleStageSetting } from './cloud-stage/useStagePreferences';
+import { StageLayer } from './cloud-stage/StageLayer';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { fieldChoicePanelKey, publicFieldReveal } from '@/lib/bp67Sec';
 import { EffectFeedbackLayer } from './EffectFeedbackLayer';
@@ -381,6 +383,7 @@ function didObjectMoveIntoMemberSlot(
 }
 
 export interface GameBoardProps {
+  battleStage?: BattleStageSetting;
   onLeaveLocalGame?: () => void;
   onRestartGame?: () => void;
   showDesktopPublicBattleLogButton?: boolean;
@@ -4702,6 +4705,7 @@ function GameBoardContent(props: GameBoardProps) {
                   type="button"
                   className="battle-toolbar-control button-ghost inline-flex min-h-11 items-center gap-2 px-3 text-sm"
                   aria-label="调试日志"
+                  title={props.battleStage?.enabled ? '调试日志' : undefined}
                   aria-expanded={desktopDebugLogOpen}
                   aria-controls="debug-battle-log-panel"
                   onClick={() => setDesktopDebugLogOpen((open) => !open)}
@@ -4713,6 +4717,7 @@ function GameBoardContent(props: GameBoardProps) {
             </div>
             {!isReadOnly && <DebugControl />}
             <BattleSettingsMenu
+              battleStage={props.battleStage}
               onShowHelp={onShowHelp}
               showMemberOverwrite={!isReadOnly}
               askMemberOverwrite={askMemberOverwrite}
@@ -4821,6 +4826,7 @@ function GameBoardContent(props: GameBoardProps) {
                         />
                       )}
                       <BattleSettingsMenu
+                        battleStage={props.battleStage}
                         onShowHelp={onShowHelp}
                         compact
                         showMemberOverwrite={!isReadOnly}
@@ -5422,6 +5428,9 @@ function GameBoardContent(props: GameBoardProps) {
               </Suspense>,
               entranceContainer
             )}
+          {props.battleStage?.enabled && !textOnly && (
+            <StageLayer onUnavailable={props.battleStage.onUnavailable} />
+          )}
           {textOnly ? (
             <ExcelBattleBoard
               view={playerViewState}
@@ -5504,6 +5513,14 @@ function DragOverlayCard({
   readonly fromZone: ZoneType | null;
   readonly faceOverlay?: ReactNode;
 }) {
+  // dnd-kit can retain a return copy after release. Hand off only once the
+  // view confirms this card entered LIVE, so cancelled drops still return.
+  const placedInLive = useGameStore(
+    (state) =>
+      fromZone === ZoneType.HAND && state.findViewerCardZone(card.instanceId) === ZoneType.LIVE_ZONE
+  );
+  if (placedInLive) return null;
+
   const cardContent = (
     <Card
       cardData={card.cardData as AnyCardData}

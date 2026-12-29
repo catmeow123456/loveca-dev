@@ -1,0 +1,115 @@
+@import '../../src/index.css';
+@import './decks.css';
+@source '../../src';
+@source './preview.tsx';
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+.cloud-tools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.cloud-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 29px;
+  min-height: 30px;
+  padding: 4px;
+  border-radius: 24px;
+  font-weight: 650;
+  font-size: 12px;
+  cursor: pointer;
+  line-height: 1;
+}
+.cloud-tools button:first-child {
+  padding-inline: 9px;
+}
+.cloud-tools .deck-opener {
+  padding-inline: 7px;
+}
+@media (max-width: 1080px) {
+  .cloud-tools .deck-opener span {
+    display: none;
+  }
+}
+@media (max-width: 390px) {
+  .cloud-tools .deck-opener {
+    padding-inline: 4px;
+  }
+  .cloud-tools button:first-child {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 358px) {
+  .cloud-tools button:first-child span {
+    display: none;
+  }
+}
+.cloud-tools button:hover {
+  background: #ffffff45;
+}
+.cloud-tools button:focus-visible {
+  outline: 2px solid #e65899;
+  outline-offset: 1px;
+}
+.cloud-rehearsal {
+  --bg-deep: #191a40;
+  --bg-surface: #282551;
+  --bg-overlay: #363362;
+  --bg-frosted: #27244bf5;
+  --bg-elevated: #322e61;
+  --text-secondary: #d6d2ec;
+  --text-muted: #bdb7de;
+  --accent-primary: #ff699f;
+}
+@media (min-width: 768px) {
+  .cloud-stage:not(.tools-open) .battle-desktop-toolbar > :not(:first-child),
+  .cloud-stage:not(.tools-open) .battle-desktop-toolbar > :first-child > :not(.cloud-tools) {
+    display: none;
+  }
+  .cloud-stage .cloud-tools {
+    border: 1px solid #fff9;
+    border-radius: 32px;
+    padding: 1px 5px;
+    background: var(--milk);
+    color: var(--ink);
+    box-shadow: var(--lacquer);
+    backdrop-filter: blur(10px);
+  }
+  .cloud-stage .cloud-tools button:hover {
+    background: #c4ade06b;
+  }
+  .cloud-stage.tools-open .battle-desktop-toolbar {
+    border-radius: 22px;
+    padding: 6px 10px 6px 6px;
+    background: #312859ed;
+    box-shadow: 0 8px 20px #25184c5c;
+    flex-wrap: wrap;
+  }
+  body:has(.cloud-rehearsal:not(.tools-open)) .solo-assistant:not(:has(.solo-panel)) {
+    display: none;
+  }
+  body:has(.cloud-rehearsal) .solo-assistant {
+    top: max(155px, 18dvh);
+  }
+}
+.plain-stage img[src='/back.jpg'] {
+  content: url('../../../assets/back.jpg');
+}
+@media (max-width: 767px) {
+  .cloud-stage .battle-mobile-phase-header .cloud-tools button {
+    min-height: 36px;
+    min-width: 36px;
+  }
+  .cloud-more {
+    display: none !important;
+  }
+}

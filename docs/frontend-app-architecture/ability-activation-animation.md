@@ -1,6 +1,6 @@
 # 起动效果的七彩流光与旧版对比
 
-共享 `GameBoard` 内的 `AbilityActivationProvider` 接管 `PlayerArea` 的舞台、手牌与休息室手动起动入口。玩家点击后，真实卡牌用 CSS 透视与 Web Animations 沿 Z 轴整体抬起，始终保持平行于桌面的姿态，不做 X/Y 轴倾斜或屏幕平移；独立投影留在桌面平面，结合均匀的透视放大表现离地距离。
+共享 `GameBoard` 内的 `AbilityActivationProvider` 接管 `PlayerArea` 的舞台、手牌与休息室手动起动入口。普通桌面用 CSS 透视与 Web Animations 沿 Z 轴抬起真实卡牌。[立体舞台](../../client/dev/cloud-stage/README.md#玩家桌面)的成员卡保留原有透视和横置角度，在牌面平面内放大约 12% 并轻微上移。两种桌面都把投影留在原位置，落稳后再提交起动命令。
 
 默认边缘材质为 `abilityActivationRainbow.ts` 绘制的七彩流光：保留上一版两道光沿圆角牌缘环绕的路线、方向和 1.5 倍移动速度，只把珠光褶皱材质换为简洁的七彩光线。亮芯贴近牌缘，尾部逐渐变细、淡出，色彩随光线一起移动；未经过的位置保持透明，卡面内部不叠色，不改变人物或卡图。
 

@@ -29,7 +29,7 @@ export function reflectors(board: HTMLElement, bounds: DOMRect, source: string) 
     const id = el.dataset.objectId;
     if (!id || source === id || seen.has(id) || getComputedStyle(el).visibility !== 'visible')
       return [];
-    const b = box(el.getBoundingClientRect());
+    const b = box(el.getBoundingClientRect(), el);
     if (!b.w || !b.h) return [];
     seen.add(id);
     return [{ ...b, x: b.x - bounds.left, y: b.y - bounds.top }];

@@ -236,6 +236,20 @@
 .solo-empty {
   margin: 14px 0 5px;
 }
+/* Leave both header buttons reachable when a table switch is available.
+   The assistant is portalled, so it cannot take a place in the flex row. */
+@media (max-width: 767px) {
+  body:has(.battle-mobile-header .battle-table-switch) .solo-assistant {
+    right: 110px;
+  }
+}
+@media (max-width: 380px) {
+  body:has(.battle-mobile-header .battle-table-switch) .solo-trigger {
+    padding-inline: 9px;
+    gap: 0;
+    font-size: 0;
+  }
+}
 @media (max-width: 700px) {
   .solo-assistant {
     top: max(4px, env(safe-area-inset-top));

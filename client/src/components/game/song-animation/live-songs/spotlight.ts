@@ -1,6 +1,7 @@
 import {
   arc,
   beam,
+  cardPoint,
   clamp,
   dot,
   ease,
@@ -85,7 +86,7 @@ export function spotlight(s: Stage, t: number, scored: boolean) {
   filament(c, pointAt, pick, 0.6, '#ffe0ef', 1.7, 1 - ease(t, 0.48, 0.65));
   if (focusVisible) {
     rim(c, receiver, '#ffd3a7', hold, ease(t, 0.36, 0.64));
-    const head = point(receiver.x, receiver.y - receiver.h * 0.51);
+    const head = cardPoint(receiver, 0, -0.51);
     const width = Math.min(u * 0.198, receiver.w * 0.42);
     // Refracted peaks pick out the highest HEART value, even when the player missed LIVE.
     for (let i = -2; i <= 2; i++) {

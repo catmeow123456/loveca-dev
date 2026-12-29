@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { LogOut, UserRound } from 'lucide-react';
+import { useStagePreferences } from '@/components/game/cloud-stage/useStagePreferences';
 import { BattleViewportShell } from '@/components/game/BattleViewportShell';
 import { PreMatchBriefingModal } from '@/components/game/PreMatchBriefingModal';
 import {
@@ -441,6 +442,7 @@ function AppSurfaceTiming({ surface, dataSource }: { surface: string; dataSource
 
 function AppContent() {
   const presentationMode = useAppPresentation((state) => state.mode);
+  const stagePreferences = useStagePreferences();
   const [currentPathname, setCurrentPathname] = useState(() => window.location.pathname);
   const requestedLegalDocument = resolveLegalDocumentPath(currentPathname);
   const [initialAuthRequest] = useState<InitialAuthRequest>(() => getInitialAuthRequest());
@@ -1589,10 +1591,12 @@ function AppContent() {
           ? 'debug'
           : null;
 
+    const battleStage = gameBriefingMode && !capabilities.isReadOnly ? stagePreferences : undefined;
     return withPublicTableLayer(
-      <BattleViewportShell>
+      <BattleViewportShell className={battleStage?.className}>
         <AppSurfaceTiming surface="game" dataSource="battle-view" />
         <GameBoard
+          battleStage={battleStage}
           onShowHelp={gameBriefingMode ? () => setGameHelpRequested(true) : undefined}
           onRestartGame={
             currentGameRestartCopy
@@ -1686,6 +1690,11 @@ function AppContent() {
     return withProductFrame(
       <OnlineRoomPage
         key={casualRuntimeGeneration ?? 'activity'}
+        battleStage={
+          capabilities.surface === 'ONLINE' && !capabilities.isReadOnly
+            ? stagePreferences
+            : undefined
+        }
         onBack={() => setCurrentPage('battle-lobby')}
         onBackToThemeTable={() => setCurrentPage('theme-table')}
         onImmersiveModeChange={setIsOnlineRoomImmersive}

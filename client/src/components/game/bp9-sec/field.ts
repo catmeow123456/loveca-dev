@@ -1,3 +1,4 @@
+import { getMemberFrame } from '@/lib/cardFrame';
 import type { Bp9Cue } from '@/lib/bp9Sec';
 import { box, type StageLayout, type Box } from './drawing';
 
@@ -29,7 +30,14 @@ export function measureField(
   const slots: Record<string, Box> = {};
   for (const pos of ['LEFT', 'CENTER', 'RIGHT']) {
     const host = anchor('stage-' + pos.toLowerCase());
-    slots[pos] = rect(host?.firstElementChild);
+    const surface = host?.firstElementChild;
+    slots[pos] = rect(surface);
+    const arrival = cue.kind === 'swap' ? cue.flights.find((f) => f.to === pos) : undefined;
+    slots[pos].frame = getMemberFrame(
+      surface,
+      undefined,
+      arrival ? (arrival.resting ? 90 : 0) : undefined
+    );
   }
   // A collapsed opponent's drawer has no destination. Its cheer strip can still be public.
   const source = slots[cue.slot];
@@ -53,10 +61,14 @@ export function measureField(
   };
   if (cue.kind === 'zip' || cue.kind === 'stack' || cue.kind === 'unstack') {
     // A tapped card, a pile and a target may have different bounds from their slot.
-    const stageCard = (slot: string, id: string) =>
-      rect(
-        anchor('stage-' + slot.toLowerCase())?.querySelector(`[data-object-id="${CSS.escape(id)}"]`)
+    const stageCard = (slot: string, id: string) => {
+      const card = anchor('stage-' + slot.toLowerCase())?.querySelector(
+        `[data-object-id="${CSS.escape(id)}"]`
       );
+      const bounds = rect(card);
+      bounds.frame = getMemberFrame(card);
+      return bounds;
+    };
     const target = stageCard(cue.slot, cue.source);
     if (!target.w) return null;
     slots[cue.slot] = target;

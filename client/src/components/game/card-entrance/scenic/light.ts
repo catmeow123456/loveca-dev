@@ -1,6 +1,7 @@
 import { random, plate, linear, disc, pool, type Ctx } from './paint';
 import { cap, smooth, type Pose, type Layout, type Phase } from './motion';
 import { scenery } from './scenery';
+import { appendCardFrame, getMemberFrame } from '@/lib/cardFrame';
 
 export function tableLight(v: Layout, board: HTMLElement, objectId: string) {
   const { w, h, top, left, id } = v;
@@ -38,7 +39,7 @@ export function tableLight(v: Layout, board: HTMLElement, objectId: string) {
     const cut = linear(table, [hx, hy], [cx, cy], col + 'ce', [0.24, col + '57'], cool + '00');
     table.save();
     table.beginPath();
-    table.roundRect(x, y, a, d, Math.min(6, 0.078 * a));
+    appendCardFrame(table, x, y, a, d, Math.min(6, 0.078 * a), getMemberFrame(el, b));
     table.clip();
     table.globalAlpha = 0.39;
     table.fillStyle = cut;

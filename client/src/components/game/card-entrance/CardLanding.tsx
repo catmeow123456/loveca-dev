@@ -4,7 +4,12 @@ import { LandingGroundLight } from './LandingGroundLight';
 import { prepareLandingImpactTextures, type LandingImpactTextures } from './landingImpactTextures';
 import { attachCardSurfaceLighting, type CardSurfaceLighting } from '@/lib/cardSurfaceLighting';
 import { getAncestorTableRotation } from '@/lib/cardTableGeometry';
-import { readLandingSite, landingTransform, type LandingLeadIn } from './landingSite';
+import {
+  readLandingSite,
+  landingTransform,
+  projectLandingPlane,
+  type LandingLeadIn,
+} from './landingSite';
 import {
   type EntranceStageTarget,
   getLandingFlightFrame,
@@ -44,6 +49,7 @@ export function CardLanding({
   const card = useRef<HTMLImageElement>(null);
   const flyingCard = useRef<HTMLDivElement>(null);
   const shadow = useRef<HTMLDivElement>(null);
+  const flightPlane = useRef<HTMLDivElement>(null);
   const impactLayer = useRef<HTMLDivElement>(null);
   const callbacks = useRef({ onImpact, onDone });
   useLayoutEffect(() => {
@@ -89,6 +95,10 @@ export function CardLanding({
         const site = readLandingSite(presentation.target, !!leadInRef);
         if (!site) return abort();
         const { board, bounds, element, rect, end, startX, startY, scale } = site;
+        const plane = flightPlane.current
+          ? projectLandingPlane(flightPlane.current, site)
+          : undefined;
+        if (plane) secondaryAnimations.push(plane);
         const paintFlight = leadInRef?.current?.paintFlight;
         if (leadInRef) leadInRef.current = null;
         let flightLighting: CardSurfaceLighting | undefined;
@@ -318,6 +328,7 @@ export function CardLanding({
             timing.travel,
             timing.press
           );
+          if (plane) plane.currentTime = path;
           if (paintFlight) {
             try {
               paintFlight(site, shadow.current, elapsed);
@@ -372,18 +383,20 @@ export function CardLanding({
 
   return (
     <div className="card-landing" data-testid="card-landing" aria-hidden="true">
-      <div ref={shadow} className="card-landing-shadow" />
-      <div
-        ref={flyingCard}
-        className="card-landing-card"
-        style={leadInRef && impact ? { visibility: 'hidden' } : undefined}
-      >
-        <img
-          ref={card}
-          src={presentation.imagePath}
-          alt=""
-          onError={() => callbacks.current.onDone()}
-        />
+      <div ref={flightPlane}>
+        <div ref={shadow} className="card-landing-shadow" />
+        <div
+          ref={flyingCard}
+          className="card-landing-card"
+          style={leadInRef && impact ? { visibility: 'hidden' } : undefined}
+        >
+          <img
+            ref={card}
+            src={presentation.imagePath}
+            alt=""
+            onError={() => callbacks.current.onDone()}
+          />
+        </div>
       </div>
       {impact && (
         <div

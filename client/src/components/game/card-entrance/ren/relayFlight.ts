@@ -14,6 +14,7 @@ import {
   type C,
 } from './light';
 import { tuck } from './timeline';
+import { appendCardFrame } from '@/lib/cardFrame';
 
 type Geometry = { start: Bounds; dest: Bounds; host: Bounds };
 export function measure(root: Document, cue: RenRelayCue) {
@@ -28,7 +29,7 @@ export function measure(root: Document, cue: RenRelayCue) {
   const image = pass?.querySelector('img');
   if (!zone || !src || !ren || !pass || !image) return null;
   const start = box(src.getBoundingClientRect()),
-    host = box(ren.getBoundingClientRect()),
+    host = box(ren.getBoundingClientRect(), ren),
     dest = box(pass.getBoundingClientRect());
   if (
     !start.w ||
@@ -79,7 +80,7 @@ export function paint(c: C, t: number, img: HTMLImageElement, cue: RenRelayCue, 
   // stay in place throughout. The clipping window is the current public face.
   c.beginPath();
   c.rect(0, 0, innerWidth, innerHeight);
-  c.roundRect(host.x - host.w / 2, host.y - host.h / 2, host.w, host.h, chip);
+  appendCardFrame(c, host.x - host.w / 2, host.y - host.h / 2, host.w, host.h, chip, host.frame);
   c.clip('evenodd');
   const begin = pulse(t, 116, 111),
     contact = pulse(t, tuck - 66, 106);

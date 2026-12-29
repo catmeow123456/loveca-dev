@@ -1,7 +1,9 @@
+import { appendCardFrame, getMemberFrame, type MemberFrame } from '@/lib/cardFrame';
+
 /** All geometry is in CSS pixels. Colours are sRGB #rrggbb. */
 export type Ink = CanvasRenderingContext2D;
 export type Point = { x: number; y: number };
-export type Box = Point & { w: number; h: number };
+export type Box = Point & { w: number; h: number; frame?: MemberFrame };
 export const tau = 2 * Math.PI;
 export const clamp = (v: number) => Math.max(0, Math.min(1, v));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -21,14 +23,44 @@ const randoms = Array.from({ length: 1024 }, (_, i) => {
   return v - Math.floor(v);
 });
 export const rand = (index: number) => randoms[index & 1023];
+
+/** Measure the real print in viewport coordinates before shifting into the cropped canvas. */
+export function measureBox(el: Element, left: number, top: number): Box {
+  const r = el.getBoundingClientRect();
+  return {
+    x: r.left - left + r.width / 2,
+    y: r.top - top + r.height / 2,
+    w: r.width,
+    h: r.height,
+    frame: el.hasAttribute('data-card-surface') ? getMemberFrame(el, r) : undefined,
+  };
+}
+
+/** Offsets from the centre in screen-facing card widths/heights. A resting
+ * member's printed top edge is a side edge on the table. */
+export function cardPoint(b: Box, x: number, y: number) {
+  if (!b.frame) return point(b.x + b.w * x, b.y + b.h * y);
+  const q = b.frame.corners;
+  let tl = 0;
+  for (let i = 1; i < 4; i++) {
+    if (q[i].x + q[i].y < q[tl].x + q[tl].y) tl = i;
+  }
+  const top = arc(q[tl], q[(tl + 1) % 4], x + 0.5);
+  const bottom = arc(q[(tl + 3) % 4], q[(tl + 2) % 4], x + 0.5);
+  const p = arc(top, bottom, y + 0.5);
+  return point(b.x + (p.x - 0.5) * b.w, b.y + (p.y - 0.5) * b.h);
+}
+
 export function rounded(c: Ink, b: Box, extra = 0) {
   c.beginPath();
-  c.roundRect(
+  appendCardFrame(
+    c,
     b.x - b.w / 2 - extra,
     b.y - b.h / 2 - extra,
     b.w + extra * 2,
     b.h + extra * 2,
-    Math.max(2, Math.min(b.w, b.h) * 0.055 + extra)
+    Math.max(2, Math.min(b.w, b.h) * 0.055 + extra),
+    b.frame
   );
 }
 export function stroke(c: Ink, col: string | CanvasGradient, width: number, opacity = 1) {

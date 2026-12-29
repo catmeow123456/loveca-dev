@@ -198,7 +198,7 @@ export function cable(
       // Slip the arriving card under the actual face. Never draw a second host on top.
       c.save();
       c.globalCompositeOperation = 'destination-out';
-      rounded(c, target.x, target.y, target.w, target.h, w * 0.067);
+      rounded(c, target.x, target.y, target.w, target.h, w * 0.067, target.frame);
       c.fillStyle = '#000';
       c.fill();
       c.restore();

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { effectPixelRatio } from '@/lib/effectPixelRatio';
+import { getMemberFrame } from '@/lib/cardFrame';
 import { entranceTimeline } from '@/lib/cardEntranceTimeline';
 import type { EntranceStageTarget } from '@/lib/cardEntranceLanding';
 import { landingTransform, readLandingSite, type LandingLeadIn } from '../landingSite';
@@ -121,9 +122,14 @@ export function DinerEntrance({
     ).flatMap((el) => {
       if (el.querySelector(`[data-object-id="${CSS.escape(target.objectId)}"]`)) return [];
       const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0
-        ? [box(r.left - left + r.width / 2, r.top - top + r.height / 2, r.width, r.height)]
-        : [];
+      if (!r.width || !r.height) return [];
+      const sleeve = box(
+        r.left - left + r.width / 2,
+        r.top - top + r.height / 2,
+        r.width,
+        r.height
+      );
+      return [{ ...sleeve, frame: getMemberFrame(el, r) }];
     });
     let frame = 0;
     const paint = (now: number) => {

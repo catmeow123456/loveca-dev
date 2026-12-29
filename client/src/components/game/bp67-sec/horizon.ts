@@ -308,7 +308,7 @@ export function skyline(c: C, t: number, b: Box, echo: boolean) {
     c.restore();
     c.save();
     c.globalCompositeOperation = 'destination-out';
-    rounded(c, x, y, w - 1, h - 1, w * 0.06);
+    rounded(c, x, y, w - 1, h - 1, w * 0.06, b.frame);
     c.fillStyle = '#000';
     c.fill();
     c.restore();

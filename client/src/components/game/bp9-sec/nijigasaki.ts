@@ -589,7 +589,7 @@ export function footlights(c: C, cue: Extract<Cue, { kind: 'blade' }>, t: number
   mask.addColorStop(0, '#000000fa');
   mask.addColorStop(0.66, '#000000ad');
   mask.addColorStop(1, '#00000000');
-  rounded(c, b.x, b.y, b.w, b.h, b.w * 0.056);
+  rounded(c, b.x, b.y, b.w, b.h, b.w * 0.056, b.frame);
   c.fillStyle = mask;
   c.fill();
   c.restore();

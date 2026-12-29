@@ -1,3 +1,4 @@
+import { appendCardFrame } from '@/lib/cardFrame';
 import {
   type Stage,
   type C,
@@ -449,7 +450,7 @@ function gain(c: C, s: Stage, t: number, color: string) {
   c.save();
   c.beginPath();
   c.rect(0, 0, s.w, s.h);
-  for (const v of s.slots) c.roundRect(v.x - v.w / 2, v.y - v.h / 2, v.w, v.h, 6);
+  for (const v of s.slots) appendCardFrame(c, v.x - v.w / 2, v.y - v.h / 2, v.w, v.h, 6, v.frame);
   c.clip('evenodd');
   const center = p(b.x, b.y + H * 0.36);
   sweep(c, p(b.x + offset * w * 0.4, base.y), w * 5, H * 1.74, t, col, sail * 0.93, offset);

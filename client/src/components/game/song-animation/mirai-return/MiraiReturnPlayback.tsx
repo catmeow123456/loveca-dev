@@ -19,8 +19,11 @@ const rect = (r?: {
   top: number;
   width: number;
   height: number;
+  frame?: Rect['frame'];
 }): Rect | undefined =>
-  r?.width && r.height ? { x: r.left, y: r.top, width: r.width, height: r.height } : undefined;
+  r?.width && r.height
+    ? { x: r.left, y: r.top, width: r.width, height: r.height, frame: r.frame }
+    : undefined;
 const anchor = (id: string, pile = false) => {
   const el = document.querySelector(`[data-battle-ui-anchor="${id}"]`);
   const surface = pile ? (el?.querySelector('[data-animation-zone-id]') ?? el) : el;

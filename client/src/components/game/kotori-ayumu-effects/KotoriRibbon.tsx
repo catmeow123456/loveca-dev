@@ -1,3 +1,4 @@
+import { appendCardFrame, getMemberFrame, type MemberFrame } from '@/lib/cardFrame';
 import { useRef, useLayoutEffect } from 'react';
 import {
   glow,
@@ -30,7 +31,8 @@ function illumination(
   source: DOMRect | undefined,
   box: DOMRect,
   t: number,
-  keep: boolean
+  keep: boolean,
+  frame?: MemberFrame
 ) {
   c.clearRect(0, 0, w, h);
   const cx = box.left + box.width * 0.5,
@@ -98,7 +100,7 @@ function illumination(
     c.shadowBlur = 11;
     c.lineWidth = 2.57;
     c.beginPath();
-    c.roundRect(source.left, source.top, source.width, source.height, 6);
+    appendCardFrame(c, source.left, source.top, source.width, source.height, 6, frame);
     c.stroke();
     c.restore();
     bounce(c, cards, origin, reach * 1.63, 0.9 * lit, '#ffb775');
@@ -147,6 +149,7 @@ export function KotoriRibbon({ kind, sourceId, timeScale = 1, holdAt, duration }
     const lamp = board?.querySelector<HTMLElement>(
       '[data-battle-ui-anchor*="-stage-"] [data-object-id="' + CSS.escape(sourceId) + '"]'
     );
+    const frame = getMemberFrame(lamp);
     const begin = performance.now();
     // Keep reflected light in screen space, outside the animated transform of the card.
     wrap.prepend(light);
@@ -176,7 +179,8 @@ export function KotoriRibbon({ kind, sourceId, timeScale = 1, holdAt, duration }
         lamp?.getBoundingClientRect(),
         card.getBoundingClientRect(),
         t,
-        keep
+        keep,
+        frame
       );
       if (holdAt === undefined) raf = requestAnimationFrame(tick);
     };

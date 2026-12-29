@@ -1,7 +1,8 @@
 import { clamp, smooth } from './timing';
 import { effectPixelRatio } from '@/lib/effectPixelRatio';
+import { appendCardFrame, getMemberFrame, type MemberFrame } from '@/lib/cardFrame';
 import { BOKUHIKA_CAST as cast } from '../bokuhikaCast';
-type Rect = { x: number; y: number; w: number; h: number };
+type Rect = { x: number; y: number; w: number; h: number; frame?: MemberFrame };
 export function visibleCards(bounds: DOMRect) {
   const boxes: { id: string | null; box: Rect; weight: number }[] = [];
   // Only measure rendered surfaces. Never inspect the card face or read a hand ID.
@@ -36,7 +37,13 @@ export function visibleCards(bounds: DOMRect) {
           : 0.57;
     boxes.push({
       id: zone.endsWith('-live-zone') ? el.getAttribute('data-object-id') : null,
-      box: { x: r.x - bounds.x, y: r.y - bounds.y, w: r.width, h: r.height },
+      box: {
+        x: r.x - bounds.x,
+        y: r.y - bounds.y,
+        w: r.width,
+        h: r.height,
+        frame: getMemberFrame(el, r),
+      },
       weight,
     });
   }
@@ -93,7 +100,7 @@ export function receiverMask(l: Layout) {
     const rr = Math.min(7, Math.min(w, h) * 0.065);
     c.save();
     c.beginPath();
-    c.roundRect(x + 0.35, y + 0.35, w - 0.7, h - 0.7, rr);
+    appendCardFrame(c, x + 0.35, y + 0.35, w - 0.7, h - 0.7, rr, r.frame);
     if (song) {
       c.fillStyle = '#0000a0';
       c.fill();

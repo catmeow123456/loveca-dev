@@ -1,0 +1,70 @@
+.stage-scene-picker {
+  margin: 0 8px 4px;
+  padding: 0;
+  min-inline-size: 0;
+  border: 0;
+}
+.stage-scene-picker legend {
+  padding: 0 0 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.stage-scene-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.stage-scene-option {
+  position: relative;
+  display: grid;
+  cursor: pointer;
+  gap: 4px;
+  padding: 3px 3px 5px;
+  border-radius: 10px;
+  border: 1px solid var(--border-default);
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 17px;
+}
+.stage-scene-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.stage-scene-option:hover {
+  background: var(--bg-elevated);
+}
+.stage-scene-option:has(:checked) {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent-primary) 11%, var(--bg-surface));
+  border-color: var(--accent-primary);
+  box-shadow: inset 0 0 0 1px var(--accent-primary);
+}
+.stage-scene-option:has(:focus-visible) {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+.stage-scene-preview {
+  position: relative;
+  border-radius: 6px;
+  height: clamp(46px, 8dvh, 64px);
+  background: var(--bg-elevated) center top / cover no-repeat;
+}
+.stage-scene-preview svg {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  padding: 2px;
+  border-radius: 50%;
+  color: white;
+  background: var(--accent-primary);
+  box-shadow:
+    0 0 0 1px white,
+    0 1px 4px #1d153a69;
+}

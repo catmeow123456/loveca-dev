@@ -1,4 +1,5 @@
 import { effectPixelRatio } from '@/lib/effectPixelRatio';
+import { appendCardFrame } from '@/lib/cardFrame';
 import { SOLITUDE_RAIN_DURATION, SOLITUDE_RAIN_SCORE_AT } from '@/lib/solitudeRain';
 import {
   beamGeometry,
@@ -47,12 +48,14 @@ function bloom(
 }
 
 function outline(g: Context, r: Rect, pad = 0) {
-  g.roundRect(
+  appendCardFrame(
+    g,
     r.left - pad,
     r.top - pad,
     r.width + pad * 2,
     r.height + pad * 2,
-    Math.min(8, r.width * 0.057)
+    Math.min(8, r.width * 0.057),
+    r.frame
   );
 }
 

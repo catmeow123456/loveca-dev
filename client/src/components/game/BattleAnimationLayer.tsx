@@ -11,6 +11,8 @@ import { KotoriRibbon } from './kotori-ayumu-effects/KotoriRibbon';
 import { CareCardFlight } from './kotori-ayumu-effects/CareCardFlight';
 import { CareCardTrim } from './kotori-ayumu-effects/CareDecor';
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { frameTransform } from '@/lib/cardFrame';
 import { AnimatePresence, MotionConfigContext, motion, useReducedMotion } from 'framer-motion';
 import { useShallow } from 'zustand/react/shallow';
 import { cn } from '@/lib/utils';
@@ -739,7 +741,10 @@ export function BattleAnimationLayer() {
     !!playerViewState?.match.entrance?.izumiReplay &&
     events.every((event) => event.kind === 'DISCARD_PRESENTATION_BATCH');
   return (
-    <div className={`pointer-events-none fixed inset-0 ${behindReplay ? 'z-[58]' : 'z-[96]'}`}>
+    <div
+      data-battle-animation-layer
+      className={`pointer-events-none fixed inset-0 ${behindReplay ? 'z-[58]' : 'z-[96]'}`}
+    >
       <AnimatePresence key={timelineGeneration}>
         {events.map((event) => {
           if (event.kind === 'DISCARD_PRESENTATION_BATCH') {
@@ -1085,8 +1090,11 @@ function MovingCard({
   const endRotate = event.toRect.rotation ?? getCardMoveRotation(event.toZoneType);
   const startWidth = clamp(fromRect.width || toRect.width, 12, 140);
   const startHeight = clamp(fromRect.height || toRect.height, 16, 196);
-  const endWidth = clamp(toRect.width || fromRect.width, 12, 140);
-  const endHeight = clamp(toRect.height || fromRect.height, 16, 196);
+  // A responsive LIVE print can be larger than the generic flying-card cap.
+  const placingLive =
+    event.fromZoneType === ZoneType.HAND && event.toZoneType === ZoneType.LIVE_ZONE;
+  const endWidth = placingLive ? toRect.width : clamp(toRect.width || fromRect.width, 12, 140);
+  const endHeight = placingLive ? toRect.height : clamp(toRect.height || fromRect.height, 16, 196);
   const startLeft = fromCenter.x - startWidth / 2;
   const startTop = fromCenter.y - startHeight / 2;
   const endLeft = toCenter.x - endWidth / 2;
@@ -1119,6 +1127,11 @@ function MovingCard({
     <motion.div
       data-battle-card-move={event.render.objectId}
       data-battle-card-move-target={JSON.stringify(event.toRect)}
+      data-battle-member-entry={
+        event.fromZoneType === ZoneType.HAND && event.toZoneType === ZoneType.MEMBER_SLOT
+          ? true
+          : undefined
+      }
       className="fixed overflow-hidden rounded-lg border border-[color:color-mix(in_srgb,var(--border-default)_82%,white)] bg-[var(--bg-overlay)] shadow-[0_10px_28px_rgba(0,0,0,0.34),0_1px_0_rgba(255,255,255,0.08)_inset]"
       style={{
         width: startWidth,
@@ -1455,12 +1468,22 @@ function PulseFrame({
   const rect = event.rect;
   const isOrientation = event.kind === 'ORIENTATION_CHANGE';
   const isFlip = event.kind === 'CARD_FLIP';
-
-  return (
+  // A turning member changes its angle throughout the pulse. Mount the light
+  // on the print so it follows that turn, even during a rapid second tap.
+  const id = isOrientation ? event.objectId : isFlip ? event.render.objectId : null;
+  const face =
+    rect.frame && id
+      ? document.querySelector<HTMLElement>(
+          `.cloud-stage .battle-card-slot [data-card-surface][data-object-id="${CSS.escape(id)}"]`
+        )
+      : null;
+  const pulse = (
     <motion.div
       data-battle-state-feedback={event.kind}
       className={cn(
-        'fixed rounded-lg border',
+        face
+          ? 'absolute inset-0 z-50 pointer-events-none rounded-[inherit] border'
+          : 'fixed rounded-lg border',
         isOrientation &&
           'border-indigo-200/80 bg-indigo-400/10 shadow-[0_0_18px_rgba(129,140,248,0.4)]',
         isFlip && 'border-amber-200/80 bg-amber-400/10 shadow-[0_0_18px_rgba(251,191,36,0.42)]',
@@ -1468,12 +1491,17 @@ function PulseFrame({
           'border-emerald-200/70 bg-emerald-400/10 shadow-[0_0_18px_rgba(52,211,153,0.32)]'
       )}
       style={{
-        left: rect.left,
-        top: rect.top,
-        width: Math.max(rect.width, 32),
-        height: Math.max(rect.height, 24),
+        ...(face
+          ? undefined
+          : (rect.frame?.style ?? {
+              left: rect.left,
+              top: rect.top,
+              width: Math.max(rect.width, 32),
+              height: Math.max(rect.height, 24),
+            })),
         willChange: 'transform, opacity',
       }}
+      transformTemplate={face ? undefined : frameTransform(rect.frame)}
       initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
       animate={
         reduceMotion ? { opacity: 0.8 } : { opacity: [0.15, 0.9, 0], scale: [0.96, 1.06, 1] }
@@ -1483,6 +1511,7 @@ function PulseFrame({
       onAnimationComplete={onDone}
     />
   );
+  return face ? createPortal(pulse, face) : pulse;
 }
 
 function getRectCenter(rect: BattleAnimationRect): { readonly x: number; readonly y: number } {

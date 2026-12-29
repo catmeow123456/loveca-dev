@@ -1,4 +1,5 @@
 import type { EntranceStageTarget } from '@/lib/cardEntranceLanding';
+import { getMemberFrame } from '@/lib/cardFrame';
 import { OrientationState } from '@game/shared/types/enums';
 import {
   getBattleDeckAnchor,
@@ -9,7 +10,9 @@ import type { Rect, RinaSecLayout } from './rinaSecDrawing';
 
 const rect = (element: Element | null): Rect | null => {
   const r = element?.getBoundingClientRect();
-  return r?.width && r.height ? { x: r.x, y: r.y, width: r.width, height: r.height } : null;
+  return r?.width && r.height
+    ? { x: r.x, y: r.y, width: r.width, height: r.height, frame: getMemberFrame(element, r) }
+    : null;
 };
 const anchor = (name: string) =>
   document.querySelector<HTMLElement>(`[data-battle-ui-anchor="${name}"]`);
