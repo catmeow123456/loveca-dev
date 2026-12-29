@@ -18,6 +18,7 @@ import type { CardDefinedSpecialMemberPlayMode } from '../shared/rules/member-pl
 import type { ManualOperationMode } from '../shared/types/manual-operation-mode.js';
 import type { EntranceAssetId } from '../shared/card-entrance.js';
 
+import type { LiveSongWindow } from '../shared/live-song.js';
 export type Seat = 'FIRST' | 'SECOND';
 
 export type UndoPolicy = 'NONE' | 'LOCAL_IMMEDIATE' | 'REMOTE_IMMEDIATE' | 'REMOTE_REQUEST';
@@ -214,6 +215,7 @@ export interface MatchViewState {
       readonly energyCount: number;
     };
     readonly snowHalationSuccess?: { readonly scoreBonus: number; readonly afterglow?: true };
+    readonly liveSong?: LiveSongWindow & { readonly subjectObjectIds: readonly (string | null)[] };
     readonly solitudeRain?: {
       readonly sourceObjectId: string;
       readonly targetObjectId: string;
@@ -923,7 +925,13 @@ export type PublicFieldAction =
       readonly fromObjectId?: string;
     }
   | { readonly kind: 'ACTIVATE_ENERGY'; readonly objectIds: readonly string[] }
-  | { readonly kind: 'WAIT_MEMBER' };
+  | { readonly kind: 'WAIT_MEMBER' }
+  | { readonly kind: 'WAIT_OPPONENT'; readonly objectId: string }
+  | {
+      readonly kind: 'WINTER_RETURN';
+      readonly liveObjectId: string;
+      readonly objectIds: readonly string[];
+    };
 
 export interface EffectFeedbackPublicEvent extends BasePublicEvent {
   readonly type: 'EffectFeedback';

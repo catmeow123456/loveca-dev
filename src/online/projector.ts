@@ -473,6 +473,17 @@ export function projectPlayerViewState(
               return seat ? [seat] : [];
             }),
             deadlineAt: game.entranceRuntime.pending.deadlineAt,
+            ...(game.entranceRuntime.pending.liveSong && !options.spectator
+              ? {
+                  liveSong: {
+                    result: game.entranceRuntime.pending.liveSong.result,
+                    reprise: game.entranceRuntime.pending.liveSong.reprise,
+                    subjectObjectIds: game.entranceRuntime.pending.liveSong.subjectCardIds.map(
+                      (id) => (id ? createPublicObjectId(id) : null)
+                    ),
+                  },
+                }
+              : {}),
             ...(game.entranceRuntime.pending.setsushizuCannon && !options.spectator
               ? {
                   setsushizuCannon: {

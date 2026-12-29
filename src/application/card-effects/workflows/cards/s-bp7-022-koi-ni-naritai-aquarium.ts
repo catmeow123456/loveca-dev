@@ -1,3 +1,4 @@
+import { continueAfterLiveSong } from '../../runtime/live-song.js';
 import { isLiveCardData } from '../../../../domain/entities/card.js';
 import {
   addAction,
@@ -100,7 +101,16 @@ function resolveKoiNiNaritaiAquarium(
       scoreBonus,
     }
   );
-  return continuePendingCardEffects(state, options.orderedResolution === true);
+  return continueAfterLiveSong(
+    game,
+    state,
+    ability,
+    scoreBonus
+      ? { kind: 'aquarium', subjects: evaluation.assignment.map((item) => item.cardId) }
+      : null,
+    options.orderedResolution === true,
+    continuePendingCardEffects
+  );
 }
 
 function evaluateResolution(game: GameState, ability: PendingAbilityState) {

@@ -1,6 +1,7 @@
 import type { SlotPosition, OrientationState } from './types/enums.js';
 import type { PendingAbilityState } from '../domain/entities/game.js';
 import type { HeartIcon } from '../domain/entities/card.js';
+import type { LiveSongWindow } from './live-song.js';
 
 /** Theatre presentation only; rules remain shared by base code. */
 export const isShizukuSec = (code: string) => code === 'PL!N-bp7-003-SEC';
@@ -33,6 +34,7 @@ export const entranceCards = {
   maki: 'PL!-bp6-006',
   'hime-bp6': 'PL!HS-bp6-006',
   nico: 'PL!-pb2-018',
+  'nico-bp9': 'PL!-bp9-009',
   kotori: 'PL!-bp6-003',
   riko: 'PL!S-bp6-002',
   nozomi: 'PL!-pb2-016',
@@ -107,6 +109,7 @@ export interface EntranceWait {
   };
   /** Each listed LIVE card already received this bonus. One window covers the batch. */
   readonly snowHalationSuccess?: { readonly scoreBonus: number; readonly afterglow?: true };
+  readonly liveSong?: LiveSongWindow & { readonly subjectCardIds: readonly (string | null)[] };
   /** Completed, fixed conversion. Counts are authority results, not client eligibility inputs. */
   readonly solitudeRain?: {
     readonly sourceCardId: string;

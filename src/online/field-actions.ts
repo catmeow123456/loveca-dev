@@ -4,9 +4,19 @@ import {
   S_BP7_005_ACTIVATED_DISCARD_TWO_DELEGATE_TWO_ON_ENTER_ABILITY_ID as you,
   SP_BP7_007_LIVE_SUCCESS_MORE_ENERGY_ACTIVATE_SIX_ABILITY_ID as meiReady,
   HS_BP6_006_LIVE_SUCCESS_WAIT_SKIP_NEXT_ACTIVE_ABILITY_ID as hime,
+  PL_BP9_009_ON_ENTER_CHOOSE_ORIGINAL_WAIT_ABILITY_ID as nicoEnter,
+  PL_BP9_009_LIVE_START_CHOOSE_ORIGINAL_WAIT_ABILITY_ID as nicoLive,
+  PL_BP9_022_CONTINUOUS_BIBI_WAIT_REPLACEMENT_ABILITY_ID as winter,
 } from '../application/card-effects/ability-ids.js';
-import { getCardActiveEffect, getPlayerById, type GameState } from '../domain/entities/game.js';
+import {
+  getCardActiveEffect,
+  getPlayerById,
+  type GameAction,
+  type GameState,
+} from '../domain/entities/game.js';
 import { bp67FieldCards as prints } from '../shared/bp67-field.js';
+import { entranceCards } from '../shared/card-entrance.js';
+import { cardCodeMatchesBase } from '../shared/utils/card-code.js';
 import { FaceState, HeartColor, OrientationState } from '../shared/types/enums.js';
 import { createPublicObjectId, getSeatForPlayer } from './projector.js';
 import type { EffectFeedbackPublicEvent, PublicEventSource, PublicFieldAction } from './types.js';
@@ -14,6 +24,66 @@ import type { EffectFeedbackPublicEvent, PublicEventSource, PublicFieldAction } 
 type Draft = Omit<EffectFeedbackPublicEvent, 'eventId' | 'matchId' | 'seq' | 'timestamp'>;
 const list = (value: unknown): string[] =>
   Array.isArray(value) && value.every((x) => typeof x === 'string') ? value : [];
+
+type IsPublic = (state: GameState, cardId: string) => boolean;
+
+function publicOpponent(
+  state: GameState,
+  playerId: string,
+  targetPlayerId: unknown,
+  id: string,
+  orientation: OrientationState,
+  isPublic: IsPublic
+) {
+  if (typeof targetPlayerId !== 'string' || targetPlayerId === playerId) return false;
+  const opponent = getPlayerById(state, targetPlayerId);
+  return (
+    !!opponent &&
+    Object.values(opponent.memberSlots.slots).includes(id) &&
+    opponent.memberSlots.cardStates.get(id)?.orientation === orientation &&
+    isPublic(state, id)
+  );
+}
+
+/** Attach the replaced batch to its actual grant, never a second +2 event.
+ * No information about an offered or abandoned choice leaves authority. */
+export function winterFieldAction(
+  after: GameState,
+  action: GameAction | undefined,
+  isPublicCard: IsPublic
+): PublicFieldAction | undefined {
+  if (!action?.playerId || action.payload.abilityId !== winter) return;
+  const {
+    sourceCardId: id,
+    grantingLiveCardId: live,
+    replacedTargetCardIds,
+    targetPlayerId,
+    step,
+  } = action.payload;
+  const player = getPlayerById(after, action.playerId);
+  const targets = list(replacedTargetCardIds);
+  if (
+    player &&
+    step === 'REPLACE_OPPONENT_WAIT_WITH_PURPLE_HEARTS' &&
+    typeof id === 'string' &&
+    Object.values(player.memberSlots.slots).includes(id) &&
+    isPublicCard(after, id) &&
+    typeof live === 'string' &&
+    player.successZone.cardIds.includes(live) &&
+    cardCodeMatchesBase(after.cardRegistry.get(live)?.data.cardCode ?? '', 'PL!-bp9-022') &&
+    isPublicCard(after, live) &&
+    targets.length &&
+    targets.every((key) =>
+      publicOpponent(after, player.id, targetPlayerId, key, OrientationState.ACTIVE, isPublicCard)
+    )
+  )
+    return {
+      kind: 'WINTER_RETURN',
+      liveObjectId: createPublicObjectId(live),
+      objectIds: targets.map(createPublicObjectId),
+    };
+  return undefined;
+}
 
 /** Narrow receipts for effects with no unambiguous movement or numerical event.
  * Only the current command is considered. All member and energy references are
@@ -26,7 +96,7 @@ export function buildPublicFieldActions(
     isPublicCard,
   }: {
     source: PublicEventSource;
-    isPublicCard: (state: GameState, cardId: string) => boolean;
+    isPublicCard: IsPublic;
   }
 ): Draft[] {
   const output: Draft[] = [];
@@ -35,9 +105,14 @@ export function buildPublicFieldActions(
     if (action.type !== 'RESOLVE_ABILITY' || !action.playerId) continue;
     const p = action.payload;
     const { sourceCardId: id, abilityId: ability } = p;
+    const nicoWait = ability === nicoEnter || ability === nicoLive;
     if (
       typeof id !== 'string' ||
-      (ability !== maki && ability !== kanata && ability !== meiReady && ability !== hime)
+      (!nicoWait &&
+        ability !== maki &&
+        ability !== kanata &&
+        ability !== meiReady &&
+        ability !== hime)
     )
       continue;
     const code = after.cardRegistry.get(id)?.data.cardCode;
@@ -60,6 +135,25 @@ export function buildPublicFieldActions(
         targets: [],
         fieldAction,
       });
+
+    if (
+      nicoWait &&
+      code &&
+      cardCodeMatchesBase(code, entranceCards['nico-bp9']) &&
+      p.step === 'WAIT_OPPONENT_MEMBER' &&
+      p.previousOrientation === OrientationState.ACTIVE &&
+      p.nextOrientation === OrientationState.WAITING &&
+      typeof p.targetCardId === 'string' &&
+      publicOpponent(
+        after,
+        player.id,
+        p.targetPlayerId,
+        p.targetCardId,
+        OrientationState.WAITING,
+        isPublicCard
+      )
+    )
+      send({ kind: 'WAIT_OPPONENT', objectId: createPublicObjectId(p.targetCardId) });
 
     if (ability === maki && code === prints.maki && p.step === 'REVEAL_TOP_FIVE_CONFIRM_RESULT') {
       const visible = getCardActiveEffect(after);

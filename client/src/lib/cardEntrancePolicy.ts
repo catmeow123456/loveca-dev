@@ -1,4 +1,5 @@
 import type { PlayerViewState, ViewMemberModifierDelta } from '@game/online';
+import { HeartColor } from '@game/shared/types/enums';
 import { izumiBp9Sec } from '@game/shared/card-entrance';
 import type { BattleSurfaceCapabilities } from '../store/battleSurfaceCapabilities';
 
@@ -16,6 +17,16 @@ export function canPresentCardEntrance(
 export function tracksOpponentCards(view: PlayerViewState | null): boolean {
   const cue = view?.match.entrance;
   if (!view || !cue) return false;
+  if (cue.liveSong) {
+    const ids =
+      cue.liveSong.result.kind === 'spotlight' || cue.liveSong.result.kind === 'sunny'
+        ? cue.liveSong.subjectObjectIds
+        : cue.objectIds;
+    return ids.some((key) => {
+      const obj = key && view.objects[key];
+      return obj && obj.surface === 'FRONT' && obj.controllerSeat !== view.match.viewerSeat;
+    });
+  }
   const id =
     cue.izumiReplay?.targetObjectId ??
     cue.miraiReturn?.sourceObjectId ??
@@ -43,7 +54,27 @@ export function visibleMemberModifiers(
 ): ViewMemberModifierDelta | undefined {
   const cue = match?.entrance;
   if (!delta || !id || !match || !cue?.waitingSeats.includes(match.viewerSeat)) return delta;
+  if (
+    cue.liveSong?.result.kind === 'sunny' &&
+    cue.liveSong.subjectObjectIds[0] === id &&
+    delta.bladeDelta !== undefined
+  )
+    return { ...delta, bladeDelta: delta.bladeDelta - cue.liveSong.result.blades };
   if (cue.miraiReturn?.targetMemberObjectIds.includes(id)) return { ...delta, bladeDelta: 0 };
+  if (
+    cue.liveSong?.result.kind === 'polarity' &&
+    cue.liveSong.subjectObjectIds.includes(id) &&
+    delta.heartDeltas
+  ) {
+    const index = delta.heartDeltas.findIndex((h) => h.color === HeartColor.PINK && h.count > 0);
+    if (index >= 0)
+      return {
+        ...delta,
+        heartDeltas: delta.heartDeltas.flatMap((h, i) =>
+          i !== index ? [h] : h.count === 1 ? [] : [{ ...h, count: h.count - 1 }]
+        ),
+      };
+  }
   const rain = cue.solitudeRain;
   if (
     cue.shizukuRole?.hostObjectId === id ||

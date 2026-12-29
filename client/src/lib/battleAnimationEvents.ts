@@ -485,6 +485,18 @@ export function createBattleAnimationEventsFromViewDiff({
     }
 
     if (previousLocation.key !== nextLocation.key) {
+      // Magnetic today animates the real stacks, including attached cards.
+      // Do not schedule a second moving copy or hide the landing slot.
+      const song = nextViewState.match.entrance?.liveSong;
+      if (
+        song?.result.kind === 'attraction' &&
+        previousLocation.zoneType === ZoneType.MEMBER_SLOT &&
+        nextLocation.zoneType === ZoneType.MEMBER_SLOT &&
+        Object.values(nextViewState.table.zones[nextLocation.zoneKey]?.slotMap ?? {}).some(
+          (id) => id && song.subjectObjectIds.includes(id)
+        )
+      )
+        continue;
       if (shouldSkipLongDistanceInspectionMove(previousLocation, nextLocation)) {
         continue;
       }

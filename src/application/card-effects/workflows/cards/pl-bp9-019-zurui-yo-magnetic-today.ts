@@ -1,3 +1,4 @@
+import { continueAfterLiveSong } from '../../runtime/live-song.js';
 import {
   getCardActiveEffect,
   getCardById,
@@ -66,12 +67,16 @@ export function registerPlBp9019MagneticTodayWorkflowHandlers(deps: {
             hearts,
           })?.gameState ?? state;
       }
-      return context.continuePendingCardEffects(
+      return continueAfterLiveSong(
+        game,
         completeCardEffect(state, ability, 'SIDE_PAIR_HEART', {
           targetMemberCardIds: targets,
           hearts: targets.length ? hearts : [],
         }),
-        options.orderedResolution === true
+        ability,
+        targets.length === 2 ? { kind: 'polarity', subjects: targets } : null,
+        options.orderedResolution === true,
+        context.continuePendingCardEffects
       );
     },
     (game, ability) => ({
@@ -152,7 +157,8 @@ export function registerPlBp9019MagneticTodayWorkflowHandlers(deps: {
               }
             )
           : null;
-      return context.continuePendingCardEffects(
+      return continueAfterLiveSong(
+        game,
         completeCardEffect(
           move?.gameState ?? game,
           effect,
@@ -166,7 +172,16 @@ export function registerPlBp9019MagneticTodayWorkflowHandlers(deps: {
               }
             : {}
         ),
-        effect.metadata?.orderedResolution === true
+        effect,
+        move
+          ? {
+              kind: 'attraction',
+              from: move.fromSlot,
+              subjects: move.swappedCardId ? [id, move.swappedCardId] : [id],
+            }
+          : null,
+        effect.metadata?.orderedResolution === true,
+        context.continuePendingCardEffects
       );
     },
     queryCardSelection

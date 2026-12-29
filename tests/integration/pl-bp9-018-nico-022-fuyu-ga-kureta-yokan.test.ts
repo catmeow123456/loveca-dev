@@ -547,6 +547,10 @@ describe('PL!-bp9-018 费用5「矢泽日香（矢泽妮可）」及 PL!-bp9-022
     assertReplacement(session);
     expect(orientation(session.state!, 'high')).toBe(O.ACTIVE);
     expect(waits(session.state!)).toEqual([]);
+    const feedback = session.getPublicEventsSince(0).filter((e) => e.type === 'EffectFeedback');
+    expect(feedback.flatMap((e) => (e.fieldAction ? [e.fieldAction] : []))).toEqual([
+      { kind: 'WINTER_RETURN', liveObjectId: 'obj_winter2', objectIds: ['obj_low', 'obj_high'] },
+    ]);
     expect(session.state!.players[0].waitingRoom.cardIds).toEqual(['discard']);
     expect(
       session.state!.actionHistory.find((a) => a.payload.abilityId === REPLACE)?.payload

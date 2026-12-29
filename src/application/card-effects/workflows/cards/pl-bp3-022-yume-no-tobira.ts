@@ -1,3 +1,4 @@
+import { continueAfterLiveSong } from '../../runtime/live-song.js';
 import { getCardActiveEffect } from '../../../../domain/entities/game.js';
 import { isLiveCardData } from '../../../../domain/entities/card.js';
 import {
@@ -198,7 +199,8 @@ function finishYumeNoTobiraReveal(
     scoreBonus: sourceInLiveZone ? revealedLiveCardIds.length : 0,
   });
 
-  return continuePendingCardEffects(
+  return continueAfterLiveSong(
+    game,
     addAction(scoreUpdate.gameState, 'RESOLVE_ABILITY', player.id, {
       pendingAbilityId: effect.id,
       abilityId: effect.abilityId,
@@ -211,7 +213,12 @@ function finishYumeNoTobiraReveal(
       sourceInLiveZone,
       scoreBonus: scoreUpdate.scoreDelta,
     }),
-    effect.metadata?.orderedResolution === true
+    effect,
+    scoreUpdate.scoreDelta > 0
+      ? { kind: 'door', points: scoreUpdate.scoreDelta, subjects: revealedLiveCardIds }
+      : null,
+    effect.metadata?.orderedResolution === true,
+    continuePendingCardEffects
   );
 }
 
