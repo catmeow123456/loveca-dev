@@ -30,7 +30,7 @@
 | 基础编号 | 费用或分数、卡名、导出罕度 | 能力时点 | 结算与复用模块 | 测试 |
 | --- | --- | --- | --- | --- |
 | `PL!-bp9-006` | 费用 2「西木野真姬」P | LIVE 开始 | `cards/pl-bp9-006-maki` 在己方有 3 名 BiBi 时可送自身入休息室。按日文两处「てもよい」分别选择离场和登场。可从手牌将费用至多 4 的 BiBi 成员放入离场原槽，派发实际登场事件。 | `pl-bp9-bibi.test.ts` |
-| `PL!-bp9-009` | 费用 15「矢泽日香（矢泽妮可）」P | 登场 | `cards/pl-bp9-009-nico` 仅中央触发。公开选择原本 BLADE 或原本 HEART 至多 2，复用 `shared/opponent-wait-target` 重验目标、保护与待机替代。 | `pl-bp9-bibi.test.ts` |
+| `PL!-bp9-009` | 费用 15「矢泽日香（矢泽妮可）」P | 登场 | `cards/pl-bp9-009-nico` 仅中央触发。公开选择原本 BLADE 或原本 HEART 至多 2，复用 `shared/opponent-wait-target` 重验目标、保护与待机替代。[登场](../../client/src/components/game/card-entrance/README.md#二周年-bp9-的夜港登场)覆盖三个位置，场上追光只跟随公开结果。 | `pl-bp9-bibi.test.ts` |
 | `PL!-bp9-009` | 费用 15「矢泽日香（矢泽妮可）」P | LIVE 开始 | 中央独立触发并重新二选一。下方授予按实际宿主槽位判定，各份授予分别选择和结算。 | `pl-bp9-bibi.test.ts`、`ll-bp8-001-granted-member-below-abilities.test.ts` |
 | `PL!-bp9-019` | 分数 2「狡猾的磁力日」SECL | LIVE 开始 | `cards/pl-bp9-019-zurui-yo-magnetic-today` 将两侧成员分别匹配真姬和日香，允许反站和组合名，不能一人兼任。给两人各 1 桃心至 LIVE 结束。 | `pl-bp9-bibi.test.ts` |
 | `PL!-bp9-019` | 分数 2「狡猾的磁力日」SECL | LIVE 成功 | 独立选择一名符合任一姓名的侧区成员移至中央。中央有人时交换，按实际移动派发事件。 | `pl-bp9-bibi.test.ts` |
@@ -59,7 +59,7 @@
 | `PL!-bp9-002` | 费用 11「绚濑绘里」P | 常时 | 己方 LIVE 区存在原分 4 的 μ’s LIVE 时合计分数 +1。沿用己方 LIVE 区内容可见性，防止泄露盖卡。 | `pl-bp9-honoka-eli.test.ts`、`continuous-live-modifier-visibility.test.ts` |
 | `PL!-bp9-018` | 费用 5「矢泽日香（矢泽妮可）」N | 登场 | `cards/pl-bp9-018-nico` 可弃一手牌，支付后经 `shared/opponent-wait-target` 选择对方原本 HEART 至多 2 的成员待机。支持免付发动费用的登场调用。 | `pl-bp9-018-nico-022-fuyu-ga-kureta-yokan.test.ts` |
 | `PL!-bp9-018` | 费用 5「矢泽日香（矢泽妮可）」N | LIVE 开始 | 沿用登场段的弃手与待机流程。三人组合成员按下方授予实例独立发动。 | `ll-bp8-001-granted-member-below-abilities.test.ts`、`pl-bp9-018-nico-022-fuyu-ga-kureta-yokan.test.ts` |
-| `PL!-bp9-022` | 分数 4「冬天给予的预感」L | 常时 | `effects/member-wait-replacement` 在成功区授予己方舞台 BiBi 成员待机替代。一次效果令至少一名对方活跃成员将变待机时，整批替代为来源获得 2 紫 HEART 至 LIVE 结束。 | `pl-bp9-018-nico-022-fuyu-ga-kureta-yokan.test.ts` |
+| `PL!-bp9-022` | 分数 4「冬天给予的预感」L | 常时 | `effects/member-wait-replacement` 在成功区授予己方舞台 BiBi 成员待机替代。一次效果令至少一名对方活跃成员将变待机时，整批替代为来源获得 2 紫 HEART 至 LIVE 结束。[雪晶回流](../../client/src/components/game/bp9-sec/README.md#bibi-的追光与冬预)与原有增量共用一个公开事件。 | `pl-bp9-018-nico-022-fuyu-ga-kureta-yokan.test.ts` |
 | `PL!SP-bp9-004` | 费用 2「平安名堇」R | 自动 | `ON_MEMBER_PLACED_BELOW_MEMBER` 识别接收 Liella! 成员的宿主。每回合一次，经 `shared/waiting-room-to-hand` 强制回收 1 张 LIVE，按实际选择公开后入手。 | `sp-bp9-sumire-seishun-hoppers.test.ts`、`battle-log-inventory.test.ts` |
 | `PL!SP-bp9-009` | 费用 15「鬼冢夏美」SEC | 常时 | 中央且自身下方共至少 3 张卡时，动态为己方舞台每名 Liella! 成员提供 1 黄 HEART。 | `sp-bp9-009-natsumi.test.ts` |
 | `PL!SP-bp9-009` | 费用 15「鬼冢夏美」SEC | 自动 | `cards/sp-bp9-009-natsumi` 按真实登场事件锁定己方 Liella! 成员，可将自身下方任意张卡移至该成员下方。 | `sp-bp9-009-natsumi.test.ts` |

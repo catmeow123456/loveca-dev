@@ -9,7 +9,7 @@ import {
 import { getMemberEffectiveCost } from '../domain/rules/member-effective-cost.js';
 import { applyHeartRequirementModifiers } from '../domain/rules/live-requirement-modifiers.js';
 import { FaceState, HeartColor } from '../shared/types/enums.js';
-import { buildPublicFieldActions } from './field-actions.js';
+import { buildPublicFieldActions, winterFieldAction } from './field-actions.js';
 import {
   createPublicObjectId,
   getSeatByPlayerIndex,
@@ -58,7 +58,8 @@ export function buildEffectFeedbackEvents(
     mode: Draft['mode'],
     source: string | undefined,
     targets: readonly EffectFeedbackTarget[],
-    actorSeat = options.actorSeat
+    actorSeat = options.actorSeat,
+    fieldAction?: Draft['fieldAction']
   ) => {
     if (!source && targets.length === 0) return;
     events.push({
@@ -67,6 +68,7 @@ export function buildEffectFeedbackEvents(
       actorSeat,
       mode,
       ...(source ? { sourceObjectId: source } : {}),
+      ...(fieldAction ? { fieldAction } : {}),
       targets,
     });
   };
@@ -124,22 +126,24 @@ export function buildEffectFeedbackEvents(
       // to the player who resolved it, including subsequent queued abilities.
       const { sourceCardId, abilityId } = group.modifiers[0]!;
       const source = sourceId(sourceCardId);
-      const actor =
-        source &&
-        abilityId &&
-        after.actionHistory
-          .slice(before.actionHistory.length)
-          .find(
-            (action) =>
-              action.type === 'RESOLVE_ABILITY' &&
-              action.payload.sourceCardId === sourceCardId &&
-              action.payload.abilityId === abilityId
-          )?.playerId;
+      const resolution =
+        source && abilityId
+          ? after.actionHistory
+              .slice(before.actionHistory.length)
+              .find(
+                (action) =>
+                  action.type === 'RESOLVE_ABILITY' &&
+                  action.payload.sourceCardId === sourceCardId &&
+                  action.payload.abilityId === abilityId
+              )
+          : undefined;
+      const actor = resolution?.playerId;
       push(
         'APPLIED',
         source,
         targets,
-        actor ? (getSeatForPlayer(after, actor) ?? undefined) : undefined
+        actor ? (getSeatForPlayer(after, actor) ?? undefined) : undefined,
+        winterFieldAction(after, resolution, options.isPublicCard)
       );
     }
     running = next;

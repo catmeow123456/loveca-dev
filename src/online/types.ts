@@ -925,7 +925,13 @@ export type PublicFieldAction =
       readonly fromObjectId?: string;
     }
   | { readonly kind: 'ACTIVATE_ENERGY'; readonly objectIds: readonly string[] }
-  | { readonly kind: 'WAIT_MEMBER' };
+  | { readonly kind: 'WAIT_MEMBER' }
+  | { readonly kind: 'WAIT_OPPONENT'; readonly objectId: string }
+  | {
+      readonly kind: 'WINTER_RETURN';
+      readonly liveObjectId: string;
+      readonly objectIds: readonly string[];
+    };
 
 export interface EffectFeedbackPublicEvent extends BasePublicEvent {
   readonly type: 'EffectFeedback';

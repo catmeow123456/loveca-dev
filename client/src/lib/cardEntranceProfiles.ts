@@ -1524,6 +1524,28 @@ export const cardEntranceProfiles = defineEntranceProfiles([
     },
   },
   {
+    id: 'nico-bp9',
+    baseCode: entranceCards['nico-bp9'],
+    name: '矢泽日香',
+    loadArt: () => import('../components/game/card-entrance/nico-bp9.webp'),
+    loadBackdrop: backdrop(
+      'twilight-deck',
+      () => import('../components/game/card-entrance/twilight-deck.webp')
+    ),
+    artAspectRatio: '862 / 1197',
+    center: '-50%',
+    mobileHeight: 'min(75%, 108vw)',
+    light: '#ff7aaf80',
+    // Keep the wink, crossed hands and cap rigid. Only the loose right
+    // ponytail and the skirt follow the breeze on deck.
+    mesh: {
+      hair: [0.724, 0.216, 0.954, 0.417],
+      hairEnd: [0.85, 0.395],
+      hem: [0.13, 0.72, 0.94, 0.984],
+      strength: [0.55, 0, 0.65],
+    },
+  },
+  {
     id: 'nico',
     baseCode: entranceCards.nico,
     name: '矢泽日香',

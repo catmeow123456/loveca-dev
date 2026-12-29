@@ -34,6 +34,7 @@ export const entranceCards = {
   maki: 'PL!-bp6-006',
   'hime-bp6': 'PL!HS-bp6-006',
   nico: 'PL!-pb2-018',
+  'nico-bp9': 'PL!-bp9-009',
   kotori: 'PL!-bp6-003',
   riko: 'PL!S-bp6-002',
   nozomi: 'PL!-pb2-016',
