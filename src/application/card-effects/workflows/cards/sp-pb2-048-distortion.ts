@@ -7,8 +7,11 @@ import {
   type LiveRequirementModifierState,
   type PendingAbilityState,
 } from '../../../../domain/entities/game.js';
-import { addLiveModifier, replaceLiveModifier } from '../../../../domain/rules/live-modifiers.js';
-import { applyHeartRequirementModifiers } from '../../../../domain/rules/live-requirement-modifiers.js';
+import {
+  addLiveModifier,
+  getEffectiveLiveRequirement,
+  replaceLiveModifier,
+} from '../../../../domain/rules/live-modifiers.js';
 import { CardType, HeartColor, SlotPosition } from '../../../../shared/types/enums.js';
 import { selectDifferentNamedCards } from '../../../../shared/utils/card-identity.js';
 import { and, typeIs, unitAliasIs } from '../../../effects/card-selectors.js';
@@ -41,6 +44,32 @@ export function registerSpPb2048DistortionWorkflowHandlers(): void {
   );
 }
 
+/** Preview and resolution must apply this adjustment exactly once, alongside earlier effects. */
+function withCatchuRequirement(
+  game: GameState,
+  ability: PendingAbilityState,
+  requirementModifiers: readonly LiveRequirementModifierState[]
+): GameState {
+  return replaceLiveModifier(
+    game,
+    {
+      kind: 'REQUIREMENT',
+      liveCardId: ability.sourceCardId,
+      sourceCardId: ability.sourceCardId,
+      abilityId: ability.abilityId,
+    },
+    requirementModifiers.length > 0
+      ? {
+          kind: 'REQUIREMENT',
+          liveCardId: ability.sourceCardId,
+          modifiers: requirementModifiers,
+          sourceCardId: ability.sourceCardId,
+          abilityId: ability.abilityId,
+        }
+      : null
+  );
+}
+
 function getSpPb2048ConfirmationConfig(
   game: GameState,
   ability: PendingAbilityState
@@ -51,7 +80,11 @@ function getSpPb2048ConfirmationConfig(
   const requirementModifiers = createRequirementModifiers(catchuCount);
   const adjustedRequirement =
     liveCard && isLiveCardData(liveCard.data)
-      ? applyHeartRequirementModifiers(liveCard.data.requirements, requirementModifiers)
+      ? getEffectiveLiveRequirement(
+          withCatchuRequirement(game, ability, requirementModifiers),
+          ability.sourceCardId,
+          liveCard.data.requirements
+        )
       : null;
   const adjustedRedRequirement = adjustedRequirement?.colorRequirements.get(HeartColor.RED) ?? 0;
   const scoreBonus = adjustedRedRequirement >= 9 ? 1 : 0;
@@ -79,34 +112,18 @@ function resolveSpPb2048DistortionLiveStart(
   const differentNamedCatchuMembers = getDifferentNamedCatchuStageMembers(game, player.id);
   const catchuCount = differentNamedCatchuMembers.length;
   const requirementModifiers = createRequirementModifiers(catchuCount);
-  const adjustedRequirement = applyHeartRequirementModifiers(
-    liveCard.data.requirements,
+  const stateAfterRequirement = withCatchuRequirement(
+    { ...game, pendingAbilities: game.pendingAbilities.filter((item) => item.id !== ability.id) },
+    ability,
     requirementModifiers
+  );
+  const adjustedRequirement = getEffectiveLiveRequirement(
+    stateAfterRequirement,
+    ability.sourceCardId,
+    liveCard.data.requirements
   );
   const adjustedRedRequirement = adjustedRequirement.colorRequirements.get(HeartColor.RED) ?? 0;
   const scoreBonus = adjustedRedRequirement >= 9 ? 1 : 0;
-  const stateWithoutPending: GameState = {
-    ...game,
-    pendingAbilities: game.pendingAbilities.filter((candidate) => candidate.id !== ability.id),
-  };
-  const stateAfterRequirement = replaceLiveModifier(
-    stateWithoutPending,
-    {
-      kind: 'REQUIREMENT',
-      liveCardId: ability.sourceCardId,
-      sourceCardId: ability.sourceCardId,
-      abilityId: ability.abilityId,
-    },
-    catchuCount > 0
-      ? {
-          kind: 'REQUIREMENT',
-          liveCardId: ability.sourceCardId,
-          modifiers: requirementModifiers,
-          sourceCardId: ability.sourceCardId,
-          abilityId: ability.abilityId,
-        }
-      : null
-  );
   const stateAfterScore =
     scoreBonus > 0
       ? addLiveModifier(stateAfterRequirement, {

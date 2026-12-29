@@ -6,7 +6,9 @@ import {
 } from '../../src/application/game-commands';
 import {
   GENERIC_DISCARD_LOOK_TOP_ABILITY_ID as ABILITY,
+  HS_BP5_002_ACTIVATED_PAY_TWO_ENERGY_PLAY_LOW_COST_MEMBER_ABILITY_ID as SAYAKA_PLAY,
   HS_PB1_002_ACTIVATED_REVEAL_SAYAKA_MEMBER_STACK_BELOW_ABILITY_ID as SAYAKA_STACK,
+  PL_PB1_018_ON_ENTER_BOTH_PLAY_LOW_COST_MEMBERS_WAITING_ABILITY_ID as NICO_PLAY,
 } from '../../src/application/card-effects/ability-ids';
 import {
   createCardInstance,
@@ -23,7 +25,10 @@ import {
   type GameState,
 } from '../../src/domain/entities/game';
 import { addMemberBelowMember, placeCardInSlot } from '../../src/domain/entities/zone';
-import { createMemberPlacedBelowMemberEvent } from '../../src/domain/events/game-events';
+import {
+  createEnterStageEvent,
+  createMemberPlacedBelowMemberEvent,
+} from '../../src/domain/events/game-events';
 import {
   GAME_STATE_SCHEMA_VERSION,
   LEGACY_GAME_STATE_SCHEMA_VERSION,
@@ -515,6 +520,89 @@ describe('June V1 replay history comparison', () => {
       for (const candidate of cases.slice(0, 3)) {
         expect(comparable(withLegacyReplayHistory(candidate))).not.toEqual(comparable(actual));
       }
+    }
+  );
+});
+
+describe('June V1 card-effect entry comparison', () => {
+  it.each([
+    [SAYAKA_PLAY, 'HS_BP5_002_SELECT_EMPTY_STAGE_SLOT', 'p1'],
+    [NICO_PLAY, 'PL_PB1_018_SELECT_EMPTY_STAGE_SLOT', 'p2'],
+  ] as const)(
+    'derives the controller from %s independently of who chose the slot',
+    (abilityId, stepId, actor) => {
+      const slot = SlotPosition.RIGHT;
+      const card: MemberCardData = {
+        cardType: CardType.MEMBER,
+        cardCode: 'member',
+        name: 'member',
+        cost: 1,
+        blade: 0,
+        hearts: [],
+      };
+      const game = registerCards(createGameState('legacy', 'p1', 'P1', 'p2', 'P2'), [
+        createCardInstance(card, 'p1', 'source'),
+        createCardInstance(card, actor, 'played'),
+      ]);
+      const effect = {
+        id: 'effect',
+        abilityId,
+        stepId,
+        sourceCardId: 'source',
+        controllerId: 'p1',
+        awaitingPlayerId: actor,
+        effectText: 'play',
+        stepText: 'slot',
+        selectableSlots: [slot],
+        metadata: { selectedWaitingRoomCardId: 'played' },
+      };
+      const before = updatePlayer({ ...game, activeEffect: effect }, actor, (player) => ({
+        ...player,
+        waitingRoom: { ...player.waitingRoom, cardIds: ['played'] },
+      }));
+      const placed = updatePlayer(game, actor, (player) => ({
+        ...player,
+        memberSlots: placeCardInSlot(player.memberSlots, slot, 'played'),
+      }));
+      const resolved = addAction(placed, 'RESOLVE_ABILITY', actor, {
+        pendingAbilityId: effect.id,
+        abilityId,
+        sourceCardId: 'source',
+        step: 'PLAY_LOW_COST_MEMBER_FROM_WAITING_ROOM',
+        playedCardId: 'played',
+        toSlot: slot,
+      });
+      const event = createEnterStageEvent('played', ZoneType.WAITING_ROOM, slot, actor, actor);
+      const input: Comparison = {
+        isJune2026Fixture: true,
+        beforeSchemaVersion: LEGACY_GAME_STATE_SCHEMA_VERSION,
+        afterSchemaVersion: LEGACY_GAME_STATE_SCHEMA_VERSION,
+        command: createConfirmEffectStepCommand(actor, effect.id, null, slot),
+        decision: {
+          decisionType: 'ACTIVE_EFFECT_SUBMITTED',
+          abilityId,
+          stepId,
+          sourceCardObjectId: 'source',
+        },
+        before,
+        expected: emitGameEvent(resolved, event),
+      };
+      const aligned = withLegacyReplayHistory(input);
+      expect(aligned).toEqual(emitGameEvent(resolved, { ...event, cardEffectControllerId: 'p1' }));
+      expect(input.expected.eventLog[0]!.event).not.toHaveProperty('cardEffectControllerId');
+      const wrong = emitGameEvent(resolved, { ...event, cardEffectControllerId: 'p2' });
+      expect(comparable(aligned)).not.toEqual(comparable(wrong));
+      for (const candidate of [
+        { ...input, isJune2026Fixture: false },
+        { ...input, afterSchemaVersion: GAME_STATE_SCHEMA_VERSION },
+        {
+          ...input,
+          command: createConfirmEffectStepCommand(actor, effect.id, null, SlotPosition.LEFT),
+        },
+        { ...input, expected: emitGameEvent(resolved, { ...event, fromZone: ZoneType.HAND }) },
+        { ...input, expected: wrong },
+      ])
+        expect(withLegacyReplayHistory(candidate)).toBe(candidate.expected);
     }
   );
 });

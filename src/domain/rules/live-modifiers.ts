@@ -19,6 +19,7 @@ import {
   isMemberCardData,
   type BladeHeartItem,
   type HeartIcon,
+  type HeartRequirement,
   type LiveCardData,
 } from '../entities/card.js';
 import type {
@@ -137,7 +138,12 @@ interface ContinuousLiveModifierDefinition {
    * This is intentionally required so every new continuous definition is reviewed.
    */
   readonly visibility: ContinuousLiveModifierVisibility;
-  readonly collect: (context: ContinuousLiveModifierContext) => readonly LiveModifierState[];
+  /** Read the full requirement snapshot only after both players' adjustments are known. */
+  readonly dependsOnLiveRequirements?: true;
+  readonly collect: (
+    context: ContinuousLiveModifierContext,
+    liveModifiers: readonly LiveModifierState[]
+  ) => readonly LiveModifierState[];
 }
 
 interface SideSlotBladeContinuousDefinition {
@@ -1288,10 +1294,11 @@ const CONTINUOUS_LIVE_MODIFIER_DEFINITIONS: readonly ContinuousLiveModifierDefin
   {
     visibility: SELF_LIVE_ZONE_CONTENTS_VISIBILITY,
     baseCardCodes: ['PL!N-pb1-007'],
-    collect: ({ game, playerId, sourceCardId }) => {
+    dependsOnLiveRequirements: true,
+    collect: ({ game, playerId, sourceCardId }, liveModifiers) => {
       if (
         !isSourceMainStageMember(game, playerId, sourceCardId) ||
-        !hasOwnLiveCardWithEffectiveRequirementAllSixOrdinaryColors(game, playerId)
+        !hasOwnLiveCardWithEffectiveRequirementAllSixOrdinaryColors(game, playerId, liveModifiers)
       ) {
         return [];
       }
@@ -1325,8 +1332,9 @@ const CONTINUOUS_LIVE_MODIFIER_DEFINITIONS: readonly ContinuousLiveModifierDefin
   {
     visibility: SELF_LIVE_ZONE_CONTENTS_VISIBILITY,
     baseCardCodes: ['PL!SP-bp5-012'],
-    collect: ({ game, playerId, sourceCardId }) => {
-      if (!hasLiellaLiveWithRequirementTotalAtLeast(game, playerId, 8)) {
+    dependsOnLiveRequirements: true,
+    collect: ({ game, playerId, sourceCardId }, liveModifiers) => {
+      if (!hasLiellaLiveWithRequirementTotalAtLeast(game, playerId, 8, liveModifiers)) {
         return [];
       }
       const modifier = createHeartLiveModifierForSourceMember(game, {
@@ -2363,6 +2371,10 @@ export function getContinuousLiveModifierVisibilityDeclarations(): readonly {
 
 function collectContinuousLiveModifiers(game: GameState): readonly LiveModifierState[] {
   const modifiers: LiveModifierState[] = [];
+  const dependentHearts: {
+    definition: ContinuousLiveModifierDefinition;
+    context: ContinuousLiveModifierContext;
+  }[] = [];
 
   for (const player of game.players) {
     const successLiveCount = player.successZone.cardIds.length;
@@ -2378,14 +2390,12 @@ function collectContinuousLiveModifiers(game: GameState): readonly LiveModifierS
           continue;
         }
 
-        modifiers.push(
-          ...collectModifiersFromContinuousDefinition(definition, {
-            game,
-            playerId: player.id,
-            sourceCardId: cardId,
-            successLiveCount,
-          })
-        );
+        const context = { game, playerId: player.id, sourceCardId: cardId, successLiveCount };
+        if (definition.dependsOnLiveRequirements) {
+          dependentHearts.push({ definition, context });
+          continue;
+        }
+        modifiers.push(...collectModifiersFromContinuousDefinition(definition, context));
       }
     }
 
@@ -2470,10 +2480,19 @@ function collectContinuousLiveModifiers(game: GameState): readonly LiveModifierS
 
   // Conditional Hextech scores read the ordinary effective cheer rules without
   // recursively collecting their own score modifiers. Preserve modifier order.
-  return [
+  const continuous = [
     ...collectHextechLiveModifiers(game, [...game.liveResolution.liveModifiers, ...modifiers]),
     ...modifiers,
   ];
+  // A requirement may be changed by the opponent or the ruleset. Use the same
+  // order as judgment without recursively invoking collectLiveModifiers.
+  if (dependentHearts.length) {
+    const snapshot = [...game.liveResolution.liveModifiers, ...continuous];
+    for (const { definition, context } of dependentHearts) {
+      continuous.push(...collectModifiersFromContinuousDefinition(definition, context, snapshot));
+    }
+  }
+  return continuous;
 }
 
 function collectTwoMuseStageNonStackingScoreModifier(
@@ -2507,9 +2526,10 @@ function collectTwoMuseStageNonStackingScoreModifier(
 
 function collectModifiersFromContinuousDefinition(
   definition: ContinuousLiveModifierDefinition,
-  context: ContinuousLiveModifierContext
+  context: ContinuousLiveModifierContext,
+  liveModifiers: readonly LiveModifierState[] = context.game.liveResolution.liveModifiers
 ): readonly LiveModifierState[] {
-  const collected = definition.collect(context);
+  const collected = definition.collect(context, liveModifiers);
   if (definition.visibility.kind === 'PUBLIC' || collected.length === 0) {
     return collected;
   }
@@ -2708,7 +2728,8 @@ function countTotalSuccessLiveCards(game: GameState, playerId: string): number {
 function hasLiellaLiveWithRequirementTotalAtLeast(
   game: GameState,
   playerId: string,
-  minRequirementTotal: number
+  minRequirementTotal: number,
+  liveModifiers: readonly LiveModifierState[]
 ): boolean {
   const player = game.players.find((candidate) => candidate.id === playerId);
   if (!player) {
@@ -2721,7 +2742,8 @@ function hasLiellaLiveWithRequirementTotalAtLeast(
       card !== null &&
       isLiveCardData(card.data) &&
       cardBelongsToGroup(card.data, 'Liella!') &&
-      card.data.requirements.totalRequired >= minRequirementTotal
+      getEffectiveLiveRequirement(game, liveCardId, card.data.requirements, liveModifiers)
+        .totalRequired >= minRequirementTotal
     );
   });
 }
@@ -3149,7 +3171,8 @@ const ORDINARY_HEART_COLORS: readonly HeartColor[] = [
 
 function hasOwnLiveCardWithEffectiveRequirementAllSixOrdinaryColors(
   game: GameState,
-  playerId: string
+  playerId: string,
+  liveModifiers: readonly LiveModifierState[]
 ): boolean {
   const player = game.players.find((candidate) => candidate.id === playerId);
   if (!player) {
@@ -3162,13 +3185,11 @@ function hasOwnLiveCardWithEffectiveRequirementAllSixOrdinaryColors(
       return false;
     }
 
-    const effectiveRequirement = applyHeartRequirementModifiers(
-      baseLiveRequirement(game, card.data.requirements),
-      getLiveCardRequirementModifiers(
-        game.liveResolution,
-        liveCardId,
-        game.liveResolution.liveModifiers
-      )
+    const effectiveRequirement = getEffectiveLiveRequirement(
+      game,
+      liveCardId,
+      card.data.requirements,
+      liveModifiers
     );
 
     return ORDINARY_HEART_COLORS.every(
@@ -5098,6 +5119,19 @@ function replaceOriginalHeartColor(
 
 function countHeartIcons(hearts: readonly HeartIcon[]): number {
   return hearts.reduce((total, heart) => total + heart.count, 0);
+}
+
+/** Resolve the same per-song requirement for conditions and LIVE judgment. */
+export function getEffectiveLiveRequirement(
+  game: GameState,
+  liveCardId: string,
+  printed: HeartRequirement,
+  liveModifiers: readonly LiveModifierState[] = collectLiveModifiers(game)
+): HeartRequirement {
+  return applyHeartRequirementModifiers(
+    baseLiveRequirement(game, printed),
+    getLiveCardRequirementModifiers(game.liveResolution, liveCardId, liveModifiers)
+  );
 }
 
 export function getLiveCardRequirementModifiers(

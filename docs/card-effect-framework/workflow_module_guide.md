@@ -134,7 +134,7 @@ HS007 登场只扩既有 `look-top-select-to-hand` 的检视5/必要紫 HEART LI
 > 文档类型：编码标准
 > 适用范围：卡效 workflow family、特殊卡 workflow、runner dispatch 的组织方式
 > 当前状态：现行写法；旧 runner 逻辑按 `migration_roadmap.md` 分批迁移，完整卡效 fallback 不得回流
-> 最后更新：2026-12-12
+> 最后更新：2026-12-29
 
 ## ON_LEAVE_STAGE activate stage member
 
@@ -342,9 +342,11 @@ Member-on-enter draw is a shared family when the whole operation is "this played
 
 `workflows/shared/on-enter-opponent-draw.ts` 处理登场时由对方抽固定张数的完整能力。费用 4「黑泽露比」（`PL!S-pb2-009`）与费用 11「高海千歌」（`PL!S-pb2-010`）分别登记自己的能力 ID 和张数。结算通过 `drawCardsForPlayer` 处理对方牌库刷新，记录实际抽牌数后返回统一调度。
 
-`workflows/shared/on-enter-gain-live-total-score.ts` is the behavior-named family promoted when `PL!SP-sd1-004` became the second real sample after `PL!-bp4-007`. Its stable axes are only `abilityId`, expected base card codes, fixed `countDelta`, condition kind (`SUCCESS_LIVE_EXISTS_SCORE_AT_MOST_ONE` or `ALWAYS`), and action/no-op step names. Both entries revalidate that the concrete source is the controller's correct member in a LEFT/CENTER/RIGHT main-stage slot, then write a target-member-bound player SCORE modifier whose source and target are that same member instance. Different instances stack, the same source/ability is idempotent, slot movement preserves the modifier, standard leave-stage/memberBelow cleanup removes only that instance, and LIVE end clears the family through the common modifier lifecycle.
+`workflows/shared/on-enter-gain-live-total-score.ts` 处理登场成员自身获得的固定 LIVE 合计分数修正。三种条件共用来源校验、计分和清理。费用 11「东条希」（`PL!-bp4-007`）在结算时要求成功区至少有一张卡且有效分数合计至多 1，授予后不再追踪该条件。费用 11「平安名堇」（`PL!SP-sd1-004`）无条件获得。费用 13「优木雪菜」（`PL!N-bp9-007`）要求该成员因己方卡片效果登场（`OWN_CARD_EFFECT_ENTRY`）。
 
-The 007 configuration still checks at resolution that the successful LIVE zone has at least one card and current effective score at most one; once granted, later successful-zone changes do not revoke it. The 004 `ALWAYS` configuration does not read successful-LIVE facts. This family does not absorb activated grants such as `PL!SP-bp1-003`, target-other-member grants such as `PL!S-bp3-001`, LIVE_START/continuous score families, arbitrary predicates, modifier DSL, or source-stale semantics that allow resolution after the source leaves stage.
+卡效从手牌、休息室、检视区、声援公开区或成员下方使成员登场时，使用 `createCardEffectEnterStageEvent` 记录 `cardEffectControllerId`。默认由登场一方控制卡效。双方依次登场时，调用者显式传入原效果的控制者。普通出牌和换手继续使用 `createEnterStageEvent`，站位移动不产生登场事件。判定时只检查当前待结算能力 `eventIds` 对应的登场事件和本次登场身份，避免从来源区域、出牌费用或该卡的旧事件推断。重新发动登场能力不会重现原移动（Q308、Q344）。
+
+来源必须仍是己方主舞台上的同一成员。玩家 SCORE 修正绑定该成员，同一来源和能力不重复添加，不同实例可以叠加。站位移动保留，离场或转入成员下方仅清理该实例，LIVE 结束统一清理。起动授予、授予其他成员、LIVE 开始和常时计分各自保留原有流程。
 
 `PL!SP-bp1-002` 保持单卡 workflow，因为当前没有第二个真实样本证明「按本次登场事件区域 + 可选固定费用 + 固定抽牌」是稳定 family。LEFT 条件只读 `PendingAbilityState.sourceSlot` 的 ON_ENTER 事件快照，不从结算时卡牌位置反推；实际支付与抽牌分别复用 `payImmediateEffectCosts` 和 `drawCardsForPlayer`。不因此引入任意区域、费用或抽牌 DSL。
 

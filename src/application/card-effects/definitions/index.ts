@@ -129,8 +129,11 @@ import {
   PL_BP8_015_LIVE_SUCCESS_DRAW_ONE_DISCARD_ONE_ABILITY_ID,
   N_BP9_003_ACTIVATED_REVEAL_PLACE_MEMBER_DRAW_ABILITY_ID,
   N_BP9_003_LIVE_START_MOVED_MEMBERS_GAIN_BLADE_ABILITY_ID,
+  N_BP9_005_LIVE_START_DIVERDIVA_CHOICES_ABILITY_ID,
+  N_BP9_007_ON_ENTER_OWN_EFFECT_GAIN_SCORE_ABILITY_ID,
   N_BP9_009_ACTIVATED_MILL_PLACE_NIJIGASAKI_ABILITY_ID,
   N_BP9_009_LIVE_START_MOVED_MEMBERS_CHOOSE_HEART_ABILITY_ID,
+  N_BP9_025_LIVE_SUCCESS_MATCHING_CHEER_TO_HAND_ABILITY_ID,
   N_BP9_026_LIVE_START_NAMED_MEMBERS_REDUCE_REQUIREMENT_ABILITY_ID,
   N_BP8_003_LIVE_SUCCESS_LOOK_TOP_FIVE_NO_BLADE_HEART_NIJIGASAKI_MEMBER_ABILITY_ID,
   N_BP8_021_ACTIVATED_DISCARD_TWO_PLACE_NIJIGASAKI_LIVE_REDUCE_NEXT_LIVE_SET_LIMIT_ABILITY_ID,
@@ -754,7 +757,7 @@ import {
   PL_S_BP5_008_CONTINUOUS_OPPONENT_REMAINING_HEART_SCORE_ABILITY_ID,
   PL_S_BP5_010_CONTINUOUS_RED_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID,
   PL_S_BP5_011_ON_ENTER_BLUE_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID,
-  PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
+  PL_S_BP5_013_LIVE_SUCCESS_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
   PL_S_BP5_001_CONTINUOUS_PLAY_NO_ABILITY_MEMBER_COST_MINUS_ABILITY_ID,
   PL_S_BP5_001_ON_ENTER_RELAY_FROM_NO_ABILITY_DRAW_ABILITY_ID,
   PL_S_BP5_002_LIVE_START_CENTER_EQUAL_SIDE_COSTS_WAIT_OPPONENT_LOW_ORIGINAL_BLADE_ABILITY_ID,
@@ -850,7 +853,7 @@ import {
   HS_PR_028_LIVE_SUCCESS_EXTRA_EFFECTIVE_HEART_MEMBER_DRAW_ONE_ABILITY_ID,
   S_BP5_015_ON_ENTER_MILL_TOP_TEN_ABILITY_ID,
   S_BP5_016_LIVE_START_HIGHER_COST_THAN_ALL_OPPONENT_STAGE_GAIN_TWO_BLADE_ABILITY_ID,
-  S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
+  S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
   S_BP6_001_ON_ENTER_FROM_WAITING_WAIT_OPPONENT_SIDE_HIGH_COST_MEMBER_ABILITY_ID,
   S_BP6_003_ACTIVATED_UPGRADE_OTHER_AQOURS_MEMBER_ABILITY_ID,
   S_BP6_006_ON_ENTER_DRAW_TWO_FROM_WAITING_GAIN_THREE_BLADE_ABILITY_ID,
@@ -1451,7 +1454,7 @@ const PL_N_PB1_006_ACTIVATED_EFFECT_TEXT = '【起动】将此成员变为待机
 const PL_N_PB1_010_ON_ENTER_EFFECT_TEXT =
   '【登场】从以下选择1项。\n\n・将1张能量变为活跃状态。\n\n・将至多2张存在于自己的休息室的『虹咲』的LIVE卡以任意顺序放置于卡组顶。';
 const PL_N_PB1_007_CONTINUOUS_EFFECT_TEXT =
-  '【常时】自己的LIVE中LIVE卡的必要Heart包含6种普通颜色各1个以上时，此成员获得[ALLハート]。';
+  '【常时】只要自己的LIVE中的LIVE卡的必要HEART中含有的[桃ハート]，[赤ハート]，[黄ハート]，[緑ハート]，[青ハート]，[紫ハート]各大于等于1个，获得[ALLハート]。';
 const PL_N_PB1_011_CONTINUOUS_EFFECT_TEXT = '【常时】此成员下方每有1张能量卡，此成员获得BLADE。';
 const PL_N_PB1_011_ACTIVATED_EFFECT_TEXT =
   '【起动】【1回合1次】将1张存在于自己的能量区的能量卡放置于此成员下方：从自己的休息室将1张『虹咲』的LIVE卡加入手牌。\n\n(成员离开舞台时，将被放置于成员下方的能量卡返回能量卡组。)';
@@ -2471,7 +2474,7 @@ const SP_PB2_046_LIVE_SUCCESS_EFFECT_TEXT =
 const SP_PB2_047_LIVE_START_EFFECT_TEXT =
   '【LIVE开始时】可以将1张手牌放置入休息室：若自己舞台上的成员均为『Liella!』，将对方舞台上1名费用小于等于2的成员变为待机状态。';
 const SP_PB2_048_LIVE_START_EFFECT_TEXT =
-  '【LIVE开始时】自己舞台上每有1名不同名的『CatChu!』成员，此卡的必要无色Heart减少2个、必要红Heart增加1个。之后，若此卡必要红Heart为9个以上，此卡分数+1。';
+  '【LIVE开始时】自己的舞台上每存在1名名称各不相同的『CatChu!』的成员，此卡的必要HEART减少[無ハート][無ハート]，增加[赤ハート]。此后，此卡的必要HEART包含大于等于9个[赤ハート]的场合，此卡的分数+1。';
 const SP_PB2_049_LIVE_SUCCESS_CHEER_EFFECT_TEXT =
   '【LIVE成功时】声援公开的自己的卡中存在5张以上『KALEIDOSCORE』卡的场合，从自己的能量卡组将1张能量卡以待机状态放置。';
 const SP_PB2_049_LIVE_SUCCESS_SCORE_EFFECT_TEXT =
@@ -2494,8 +2497,8 @@ const PL_S_BP5_010_CONTINUOUS_EFFECT_TEXT =
   '【登场】自己舞台成员持有的[赤ハート]合计5个以上时，对方LIVE开始时，对方LIVE卡置场中的LIVE卡1张成功所需必要[無ハート]增加。';
 const PL_S_BP5_011_ON_ENTER_EFFECT_TEXT =
   '【登场】存在于自己的舞台的成员持有的HEART中[青ハート]合计大于等于5个的场合，对方的LIVE开始时，使1张存在于对方LIVE卡区的LIVE卡成功所需的必要HEART增加[無ハート]。';
-const PL_S_BP5_013_LIVE_START_EFFECT_TEXT =
-  '【LIVE开始时】自己的LIVE卡置场中的卡片必要Heart中[緑ハート]合计大于等于4的场合，LIVE结束时为止，获得[緑ハート]。';
+const PL_S_BP5_013_LIVE_SUCCESS_EFFECT_TEXT =
+  '【LIVE成功时】存在于自己的LIVE卡区的卡片的必要HEART中含有的[緑ハート]的合计大于等于4的场合，LIVE结束时为止，获得[緑ハート]。';
 const PL_S_BP5_001_ON_ENTER_EFFECT_TEXT = '【登场】从不持有能力的成员换手登场的场合，抽1张卡。';
 const PL_S_BP5_001_CONTINUOUS_EFFECT_TEXT =
   '【常时】从自己的手牌登场不持有能力的成员卡所需费用减少1。';
@@ -2718,11 +2721,11 @@ const S_SD1_020_LIVE_SUCCESS_EFFECT_TEXT =
 const S_BP5_015_ON_ENTER_EFFECT_TEXT = '【登场】将自己卡组顶10张卡放置入休息室。';
 const S_BP5_016_LIVE_START_EFFECT_TEXT =
   '【LIVE开始时】自己的舞台存在费用高于对方舞台所有成员各自费用的成员的场合，LIVE结束时为止，获得[BLADE][BLADE]。';
-const S_BP5_017_LIVE_START_EFFECT_TEXT =
-  '【LIVE开始时】自己的LIVE卡置场的卡片必要[青ハート]合计大于等于4的场合，LIVE结束时为止，获得[青ハート]。';
+const S_BP5_017_LIVE_SUCCESS_EFFECT_TEXT =
+  '【LIVE成功时】存在于自己的LIVE卡区的卡片的必要HEART中含有的[青ハート]的合计大于等于4的场合，LIVE结束时为止，获得[青ハート]。';
 const S_DRAW_ONE_PLACE_HAND_BOTTOM_EFFECT_TEXT = '【登场】抽1张卡，将1张手牌放置到卡组底。';
 const S_BP6_010_LIVE_START_EFFECT_TEXT =
-  '【LIVE开始时】自己的LIVE中的LIVE卡的必要Heart中红Heart合计大于等于4的场合，LIVE结束时为止，获得红Heart。';
+  '【LIVE开始时】自己的LIVE中的LIVE卡的必要HEART包含合计大于等于4个[赤ハート]的场合，LIVE结束时为止，获得[赤ハート]。';
 const S_SD1_007_ACTIVATED_EFFECT_TEXT =
   '【起动】【1回合1次】将2张手牌放置入休息室：从自己的休息室将1张持有[スコア]的『Aqours』的LIVE卡加入手牌。';
 const S_BP6_008_ACTIVATED_EFFECT_TEXT =
@@ -2780,9 +2783,9 @@ const S_BP6_024_LIVE_SUCCESS_EFFECT_TEXT =
 const S_BP6_021_ON_CHEER_EFFECT_TEXT =
   '【自动】【1回合1次】自己进行声援时，可以从因声援公开的自己的卡中将至多1张不持有 BLADE HEART 的『Aqours』成员卡放置入休息室。如此做的场合，按因此放置入休息室的卡的费用每5点追加1次声援；此能力最多追加4次声援。';
 const S_BP6_002_AUTO_EFFECT_TEXT =
-  '【自动】【1回合1次】『Aqours』LIVE卡从自己的LIVE区放置入休息室时，可以将该LIVE卡放置到卡组顶或卡组底。';
+  '【自动】【1回合1次】『Aqours』的LIVE卡从自己的LIVE卡区放置入休息室时，可以将该LIVE卡放置于卡组顶或卡组底。';
 const S_BP6_002_LIVE_START_EFFECT_TEXT =
-  '【LIVE开始时】自己的LIVE区中的卡全部为『Aqours』，且这些LIVE卡的必要红Heart、绿Heart、蓝Heart合计大于等于12的场合，LIVE结束时为止，获得 ALL Heart x2。';
+  '【LIVE开始时】存在于自己的LIVE卡区的卡片只有『Aqours』，且它们的必要HEART包含[赤ハート]和[緑ハート]和[青ハート]三者合计大于等于12的场合，LIVE结束时位置，获得[ALLハート][ALLハート]。';
 const HS_BP5_001_ON_ENTER_EFFECT_TEXT =
   '【登场】将自己卡组顶的4张卡放置入休息室。那些卡片中存在LIVE卡的场合，LIVE结束时为止，获得[ブレード][ブレード]。';
 const HS_BP5_001_ACTIVATED_EFFECT_TEXT =
@@ -3285,10 +3288,16 @@ const N_BP9_003_ACTIVATED_REVEAL_PLACE_MEMBER_DRAW_EFFECT_TEXT =
   '【起动】【１回合１次】将手牌的１张『虹咲』的成员卡公开：将因此被公开的成员卡正面朝上放置于自己的LIVE卡区。此后，抽１张卡。';
 const N_BP9_003_LIVE_START_MOVED_MEMBERS_GAIN_BLADE_EFFECT_TEXT =
   '【LIVE开始时】此回合自己从LIVE卡区放置入休息室的『虹咲』的成员卡每有１张，LIVE结束时为止，获得[ブレード]。';
+const N_BP9_005_LIVE_START_DIVERDIVA_CHOICES_EFFECT_TEXT =
+  '【LIVE开始时】从以下选择１项。自己的舞台上存在与此成员名称不同的『DiverDiva』的成员的场合，改为选择２项。可以选择重复的选项。\n・LIVE结束时为止，存在于自己的舞台的１名其他的『DiverDiva』的成员的费用变为与此成员相同。\n・LIVE结束时为止，存在于自己的舞台的１名『DiverDiva』的成员获得[ブレード]。';
+const N_BP9_007_ON_ENTER_OWN_EFFECT_GAIN_SCORE_EFFECT_TEXT =
+  '【登场】此卡因自己的卡片的效果登场的场合，LIVE结束时为止，获得「【常时】LIVE的合计分数＋１。」。';
 const N_BP9_009_ACTIVATED_MILL_PLACE_NIJIGASAKI_EFFECT_TEXT =
   '【起动】【１回合１次】将卡组顶的１张卡片放置入休息室：因此放置入休息室的卡片为『虹咲』的卡片的场合，可以将该卡正面朝上放置于自己的LIVE卡区。';
 const N_BP9_009_LIVE_START_MOVED_MEMBERS_CHOOSE_HEART_EFFECT_TEXT =
   '【LIVE开始时】此回合从自己的LIVE卡区将『虹咲』的成员卡放置入休息室的场合，指定１个任意的HEART的颜色。那些卡片中存在持有该颜色的HEART的卡片的场合，LIVE结束时为止，获得１个该颜色的HEART。';
+const N_BP9_025_LIVE_SUCCESS_MATCHING_CHEER_TO_HAND_EFFECT_TEXT =
+  '【LIVE成功时】选择存在于自己的舞台的１名『虹咲』的成员。从因声援被公开的自己的卡片中，将至多１张持有与选择的成员持有的HEART相同颜色的BLADE HEART的成员卡加入手牌。因声援被公开的自己的卡牌中存在持有[オレンジブレード]的卡片的场合，改为将至多２张加入手牌。';
 const N_BP9_026_LIVE_START_NAMED_MEMBERS_REDUCE_REQUIREMENT_EFFECT_TEXT =
   '【LIVE开始时】「中须霞」，存在于自己的舞台，或此回合从自己的LIVE卡区被放置入休息室的场合，此卡的必要HEART减少[無ハート]。对于「樱坂雫」、「天王寺璃奈」、「三船栞子」也处理以上效果。';
 
@@ -4751,6 +4760,26 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
     effectText: N_BP9_003_LIVE_START_MOVED_MEMBERS_GAIN_BLADE_EFFECT_TEXT,
   },
   {
+    abilityId: N_BP9_005_LIVE_START_DIVERDIVA_CHOICES_ABILITY_ID,
+    baseCardCodes: ['PL!N-bp9-005'],
+    category: CardAbilityCategory.LIVE_START,
+    sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
+    triggerCondition: TriggerCondition.ON_LIVE_START,
+    queued: true,
+    implemented: true,
+    effectText: N_BP9_005_LIVE_START_DIVERDIVA_CHOICES_EFFECT_TEXT,
+  },
+  {
+    abilityId: N_BP9_007_ON_ENTER_OWN_EFFECT_GAIN_SCORE_ABILITY_ID,
+    baseCardCodes: ['PL!N-bp9-007'],
+    category: CardAbilityCategory.ON_ENTER,
+    sourceZone: CardAbilitySourceZone.PLAYED_MEMBER,
+    triggerCondition: TriggerCondition.ON_ENTER_STAGE,
+    queued: true,
+    implemented: true,
+    effectText: N_BP9_007_ON_ENTER_OWN_EFFECT_GAIN_SCORE_EFFECT_TEXT,
+  },
+  {
     abilityId: N_BP9_009_ACTIVATED_MILL_PLACE_NIJIGASAKI_ABILITY_ID,
     baseCardCodes: ['PL!N-bp9-009'],
     category: CardAbilityCategory.ACTIVATED,
@@ -4774,6 +4803,16 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
     queued: true,
     implemented: true,
     effectText: N_BP9_009_LIVE_START_MOVED_MEMBERS_CHOOSE_HEART_EFFECT_TEXT,
+  },
+  {
+    abilityId: N_BP9_025_LIVE_SUCCESS_MATCHING_CHEER_TO_HAND_ABILITY_ID,
+    baseCardCodes: ['PL!N-bp9-025'],
+    category: CardAbilityCategory.LIVE_SUCCESS,
+    sourceZone: CardAbilitySourceZone.LIVE_CARD,
+    triggerCondition: TriggerCondition.ON_LIVE_SUCCESS,
+    queued: true,
+    implemented: true,
+    effectText: N_BP9_025_LIVE_SUCCESS_MATCHING_CHEER_TO_HAND_EFFECT_TEXT,
   },
   {
     abilityId: N_BP9_026_LIVE_START_NAMED_MEMBERS_REDUCE_REQUIREMENT_ABILITY_ID,
@@ -8175,7 +8214,7 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
     implemented: true,
     effectText: SP_BP5_012_CONTINUOUS_EFFECT_TEXT,
     notes:
-      '持续修正不进队列；自己的 LIVE 卡区存在必要 Heart 合计 >=8 的 Liella! LIVE 时，由 continuous modifier registry 动态收集为 SOURCE_MEMBER 黄 Heart +1。',
+      '持续修正不进队列；自己的 LIVE 卡区存在单张有效必要 Heart 合计 >=8 的 Liella! LIVE 时，由 continuous modifier registry 动态收集为 SOURCE_MEMBER 黄 Heart +1。',
   },
   {
     abilityId: PL_BP5_013_ON_ENTER_WAIT_OPPONENT_COST_LTE_FOUR_MEMBER_ABILITY_ID,
@@ -11710,16 +11749,16 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
       '单卡 LIVE_START workflow `s-bp5-016-hanamaru.ts`；无交互 queued pending 走 manual confirm-only，并实时展示己方最高费用、对方舞台费用条件与实际是否获得 [BLADE][BLADE]。结算时重查来源仍在己方舞台，费用比较使用 getMemberEffectiveCost，满足时复用 addBladeLiveModifierForSourceMember 写 SOURCE_MEMBER BLADE +2。',
   },
   {
-    abilityId: S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
+    abilityId: S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
     baseCardCodes: ['PL!S-bp5-017'],
-    category: CardAbilityCategory.LIVE_START,
+    category: CardAbilityCategory.LIVE_SUCCESS,
     sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
-    triggerCondition: TriggerCondition.ON_LIVE_START,
+    triggerCondition: TriggerCondition.ON_LIVE_SUCCESS,
     queued: true,
     implemented: true,
-    effectText: S_BP5_017_LIVE_START_EFFECT_TEXT,
+    effectText: S_BP5_017_LIVE_SUCCESS_EFFECT_TEXT,
     notes:
-      '单卡 LIVE_START workflow `s-bp5-017-mari.ts`；无交互 queued pending 走 manual confirm-only，并实时展示当前 LIVE 卡区必要 [青ハート] 合计与实际是否获得 [青ハート]。结算时重查来源仍在己方舞台，只统计 LIVE 卡区卡牌的印刷必要 Heart，满足时复用 addHeartLiveModifierForSourceMember 写 SOURCE_MEMBER 蓝 Heart +1。',
+      'LIVE 成功时己方 LIVE 卡区的有效必要蓝 Heart 合计至少 4 个时，来源成员获得 1 个同色 Heart。',
   },
   {
     abilityId: S_BP6_010_LIVE_START_RED_REQUIREMENT_GAIN_RED_HEART_ABILITY_ID,
@@ -16319,16 +16358,16 @@ export const CARD_ABILITY_DEFINITIONS: readonly CardAbilityDefinition[] = [
       '登场结算时己方舞台有效 [青ハート] 合计至少 5 个，建立一次诱发。下次对方实际开始 LIVE 时，选择对方 LIVE 区 1 张表侧 LIVE，增加 [無ハート] 需求。',
   },
   {
-    abilityId: PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
+    abilityId: PL_S_BP5_013_LIVE_SUCCESS_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
     baseCardCodes: ['PL!S-bp5-013'],
-    category: CardAbilityCategory.LIVE_START,
+    category: CardAbilityCategory.LIVE_SUCCESS,
     sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
-    triggerCondition: TriggerCondition.ON_LIVE_START,
+    triggerCondition: TriggerCondition.ON_LIVE_SUCCESS,
     queued: true,
     implemented: true,
-    effectText: PL_S_BP5_013_LIVE_START_EFFECT_TEXT,
+    effectText: PL_S_BP5_013_LIVE_SUCCESS_EFFECT_TEXT,
     notes:
-      '复用 conditional-live-modifier shared workflow；LIVE 开始时确认自己 liveZone 中 LIVE 卡绿 Heart 必要数合计 >=4，且来源仍在舞台时写 SOURCE_MEMBER 绿 Heart +1，不写 player Heart。',
+      'LIVE 成功时己方 LIVE 卡区的有效必要绿 Heart 合计至少 4 个时，来源成员获得 1 个同色 Heart。',
   },
   {
     abilityId: HS_PB1_004_ON_ENTER_PAY_ENERGY_DISCARD_MILL_RECOVER_CERISE_LIVE_ABILITY_ID,
