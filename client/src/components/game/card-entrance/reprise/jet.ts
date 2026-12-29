@@ -80,7 +80,7 @@ export function squirt(c: C, r: Room, p: Pose, t: number, mesh: EntranceMeshProf
   const elapsed = t - v.start;
   const pressure = fade(0, 65, elapsed) * (1 - fade(v.end - 111, v.end, t));
   const fadeOut = 1 - fade(1078, 1227, t);
-  if (elapsed < 0 || fadeOut <= 0) return;
+  if (elapsed < 0 || fadeOut <= 0) return undefined;
   const { x, y, angle } = nozzle(id, mesh, p, t);
   const reach = p.h * (low ? 0.876 : 0.664),
     thick = p.h * (low ? 0.013 : 0.0096);
@@ -178,6 +178,7 @@ export function squirt(c: C, r: Room, p: Pose, t: number, mesh: EntranceMeshProf
     c.restore();
     return { ...edge, age: arrival };
   }
+  return undefined;
 }
 
 // A few clear drops from the impact at the edge of the lens, well outside the eyes.
