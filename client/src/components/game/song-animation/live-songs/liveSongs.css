@@ -1,0 +1,18 @@
+.live-song-playback {
+  pointer-events: none;
+}
+.live-song-playback canvas,
+.live-song-playback .effect-result-label {
+  position: fixed;
+  z-index: 155;
+  pointer-events: none;
+}
+.live-song-playback .effect-result-label {
+  opacity: 0;
+  z-index: 156;
+}
+.live-song-playback .card-entrance-skip {
+  position: fixed;
+  z-index: 157;
+  bottom: max(15%, calc(120px + env(safe-area-inset-bottom, 0px)));
+}

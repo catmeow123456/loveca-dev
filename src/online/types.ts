@@ -18,6 +18,7 @@ import type { CardDefinedSpecialMemberPlayMode } from '../shared/rules/member-pl
 import type { ManualOperationMode } from '../shared/types/manual-operation-mode.js';
 import type { EntranceAssetId } from '../shared/card-entrance.js';
 
+import type { LiveSongWindow } from '../shared/live-song.js';
 export type Seat = 'FIRST' | 'SECOND';
 
 export type UndoPolicy = 'NONE' | 'LOCAL_IMMEDIATE' | 'REMOTE_IMMEDIATE' | 'REMOTE_REQUEST';
@@ -214,6 +215,7 @@ export interface MatchViewState {
       readonly energyCount: number;
     };
     readonly snowHalationSuccess?: { readonly scoreBonus: number; readonly afterglow?: true };
+    readonly liveSong?: LiveSongWindow & { readonly subjectObjectIds: readonly (string | null)[] };
     readonly solitudeRain?: {
       readonly sourceObjectId: string;
       readonly targetObjectId: string;

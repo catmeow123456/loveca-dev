@@ -1,3 +1,4 @@
+import { continueAfterLiveSong } from '../../runtime/live-song.js';
 import { getCardActiveEffect } from '../../../../domain/entities/game.js';
 import { isLiveCardData } from '../../../../domain/entities/card.js';
 import {
@@ -165,7 +166,8 @@ function finishHappyPartyTrainBottomMill(
     replacement
   );
 
-  return continuePendingCardEffects(
+  return continueAfterLiveSong(
+    game,
     addAction(stateAfterModifier, 'RESOLVE_ABILITY', player.id, {
       pendingAbilityId: effect.id,
       abilityId: effect.abilityId,
@@ -177,7 +179,10 @@ function finishHappyPartyTrainBottomMill(
       conditionMet,
       requirementReduction: replacement ? 1 : 0,
     }),
-    effect.metadata?.orderedResolution === true
+    effect,
+    replacement ? { kind: 'train', signal: 'bottom' } : null,
+    effect.metadata?.orderedResolution === true,
+    continuePendingCardEffects
   );
 }
 

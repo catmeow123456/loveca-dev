@@ -1,3 +1,4 @@
+import { continueAfterLiveSong } from '../../runtime/live-song.js';
 import {
   addAction,
   type GameState,
@@ -96,7 +97,8 @@ export function registerSBp9019DaydreamWarriorWorkflowHandlers(): void {
         ? replaceSourceLiveCardScoreModifierAndRefresh(game, ability, scoreBonus)
         : game;
       const drawn = draw ? drawCardsForPlayer(state, ability.controllerId, 1) : null;
-      return runtime.continuePendingCardEffects(
+      return continueAfterLiveSong(
+        game,
         finish(drawn?.gameState ?? state, ability, {
           step: 'SIXTEEN_CHEER_SCORE_DRAW',
           cheerCount,
@@ -111,7 +113,12 @@ export function registerSBp9019DaydreamWarriorWorkflowHandlers(): void {
             : {}),
           drawnCardIds: drawn?.drawnCardIds ?? [],
         }),
-        options.orderedResolution === true
+        ability,
+        scoreBonus
+          ? { kind: 'shutter', count: cheerCount, drew: !!drawn?.drawnCardIds.length }
+          : null,
+        options.orderedResolution === true,
+        runtime.continuePendingCardEffects
       );
     },
     (game, ability) => {

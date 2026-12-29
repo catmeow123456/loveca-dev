@@ -1,3 +1,4 @@
+import { continueAfterLiveSong } from '../../runtime/live-song.js';
 import { getCardActiveEffect } from '../../../../domain/entities/game.js';
 import { isLiveCardData } from '../../../../domain/entities/card.js';
 import {
@@ -385,7 +386,8 @@ function resolveLiveSuccess(
   const stateAfterScore = evaluation.sourceValid
     ? replaceScoreModifierAndRefresh(stateWithoutPending, ability, scoreBonus)
     : stateWithoutPending;
-  return continuePendingCardEffects(
+  return continueAfterLiveSong(
+    game,
     addAction(stateAfterScore, 'RESOLVE_ABILITY', ability.controllerId, {
       pendingAbilityId: ability.id,
       abilityId: ability.abilityId,
@@ -396,7 +398,16 @@ function resolveLiveSuccess(
       conditionMet: evaluation.conditionMet,
       scoreBonus,
     }),
-    orderedResolution
+    ability,
+    scoreBonus
+      ? {
+          kind: 'dawn',
+          count: evaluation.matchingCardIds.length,
+          subjects: evaluation.matchingCardIds.slice(0, 2),
+        }
+      : null,
+    orderedResolution,
+    continuePendingCardEffects
   );
 }
 

@@ -1,3 +1,5 @@
+import { getLiveSongPresentation } from '@/lib/liveSong';
+import { LiveSongPlayback } from '../song-animation/live-songs/LiveSongPlayback';
 import { getSnowHalationPresentation } from '@/lib/snowHalation';
 import { SnowHalationPlayback } from '../song-animation/snow-halation/SnowHalationPlayback';
 import { getSetsushizuCannon } from '@/lib/setsushizuCannon';
@@ -263,6 +265,10 @@ function SynchronizedEntrance({
   const [cannonDone, setCannonDone] = useState(false);
   const finishCannon = useCallback(() => setCannonDone(true), []);
   const activeCannon = playVisuals && viewerWaiting && !reduced && !cannonDone ? cannon : undefined;
+  const [liveSong] = useState(() => getLiveSongPresentation(view));
+  const [liveSongDone, setLiveSongDone] = useState(false);
+  const finishLiveSong = useCallback(() => setLiveSongDone(true), []);
+  const activeLiveSong = playVisuals && viewerWaiting && !liveSongDone ? liveSong : null;
   const [snow] = useState(() => getSnowHalationPresentation(view));
   const [snowDone, setSnowDone] = useState(false);
   const finishSnow = useCallback(() => setSnowDone(true), []);
@@ -305,6 +311,7 @@ function SynchronizedEntrance({
     wait.rinaLiveSwap ||
     wait.honokaMemory ||
     wait.shizukuRole ||
+    wait.liveSong ||
     wait.snowHalationSuccess ||
     wait.bokuhikaSuccess ||
     wait.miraiReturn ||
@@ -360,6 +367,7 @@ function SynchronizedEntrance({
     !activeMemory &&
     !activeRole &&
     !activeSong &&
+    !activeLiveSong &&
     !activeSnow &&
     !activeCannon &&
     !activeRain &&
@@ -415,7 +423,14 @@ function SynchronizedEntrance({
   return (
     <>
       <div className="absolute inset-0 z-[59]" aria-hidden="true" />
-      {activeSnow ? (
+      {activeLiveSong ? (
+        <LiveSongPlayback
+          cue={activeLiveSong}
+          images={images}
+          reduced={reduced}
+          onDone={finishLiveSong}
+        />
+      ) : activeSnow ? (
         <SnowHalationPlayback
           awards={activeSnow}
           afterglow={wait.snowHalationSuccess?.afterglow === true}

@@ -1,3 +1,4 @@
+import { hasAquarium } from '@/lib/liveSong';
 import type { RinCheerRef } from './bp8-sec/cheer';
 import { MotionConfigContext } from 'framer-motion';
 import { useTextPresentation } from '@/lib/appPresentation';
@@ -72,8 +73,7 @@ export function useCheerRevealMotion(input: {
     firstBatch: boolean;
   } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const current = useRef({ input, config });
-  current.current = { input, config };
+  const onComplete = useRef(config.done);
 
   const stop = () => {
     const cleanup = cancel.current;
@@ -91,6 +91,7 @@ export function useCheerRevealMotion(input: {
   useEffect(() => stop, []);
 
   useLayoutEffect(() => {
+    onComplete.current = config.done;
     if (textOnly) {
       stop();
       return;
@@ -182,6 +183,7 @@ export function useCheerRevealMotion(input: {
         panel: input.panel.current,
         cards: batch.cards,
         rinCheer: input.rinCheer,
+        aquarium: input.phase === SubPhase.PERFORMANCE_JUDGMENT && hasAquarium(view, input.seat),
         before: batch.before,
         judgmentBefore: batch.judgmentBefore,
         labels: batch.labels,
@@ -195,7 +197,7 @@ export function useCheerRevealMotion(input: {
         done: () => {
           cancel.current = null;
           release?.();
-          current.current.config.done?.();
+          onComplete.current?.();
         },
       });
     }

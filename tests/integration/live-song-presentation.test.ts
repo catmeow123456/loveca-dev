@@ -1,0 +1,453 @@
+import { describe, it, expect } from 'vitest';
+import { createGameSession } from '../../src/application/game-session';
+import {
+  GameCommandType,
+  createSetLiveCardCommand,
+  createConfirmStepCommand as step,
+  createConfirmEffectStepCommand as confirm,
+  createAutoAdvancePublicRevealCommand,
+  createSubmitJudgmentCommand,
+  type GameCommand,
+} from '../../src/application/game-commands';
+import { createHeartRequirement } from '../../src/domain/entities/card';
+import { registerCards, updatePlayer } from '../../src/domain/entities/game';
+import { placeCardInSlot } from '../../src/domain/entities/zone';
+import {
+  GamePhase,
+  GameMode,
+  TurnType,
+  SubPhase as Phase,
+  SlotPosition as Slot,
+  FaceState,
+  OrientationState,
+  HeartColor as H,
+  BladeHeartEffect,
+} from '../../src/shared/types/enums';
+import { projectPlayerViewState } from '../../src/online/projector';
+import { liveSongBases, type LiveSongResult } from '../../src/shared/live-song';
+import { createBattleAnimationEventsFromViewDiff } from '../../client/src/lib/battleAnimationEvents';
+import { getLiveSongPresentation, hasAquarium } from '../../client/src/lib/liveSong';
+import {
+  visibleMemberModifiers,
+  tracksOpponentCards,
+} from '../../client/src/lib/cardEntrancePolicy';
+import { live, member, P1, P2 } from '../helpers/modifier-workflow-fixtures';
+
+type Song = Exclude<LiveSongResult['kind'], 'attraction'>;
+const songs: Song[] = [
+  'polarity',
+  'spectrum',
+  'dawn',
+  'aquarium',
+  'train',
+  'spotlight',
+  'shutter',
+  'cage',
+];
+const score: Record<Song, number> = {
+  polarity: 2,
+  spectrum: 1,
+  dawn: 5,
+  aquarium: 8,
+  train: 3,
+  spotlight: 1,
+  shutter: 3,
+  cage: 1,
+};
+interface Case {
+  mode?: 'LOCAL' | 'REMOTE' | 'OFF';
+  print?: string;
+  other?: Song;
+  miss?: boolean;
+  total?: number;
+  waiting?: boolean;
+  empty?: boolean;
+  failed?: boolean;
+}
+
+/** Real SET -> reveal -> confirm -> cheer -> judgment -> success. Anonymous
+ * support members deliberately exercise only the printed song workflows. */
+function match(
+  song: Song,
+  { mode = 'LOCAL', print = 'SECL', other, miss, total, waiting, empty, failed }: Case = {}
+) {
+  let now = Date.now();
+  const session = createGameSession({
+    gameMode: GameMode.DEBUG,
+    now: () => now,
+    ...(mode === 'OFF' ? {} : { cardEntrance: mode }),
+  });
+  let g = session.createGame('song-test', P1, '先攻', P2, '后攻');
+  const groupNames = song === 'cage' ? ['蓮ノ空'] : ['Aqours'];
+  const names = ['西木野真姫', 'center', miss ? 'other' : '矢澤にこ'];
+  const base = song === 'shutter' ? (total ?? 16) : 6;
+  const lineup = [0, 1, 2].map((i) =>
+    member('STAGE-' + i, 'm' + i, P1, {
+      name: names[i],
+      cost: i === 0 || (!miss && i === 2) ? 11 : 5,
+      blade: i === 0 ? base - 2 : 1,
+      groupNames,
+      hearts: [{ color: H.RED, count: 3 }],
+    })
+  );
+  const target = member('SOLO', 'opponent', P2, {
+    hearts: [{ color: H.RED, count: miss ? 3 : 6 }],
+  });
+  const ids = [song, ...(other ? [other] : [])].map((k, i) =>
+    live(liveSongBases[k] + '-' + print, 'live' + i, {
+      score: score[k],
+      requirements: createHeartRequirement({ [H.RAINBOW]: 3 }),
+    })
+  );
+  const colors = [H.BLUE, H.GREEN, H.RED];
+  const deck = Array.from({ length: 34 }, (_, i) => {
+    const noHearts = (song === 'dawn' || other === 'dawn') && !miss && (i === 3 || i === 4);
+    const rgb = song === 'aquarium' && miss;
+    const markers = noHearts
+      ? []
+      : rgb
+        ? i === 33
+          ? colors
+          : [H.RED]
+        : [miss ? H.RED : colors[i % 3]];
+    return member('TEST-' + i, 'deck' + i, P1, {
+      groupNames: i === 33 && song === 'train' && miss ? ['Liella!'] : ['Aqours'],
+      bladeHearts: markers.map((heartColor) => ({ effect: BladeHeartEffect.HEART, heartColor })),
+    });
+  });
+  g = registerCards(g, [...ids, ...lineup, target, ...deck]);
+  g = updatePlayer(g, P1, (p) => ({
+    ...p,
+    hand: { ...p.hand, cardIds: ids.map((c) => c.instanceId) },
+    mainDeck: { ...p.mainDeck, cardIds: deck.map((c) => c.instanceId) },
+    memberSlots: [Slot.LEFT, Slot.CENTER, Slot.RIGHT].reduce(
+      (slots, pos, i) =>
+        empty && i === 1
+          ? slots
+          : placeCardInSlot(slots, pos, lineup[i].instanceId, {
+              face: FaceState.FACE_UP,
+              orientation: waiting && i === 2 ? OrientationState.WAITING : OrientationState.ACTIVE,
+            }),
+      p.memberSlots
+    ),
+  }));
+  if (song === 'spotlight') {
+    const second = live('TEST-LIVE', 'second', {
+      requirements: createHeartRequirement({ [H.RAINBOW]: 2 }),
+    });
+    g = registerCards(g, [
+      { ...second, ownerId: P2 },
+      member('SUPPORT', 'q0', P2),
+      member('SUPPORT', 'q1', P2),
+      member('SUPPORT', 'q2', P2),
+    ]);
+    g = updatePlayer(g, P2, (p) => ({
+      ...p,
+      hand: { ...p.hand, cardIds: failed ? [] : ['second'] },
+      mainDeck: { ...p.mainDeck, cardIds: ['q0', 'q1', 'q2'] },
+      memberSlots: placeCardInSlot(p.memberSlots, Slot.CENTER, target.instanceId, {
+        face: FaceState.FACE_UP,
+        orientation: OrientationState.ACTIVE,
+      }),
+    }));
+  }
+  session.restoreRuntimeState({
+    authorityState: {
+      ...g,
+      isStarted: true,
+      turnCount: 6,
+      firstPlayerIndex: 0,
+      activePlayerIndex: 0,
+      currentTurnType: TurnType.FIRST_PLAYER_TURN,
+      currentPhase: GamePhase.LIVE_SET_PHASE,
+      currentSubPhase: Phase.LIVE_SET_FIRST_PLAYER,
+      manualOperationMode: 'RULES',
+      waitingForInput: false,
+      waitingPlayerId: null,
+      activeEffect: null,
+      pendingChoice: null,
+      pendingAbilities: [],
+    },
+    currentPublicSeq: 0,
+  });
+  const state = () => session.state!;
+  const view = (id = P1) => session.getPlayerViewState(id)!;
+  const send = (cmd: GameCommand) => {
+    const r = session.executeCommand(cmd);
+    if (!r.success) throw Error(cmd.type + ' ' + state().activeEffect?.stepId + ': ' + r.error);
+  };
+  for (const card of ids) send(createSetLiveCardCommand(P1, card.instanceId));
+  expect(view(P2).match.entrance).toBeUndefined();
+  expect(hasAquarium(view(P2), 'FIRST')).toBe(false);
+  send(step(P1, Phase.LIVE_SET_FIRST_PLAYER));
+  if (song === 'spotlight' && !failed) send(createSetLiveCardCommand(P2, 'second'));
+  send(step(P2, Phase.LIVE_SET_SECOND_PLAYER));
+  function untilWait() {
+    for (let i = 0; i < 30; i++) {
+      const {
+        entranceRuntime,
+        currentSubPhase: sub,
+        activeEffect: f,
+        players,
+        activePlayerIndex,
+        liveResolution,
+      } = state();
+      if (entranceRuntime?.pending) return entranceRuntime.pending;
+      if (f) {
+        const who = f.awaitingPlayerId ?? f.controllerId;
+        const options = f.selectableCardIds ?? [];
+        if (f.publicRevealAutoAdvanceAt && f.publicRevealGeneration) {
+          now = f.publicRevealAutoAdvanceAt + 1;
+          send(
+            createAutoAdvancePublicRevealCommand(
+              who,
+              f.id,
+              f.publicRevealAutoAdvanceAt,
+              f.publicRevealGeneration
+            )
+          );
+        } else if (
+          f.stepId === 'N_BP7_026_SELECT_UP_TO_TWO_HAND_CARDS' ||
+          f.stepId === 'N_BP7_026_SELECT_NIJIGASAKI_BLADE_TARGETS'
+        ) {
+          send(confirm(who, f.id, undefined, undefined, undefined, undefined, options.slice(0, 2)));
+        } else if (f.canResolveInOrder || f.stepId.includes('ORDER')) {
+          send(confirm(who, f.id, undefined, undefined, true));
+        } else send(confirm(who, f.id, options.at(-1)));
+        continue;
+      }
+      if (sub === Phase.RESULT_FIRST_SUCCESS_EFFECTS || sub === Phase.RESULT_SECOND_SUCCESS_EFFECTS)
+        return null;
+      const player = players[activePlayerIndex];
+      if (
+        sub === Phase.PERFORMANCE_JUDGMENT &&
+        player.liveZone.cardIds.some((id) => !liveResolution.liveResults.has(id))
+      ) {
+        send(createSubmitJudgmentCommand(player.id, new Map()));
+      } else send(step(player.id, sub));
+    }
+    throw Error('Unexpected command cycle');
+  }
+  const ack = (playerId = P1, entranceId = state().entranceRuntime!.pending!.id) =>
+    session.executeCommand({
+      type: GameCommandType.ACK_CARD_ENTRANCE,
+      playerId,
+      entranceId,
+      timestamp: now,
+    }).success;
+  return {
+    state,
+    view,
+    session,
+    untilWait,
+    ack,
+    expire: (t: number) => {
+      now = t;
+      return session.expireCardEntrance();
+    },
+  };
+}
+
+function settle(f: ReturnType<typeof match>) {
+  const results = [];
+  for (let w = f.untilWait(); w; w = f.untilWait()) {
+    expect(results.length).toBeLessThan(4);
+    results.push(w.liveSong?.result);
+    expect(f.ack()).toBe(true);
+  }
+  return results;
+}
+describe('public LIVE song presentations', () => {
+  it.each(songs)(
+    'uses the actual %s workflow, regardless of print or presentation policy',
+    (song) => {
+      const expected =
+        song === 'polarity'
+          ? ['polarity', 'attraction']
+          : song === 'train'
+            ? ['train', 'train']
+            : [song];
+      for (const print of ['L', 'SECL']) {
+        const f = match(song, { print });
+        const seen: string[] = [];
+        for (let w = f.untilWait(); w; w = f.untilWait()) {
+          const a = getLiveSongPresentation(f.view()),
+            b = getLiveSongPresentation(f.view(P2));
+          expect(a?.result).toEqual(w.liveSong?.result);
+          expect(b).toEqual({ ...a, opponent: true });
+          expect(a?.source).toBe('obj_live0');
+          expect(f.view(P1).match.entrance?.liveSong).toEqual(f.view(P2).match.entrance?.liveSong);
+          seen.push(a!.result.kind);
+          expect(seen.length).toBeLessThan(3);
+          expect(f.ack()).toBe(true);
+          expect(f.ack(P1, w.id)).toBe(false);
+        }
+        expect(seen).toEqual(expected);
+        const baseline = match(song, { mode: 'OFF', print });
+        expect(settle(baseline)).toEqual([]);
+        const after = (m: typeof f) => {
+          const { liveResolution: r, players, pendingAbilities } = m.state();
+          return {
+            results: [...r.liveResults],
+            scores: [...r.playerScores],
+            modifiers: r.liveModifiers.map((x) => x.kind),
+            hand: players[0].hand.cardIds,
+            slots: players[0].memberSlots.slots,
+            deck: players[0].mainDeck.cardIds,
+            queue: pendingAbilities.map((a) => a.abilityId),
+          };
+        };
+        expect(after(f)).toEqual(after(baseline));
+      }
+    }
+  );
+  it('hands the exchange to the stacks without suppressing ordinary slot moves', () => {
+    const f = match('polarity');
+    f.untilWait();
+    expect(f.ack()).toBe(true);
+    const previousViewState = f.view();
+    expect(f.untilWait()?.liveSong?.result.kind).toBe('attraction');
+    const next = f.view();
+    const anchors = (first: number, second: number) => ({
+      zones: new Map(),
+      cards: new Map(
+        [first, second].map((left, i) => [
+          'obj_m' + (i + 1),
+          { top: 30, left, width: 80, height: 112 },
+        ])
+      ),
+    });
+    const moves = (nextViewState: typeof next) =>
+      createBattleAnimationEventsFromViewDiff({
+        previousViewState,
+        nextViewState,
+        previousAnchors: anchors(220, 362),
+        nextAnchors: anchors(362, 220),
+      }).filter((e) => e.kind === 'CARD_MOVE');
+    expect(moves(next)).toHaveLength(0);
+    expect(moves({ ...next, match: { ...next.match, entrance: undefined } })).toHaveLength(2);
+  });
+  it('keeps the two independent magnet triggers and does not suppress old modifier rows', () => {
+    const f = match('polarity', { empty: true });
+    const first = f.untilWait()!;
+    expect(first.liveSong?.subjectCardIds).toEqual(['m0', 'm2']);
+    const old = {
+      costDelta: 2,
+      heartDeltas: [
+        { color: H.PINK, count: 2 },
+        { color: H.GREEN, count: 1 },
+      ],
+    };
+    expect(visibleMemberModifiers(old, 'obj_m0', f.view().match)).toEqual({
+      ...old,
+      heartDeltas: [
+        { color: H.PINK, count: 1 },
+        { color: H.GREEN, count: 1 },
+      ],
+    });
+    expect(visibleMemberModifiers(old, 'obj_m1', f.view().match)).toBe(old);
+    expect(f.ack()).toBe(true);
+    const second = f.untilWait();
+    expect(second?.liveSong).toMatchObject({
+      subjectCardIds: ['m2'],
+      result: { kind: 'attraction', from: Slot.RIGHT },
+    });
+    expect(f.state().players[0].memberSlots.slots.CENTER).toBe('m2');
+    expect(settle(match('polarity', { miss: true }))).toEqual([
+      { kind: 'attraction', from: Slot.LEFT },
+    ]);
+  });
+  it('keeps the two train discounts independent, including the public bottom reveal', () => {
+    expect(settle(match('train', { miss: true }))).toEqual([{ kind: 'train', signal: 'ready' }]);
+    expect(settle(match('train', { waiting: true }))).toEqual([
+      { kind: 'train', signal: 'bottom' },
+    ]);
+    expect(settle(match('train', { miss: true, waiting: true }))).toEqual([]);
+  });
+  it('focuses the opposing soloist but only displays a real gain', () => {
+    const f = match('spotlight', { failed: true });
+    expect(f.untilWait()?.liveSong).toEqual({
+      result: { kind: 'spotlight', scored: false },
+      subjectCardIds: ['opponent'],
+    });
+    expect(tracksOpponentCards(f.view())).toBe(true);
+    expect(tracksOpponentCards(f.view(P2))).toBe(false);
+    expect(getLiveSongPresentation(f.view(P2))?.focusSeat).toBe('SECOND');
+    expect(f.state().liveResolution.playerScores.get(P2) ?? 0).toBe(0);
+  });
+  it.each([15, 16, 17])(
+    'counts %d public cheers and never reveals a draw through the cue',
+    (total) => {
+      const f = match('shutter', { total });
+      const wait = f.untilWait();
+      expect(f.state().liveResolution.firstPlayerCheerCardIds.length).toBe(total);
+      expect(f.state().players[0].hand.cardIds.length).toBe(total === 16 ? 2 : 1);
+      if (total === 15) expect(wait).toBeNull();
+      else {
+        expect(f.view(P2).match.entrance?.liveSong).toEqual({
+          result: { kind: 'shutter', count: total, drew: total === 16 },
+          subjectObjectIds: [],
+        });
+        expect(wait?.cardIds).toEqual(['live0']);
+      }
+    }
+  );
+  it('maps exactly three distinct public cards and does not retain a concealed image', () => {
+    const f = match('aquarium');
+    expect(f.untilWait()?.liveSong?.subjectCardIds).toEqual(['deck32', 'deck31', 'deck33']);
+    const a = f.view(P2);
+    expect(
+      projectPlayerViewState(f.state(), P2, { spectator: true }).match.entrance?.liveSong
+    ).toBeUndefined();
+    expect(hasAquarium(a, 'FIRST')).toBe(true);
+    expect(hasAquarium(a, 'SECOND')).toBe(false);
+    expect(getLiveSongPresentation(a)?.faces).toEqual(['TEST-32', 'TEST-31', 'TEST-33']);
+    const hidden = (id: string) => ({
+      ...a,
+      objects: { ...a.objects, [id]: { ...a.objects[id], surface: 'BACK' as const } },
+    });
+    expect(getLiveSongPresentation(hidden('obj_deck32'))?.faces).toEqual([
+      null,
+      'TEST-31',
+      'TEST-33',
+    ]);
+    expect(getLiveSongPresentation(hidden('obj_live0'))).toBeNull();
+  });
+  it('waits for both remote players, rejects stale ACKs and resumes ordered resolution only once', () => {
+    const f = match('spectrum', { mode: 'REMOTE', other: 'spectrum' });
+    const first = f.untilWait()!;
+    expect(first.liveSong?.result.kind).toBe('spectrum');
+    expect(first.liveSong?.reprise).toBeUndefined();
+    expect(f.ack('outsider')).toBe(false);
+    expect(f.ack(P1)).toBe(true);
+    expect(f.view().match.entrance?.waitingSeats).toEqual(['SECOND']);
+    expect(f.ack(P2)).toBe(true);
+    const second = f.untilWait()!;
+    expect(f.ack(P1, first.id)).toBe(false);
+    expect(second.id).not.toEqual(first.id);
+    expect(second.liveSong?.reprise).toBe(true);
+    expect(f.expire(second.deadlineAt - 1)).toBe(false);
+    expect(f.expire(second.deadlineAt)).toBe(true);
+    expect(f.expire(second.deadlineAt + 1)).toBe(false);
+    expect(f.untilWait()).toBeNull();
+    expect(f.state().liveResolution.liveModifiers.filter((m) => m.kind === 'SCORE')).toHaveLength(
+      2
+    );
+  });
+  it('retains distinct windows for different songs resolved together', () => {
+    const f = match('spectrum', { other: 'dawn' });
+    expect(f.untilWait()?.liveSong?.result.kind).toBe('spectrum');
+    expect(f.ack()).toBe(true);
+    const next = f.untilWait()!;
+    expect(next.liveSong?.result.kind).toBe('dawn');
+    expect(next.liveSong?.reprise).toBeUndefined();
+    expect(f.ack()).toBe(true);
+    expect(f.untilWait()).toBeNull();
+  });
+  it.each(songs.filter((k) => !['polarity', 'train', 'shutter'].includes(k)))(
+    'does not create a %s window for a miss or tie',
+    (song) => {
+      expect(settle(match(song, { miss: true }))).toEqual([]);
+    }
+  );
+});
