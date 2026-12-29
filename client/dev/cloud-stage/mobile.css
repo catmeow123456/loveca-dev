@@ -1,0 +1,272 @@
+@media (max-width: 767px) {
+  .cloud-stage .battle-mobile-header {
+    padding-top: max(env(safe-area-inset-top), 6px);
+  }
+  .cloud-stage .battle-mobile-phase-header,
+  .cloud-stage .battle-mobile-seat-summary,
+  .cloud-stage .battle-hand-context-actions {
+    background: var(--milk);
+    color: var(--ink);
+    box-shadow: var(--lacquer);
+    border: 1px solid #fff8;
+    border-radius: 19px;
+  }
+  .cloud-stage .battle-mobile-header .button-icon {
+    color: var(--ink);
+    border-radius: 16px;
+  }
+  .cloud-stage .battle-mobile-seat-summary {
+    margin-top: 5px;
+    padding: 3px;
+  }
+  .cloud-stage .battle-mobile-seat-summary button {
+    padding: 4px 8px;
+    border-radius: 22px;
+    box-shadow: none;
+  }
+  .cloud-stage .battle-mobile-seat-summary button[aria-pressed='true'] {
+    background: var(--plum);
+  }
+  .cloud-stage .battle-mobile-seat-summary button[aria-pressed='false'] {
+    color: var(--ink);
+    background: none;
+    border-color: #9d80c36b;
+  }
+  .cloud-stage .battle-mobile-seat-summary button[aria-pressed='true'] .battle-zone-label {
+    color: #fff7fc;
+    text-shadow: none;
+  }
+  .cloud-stage .battle-mobile-surface,
+  .cloud-stage .battle-mobile-surface [data-battle-ui-anchor$='-area'] {
+    border: 0;
+    background: transparent;
+  }
+  .cloud-stage .battle-mobile-tabletop-content {
+    gap: 12px;
+  }
+  .cloud-stage .battle-mobile-tabletop-content > .grid {
+    align-items: center;
+  }
+  .cloud-stage [data-mobile-battle-core] {
+    gap: 16px;
+  }
+  .cloud-stage [data-mobile-member-row] {
+    align-items: center;
+  }
+  .cloud-stage .battle-live-zone {
+    --battle-live-width: min((100cqw - 98px) / 3, var(--battle-mobile-stage-card-width) * 1.35);
+    padding-inline: 0;
+    background: transparent;
+    border-color: transparent;
+  }
+  .cloud-stage .battle-live-zone > .flex {
+    gap: 4px;
+    justify-content: space-evenly;
+  }
+  /* Reserve both heights inside the space next to the fixed energy tray.
+     The reversed seat has its support row above the board. */
+  .cloud-stage .battle-success-zone {
+    --battle-success-width: clamp(38px, 24cqh - 31px, 78px);
+    align-self: flex-end;
+    height: auto;
+    margin-top: -40px;
+  }
+  .cloud-stage [data-battle-ui-anchor='opponent-area'] .battle-success-zone {
+    align-self: flex-start;
+    margin: 0 0 -40px;
+  }
+  .cloud-stage .battle-success-slot:not(:first-child) > .border-dashed span {
+    font-size: 11px;
+  }
+  .cloud-stage [data-mobile-battle-resources-rail] {
+    gap: 12px;
+    padding: 5px 0 13px;
+    background: var(--crystal);
+    box-shadow: var(--rim);
+    border: 1px solid #e7d8ff;
+    border-radius: 16px;
+  }
+  .cloud-stage .battle-mobile-resources .battle-zone-count-overlay {
+    bottom: -6px;
+  }
+  .cloud-stage .battle-hand-context-actions button {
+    border-radius: 15px;
+    background: var(--plum);
+    color: white;
+  }
+  .cloud-stage .battle-support-zone .grid > div > div:has(button[aria-pressed='true']) {
+    width: 50px;
+  }
+  .cloud-stage .battle-mobile-surface .battle-support-zone {
+    --tile: 36px;
+  }
+  .cloud-stage .battle-mobile-surface .battle-success-zone .battle-zone-header .battle-zone-label {
+    background: none;
+    box-shadow: none;
+    padding: 1px;
+    text-shadow: none;
+  }
+  .cloud-stage .battle-mobile-actions button {
+    color: white;
+    background: #4f4985de;
+    border-color: #fff8;
+    border-radius: 15px;
+  }
+  .cloud-stage .battle-mobile-actions button:disabled {
+    opacity: 0.7;
+  }
+  .cloud-stage .battle-mobile-actions button[aria-pressed='true'] {
+    background: var(--pink);
+  }
+  .cloud-stage .battle-phase-surface {
+    border-radius: 23px;
+  }
+  .cloud-stage .battle-phase-surface > div > div > :not(button),
+  .cloud-stage .battle-phase-surface > div > div > :not(button) span {
+    color: var(--ink);
+  }
+  .cloud-stage .battle-phase-surface > div > div > span:first-of-type {
+    margin-left: 6px;
+  }
+  .cloud-stage .battle-mobile-phase-header .cloud-tools button {
+    min-height: 36px;
+    min-width: 36px;
+  }
+}
+@media (max-width: 767px) and (min-height: 760px) {
+  .cloud-stage .battle-mobile-tabletop-content {
+    --battle-mobile-stage-card-width: min(
+      var(--battle-mobile-stage-column-width),
+      21vw,
+      100px,
+      25cqh - 22px
+    );
+    --battle-mobile-resource-card-height: clamp(26px, (100cqh - 234px) / 3, 72px);
+  }
+  .cloud-stage [data-mobile-battle-core] {
+    gap: 24px;
+  }
+}
+/* A tall phone can fit all three enlarged LIVE cards across the table
+   above the member row and the decks. Keep the narrow rail on short phones. */
+@container (min-height: 425px) {
+  .cloud-stage .battle-mobile-tabletop-content > .grid {
+    row-gap: 16px;
+  }
+  .cloud-stage .battle-mobile-tabletop-content > .grid > div:has(> [data-mobile-battle-core]),
+  .cloud-stage [data-mobile-battle-core] {
+    display: contents;
+  }
+  .cloud-stage [data-mobile-battle-core] .battle-live-zone {
+    grid-column: 1 / -1;
+    --battle-live-width: min((100cqw - 31px) / 3, 135px);
+  }
+  .cloud-stage [data-mobile-battle-core] .battle-live-zone > .flex {
+    justify-content: space-between;
+  }
+  .cloud-stage [data-mobile-member-row] {
+    grid-column: 1;
+  }
+  .cloud-stage [data-mobile-battle-resources-rail] {
+    grid-column: 2;
+    grid-row: 2;
+    --battle-mobile-resource-card-height: clamp(28px, (100cqh - 261px - min(21vw, 97px)) / 3, 58px);
+    gap: 9px;
+    padding-block: 3px 9px;
+  }
+  .cloud-stage [data-battle-ui-anchor='opponent-area'] [data-mobile-battle-resources-rail] {
+    grid-row: 1;
+  }
+}
+@media (max-width: 767px) {
+  .cloud-stage .battle-mobile-header .button-icon {
+    background: var(--plum);
+    color: white;
+  }
+}
+@media (max-width: 767px) and (max-height: 759px) {
+  .cloud-stage .battle-mobile-header {
+    padding-top: max(env(safe-area-inset-top), 2px);
+  }
+  .cloud-stage .battle-mobile-phase-header {
+    padding-block: 0;
+  }
+  .cloud-stage .battle-mobile-phase-header .button-icon {
+    width: 34px;
+    height: 34px;
+  }
+  .cloud-stage .battle-mobile-seat-summary {
+    margin-top: 2px;
+    padding: 2px;
+  }
+  .cloud-stage .battle-mobile-tabletop-content {
+    gap: 7px;
+    --battle-mobile-resource-card-height: clamp(33px, calc((100cqh - 205px) / 3), 66px);
+  }
+  .cloud-stage .battle-mobile-tabletop-content [data-mobile-battle-resources-rail] {
+    gap: 9px;
+    padding-block: 3px 9px;
+  }
+  .cloud-stage .battle-mobile-surface [data-battle-ui-anchor='self-hand'] {
+    height: 88px;
+  }
+  .cloud-stage .battle-mobile-surface [data-battle-ui-anchor$='-area'] {
+    padding-block: 4px;
+  }
+}
+/* Leave the bottom of the energy row above the hand on short screens. */
+@media (max-width: 767px) and (max-height: 759px) {
+  .cloud-stage .battle-mobile-actions {
+    bottom: calc(env(safe-area-inset-bottom) + 60px);
+  }
+  .cloud-stage .battle-mobile-workspace {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 92px);
+  }
+}
+@media (max-width: 767px) and (max-height: 640px) {
+  .cloud-stage .battle-mobile-tabletop-content {
+    --battle-mobile-resource-card-height: clamp(26px, calc((100cqh - 187px) / 3), 40px);
+    gap: 4px;
+  }
+  .cloud-stage .battle-mobile-tabletop-content [data-mobile-battle-resources-rail] {
+    gap: 7px;
+  }
+  .cloud-stage .battle-mobile-surface [data-battle-ui-anchor='self-hand'] {
+    height: 80px;
+  }
+  .cloud-stage .battle-mobile-surface .battle-success-zone .battle-zone-header {
+    min-height: 19px;
+    padding: 0 4px;
+  }
+  .cloud-stage .battle-support-zone .battle-zone-header {
+    min-height: 19px;
+  }
+}
+@media (max-width: 767px) {
+  body:has(.cloud-stage) .solo-assistant {
+    top: max(10px, env(safe-area-inset-top));
+    right: 68px;
+  }
+  body:has(.cloud-stage) .solo-trigger {
+    background: #e4dbf8;
+    color: #4c3776;
+    height: 36px;
+    box-shadow: none;
+    border-color: #b690d665;
+    padding-inline: 9px;
+    font-size: 11px;
+    gap: 4px;
+  }
+}
+@media (max-width: 767px) and (max-height: 759px) {
+  body:has(.cloud-stage) .solo-assistant {
+    top: max(3px, env(safe-area-inset-top));
+    right: 62px;
+  }
+}
+@media (max-width: 380px) {
+  body:has(.cloud-stage) .solo-trigger {
+    gap: 0;
+    font-size: 0;
+  }
+}

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 48" preserveAspectRatio="none">
+<defs>
+  <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#fffbdf"/><stop offset=".35" stop-color="#fff6c9"/><stop offset=".74" stop-color="#ffc883"/><stop offset="1" stop-color="#e89262"/></linearGradient>
+  <linearGradient id="staff"><stop stop-color="#fff1a4" stop-opacity=".08"/><stop offset=".09" stop-color="#fff8d2"/><stop offset=".25" stop-color="#ffbd81"/><stop offset=".42" stop-color="#fff8e1"/><stop offset=".6" stop-color="#ffcf7e"/><stop offset=".8" stop-color="#fff9d9"/><stop offset="1" stop-color="#fff1a4" stop-opacity=".15"/></linearGradient>
+  <linearGradient id="bud" x2=".1" y2=".95"><stop stop-color="#fff"/><stop offset=".65" stop-color="#ffd3e7"/><stop offset="1" stop-color="#ff93c4"/></linearGradient>
+  <linearGradient id="jewel" x2=".2" y2="1"><stop stop-color="#56459b"/><stop offset=".57" stop-color="#8260c7"/><stop offset="1" stop-color="#bf64b5"/></linearGradient>
+  <path id="petal" d="M0 0 Q-8 -7 -3 -11 L0 -10 3 -11 Q8 -7 0 0" fill="url(#bud)" stroke="#ffdb9e" stroke-width=".56"/>
+  <g id="bloom">
+    <use href="#petal"/><use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/><use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/>
+    <circle r="3" fill="url(#metal)" stroke="#ffe09f"/>
+  </g>
+  <g id="sprig" fill="url(#metal)">
+    <path d="M-6 0 Q-21 -1 -27 -11 Q-20 -12 -6 0 M-12 0 Q-23 -1 -28 7 Q-18 8 -12 0M-21 -2 Q-26 -1 -35 -6 Q-23 -8 -21 -2"/>
+    <use href="#bloom"/>
+  </g>
+  <g id="note" fill="url(#metal)" stroke="#ffd48d" stroke-width=".5">
+    <path d="M0 0V-24 Q2 -20 9 -18 Q15 -15 11 -7 Q11 -13 2 -15V0Z"/>
+    <ellipse cx="-4" rx="6.7" ry="4" transform="rotate(-20)"/>
+  </g>
+  <g id="twins" fill="url(#metal)" stroke="#fff2bd" stroke-width=".5">
+    <path d="M0 0V-20L22 -26V-6H20V-20L2 -15V0Z"/>
+    <ellipse cx="-4" rx="6.5" ry="4" transform="rotate(-21)"/>
+    <ellipse cx="-4" rx="6.5" ry="4" transform="translate(22 -6) rotate(-21)"/>
+  </g>
+  <path id="glint" fill="#fffef6" d="M0 -9 Q1 -1 12 0Q1 1 0 9Q-1 1 -12 0Q-1 -1 0 -9"/>
+  <path id="ruling" d="M0 25C198 12 322 33 478 22 S713 15 800 28 C889 15 981 12 1122 22 S1413 13 1600 25" fill="none" stroke="url(#staff)" stroke-width="1.85"/>
+</defs>
+<use href="#ruling" y="-6"/><use href="#ruling"/><use href="#ruling" y="6"/>
+<use href="#note" transform="translate(397 37) rotate(-10) scale(.9)"/>
+<use href="#note" transform="translate(457 26) rotate(-5) scale(.94)"/>
+<use href="#twins" transform="translate(1160 30) rotate(4)"/>
+<use href="#glint" x="276" y="19"/><use href="#glint" x="609" y="11"/><use href="#glint" x="991" y="11"/><use href="#glint" x="1372" y="25"/>
+<path d="M746 26Q800 -14 854 26 Q800 66 746 26Z" fill="url(#metal)"/>
+<path d="M754 26Q800 -8 846 26Q800 60 754 26Z" fill="url(#jewel)" stroke="#fff5c2" stroke-width="1.6"/>
+<path d="M765 26Q800 0 835 26Q800 52 765 26Z" fill="none" stroke="#ffeaa9" stroke-opacity=".45"/>
+<use href="#sprig" x="713" y="21"/><use href="#sprig" transform="translate(887 21) scale(-1 1)"/>
+<use href="#glint" x="762" y="23"/><use href="#glint" x="838" y="23"/>
+</svg>

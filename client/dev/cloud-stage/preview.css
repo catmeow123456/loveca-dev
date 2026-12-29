@@ -1,0 +1,134 @@
+@import '../../src/index.css';
+@import './board.css';
+@import './materials.css';
+@import './depth.css';
+@import './mobile.css';
+@import './decks.css';
+@source '../../src';
+@source './preview.tsx';
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+.cloud-tools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.cloud-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 29px;
+  min-height: 30px;
+  padding: 4px;
+  border-radius: 24px;
+  font-weight: 650;
+  font-size: 12px;
+  cursor: pointer;
+  line-height: 1;
+}
+.cloud-tools button:first-child {
+  padding-inline: 9px;
+}
+.cloud-tools .deck-opener {
+  padding-inline: 7px;
+}
+@media (max-width: 1080px) {
+  .cloud-tools .deck-opener span {
+    display: none;
+  }
+}
+@media (max-width: 390px) {
+  .cloud-tools .deck-opener {
+    padding-inline: 4px;
+  }
+  .cloud-tools button:first-child {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 358px) {
+  .cloud-tools button:first-child span {
+    display: none;
+  }
+}
+.cloud-tools button:hover {
+  background: #ffffff45;
+}
+.cloud-tools button:focus-visible {
+  outline: 2px solid #e65899;
+  outline-offset: 1px;
+}
+.cloud-stage {
+  --ink: #2c295e;
+  --bg-deep: #191a40;
+  --bg-surface: #282551;
+  --bg-overlay: #363362;
+  --bg-frosted: #27244bf5;
+  --bg-elevated: #322e61;
+  --text-secondary: #d6d2ec;
+  --text-muted: #bdb7de;
+  --accent-primary: #ff699f;
+  --milk: linear-gradient(170deg, #fffef7f2, #f4ebffe8 53%, #fff0f2ed);
+  --plum: linear-gradient(160deg, #7870bb, #514786 65%, #474078);
+  --pink: linear-gradient(#ff9cc7 0%, #ff618b 48%, #e93978 100%);
+  --metal: #ffe4a9;
+  --lacquer:
+    inset 0 1px 1px #fff, inset 0 -2px 3px #9a578854, 0 0 0 1px #af759969, 0 3px 7px #31195857;
+  --crystal: linear-gradient(135deg, #cdceff66, #6c64bf69 54%, #c3c0ec7d);
+  --rim:
+    inset 1px 1px 1px #fff9, inset -1px -1px 1px #b5b2f0be, inset 0 0 13px #e5def66b,
+    0 0 0 1px #6752b675, 0 5px 13px #2619495c;
+  background: #5659ae url('./art/cloud-stage.png') center/100% 100% no-repeat;
+}
+.cloud-stage > .battle-table {
+  background: transparent;
+  z-index: 1;
+}
+.cloud-stage .battle-table > .board-background {
+  display: none;
+}
+.cloud-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 47%, #fffff500 43%, #4d308e12 92%),
+    linear-gradient(160deg, #ffe2cf14, transparent 54%, #ffbaf118);
+}
+.cloud-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center 60%, #9070ff22 6%, #26206be8 87%),
+    linear-gradient(150deg, #a8cfff78, transparent 32% 65%, #ff92d568);
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.cloud-stage.live-lights::after {
+  opacity: 0.86;
+}
+.plain-stage img[src='/back.jpg'] {
+  content: url('../../../assets/back.jpg');
+}
+@media (max-width: 767px) {
+  .cloud-stage {
+    background-size: auto 100%;
+  }
+  .cloud-more {
+    display: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cloud-stage::after {
+    transition: none;
+  }
+}

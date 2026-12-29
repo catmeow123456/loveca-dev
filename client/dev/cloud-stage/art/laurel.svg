@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 66" preserveAspectRatio="none">
+<g id="branch">
+  <path d="M21 57 Q7 45 7 23" fill="none" stroke="white" stroke-width="1.2"/>
+  <path d="M7 29Q2 24 8 15Q11 23 7 29M9 39Q3 37 1 27Q8 30 9 39M12 46Q10 38 16 33Q17 40 12 46M17 52Q9 52 5 44Q13 45 17 52M21 57Q16 52 20 45Q24 51 21 57M27 59Q23 55 24 52Q29 55 27 59M9 34Q7 29 14 23Q14 30 9 34"/>
+</g>
+<use href="#branch" transform="translate(100 0) scale(-1 1)"/>
+<path d="M22 7H42L49 9L42 10Z M78 7H58L51 9L58 10Z M28 57H43L50 56L57 57H72L57 58H43Z"/>
+<path d="M50 3L52 8L50 14L48 8Z M50 53L52 57L50 61L48 57Z"/>
+</svg>
