@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { BookOpen, Settings2 } from 'lucide-react';
+import type { LocalStageSetting } from './cloud-stage/useLocalStage';
+import { BookOpen, Flower2, Layers, Settings2 } from 'lucide-react';
 import { ThemeToggle } from '@/components/common';
 import { PresentationModeButton } from '@/components/common/PresentationModeButton';
 import { BattleEffectsToggle } from './BattleEffectsToggle';
@@ -64,7 +65,11 @@ export function BattleToolbarMenu({
             ? 'button-icon h-10 w-10'
             : 'battle-toolbar-control button-ghost inline-flex h-11 items-center justify-center gap-2 px-3 text-sm'
         }
-        title={compact ? label : undefined}
+        title={
+          compact || (import.meta.env.DEV && import.meta.env.MODE === 'effect-local')
+            ? label
+            : undefined
+        }
         aria-label={label}
         aria-expanded={open}
         aria-controls={id}
@@ -90,6 +95,7 @@ export function BattleToolbarMenu({
 }
 
 export function BattleSettingsMenu({
+  cloudStage,
   compact = false,
   showMemberOverwrite,
   askMemberOverwrite,
@@ -100,6 +106,7 @@ export function BattleSettingsMenu({
   onShowHelp,
 }: {
   compact?: boolean;
+  cloudStage?: LocalStageSetting;
   showMemberOverwrite: boolean;
   askMemberOverwrite: boolean;
   onAskMemberOverwriteChange: (enabled: boolean) => void;
@@ -108,8 +115,31 @@ export function BattleSettingsMenu({
   onBattleEffectsChange: (enabled: boolean) => void;
   onShowHelp?: () => void;
 }) {
+  const switchLabel = cloudStage?.enabled ? '普通桌面' : '立体舞台';
   return (
-    <div className="battle-toolbar-settings ml-auto shrink-0">
+    <div
+      className={
+        cloudStage
+          ? 'battle-toolbar-settings ml-auto flex shrink-0 items-center gap-1'
+          : 'battle-toolbar-settings ml-auto shrink-0'
+      }
+    >
+      {import.meta.env.DEV && cloudStage && (
+        <button
+          type="button"
+          className={
+            compact
+              ? 'battle-table-switch button-icon h-10 w-10'
+              : 'battle-toolbar-control battle-table-switch button-ghost inline-flex h-11 items-center justify-center gap-2 px-3 text-sm'
+          }
+          title={`切换到${switchLabel}`}
+          aria-label={`切换到${switchLabel}`}
+          onClick={() => cloudStage.onChange(!cloudStage.enabled)}
+        >
+          <Layers size={16} aria-hidden="true" />
+          {!compact && <span className="hidden lg:inline">{switchLabel}</span>}
+        </button>
+      )}
       <BattleToolbarMenu label="对战设置" icon={<Settings2 size={16} />} compact={compact}>
         {(close) => (
           <>
@@ -130,6 +160,22 @@ export function BattleSettingsMenu({
               <span>界面主题</span>
               <ThemeToggle />
             </div>
+            {import.meta.env.DEV && cloudStage && (
+              <button
+                type="button"
+                role="switch"
+                aria-label="云上花舞台"
+                aria-checked={cloudStage.enabled}
+                className="button-ghost flex min-h-12 w-full items-center justify-between gap-4 px-2"
+                onClick={() => cloudStage.onChange(!cloudStage.enabled)}
+              >
+                <span>云上花舞台</span>
+                <span className="flex items-center gap-1 text-xs">
+                  <Flower2 size={16} aria-hidden="true" />
+                  {cloudStage.enabled ? '已开启' : '已关闭'}
+                </span>
+              </button>
+            )}
             {showBattleEffects && (
               <div className="flex min-h-12 items-center justify-between gap-4 px-2">
                 <span>对战特效</span>

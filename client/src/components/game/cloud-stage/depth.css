@@ -8,10 +8,13 @@
   height: 200%;
   translate: -25% -25%;
   zoom: 2;
-  --shift: calc(var(--column, 0) * var(--stage-step, 0px) * var(--row-scale, 1) * var(--sample));
-  transform: translateX(calc(-1 * var(--shift))) perspective(calc(1080px * var(--sample)))
+}
+.cloud-stage .battle-card-slot[data-zone-id^='slot-']::before,
+.cloud-stage .battle-card-slot[data-zone-id^='slot-'] .min-h-0:has(> [data-card-surface]) {
+  --shift: calc(var(--column, 0) * var(--stage-step, 0px) * var(--row-scale, 1) * var(--sample, 1));
+  transform: translateX(calc(-1 * var(--shift))) perspective(calc(1080px * var(--sample, 1)))
     translateX(var(--shift)) rotateX(var(--pitch, 12deg))
-    scale(calc(var(--sample) * var(--row-scale, 1)));
+    scale(calc(var(--sample, 1) * var(--row-scale, 1)));
   transform-style: preserve-3d;
 }
 .cloud-stage .battle-card-slot[data-zone-id^='slot-'] [data-card-surface] {
@@ -35,12 +38,6 @@
 }
 .cloud-stage .battle-card-slot[data-zone-id^='slot-'] [data-card-surface].rotate-90 {
   --cast: 7px -2px 8px #25194363, 12px -4px 16px #24256244;
-}
-.cloud-stage
-  .battle-card-slot[data-zone-id^='slot-']:has([data-card-surface])[class*='border-amber-500']:not(
-    .ring-2
-  ) {
-  border-color: transparent;
 }
 @media (min-width: 768px) {
   .cloud-stage [data-perspective-surface] {
@@ -97,6 +94,8 @@
 }
 .cloud-stage .stage-landing > img {
   position: absolute;
+  width: var(--print-width);
+  height: var(--print-height);
   top: 50%;
   left: 50%;
   translate: -50% -50%;
@@ -109,8 +108,7 @@
     2px 8px 8px #2519436b,
     4px 14px 16px #24256250;
 }
-.cloud-stage .battle-live-zone.ring-2,
-.cloud-stage .battle-card-slot.ring-2 {
+.cloud-stage .battle-live-zone.ring-2 {
   border: 1px solid #fff1a9;
   background: #ffd8be2e;
   box-shadow:
@@ -151,7 +149,7 @@
     radial-gradient(ellipse 39% 8% at 50% 50%, #ffe8a00f, #efadff2b 54%, transparent 96%),
     radial-gradient(ellipse at 50% 75%, #dfc6ff55, transparent 46%);
 }
-.live-lights .sky-spotlights {
+.stage-field[data-live] .sky-spotlights {
   opacity: 1;
 }
 .sky-spotlights i {
@@ -195,10 +193,10 @@
   --light: #ff9bdb77;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .live-lights .sky-spotlights i {
+  .stage-field[data-live] .sky-spotlights i {
     animation: focus-beam 3.4s ease-in-out 2 alternate;
   }
-  .live-lights .sky-spotlights i:nth-child(even) {
+  .stage-field[data-live] .sky-spotlights i:nth-child(even) {
     animation-direction: alternate-reverse;
   }
 }

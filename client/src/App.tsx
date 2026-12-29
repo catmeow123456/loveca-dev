@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { LogOut, UserRound } from 'lucide-react';
+import { useLocalStage } from '@/components/game/cloud-stage/useLocalStage';
 import { BattleViewportShell } from '@/components/game/BattleViewportShell';
 import { PreMatchBriefingModal } from '@/components/game/PreMatchBriefingModal';
 import {
@@ -441,6 +442,7 @@ function AppSurfaceTiming({ surface, dataSource }: { surface: string; dataSource
 
 function AppContent() {
   const presentationMode = useAppPresentation((state) => state.mode);
+  const localStage = useLocalStage();
   const [currentPathname, setCurrentPathname] = useState(() => window.location.pathname);
   const requestedLegalDocument = resolveLegalDocumentPath(currentPathname);
   const [initialAuthRequest] = useState<InitialAuthRequest>(() => getInitialAuthRequest());
@@ -1589,10 +1591,13 @@ function AppContent() {
           ? 'debug'
           : null;
 
+    const cloudStage =
+      import.meta.env.DEV && gameBriefingMode && !capabilities.isReadOnly ? localStage : undefined;
     return withPublicTableLayer(
-      <BattleViewportShell>
+      <BattleViewportShell className={cloudStage?.enabled ? 'cloud-stage' : undefined}>
         <AppSurfaceTiming surface="game" dataSource="battle-view" />
         <GameBoard
+          cloudStage={cloudStage}
           onShowHelp={gameBriefingMode ? () => setGameHelpRequested(true) : undefined}
           onRestartGame={
             currentGameRestartCopy

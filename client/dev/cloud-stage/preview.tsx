@@ -8,9 +8,8 @@ import { GameBoard } from '@/components/game/GameBoard';
 import { applyTheme } from '@/lib/theme';
 import { useGameStore } from '@/store/gameStore';
 import { useDeckPointTableStore } from '@/store/deckPointTableStore';
-import { GamePhase } from '@game/shared/types/enums';
 import { deal, type Scene } from './fixture';
-import { StageField } from './StageField';
+import { StageField } from '@/components/game/cloud-stage/StageField';
 import type { Pair } from './DeckDialog';
 import './preview.css';
 
@@ -28,11 +27,6 @@ function App() {
   const [pair, setPair] = useState<Pair | null>(null);
   const [round, setRound] = useState(0);
   const showcase = !pair && scene === 'stage';
-  const phase = useGameStore((s) => s.playerViewState?.match.phase);
-  const live =
-    phase === GamePhase.LIVE_SET_PHASE ||
-    phase === GamePhase.PERFORMANCE_PHASE ||
-    phase === GamePhase.LIVE_RESULT_PHASE;
   useEffect(() => {
     if (!expanded) return;
     const dismiss = (event: PointerEvent) => {
@@ -134,7 +128,7 @@ function App() {
   );
   const appearance = flat
     ? 'plain-stage'
-    : ['cloud-stage', expanded && 'tools-open', live && 'live-lights'].filter(Boolean).join(' ');
+    : ['cloud-stage', 'cloud-rehearsal', expanded && 'tools-open'].filter(Boolean).join(' ');
   return (
     <>
       <BattleViewportShell className={appearance} key={round}>

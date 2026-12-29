@@ -3,22 +3,36 @@ import { GamePhase } from '@game/shared/types/enums';
 import { useGameStore } from '@/store/gameStore';
 import { followMemberLandings } from './memberLanding';
 import { createPetalField } from './petals';
+import { useBattleEffectsEnabled } from '@/lib/battleEffects';
+import './stage.css';
 
 export function StageField() {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const effects = useBattleEffectsEnabled();
   const phase = useGameStore((s) => s.playerViewState?.match.phase);
+  const blocked = useGameStore((s) => s.ui.dragActionHint?.tone === 'blocked');
+  const live =
+    effects &&
+    (phase === GamePhase.LIVE_SET_PHASE ||
+      phase === GamePhase.PERFORMANCE_PHASE ||
+      phase === GamePhase.LIVE_RESULT_PHASE);
   const field = useRef<ReturnType<typeof createPetalField> | null>(null);
+
+  // Keep ordinary moves independent of the optional lighting and petals.
+  useEffect(() => {
+    const root = canvas.current?.closest<HTMLElement>('.cloud-stage');
+    if (root) return followMemberLandings(root, matchMedia('(prefers-reduced-motion: reduce)'));
+  }, []);
 
   useEffect(() => {
     const layer = canvas.current;
     const root = layer?.closest<HTMLElement>('.cloud-stage');
     if (!layer || !root) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    const stopLandings = followMemberLandings(root, reduce);
     let clean = () => {};
     function mount() {
       clean();
-      if (reduce.matches || !layer || !root) return;
+      if (!effects || reduce.matches || !layer || !root) return;
       const petals = createPetalField(layer);
       field.current = petals;
 
@@ -64,16 +78,20 @@ export function StageField() {
     reduce.addEventListener('change', mount);
     return () => {
       clean();
-      stopLandings();
       reduce.removeEventListener('change', mount);
     };
-  }, []);
+  }, [effects]);
   useEffect(() => {
     if (phase === GamePhase.PERFORMANCE_PHASE || phase === GamePhase.LIVE_RESULT_PHASE)
       field.current?.breeze();
   }, [phase]);
   return (
-    <div className="stage-field" aria-hidden="true">
+    <div
+      className="stage-field"
+      aria-hidden="true"
+      data-live={live || undefined}
+      data-drop-blocked={blocked || undefined}
+    >
       <div className="sky-spotlights">
         <i />
         <i />

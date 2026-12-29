@@ -69,7 +69,7 @@
   left: 6px;
   width: 41px;
   height: 57px;
-  background: #514283 url('./art/blossom-back.png') center/cover;
+  background: #514283 url('../../src/components/game/cloud-stage/art/blossom-back.png') center/cover;
   border: 1.5px solid #fff;
   border-radius: 5px;
   box-shadow: 0 3px 6px #2f1f6952;
@@ -272,57 +272,5 @@
   }
   .deck-emblem {
     display: none;
-  }
-}
-/* The shared mulligan stays keyboard-operable and owns the entire opening. */
-.cloud-stage .mulligan-surface,
-.cloud-stage .mulligan-detail-pane {
-  border: 1px solid #fbe2b5a6;
-  border-radius: 20px;
-  background: linear-gradient(142deg, #4d4786f7, #2a2756f7 56%, #302657f7);
-  box-shadow:
-    0 14px 40px #25135080,
-    inset 0 1px 0 #ffeffc63;
-}
-.cloud-stage .mulligan-title {
-  color: #ffebc6;
-  font-size: 20px;
-}
-.cloud-stage .mulligan-card-choice {
-  border-radius: 12px;
-}
-.cloud-stage .mulligan-card-choice:hover:not(.is-selected) {
-  border-color: #ffecbe7d;
-}
-.cloud-stage .mulligan-card-choice.is-selected {
-  background: #ff98c835;
-}
-.cloud-stage .mulligan-confirm {
-  background: var(--pink);
-  color: #fff;
-  border-radius: 20px;
-  box-shadow: var(--lacquer);
-}
-body:has(.cloud-stage .mulligan-layer) .solo-assistant {
-  display: none;
-}
-@media (min-width: 768px) {
-  body:has(.cloud-stage:not(.tools-open)) .solo-assistant:not(:has(.solo-panel)) {
-    display: none;
-  }
-  body:has(.cloud-stage) .solo-assistant {
-    top: max(155px, 18dvh);
-  }
-}
-@media (max-width: 359px) {
-  .cloud-stage .mulligan-actions {
-    gap: 3px;
-  }
-  .cloud-stage .mulligan-clear {
-    padding: 4px;
-  }
-  .cloud-stage .mulligan-confirm {
-    min-width: 94px;
-    padding-inline: 8px;
   }
 }

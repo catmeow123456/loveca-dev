@@ -6,11 +6,13 @@ import { localCards } from './localCards.mjs';
 
 const root = import.meta.dirname;
 const repo = path.resolve(root, '../../..');
+const art = path.join(repo, 'client/src/components/game/cloud-stage/art');
 const assets = new Map([
+  ['/art/blossom-back.png', path.join(art, 'blossom-back.png')],
   ...['/images/thumb/back.webp', '/images/medium/back.webp', '/images/large/back.webp'].map(
-    (url) => [url, path.join(root, 'art/blossom-back.png')]
+    (url) => [url, path.join(art, 'blossom-back.png')]
   ),
-  ['/back.jpg', path.join(root, 'art/blossom-back.png')],
+  ['/back.jpg', path.join(art, 'blossom-back.png')],
   ['/images/static/deck.png', path.join(repo, 'assets/deck.png')],
   ['/fonts/NotoSansSC-600-loveca.ttf', path.join(repo, 'assets/fonts/NotoSansSC-600-loveca.ttf')],
 ]);

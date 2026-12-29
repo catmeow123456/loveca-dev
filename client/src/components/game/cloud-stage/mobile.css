@@ -75,7 +75,7 @@
     align-self: flex-start;
     margin: 0 0 -40px;
   }
-  .cloud-stage .battle-success-slot:not(:first-child) > .border-dashed span {
+  .cloud-stage .battle-success-slot > .border-dashed span {
     font-size: 11px;
   }
   .cloud-stage [data-mobile-battle-resources-rail] {
@@ -127,10 +127,6 @@
   }
   .cloud-stage .battle-phase-surface > div > div > span:first-of-type {
     margin-left: 6px;
-  }
-  .cloud-stage .battle-mobile-phase-header .cloud-tools button {
-    min-height: 36px;
-    min-width: 36px;
   }
 }
 @media (max-width: 767px) and (min-height: 760px) {

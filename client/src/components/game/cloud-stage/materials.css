@@ -163,7 +163,7 @@
   cursor: default;
 }
 
-/* Repeated inlays mark the same generic energy stock, with the real pressed state on top. */
+/* Fit the original energy prints in the tray, preserving order and orientation. */
 .cloud-stage .battle-support-zone > .grid {
   display: flex;
   justify-content: center;
@@ -178,75 +178,6 @@
 }
 .cloud-stage .battle-support-zone > .grid > div {
   flex: 0 1 var(--tile, 36px);
-  --tone: #ff5799;
-  --high: #ffabd1;
-  --base: #ef4b70;
-  --glyph: '♥';
-}
-.cloud-stage .battle-support-zone > .grid > div:nth-child(3n + 2) {
-  --tone: #577be3;
-  --high: #83c5fc;
-  --base: #5251ce;
-  --glyph: '♫';
-}
-.cloud-stage .battle-support-zone > .grid > div:nth-child(3n) {
-  --tone: #ffae37;
-  --high: #ffdf76;
-  --base: #fa7b36;
-  --glyph: '✦';
-}
-.cloud-stage .battle-support-zone button[data-card-id] {
-  background:
-    radial-gradient(ellipse at 20% 8%, #fff8, transparent 34%),
-    linear-gradient(132deg, var(--high), var(--tone) 33%, var(--high) 84%, var(--base));
-  border: 1px solid #fff4d5;
-  border-radius: 12%/9%;
-  box-shadow:
-    inset 0 0 0 1px #fff8,
-    0 0 0 1px var(--base),
-    1px 2px 2px #30133f80,
-    1px 3px 6px #34275c78;
-}
-.cloud-stage .battle-support-zone button[data-card-id] > img {
-  opacity: 0;
-}
-.cloud-stage .battle-support-zone button[data-card-id]::before {
-  content: '';
-  position: absolute;
-  inset: 5% 6%;
-  border-radius: 10%;
-  background: linear-gradient(
-    140deg,
-    transparent 55%,
-    #fffffc45 56% 64%,
-    transparent 65% 70%,
-    #fff4 71% 73%,
-    transparent 74%
-  );
-  border: 1px solid #fffb;
-  pointer-events: none;
-}
-.cloud-stage .battle-support-zone button[data-card-id]::after {
-  content: var(--glyph);
-  position: absolute;
-  inset: 0 3% 3% 0;
-  display: grid;
-  place-content: center;
-  color: #fffcef;
-  font:
-    700 calc(var(--tile, 34px) * 0.75)/1 Georgia,
-    serif;
-  text-shadow:
-    1px 1px 0 var(--base),
-    0 2px 4px var(--base);
-  pointer-events: none;
-}
-.cloud-stage .battle-support-zone button[aria-pressed='true'] {
-  opacity: 0.76;
-  filter: grayscale(0.8) brightness(0.82);
-}
-.cloud-stage .battle-support-zone button[aria-disabled='false'][aria-pressed='false']:hover {
-  filter: brightness(1.1);
 }
 .cloud-stage .battle-support-zone .grid > div > div:has(button[aria-pressed='true']) {
   width: var(--wide);
@@ -255,31 +186,78 @@
   z-index: 30 !important;
 }
 
-/* Align the printed keyline, the paper edge and its occlusion shadow with the face. */
-.cloud-stage
-  [data-zone-id^='slot-'].battle-card-slot:has([data-card-surface]):not([class*='ring-2']) {
-  background: transparent;
-}
-/* The empty seat sits on the same plane as a print. Keep its drop target
-   untransformed, and leave the engine's valid/invalid target outlines alone. */
-.cloud-stage [data-zone-id^='slot-'].battle-card-slot:has(> span.text-slate-600):not(.ring-2) {
-  border-color: transparent;
+/* The measured drop zone stays rectangular. Draw all its decoration on
+   the same projected surface as the actual member, even on an occupied seat. */
+.cloud-stage .battle-card-slot[data-zone-id^='slot-'] {
+  border: 0;
+  outline: none;
+  box-shadow: none;
   background: none;
 }
-.cloud-stage [data-zone-id^='slot-'].battle-card-slot:has(> span.text-slate-600)::before {
+.cloud-stage .battle-card-slot[data-zone-id^='slot-']::before {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: 2;
   pointer-events: none;
+  border-radius: var(--card-radius, 5px);
+}
+.cloud-stage .battle-card-slot[data-zone-id^='slot-']:has(> :where(span.text-slate-600))::before {
   border: 1px solid #ffe7bf96;
-  border-radius: 7%/5%;
   background: linear-gradient(155deg, #c9c7ff17, #40397845 47%, #8c90d92e);
   box-shadow:
     inset 0 2px 6px #29216f50,
     inset 0 0 0 4px #e7deff1c,
     0 1px 1px #fff8;
-  transform: perspective(1080px) rotateX(var(--pitch, 12deg)) scale(var(--row-scale, 1));
-  transform-origin: calc(50% - var(--column, 0) * var(--stage-step, 0px)) 50%;
+}
+.cloud-stage .battle-card-slot[data-zone-id^='slot-'].outline-dashed {
+  --seat-color: #ffe5ac;
+}
+.cloud-stage .battle-card-slot[data-zone-id^='slot-'].border-cyan-300 {
+  --seat-color: #7af0ff;
+}
+.cloud-stage .battle-card-slot[data-zone-id^='slot-'].border-emerald-300 {
+  --seat-color: #81ffd5;
+}
+.cloud-stage
+  .battle-card-slot[data-zone-id^='slot-']:is(
+    .outline-dashed,
+    .border-cyan-300,
+    .border-emerald-300
+  )::before {
+  border: 2px dashed var(--seat-color);
+  background: color-mix(in srgb, var(--seat-color) 9%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--seat-color) 44%, transparent);
+}
+.cloud-stage .battle-card-slot[data-zone-id^='slot-'].ring-2::before {
+  border: 2px solid #fff1a9;
+  background: #ffd8be2e;
+  box-shadow:
+    0 0 0 2px #ff94bd,
+    0 0 18px #ffc9f8;
+}
+/* The portal's drag frame uses the flat hit rectangle. A member slot
+   already renders that feedback on its projected plane, including errors. */
+body:has(.cloud-stage .battle-card-slot[data-zone-id^='slot-'].ring-2)
+  [data-battle-feedback-frame='drag'] {
+  display: none;
+}
+.cloud-stage:has(.stage-field[data-drop-blocked])
+  .battle-card-slot[data-zone-id^='slot-'].ring-2::before {
+  border-color: #ff9eaa;
+  background: #cb204a40;
+  box-shadow:
+    0 0 0 2px #e42652,
+    0 0 15px #ff466a99;
+}
+.cloud-stage .battle-card-slot[data-zone-id^='slot-'] > span.absolute {
+  top: 6.5%;
+}
+.cloud-stage .battle-card-slot[data-zone-id^='slot-'] > span.left-1 {
+  left: 7%;
+}
+.cloud-stage .battle-card-slot[data-zone-id^='slot-'].ring-2 > span.bg-cyan-300 {
+  background: #ffb9d3;
 }
 .cloud-stage [data-zone-id^='slot-'].battle-card-slot > span.text-slate-600 {
   position: relative;
@@ -298,7 +276,6 @@
   text-align: center;
   margin-bottom: 0.36em;
 }
-.cloud-stage .battle-success-slot > .battle-card-face.border-dashed,
 .cloud-stage .battle-waiting-room-pile.border-dashed {
   position: relative;
   border: 1px solid #ffffff7a;
@@ -306,22 +283,31 @@
   background: #2c286338;
   box-shadow: inset 0 1px 5px #23145966;
 }
-.cloud-stage .battle-success-slot > .battle-card-face.border-dashed span {
-  color: #ffecbc;
-  font-size: clamp(16px, 3dvh, 30px);
-  text-shadow: 0 2px 3px #5e448a;
+.cloud-stage .battle-success-slot > .battle-card-face.border-dashed {
+  border: 1px dashed #fff1cfbb;
+  border-radius: 7px;
+  background: #2c28632e;
+  box-shadow: inset 0 1px 4px #23145945;
 }
-.cloud-stage .battle-success-slot:not(:first-child) > .border-dashed {
-  align-self: flex-end;
-  height: 47%;
-  border: 1px dashed #ffecba99;
-  background: #4b448326;
-  box-shadow: none;
-}
-.cloud-stage .battle-success-slot:not(:first-child) > .border-dashed span {
-  font-size: clamp(10px, 2.3dvh, 23px);
+/* Centre the notes on the three full cards. Once an earlier card covers
+   a slot, move the note to the middle of its visible half. */
+.cloud-stage .battle-success-slot > .border-dashed span {
+  color: #fff0cf;
+  font-size: clamp(10px, 1.8dvh, 18px);
   line-height: 1;
-  opacity: 0.72;
+  text-shadow:
+    0 0 2px #504787,
+    0 0 4px #504787,
+    0 1px 2px #43356d;
+}
+.cloud-stage
+  .battle-success-slot:has([data-card-surface])
+  ~ .battle-success-slot
+  > .border-dashed
+  span {
+  position: absolute;
+  top: 75%;
+  transform: translateY(-50%);
 }
 .cloud-stage [data-battle-live-slot]:has(> span:only-child) {
   border: 0;

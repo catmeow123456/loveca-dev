@@ -739,7 +739,10 @@ export function BattleAnimationLayer() {
     !!playerViewState?.match.entrance?.izumiReplay &&
     events.every((event) => event.kind === 'DISCARD_PRESENTATION_BATCH');
   return (
-    <div className={`pointer-events-none fixed inset-0 ${behindReplay ? 'z-[58]' : 'z-[96]'}`}>
+    <div
+      data-battle-animation-layer={import.meta.env.DEV || undefined}
+      className={`pointer-events-none fixed inset-0 ${behindReplay ? 'z-[58]' : 'z-[96]'}`}
+    >
       <AnimatePresence key={timelineGeneration}>
         {events.map((event) => {
           if (event.kind === 'DISCARD_PRESENTATION_BATCH') {
@@ -1119,6 +1122,13 @@ function MovingCard({
     <motion.div
       data-battle-card-move={event.render.objectId}
       data-battle-card-move-target={JSON.stringify(event.toRect)}
+      data-battle-member-entry={
+        import.meta.env.DEV &&
+        event.fromZoneType === ZoneType.HAND &&
+        event.toZoneType === ZoneType.MEMBER_SLOT
+          ? true
+          : undefined
+      }
       className="fixed overflow-hidden rounded-lg border border-[color:color-mix(in_srgb,var(--border-default)_82%,white)] bg-[var(--bg-overlay)] shadow-[0_10px_28px_rgba(0,0,0,0.34),0_1px_0_rgba(255,255,255,0.08)_inset]"
       style={{
         width: startWidth,

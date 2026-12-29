@@ -1,14 +1,10 @@
-/* Three half-overlapping successes always occupy two card heights. Each
-   subsequent empty slot marks just the strip the next card would add. */
+/* Three full slots, offset by half a card. Keep the native stacking order. */
 .cloud-stage .battle-success-zone {
   --battle-success-height: calc(var(--battle-success-width) * 5 / 7);
   --battle-success-step-y: calc(var(--battle-success-height) / 2);
 }
 .cloud-stage .battle-success-stack {
   flex: none;
-}
-.cloud-stage .battle-success-slot {
-  z-index: revert !important;
 }
 .cloud-stage .battle-success-slot:has([data-card-surface]):hover {
   z-index: 4 !important;
@@ -57,29 +53,6 @@
     box-shadow: none;
     background: none;
     backdrop-filter: none;
-  }
-  .cloud-stage:not(.tools-open) .battle-desktop-toolbar > :not(:first-child),
-  .cloud-stage:not(.tools-open) .battle-desktop-toolbar > :first-child > :not(.cloud-tools) {
-    display: none;
-  }
-  .cloud-stage .cloud-tools {
-    border: 1px solid #fff9;
-    border-radius: 32px;
-    padding: 1px 5px;
-    background: var(--milk);
-    color: var(--ink);
-    box-shadow: var(--lacquer);
-    backdrop-filter: blur(10px);
-  }
-  .cloud-stage .cloud-tools button:hover {
-    background: #c4ade06b;
-  }
-  .cloud-stage.tools-open .battle-desktop-toolbar {
-    border-radius: 22px;
-    padding: 6px 10px 6px 6px;
-    background: #312859ed;
-    box-shadow: 0 8px 20px #25184c5c;
-    flex-wrap: wrap;
   }
   .cloud-stage [data-perspective-surface^='desktop-'] {
     overflow: visible;
