@@ -1,19 +1,14 @@
 import {
   addAction,
-  getCardById,
   getPlayerById,
   type GameState,
   type PendingAbilityState,
 } from '../../../../domain/entities/game.js';
-import { getAllMemberCardIds } from '../../../../domain/entities/zone.js';
-import { isLiveCardData } from '../../../../domain/entities/card.js';
-import {
-  addHeartLiveModifierForSourceMember,
-  getLiveCardRequirementModifiers,
-} from '../../../../domain/rules/live-modifiers.js';
-import { applyHeartRequirementModifiers } from '../../../../domain/rules/live-requirement-modifiers.js';
+import { sumOwnLiveZoneRequiredHearts } from '../../../../domain/rules/live-card-effective-requirement.js';
+import { addHeartLiveModifierForSourceMember } from '../../../../domain/rules/live-modifiers.js';
 import { HeartColor } from '../../../../shared/types/enums.js';
-import { S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID } from '../../ability-ids.js';
+import { isCurrentPendingStageMemberSource } from '../../runtime/source-member.js';
+import { S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID } from '../../ability-ids.js';
 import {
   getAbilityEffectText,
   registerManualConfirmablePendingAbilityStarterHandler,
@@ -29,9 +24,9 @@ interface MariContext {
 
 export function registerSBp5017MariWorkflowHandlers(): void {
   registerManualConfirmablePendingAbilityStarterHandler(
-    S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
+    S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
     (game, ability, options, context) =>
-      resolveSBp5017MariLiveStart(
+      resolveSBp5017MariLiveSuccess(
         game,
         ability,
         options.orderedResolution === true,
@@ -55,7 +50,7 @@ function getSBp5017ConfirmationConfig(
   };
 }
 
-function resolveSBp5017MariLiveStart(
+function resolveSBp5017MariLiveSuccess(
   game: GameState,
   ability: PendingAbilityState,
   orderedResolution: boolean,
@@ -102,18 +97,8 @@ function getSBp5017Context(game: GameState, ability: PendingAbilityState): MariC
     return { sourceOnStage: false, blueRequirementTotal: 0, conditionMet: false };
   }
 
-  const sourceOnStage = getAllMemberCardIds(player.memberSlots).includes(ability.sourceCardId);
-  const blueRequirementTotal = player.liveZone.cardIds.reduce((total, liveCardId) => {
-    const card = getCardById(game, liveCardId);
-    if (!card || !isLiveCardData(card.data)) {
-      return total;
-    }
-    const effectiveRequirement = applyHeartRequirementModifiers(
-      card.data.requirements,
-      getLiveCardRequirementModifiers(game.liveResolution, liveCardId)
-    );
-    return total + (effectiveRequirement.colorRequirements.get(HeartColor.BLUE) ?? 0);
-  }, 0);
+  const sourceOnStage = isCurrentPendingStageMemberSource(game, ability);
+  const blueRequirementTotal = sumOwnLiveZoneRequiredHearts(game, player.id, [HeartColor.BLUE]);
 
   return {
     sourceOnStage,

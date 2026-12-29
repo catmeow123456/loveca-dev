@@ -1,10 +1,32 @@
-import { baseLiveRequirement } from './battle-ruleset.js';
 import { isLiveCardData } from '../entities/card.js';
 import { getCardById, getPlayerById, type GameState } from '../entities/game.js';
 import { HeartColor } from '../../shared/types/enums.js';
 import { cardBelongsToGroup } from '../../shared/utils/card-identity.js';
-import { applyHeartRequirementModifiers } from './live-requirement-modifiers.js';
-import { collectLiveModifiers, getLiveCardRequirementModifiers } from './live-modifiers.js';
+import { collectLiveModifiers, getEffectiveLiveRequirement } from './live-modifiers.js';
+
+/** Only current LIVE cards contribute. Member hearts and the success zone are excluded. */
+export function sumOwnLiveZoneRequiredHearts(
+  game: GameState,
+  playerId: string,
+  colors: readonly HeartColor[]
+): number {
+  const player = getPlayerById(game, playerId);
+  if (!player?.liveZone.cardIds.length) return 0;
+  const modifiers = collectLiveModifiers(game);
+  let total = 0;
+  for (const id of player.liveZone.cardIds) {
+    const card = getCardById(game, id);
+    if (!card || card.ownerId !== playerId || !isLiveCardData(card.data)) continue;
+    const { colorRequirements } = getEffectiveLiveRequirement(
+      game,
+      id,
+      card.data.requirements,
+      modifiers
+    );
+    for (const color of colors) total += colorRequirements.get(color) ?? 0;
+  }
+  return total;
+}
 
 export interface ExactEffectiveRequiredHeartLiveQuery {
   readonly group: string;
@@ -35,9 +57,11 @@ export function findOwnSuccessOrCurrentLiveCardsWithExactEffectiveRequiredHeartC
         return false;
       }
 
-      const effectiveRequirement = applyHeartRequirementModifiers(
-        baseLiveRequirement(game, card.data.requirements),
-        getLiveCardRequirementModifiers(game.liveResolution, liveCardId, liveModifiers)
+      const effectiveRequirement = getEffectiveLiveRequirement(
+        game,
+        liveCardId,
+        card.data.requirements,
+        liveModifiers
       );
       return (
         (effectiveRequirement.colorRequirements.get(query.heartColor) ?? 0) === query.exactCount

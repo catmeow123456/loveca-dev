@@ -7,7 +7,7 @@
 > 文档类型：一页式使用入口
 > 适用范围：新增或扩展卡效前，快速判断应复用哪个 workflow/helper、何时写单卡 workflow、必须补哪些测试和文档
 > 当前状态：现行使用指南；不替代 `migration_roadmap.md`、`workflow_module_guide.md`、`active_effect_runtime.md` 或真实代码/测试
-> 最后更新：2026-09-07
+> 最后更新：2026-12-29
 
 本页只做开发入口。拿到新卡效后，先按效果形状找最接近的已迁 workflow/helper；若没有稳定 family，再写 `workflows/cards/` 单卡 workflow。runner 已清空完整卡效 fallback；新增 queued / activated / activeEffect 流程必须注册到对应 registry。不能把本页理解为 trigger matcher 已接入 runner 或 steps DSL 已落地。
 
@@ -87,6 +87,12 @@
 - 同一 definition 产出的多个 modifier 会由 collector 统一标记。例如 `PL!N-bp1-012` 费用 15「钟岚珠」同时给 `SOURCE_MEMBER` ALL Heart x2 与 BLADE +2，不再由卡牌 collector 分别手写依赖。
 - 规则计算仍使用完整 `collectLiveModifiers(game)`；只在玩家视角投影中调用过滤后的 modifier 列表，避免改动真实结算。
 - 新增类似卡时补 `tests/unit/player-view-state.test.ts`：区域拥有者可见、非拥有者盖牌时不可见、部分公开仍隐藏、全部公开后可见；同对象的公开来源 modifier 仍要显示。既要覆盖成员 `frontInfo/modifierDelta`，也要覆盖 `liveResult.requirementModifiers` 中按公开对象 ID 泄露目标的路径。
+
+### 按当前必要 HEART 判断条件
+
+对场上单首 LIVE 的需求使用 `getEffectiveLiveRequirement`，与实际判定共用规则模式转换、临时修正和常时修正。按指定颜色合计己方 LIVE 卡区的需求使用 `sumOwnLiveZoneRequiredHearts`。需要先改需求再判断的能力，预览和结算都要在包含本次修正的状态上计算一次。读取原本数值或检索卡组、休息室卡牌时仍按相应区域的选择规则处理。
+
+依赖当前需求的舞台成员常时加心声明 `dependsOnLiveRequirements: true`。收集器先汇总双方的需求修正，再把同一份快照传给这些能力。收集期间必须向 `getEffectiveLiveRequirement` 显式传入该快照以避免递归，并保留原有可见性声明。
 
 ## Card Workflow Template
 

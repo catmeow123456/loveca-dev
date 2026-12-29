@@ -1,10 +1,6 @@
 import { freezeDarkLiveSlots, clearDarkHextechUntilLiveEnd } from '../domain/hextech/suppression.js';
 import { hasPendingHextechInput } from '../domain/hextech/state.js';
-import {
-  baseLiveRequirement,
-  victoryLiveCount,
-  type BattleRulesetId,
-} from '../domain/rules/battle-ruleset.js';
+import { victoryLiveCount, type BattleRulesetId } from '../domain/rules/battle-ruleset.js';
 /**
  * 游戏服务层
  * 整合所有组件来运行游戏流程
@@ -147,12 +143,11 @@ import {
   processCheckTimingRuleActions,
 } from './card-effects/runtime/check-timing-scheduler.js';
 import { liveResolver } from '../domain/rules/live-resolver.js';
-import { applyHeartRequirementModifiers } from '../domain/rules/live-requirement-modifiers.js';
 import {
   collectLiveModifiers,
   getEffectivePerformanceCheerCount,
   getCheerCardEffectiveBladeHearts,
-  getLiveCardRequirementModifiers,
+  getEffectiveLiveRequirement,
   getLiveCardScoreModifier,
   getMemberEffectiveBladeCount,
   getMemberEffectiveHeartIcons,
@@ -1570,50 +1565,37 @@ export class GameService {
       return [];
     }
 
+    const liveModifiers = collectLiveModifiers(game);
     return player.liveZone.cardIds.flatMap((cardId) => {
       const card = getCardById(game, cardId);
       if (!card || !isLiveCardData(card.data)) {
         return [];
       }
-      const dataWithRequirements = this.applyLiveRequirementModifiers(game, cardId, card.data);
+      const dataWithRequirements = {
+        ...card.data,
+        requirements: getEffectiveLiveRequirement(
+          game,
+          cardId,
+          card.data.requirements,
+          liveModifiers
+        ),
+      };
       return [
         {
           cardId,
-          data: this.applyLiveScoreModifiers(game, cardId, dataWithRequirements),
+          data: this.applyLiveScoreModifiers(game, cardId, dataWithRequirements, liveModifiers),
         },
       ];
     });
   }
 
-  private applyLiveRequirementModifiers(
-    game: GameState,
-    cardId: string,
-    liveData: LiveCardData
-  ): LiveCardData {
-    const modifiers = getLiveCardRequirementModifiers(
-      game.liveResolution,
-      cardId,
-      collectLiveModifiers(game)
-    );
-    return {
-      ...liveData,
-      requirements: applyHeartRequirementModifiers(
-        baseLiveRequirement(game, liveData.requirements),
-        modifiers
-      ),
-    };
-  }
-
   private applyLiveScoreModifiers(
     game: GameState,
     cardId: string,
-    liveData: LiveCardData
+    liveData: LiveCardData,
+    liveModifiers: readonly LiveModifierState[] = collectLiveModifiers(game)
   ): LiveCardData {
-    const scoreDelta = getLiveCardScoreModifier(
-      game.liveResolution,
-      cardId,
-      collectLiveModifiers(game)
-    );
+    const scoreDelta = getLiveCardScoreModifier(game.liveResolution, cardId, liveModifiers);
     return scoreDelta === 0
       ? liveData
       : {

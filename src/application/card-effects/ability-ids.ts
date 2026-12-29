@@ -770,7 +770,8 @@ export const SP_BP5_017_CONTINUOUS_HAND_SELF_COST_MINUS_MOVED_LIELLA_ABILITY_ID 
 export const S_BP5_015_ON_ENTER_MILL_TOP_TEN_ABILITY_ID = 'PL!S-bp5-015-N:on-enter-mill-top-ten';
 export const S_BP5_016_LIVE_START_HIGHER_COST_THAN_ALL_OPPONENT_STAGE_GAIN_TWO_BLADE_ABILITY_ID =
   'PL!S-bp5-016-N:live-start-higher-cost-than-all-opponent-stage-gain-two-blade';
-export const S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID =
+// Retain the serialized ability ID for existing matches. Timing comes from the definition.
+export const S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID =
   'PL!S-bp5-017-N:live-start-blue-requirement-gain-blue-heart';
 export const SP_BP5_020_ACTIVATED_PAY_TWO_ENERGY_DRAW_ONE_ABILITY_ID =
   'PL!SP-bp5-020:activated-pay-two-energy-draw-one';
@@ -965,7 +966,8 @@ export const PL_S_BP5_010_CONTINUOUS_RED_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PL
   'PL!S-bp5-010:continuous-red-heart-five-opponent-live-requirement-plus-one';
 export const PL_S_BP5_011_ON_ENTER_BLUE_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID =
   'PL!S-bp5-011:on-enter-blue-heart-five-opponent-live-requirement-plus-one';
-export const PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID =
+// Retain the serialized ability ID for existing matches. Timing comes from the definition.
+export const PL_S_BP5_013_LIVE_SUCCESS_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID =
   'PL!S-bp5-013:live-start-green-requirement-four-gain-green-heart';
 export const PL_S_BP5_001_ON_ENTER_RELAY_FROM_NO_ABILITY_DRAW_ABILITY_ID =
   'PL!S-bp5-001:on-enter-relay-from-no-ability-draw-one';

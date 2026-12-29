@@ -807,7 +807,7 @@ import {
   S_SD1_009_LIVE_START_REVEAL_AQOURS_HAND_TOP_BOTTOM_GAIN_BLADE_ABILITY_ID,
   S_BP5_015_ON_ENTER_MILL_TOP_TEN_ABILITY_ID,
   S_BP5_016_LIVE_START_HIGHER_COST_THAN_ALL_OPPONENT_STAGE_GAIN_TWO_BLADE_ABILITY_ID,
-  S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
+  S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
   S_BP6_012_ON_ENTER_MILL_TOP_FIVE_ABILITY_ID,
   S_BP6_013_ON_ENTER_GAIN_TWO_BLADE_ABILITY_ID,
   S_BP6_015_ON_ENTER_WAIT_OPPONENT_COST_TWO_MEMBER_ABILITY_ID,
@@ -919,7 +919,7 @@ import {
   PL_S_BP5_008_CONTINUOUS_OPPONENT_REMAINING_HEART_SCORE_ABILITY_ID,
   PL_S_BP5_010_CONTINUOUS_RED_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID,
   PL_S_BP5_011_ON_ENTER_BLUE_HEART_FIVE_OPPONENT_LIVE_REQUIREMENT_PLUS_ONE_ABILITY_ID,
-  PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
+  PL_S_BP5_013_LIVE_SUCCESS_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
   S_BP2_001_CONTINUOUS_OWN_NO_SUCCESS_OPPONENT_HAS_SUCCESS_GAIN_THREE_BLADE_ABILITY_ID,
   S_BP2_002_ON_LEAVE_STAGE_DISCARD_RECOVER_AQOURS_LIVE_ABILITY_ID,
   S_BP2_003_AUTO_ON_CHEER_LIVE_GAIN_GREEN_HEART_ABILITY_ID,
@@ -1871,6 +1871,8 @@ describe('card effect classification registry', () => {
       ).toMatchObject({
         abilityId: PL_N_PB1_007_CONTINUOUS_LIVE_REQUIREMENT_SIX_COLORS_GAIN_ALL_HEART_ABILITY_ID,
         baseCardCodes: ['PL!N-pb1-007'],
+        effectText:
+          '【常时】只要自己的LIVE中的LIVE卡的必要HEART中含有的[桃ハート]，[赤ハート]，[黄ハート]，[緑ハート]，[青ハート]，[紫ハート]各大于等于1个，获得[ALLハート]。',
         category: CardAbilityCategory.CONTINUOUS,
         sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
         queued: false,
@@ -5408,6 +5410,8 @@ describe('card effect classification registry', () => {
         SP_PB2_048_LIVE_START_DIFFERENT_NAMED_CATCHU_REQUIREMENT_AND_SCORE_ABILITY_ID
     );
     expect(spPb2048LiveStart).toMatchObject({
+      effectText:
+        '【LIVE开始时】自己的舞台上每存在1名名称各不相同的『CatChu!』的成员，此卡的必要HEART减少[無ハート][無ハート]，增加[赤ハート]。此后，此卡的必要HEART包含大于等于9个[赤ハート]的场合，此卡的分数+1。',
       abilityId: SP_PB2_048_LIVE_START_DIFFERENT_NAMED_CATCHU_REQUIREMENT_AND_SCORE_ABILITY_ID,
       baseCardCodes: ['PL!SP-pb2-048'],
       category: CardAbilityCategory.LIVE_START,
@@ -7828,21 +7832,24 @@ describe('card effect classification registry', () => {
       }),
     ]);
 
-    const sBp5013LiveStart = getCardAbilityDefinitions('PL!S-bp5-013-N').find(
+    const sBp5013LiveSuccess = getCardAbilityDefinitions('PL!S-bp5-013-N').find(
       (ability) =>
-        ability.abilityId === PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID
+        ability.abilityId ===
+        PL_S_BP5_013_LIVE_SUCCESS_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID
     );
-    expect(sBp5013LiveStart).toMatchObject({
-      abilityId: PL_S_BP5_013_LIVE_START_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
+    expect(sBp5013LiveSuccess).toMatchObject({
+      abilityId: PL_S_BP5_013_LIVE_SUCCESS_GREEN_REQUIREMENT_GAIN_GREEN_HEART_ABILITY_ID,
       baseCardCodes: ['PL!S-bp5-013'],
-      category: CardAbilityCategory.LIVE_START,
+      category: CardAbilityCategory.LIVE_SUCCESS,
       sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
-      triggerCondition: TriggerCondition.ON_LIVE_START,
+      triggerCondition: TriggerCondition.ON_LIVE_SUCCESS,
       queued: true,
       implemented: true,
     });
-    expect(sBp5013LiveStart?.effectText).toContain('[緑ハート]');
-    expect(sBp5013LiveStart?.effectText).not.toMatch(/heart0[1-6]/i);
+    expect(sBp5013LiveSuccess?.effectText).toBe(
+      '【LIVE成功时】存在于自己的LIVE卡区的卡片的必要HEART中含有的[緑ハート]的合计大于等于4的场合，LIVE结束时为止，获得[緑ハート]。'
+    );
+    expect(sBp5013LiveSuccess?.effectText).not.toMatch(/heart0[1-6]/i);
 
     const sBp5015OnEnter = getCardAbilityDefinitions('PL!S-bp5-015-N').find(
       (ability) => ability.abilityId === S_BP5_015_ON_ENTER_MILL_TOP_TEN_ABILITY_ID
@@ -7874,21 +7881,23 @@ describe('card effect classification registry', () => {
     });
     expect(sBp5016LiveStart?.effectText).toContain('[BLADE][BLADE]');
 
-    const sBp5017LiveStart = getCardAbilityDefinitions('PL!S-bp5-017-N').find(
+    const sBp5017LiveSuccess = getCardAbilityDefinitions('PL!S-bp5-017-N').find(
       (ability) =>
-        ability.abilityId === S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID
+        ability.abilityId === S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID
     );
-    expect(sBp5017LiveStart).toMatchObject({
-      abilityId: S_BP5_017_LIVE_START_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
+    expect(sBp5017LiveSuccess).toMatchObject({
+      abilityId: S_BP5_017_LIVE_SUCCESS_BLUE_REQUIREMENT_GAIN_BLUE_HEART_ABILITY_ID,
       baseCardCodes: ['PL!S-bp5-017'],
-      category: CardAbilityCategory.LIVE_START,
+      category: CardAbilityCategory.LIVE_SUCCESS,
       sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
-      triggerCondition: TriggerCondition.ON_LIVE_START,
+      triggerCondition: TriggerCondition.ON_LIVE_SUCCESS,
       queued: true,
       implemented: true,
     });
-    expect(sBp5017LiveStart?.effectText).toContain('[青ハート]');
-    expect(sBp5017LiveStart?.effectText).not.toMatch(/heart0[1-6]/i);
+    expect(sBp5017LiveSuccess?.effectText).toBe(
+      '【LIVE成功时】存在于自己的LIVE卡区的卡片的必要HEART中含有的[青ハート]的合计大于等于4的场合，LIVE结束时为止，获得[青ハート]。'
+    );
+    expect(sBp5017LiveSuccess?.effectText).not.toMatch(/heart0[1-6]/i);
 
     const sBp5019LiveSuccess = getCardAbilityDefinitions('PL!S-bp5-019-L').find(
       (ability) =>
@@ -9544,6 +9553,8 @@ describe('card effect classification registry', () => {
         ability.abilityId === S_BP6_010_LIVE_START_RED_REQUIREMENT_GAIN_RED_HEART_ABILITY_ID
     );
     expect(sBp6010LiveStart).toMatchObject({
+      effectText:
+        '【LIVE开始时】自己的LIVE中的LIVE卡的必要HEART包含合计大于等于4个[赤ハート]的场合，LIVE结束时为止，获得[赤ハート]。',
       baseCardCodes: ['PL!S-bp6-010'],
       category: CardAbilityCategory.LIVE_START,
       sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
@@ -9551,7 +9562,6 @@ describe('card effect classification registry', () => {
       queued: true,
       implemented: true,
     });
-    expect(sBp6010LiveStart?.effectText).toContain('红Heart');
     expect(sBp6010LiveStart?.effectText).not.toMatch(/heart0[1-6]/i);
 
     const sSd1001Auto = getCardAbilityDefinitions('PL!S-sd1-001-SD').find(
@@ -9833,6 +9843,8 @@ describe('card effect classification registry', () => {
         S_BP6_002_AUTO_AQOURS_LIVE_FROM_LIVE_ZONE_TO_WAITING_TOP_BOTTOM_ABILITY_ID
     );
     expect(sBp6002Auto).toMatchObject({
+      effectText:
+        '【自动】【1回合1次】『Aqours』的LIVE卡从自己的LIVE卡区放置入休息室时，可以将该LIVE卡放置于卡组顶或卡组底。',
       baseCardCodes: ['PL!S-bp6-002'],
       category: CardAbilityCategory.AUTO,
       sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
@@ -9848,6 +9860,8 @@ describe('card effect classification registry', () => {
         S_BP6_002_LIVE_START_AQOURS_LIVE_ZONE_REQUIREMENT_GAIN_ALL_HEART_ABILITY_ID
     );
     expect(sBp6002LiveStart).toMatchObject({
+      effectText:
+        '【LIVE开始时】存在于自己的LIVE卡区的卡片只有『Aqours』，且它们的必要HEART包含[赤ハート]和[緑ハート]和[青ハート]三者合计大于等于12的场合，LIVE结束时位置，获得[ALLハート][ALLハート]。',
       baseCardCodes: ['PL!S-bp6-002'],
       category: CardAbilityCategory.LIVE_START,
       sourceZone: CardAbilitySourceZone.STAGE_MEMBER,
@@ -9855,8 +9869,6 @@ describe('card effect classification registry', () => {
       queued: true,
       implemented: true,
     });
-    expect(sBp6002LiveStart?.effectText).toContain('红Heart、绿Heart、蓝Heart');
-    expect(sBp6002LiveStart?.effectText).toContain('ALL Heart');
     expect(
       [
         sBp2023LiveStart?.effectText,
