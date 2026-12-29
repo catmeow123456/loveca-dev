@@ -47,11 +47,22 @@ export function countOpponentStageMembersWithDifferentName(
   targetMemberCardId: string,
   targetMemberName: string
 ): number {
+  return opponentStageMembersWithDifferentName(game, playerId, targetMemberCardId, targetMemberName)
+    .length;
+}
+
+/** Share the same roster with the public presentation after the final identity choice. */
+export function opponentStageMembersWithDifferentName(
+  game: GameState,
+  playerId: string,
+  targetMemberCardId: string,
+  targetMemberName: string
+): readonly string[] {
   const target = getCardById(game, targetMemberCardId);
   const opponent = getOpponent(game, playerId);
-  if (!target || !opponent) return 0;
+  if (!target || !opponent) return [];
   const name = normalizeMemberName(targetMemberName);
-  if (!name || !getCanonicalMemberNameCandidates(target.data).includes(name)) return 0;
+  if (!name || !getCanonicalMemberNameCandidates(target.data).includes(name)) return [];
   return getStageMemberCardIdsMatching(
     game,
     opponent.id,
@@ -60,5 +71,5 @@ export function countOpponentStageMembersWithDifferentName(
     const card = getCardById(game, id);
     const otherNames = card ? getCanonicalMemberNameCandidates(card.data) : [];
     return otherNames.length > 0 && otherNames.every((otherName) => otherName !== name);
-  }).length;
+  });
 }

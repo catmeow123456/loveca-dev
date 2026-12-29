@@ -12,9 +12,11 @@ import { clamp, ease, fade, pulse } from './paint';
 import { polarity, exchange } from './magnet';
 import { aquarium } from './aquarium';
 import { spotlight } from './spotlight';
+import { loadSunny, sunnyTextures } from './sunny/assets';
 import './liveSongs.css';
 
 const timing: Record<LiveSongResult['kind'], number> = {
+  sunny: 2460,
   polarity: 1530,
   attraction: 1070,
   aquarium: 2880,
@@ -23,6 +25,8 @@ const timing: Record<LiveSongResult['kind'], number> = {
 
 function changeFor(result: LiveSongResult): EffectFeedbackChange[] {
   switch (result.kind) {
+    case 'sunny':
+      return [{ kind: 'BLADE', delta: result.blades }];
     case 'attraction':
       return [];
     case 'spotlight':
@@ -45,6 +49,10 @@ function draw(s: Stage, t: number, move?: ReturnType<typeof exchange>) {
     return;
   }
   switch (result.kind) {
+    case 'sunny':
+      // A folded or unavailable surface still gets the actual gain.
+      if (s.focusVisible) rim(s.c, s.targets[0], '#ffcc65', fade(t, 0.05, 0.26, 0.71, 0.98));
+      return;
     case 'polarity':
       return polarity(s, t);
     case 'attraction':
@@ -59,11 +67,13 @@ function draw(s: Stage, t: number, move?: ReturnType<typeof exchange>) {
 export function LiveSongPlayback({
   cue,
   images,
+  songImages,
   reduced: deviceReduced,
   onDone,
 }: {
   cue: LiveSongPresentation;
   images: EffectImageCache;
+  songImages: EffectImageCache;
   reduced: boolean;
   onDone: () => void;
 }) {
@@ -76,29 +86,55 @@ export function LiveSongPlayback({
       canvas = node.querySelector('canvas')!;
     const labels = Array.from(node.querySelectorAll<HTMLElement>('.effect-result-label'));
     const swap = result.kind === 'attraction';
-    const direct = result.kind === 'polarity' || result.kind === 'spotlight';
-    const ms = reduced ? 480 : reprise ? 860 : timing[result.kind];
-    const start = performance.now() + (swap ? 0 : reduced ? 40 : 185);
+    const sunny = result.kind === 'sunny';
+    const direct = sunny || result.kind === 'polarity' || result.kind === 'spotlight';
+    const ms = reduced ? (sunny ? 440 : 480) : reprise ? (sunny ? 900 : 860) : timing[result.kind];
+    const preparedAt = performance.now();
+    let start = preparedAt + (swap ? 0 : reduced ? 40 : sunny ? 90 : 185);
     const hit = reprise ? 0.53 : direct ? 0.6 : 0.795;
     const art = useGameStore.getState().getCardImagePath;
     const folded =
       direct &&
+      !sunny &&
       !cue.subjects.some(
         (id) =>
           id &&
           document.querySelector('[data-card-surface][data-object-id="' + CSS.escape(id) + '"]')
       );
-    const urls =
-      reduced || reprise || (direct && !folded)
+    const mobile = !document.querySelector('[data-battle-tabletop]');
+    const urls = sunny
+      ? cue.faces.map((code) => (mobile && code ? art(code) : null))
+      : reduced || reprise || (direct && !folded)
         ? []
         : cue.faces.map((code) => (code ? art(code) : null));
-    for (const url of urls) if (url) void images.load(url).catch(() => {});
+    if (!sunny) for (const url of urls) if (url) void images.load(url).catch(() => {});
     let faces: Stage['faces'] | undefined;
     let layout: ReturnType<typeof measure>, move: ReturnType<typeof exchange>;
     let raf = 0,
       settle = 0,
       done = false;
+    let sky: ReturnType<typeof import('./sunny/sunlight').sunnyScene> | undefined;
+    let preparing = sunny;
+    if (sunny) {
+      const textures = reduced || reprise ? [] : sunnyTextures;
+      const ready = async (cache: EffectImageCache, url: string | null) =>
+        url ? cache.load(url).catch(() => undefined) : undefined;
+      void Promise.all([
+        loadSunny(),
+        Promise.all(urls.map((url) => ready(images, url))),
+        Promise.all(textures.map((url) => ready(songImages, url))),
+      ])
+        .then(([renderer, people, scene]) => {
+          if (!done && preparing)
+            sky = renderer.sunnyScene(canvas, labels[0], cue, people, scene, reduced);
+        })
+        .catch(() => {})
+        .finally(() => {
+          preparing = false;
+        });
+    }
     const clear = () => {
+      sky?.reset();
       move?.reset();
       move = undefined;
       layout = undefined;
@@ -111,10 +147,29 @@ export function LiveSongPlayback({
     }
     function tick(now: number) {
       if (done) return;
+      if (preparing && now >= start && !document.hidden) {
+        // Keep a slow first decode inside the existing deadline. A late arrival
+        // may warm the cache but must not replace an in-progress fallback.
+        if (now - preparedAt < (reduced ? 120 : 520)) {
+          start = now;
+          raf = requestAnimationFrame(tick);
+          return;
+        }
+        preparing = false;
+      }
       const t = (now - start) / ms;
       if (document.hidden || t >= 1) return finish();
       if (t >= 0) {
         try {
+          if (sky) {
+            if (sky.paint(t)) {
+              if (reduced) settle = window.setTimeout(finish, ms * (1 - clamp(t)));
+              else raf = requestAnimationFrame(tick);
+              return;
+            }
+            sky = undefined;
+            canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+          }
           if (layout?.moved()) clear();
           if (!layout) {
             faces ??= urls.map((url) => (url ? images.ready(url) : undefined));
@@ -199,7 +254,7 @@ export function LiveSongPlayback({
       window.removeEventListener('resize', resize);
       window.removeEventListener('scroll', resize, true);
     };
-  }, [cue, result, reprise, images, reduced, onDone]);
+  }, [cue, result, reprise, images, songImages, reduced, onDone]);
 
   return (
     <div
@@ -210,7 +265,14 @@ export function LiveSongPlayback({
     >
       <canvas aria-hidden="true" />
       {changeFor(result).map((change, i) => (
-        <div className="effect-result-label" key={i}>
+        <div
+          className={
+            result.kind === 'sunny'
+              ? 'effect-result-label effect-result-label--gain'
+              : 'effect-result-label'
+          }
+          key={i}
+        >
           <EffectFeedbackValue change={change} />
         </div>
       ))}

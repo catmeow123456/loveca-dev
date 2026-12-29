@@ -19,7 +19,9 @@ export function tracksOpponentCards(view: PlayerViewState | null): boolean {
   if (!view || !cue) return false;
   if (cue.liveSong) {
     const ids =
-      cue.liveSong.result.kind === 'spotlight' ? cue.liveSong.subjectObjectIds : cue.objectIds;
+      cue.liveSong.result.kind === 'spotlight' || cue.liveSong.result.kind === 'sunny'
+        ? cue.liveSong.subjectObjectIds
+        : cue.objectIds;
     return ids.some((key) => {
       const obj = key && view.objects[key];
       return obj && obj.surface === 'FRONT' && obj.controllerSeat !== view.match.viewerSeat;
@@ -52,6 +54,12 @@ export function visibleMemberModifiers(
 ): ViewMemberModifierDelta | undefined {
   const cue = match?.entrance;
   if (!delta || !id || !match || !cue?.waitingSeats.includes(match.viewerSeat)) return delta;
+  if (
+    cue.liveSong?.result.kind === 'sunny' &&
+    cue.liveSong.subjectObjectIds[0] === id &&
+    delta.bladeDelta !== undefined
+  )
+    return { ...delta, bladeDelta: delta.bladeDelta - cue.liveSong.result.blades };
   if (cue.miraiReturn?.targetMemberObjectIds.includes(id)) return { ...delta, bladeDelta: 0 };
   if (
     cue.liveSong?.result.kind === 'polarity' &&

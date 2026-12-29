@@ -24,7 +24,7 @@ import {
   BladeHeartEffect,
 } from '../../src/shared/types/enums';
 import { projectPlayerViewState } from '../../src/online/projector';
-import { liveSongBases, type LiveSongResult } from '../../src/shared/live-song';
+import { liveSongBases } from '../../src/shared/live-song';
 import { createBattleAnimationEventsFromViewDiff } from '../../client/src/lib/battleAnimationEvents';
 import { getLiveSongPresentation, hasAquarium } from '../../client/src/lib/liveSong';
 import {
@@ -42,8 +42,9 @@ const ordinary = {
   cage: 'PL!HS-bp5-020',
 } as const;
 const codes = { ...liveSongBases, ...ordinary };
-type Song = Exclude<LiveSongResult['kind'], 'attraction'> | keyof typeof ordinary;
+type Song = 'sunny' | 'polarity' | 'aquarium' | 'spotlight' | keyof typeof ordinary;
 const songs: Song[] = [
+  'sunny',
   'polarity',
   'spectrum',
   'dawn',
@@ -54,6 +55,7 @@ const songs: Song[] = [
   'cage',
 ];
 const score: Record<Song, number> = {
+  sunny: 6,
   polarity: 2,
   spectrum: 1,
   dawn: 5,
@@ -73,13 +75,25 @@ interface Case {
   waiting?: boolean;
   empty?: boolean;
   failed?: boolean;
+  duo?: boolean;
 }
 
 /** Real SET -> reveal -> confirm -> cheer -> judgment -> success. Anonymous
  * support members deliberately exercise only the printed song workflows. */
 function match(
   song: Song,
-  { mode = 'LOCAL', print = 'SECL', other, miss, total, waiting, empty, failed, palette }: Case = {}
+  {
+    mode = 'LOCAL',
+    duo,
+    print = 'SECL',
+    other,
+    miss,
+    total,
+    waiting,
+    empty,
+    failed,
+    palette,
+  }: Case = {}
 ) {
   let now = Date.now();
   const session = createGameSession({
@@ -88,12 +102,12 @@ function match(
     ...(mode === 'OFF' ? {} : { cardEntrance: mode }),
   });
   let g = session.createGame('song-test', P1, '先攻', P2, '后攻');
-  const groupNames = song === 'cage' ? ['蓮ノ空'] : ['Aqours'];
+  const groupNames = song === 'sunny' ? ['μ’s'] : song === 'cage' ? ['蓮ノ空'] : ['Aqours'];
   const names = ['西木野真姫', 'center', miss ? 'other' : '矢澤にこ'];
   const base = song === 'shutter' ? (total ?? 16) : 6;
   const lineup = [0, 1, 2].map((i) =>
     member('STAGE-' + i, 'm' + i, P1, {
-      name: names[i],
+      name: duo && i === 2 ? '星空凛&小泉花阳' : names[i],
       cost: i === 0 || (!miss && i === 2) ? 11 : 5,
       blade: i === 0 ? base - 2 : 1,
       groupNames,
@@ -141,6 +155,23 @@ function match(
       p.memberSlots
     ),
   }));
+  if (song === 'sunny') {
+    const guests = (miss ? [names[2]] : ['星空凛', '星空 凛', '矢澤にこ']).map((name, i) =>
+      member('GUEST-' + i, 'q' + i, P2, { name })
+    );
+    g = registerCards(g, guests);
+    g = updatePlayer(g, P2, (p) => ({
+      ...p,
+      memberSlots: guests.reduce(
+        (slots, o, i) =>
+          placeCardInSlot(slots, [Slot.LEFT, Slot.CENTER, Slot.RIGHT][i], o.instanceId, {
+            face: FaceState.FACE_UP,
+            orientation: OrientationState.ACTIVE,
+          }),
+        p.memberSlots
+      ),
+    }));
+  }
   if (song === 'spotlight') {
     const second = live('TEST-LIVE', 'second', {
       requirements: createHeartRequirement({ [H.RAINBOW]: 2 }),
@@ -246,6 +277,7 @@ function match(
       timestamp: now,
     }).success;
   return {
+    send,
     state,
     view,
     session,
@@ -307,6 +339,65 @@ describe('public LIVE song presentations', () => {
       }
     }
   );
+  it('waits for the final SUNNY DAY SONG identity, then lights each actual contributor once', () => {
+    const f = match('sunny', { duo: true, mode: 'REMOTE' });
+    const pending = () => f.state().activeEffect!;
+    expect(f.view().match.entrance).toBeUndefined();
+    f.send(confirm(P1, pending().id, 'm2'));
+    expect(pending().stepId).toBe('LIVE_START_TARGET_MEMBER_GAIN_BLADE_SELECT_MEMBER_NAME');
+    expect(f.view().match.entrance).toBeUndefined();
+    f.send(confirm(P1, pending().id, undefined, undefined, undefined, '星空凛'));
+    const w = f.untilWait()!;
+    const cue = getLiveSongPresentation(f.view());
+    expect(cue).toMatchObject({
+      subjects: ['obj_m2', 'obj_q2'],
+      result: { kind: 'sunny', blades: 1 },
+    });
+    for (const id of [P1, P2]) expect(tracksOpponentCards(f.view(id))).toBe(true);
+    const delta = { bladeDelta: 4, costDelta: -1 };
+    expect(visibleMemberModifiers(delta, 'obj_m2', f.view().match)).toEqual({
+      bladeDelta: 3,
+      costDelta: -1,
+    });
+    expect(visibleMemberModifiers(delta, 'obj_q2', f.view().match)).toBe(delta);
+    const v = f.view(P2);
+    expect(
+      getLiveSongPresentation({
+        ...v,
+        objects: { ...v.objects, obj_q2: { ...v.objects.obj_q2, surface: 'BACK' } },
+      })
+    ).toBeNull();
+    expect(f.ack(P1)).toBe(true);
+    expect(visibleMemberModifiers(delta, 'obj_m2', f.view().match)).toBe(delta);
+    expect(f.expire(w.deadlineAt)).toBe(true);
+    expect(f.ack(P2, w.id)).toBe(false);
+    expect(f.state().liveResolution.liveModifiers.filter((m) => m.kind === 'BLADE')).toHaveLength(
+      1
+    );
+  });
+  it('preserves each blade choice and gives only the next real grant a shorter encore', () => {
+    const f = match('sunny', { other: 'sunny' });
+    const a = f.untilWait()!;
+    expect(a.liveSong).toEqual({
+      result: { kind: 'sunny', blades: 2 },
+      subjectCardIds: ['m2', 'q0', 'q1'],
+    });
+    expect(f.ack()).toBe(true);
+    expect(f.state().activeEffect?.selectableCardIds).toContain('m0');
+    f.send(confirm(P1, f.state().activeEffect!.id, 'm0'));
+    const b = f.untilWait()!;
+    expect(b.liveSong).toEqual({
+      result: { kind: 'sunny', blades: 3 },
+      subjectCardIds: ['m0', 'q0', 'q1', 'q2'],
+      reprise: true,
+    });
+    expect(f.ack(P1, a.id)).toBe(false);
+    expect(f.ack()).toBe(true);
+    expect(f.state().liveResolution.liveModifiers.filter((m) => m.kind === 'BLADE')).toHaveLength(
+      2
+    );
+    expect(settle(match('sunny', { miss: true }))).toEqual([]);
+  });
   it.each([2, 3, 4, 5, 6])(
     'resolves %d distinct CDCS colours without a presentation wait',
     (count) => {

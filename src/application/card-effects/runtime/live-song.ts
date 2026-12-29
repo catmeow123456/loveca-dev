@@ -69,6 +69,24 @@ export function continueAfterLiveSong(
   )
     return resume(state, ordered);
 
+  if (
+    result.kind === 'sunny' &&
+    (subjects.length !== result.blades + 1 ||
+      result.blades < 1 ||
+      !state.liveResolution.liveModifiers.some(
+        (m) =>
+          m.kind === 'BLADE' &&
+          m.target === 'TARGET_MEMBER' &&
+          m.targetMemberCardId === subjects[0] &&
+          m.abilityId === abilityId &&
+          m.sourceCardId === id &&
+          m.playerId === controllerId &&
+          m.countDelta === result.blades &&
+          !before.liveResolution.liveModifiers.includes(m)
+      ))
+  )
+    return resume(state, ordered);
+
   // A card can legitimately contribute after it has left the current cheer reveal.
   // Retain its colour position, never its identity or its new, potentially hidden, zone.
   const cheers =
@@ -86,23 +104,33 @@ export function continueAfterLiveSong(
       ? key
       : null;
   });
-  if (result.kind === 'attraction' || result.kind === 'polarity' || result.kind === 'spotlight') {
+  if (result.kind !== 'aquarium') {
     if (!subjectCardIds.length || subjectCardIds.some((target) => !target))
       return resume(state, ordered);
   }
 
   const reprise =
-    result.kind === 'aquarium' &&
-    before.liveResolution.liveModifiers.some(
-      (m) =>
-        m.kind === 'SCORE' &&
-        m.playerId === controllerId &&
-        m.countDelta > 0 &&
-        m.abilityId === abilityId &&
-        m.liveCardId !== undefined &&
-        m.liveCardId === m.sourceCardId &&
-        m.sourceCardId !== id
-    );
+    (result.kind === 'sunny' &&
+      before.liveResolution.liveModifiers.some(
+        (m) =>
+          m.kind === 'BLADE' &&
+          m.target === 'TARGET_MEMBER' &&
+          m.countDelta > 0 &&
+          m.playerId === controllerId &&
+          m.abilityId === abilityId &&
+          m.sourceCardId !== id
+      )) ||
+    (result.kind === 'aquarium' &&
+      before.liveResolution.liveModifiers.some(
+        (m) =>
+          m.kind === 'SCORE' &&
+          m.playerId === controllerId &&
+          m.countDelta > 0 &&
+          m.abilityId === abilityId &&
+          m.liveCardId !== undefined &&
+          m.liveCardId === m.sourceCardId &&
+          m.sourceCardId !== id
+      ));
   const generation = runtime.generation + 1;
   return {
     ...state,

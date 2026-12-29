@@ -6,18 +6,25 @@ import { ZoneType } from '@game/shared/types/enums';
 /** The waterline accompanies a public flip only. It does not predict the
  * later three-card assignment or change the source of the cheer. */
 export function hasAquarium(view: PlayerViewState | null, seat: Seat | null) {
-  if (!view || !seat) return false;
+  return !!view && !!seat && showsPublicSong(view, 'aquarium', seat);
+}
+
+export function showsPublicSong(
+  view: PlayerViewState,
+  kind: keyof typeof liveSongBases,
+  seat?: Seat
+) {
   return Object.values(view.table.zones).some(
     (zone) =>
       zone.zone === ZoneType.LIVE_ZONE &&
-      zone.ownerSeat === seat &&
+      (!seat || zone.ownerSeat === seat) &&
       zone.objectIds?.some((id) => {
         const o = view.objects[id];
         return (
           o?.surface === 'FRONT' &&
           !o.abilitiesSuppressed &&
           o.frontInfo &&
-          cardCodeMatchesBase(o.frontInfo.cardCode, liveSongBases.aquarium)
+          cardCodeMatchesBase(o.frontInfo.cardCode, liveSongBases[kind])
         );
       })
   );
@@ -53,7 +60,12 @@ export function getLiveSongPresentation(view: PlayerViewState): LiveSongPresenta
     return null;
   const seat = card.controllerSeat;
   let focusSeat = seat;
-  if (result.kind === 'polarity' || result.kind === 'attraction' || result.kind === 'spotlight') {
+  if (
+    result.kind === 'sunny' ||
+    result.kind === 'polarity' ||
+    result.kind === 'attraction' ||
+    result.kind === 'spotlight'
+  ) {
     if (
       !subjects[0] ||
       (result.kind === 'polarity' && !subjects[1]) ||
@@ -66,6 +78,25 @@ export function getLiveSongPresentation(view: PlayerViewState): LiveSongPresenta
               z.zone === ZoneType.MEMBER_SLOT && z.slotMap && Object.values(z.slotMap).includes(id)
           )
       )
+    )
+      return null;
+    if (
+      result.kind === 'sunny' &&
+      (subjects.length !== result.blades + 1 ||
+        subjects.length < 2 ||
+        subjects.length > 4 ||
+        new Set(subjects).size !== subjects.length ||
+        !subjects.every(
+          (id, i) =>
+            id &&
+            view.objects[id].frontInfo &&
+            zones.some(
+              (z) =>
+                z.zone === ZoneType.MEMBER_SLOT &&
+                (z.ownerSeat === seat) === (i === 0) &&
+                Object.values(z.slotMap ?? {}).includes(id)
+            )
+        ))
     )
       return null;
     focusSeat = view.objects[subjects[0]].controllerSeat;
@@ -82,7 +113,7 @@ export function getLiveSongPresentation(view: PlayerViewState): LiveSongPresenta
             ? (obj.frontInfo?.cardCode ?? null)
             : null;
         })
-      : result.kind === 'spotlight' || result.kind === 'polarity'
+      : result.kind === 'sunny' || result.kind === 'spotlight' || result.kind === 'polarity'
         ? subjects.map((id) => (id ? (view.objects[id]?.frontInfo?.cardCode ?? null) : null))
         : [];
   return {

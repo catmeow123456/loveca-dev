@@ -1,4 +1,5 @@
-import { getLiveSongPresentation } from '@/lib/liveSong';
+import { sunnyTextures, loadSunny } from '../song-animation/live-songs/sunny/assets';
+import { getLiveSongPresentation, showsPublicSong } from '@/lib/liveSong';
 import { LiveSongPlayback } from '../song-animation/live-songs/LiveSongPlayback';
 import { getSnowHalationPresentation } from '@/lib/snowHalation';
 import { SnowHalationPlayback } from '../song-animation/snow-halation/SnowHalationPlayback';
@@ -132,7 +133,19 @@ function ViewerEntrances({
   usePreloadImages(miraiImages, smart ? miraiPreloadUrls(view, imagePath) : []);
   usePreloadImages(rainImages, smart ? solitudeRainPreloadUrls(view) : []);
   const warmSong = smart && shouldPreloadBokuhika(view);
-  usePreloadImages(songImages, warmSong ? bokuhikaImageUrls : []);
+  const warmSunny = smart && !reduced && showsPublicSong(view, 'sunny');
+  usePreloadImages(songImages, [
+    ...(warmSunny ? sunnyTextures : []),
+    ...(warmSong ? bokuhikaImageUrls : []),
+  ]);
+  useEffect(() => {
+    if (!warmSunny) return;
+    return onEffectIdle(() => {
+      void loadSunny()
+        .then((m) => m.prepareSunny())
+        .catch(() => {});
+    });
+  }, [warmSunny]);
   useEffect(() => {
     if (warmSong && !reduced) void loadBokuhikaRenderer();
   }, [warmSong, reduced]);
@@ -426,6 +439,7 @@ function SynchronizedEntrance({
       {activeLiveSong ? (
         <LiveSongPlayback
           cue={activeLiveSong}
+          songImages={songImages}
           images={images}
           reduced={reduced}
           onDone={finishLiveSong}

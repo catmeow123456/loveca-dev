@@ -1,5 +1,9 @@
 import { getCardActiveEffect } from '../../../../domain/entities/game.js';
-import { getOpponentDifferentNameMemberCountChoices } from '../../../effects/opponent-different-name-members.js';
+import { continueAfterLiveSong } from '../../runtime/live-song.js';
+import {
+  getOpponentDifferentNameMemberCountChoices,
+  opponentStageMembersWithDifferentName,
+} from '../../../effects/opponent-different-name-members.js';
 import { getStageMemberLifecycleId } from '../../runtime/ability-source-lifecycle.js';
 import {
   addAction,
@@ -478,8 +482,11 @@ function applySelectedTargetBladeAndContinue(
     });
   }
 
-  return continuePendingCardEffects(
-    addAction({ ...bladeResult.gameState, activeEffect: null }, 'RESOLVE_ABILITY', playerId, {
+  const awarded = addAction(
+    { ...bladeResult.gameState, activeEffect: null },
+    'RESOLVE_ABILITY',
+    playerId,
+    {
       pendingAbilityId: effect.id,
       abilityId: effect.abilityId,
       sourceCardId: effect.sourceCardId,
@@ -487,9 +494,35 @@ function applySelectedTargetBladeAndContinue(
       targetMemberCardId,
       bladeBonus: bladeAmount,
       selectedMemberName,
-    }),
-    effect.metadata?.orderedResolution === true
+    }
   );
+  const ordered = effect.metadata?.orderedResolution === true;
+  if (
+    selectedMemberName &&
+    game.entranceRuntime &&
+    effect.abilityId ===
+      PL_BP8_024_LIVE_START_TARGET_MUSE_GAIN_BLADE_PER_DIFFERENT_OPPONENT_NAME_ABILITY_ID
+  ) {
+    const chorus = opponentStageMembersWithDifferentName(
+      game,
+      playerId,
+      targetMemberCardId,
+      selectedMemberName
+    );
+    return continueAfterLiveSong(
+      game,
+      awarded,
+      effect,
+      {
+        kind: 'sunny',
+        blades: bladeAmount,
+        subjects: [targetMemberCardId, ...chorus],
+      },
+      ordered,
+      continuePendingCardEffects
+    );
+  }
+  return continuePendingCardEffects(awarded, ordered);
 }
 
 function applyBladeAndContinue(
