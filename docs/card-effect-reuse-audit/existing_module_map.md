@@ -13,7 +13,7 @@
 
 跨卡公开结果展示见 [BP6、BP7 八张 SEC 场上演出](../../client/src/components/game/bp67-sec/README.md)与[公开日志台账](../battle-log-inventory.md)。普通增量和移牌沿用现有事件，公开命中、实际转正、登场能力交接和来源待机补充可选的 `EffectFeedback.fieldAction`。演出按印刷选择，同一基础编号的能力归属与完成状态保持不变。
 
-[三首 LIVE 的公开结果演出](../../client/src/components/game/song-animation/live-songs/README.md)按基础编号覆盖 L 和 SECL。工作流在实际加分、授予或换位后调用 `runtime/live-song.ts`，由既有演出确认流程续接。各曲卡效条件和公开展示时机沿用原登记。
+[LIVE 的公开结果演出](../../client/src/components/game/song-animation/live-songs/README.md)按基础编号匹配各印刷。工作流在加刀、加分、清除剩余 HEART、授予或换位实际结算后调用 `runtime/live-song.ts`，由既有演出确认流程续接。「想在水族馆恋爱」的水线和「MIRAI TICKET」的票根复用原有声援翻牌，不另加等待。各曲卡效条件和公开展示时机沿用原登记。
 
 跨卡公共展示状态：2026-07-30 起，94 个基础编号（87 张成员卡、7 张 LIVE 卡）的隐藏卡公开阅读阶段已统一迁入 `runtime/public-reveal-dwell.ts`。本文中的“Public Reveal Dwell / 公开展示”表示无普通确认按钮的服务端权威定时停留，展示结束后由原 workflow 重验并继续；“public-card-selection confirmation / 公开选卡确认”仍专指玩家从休息室、声援公开区等既有公开来源确定具体移动目标的两阶段生命周期。维护具体卡牌行时不得混用二者。
 
