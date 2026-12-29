@@ -1,3 +1,4 @@
+import { appendCardFrame } from '@/lib/cardFrame';
 import {
   type C,
   type Box,
@@ -85,7 +86,7 @@ export function spill(c: C, b: Box, col: string, level: number, angle = -0.8, sc
     c.save();
     c.beginPath();
     c.rect(x - u * 2.3, y - u * 2.3, u * 4.6, u * 4.6);
-    c.roundRect(x - w * 0.49, y - h * 0.49, w * 0.98, h * 0.98, u * 0.065);
+    appendCardFrame(c, x - w * 0.49, y - h * 0.49, w * 0.98, h * 0.98, u * 0.065, b.frame);
     c.clip('evenodd');
     halo(c, x, y, w * 1.65 * scale, h * 1.23 * scale, '#15132f', 0.64);
     halo(
@@ -102,7 +103,7 @@ export function spill(c: C, b: Box, col: string, level: number, angle = -0.8, sc
     const dx = cos(angle) * w * 0.55,
       dy = sin(angle) * h * 0.52;
     const edge = ramp(c, x - dx, y - dy, x + dx, y + dy, rgba(col, 0.25), col, '#fffeec');
-    rounded(c, x, y, w + 1, h + 1, u * 0.063);
+    rounded(c, x, y, w + 1, h + 1, u * 0.063, b.frame);
     stroke(c, rgba(col, 0.36), 5.8);
     stroke(c, edge, 1.9);
     c.save();

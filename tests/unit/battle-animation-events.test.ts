@@ -353,6 +353,50 @@ describe('battle animation events', () => {
     }
   );
 
+  it.each([
+    [ZoneType.HAND, { left: 43.5, top: 60, width: 133, height: 95 }],
+    [ZoneType.WAITING_ROOM, { left: 50.15, top: 64.75, width: 119.7, height: 85.5 }],
+  ] as const)(
+    'uses the resting LIVE print only when setting from hand (source %s)',
+    (source, goal) => {
+      const objectId = 'obj_live';
+      const print = Object.assign(fakeAnchorElement({ objectId, left: 0, top: 0 }), {
+        dataset: { objectId, cardSurface: '' },
+        getBoundingClientRect: () => ({ left: 50.15, top: 64.75, width: 119.7, height: 85.5 }),
+        closest: (selector: string) => (selector === '[data-battle-live-slot]' ? {} : null),
+      });
+      vi.stubGlobal('getComputedStyle', () => ({ width: '95px', height: '133px' }));
+      try {
+        const nextAnchors = withFakeDocument(
+          {
+            querySelectorAll: (selector: string) =>
+              (selector === '[data-object-id]'
+                ? [print]
+                : []) as unknown as NodeListOf<HTMLElement>,
+          },
+          collectBattleAnimationAnchors
+        );
+        const state = (zoneType: ZoneType, seq: number) =>
+          viewState({
+            seq,
+            zones: {
+              [`FIRST_${zoneType}`]: zone(zoneType, { objectIds: [objectId] }),
+            } as Record<ViewZoneKey, ViewZoneState>,
+            objects: { [objectId]: cardObject(objectId) },
+          });
+        const [event] = createBattleAnimationEventsFromViewDiff({
+          previousViewState: state(source, 1),
+          nextViewState: state(ZoneType.LIVE_ZONE, 2),
+          previousAnchors: anchors([[objectId, rect(200, 500)]]),
+          nextAnchors,
+        });
+        expect(event).toMatchObject({ kind: 'CARD_MOVE', toRect: goal });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  );
+
   it('collects object locations across lists, slots, overlays, and memberBelow', () => {
     const state = viewState({
       zones: {

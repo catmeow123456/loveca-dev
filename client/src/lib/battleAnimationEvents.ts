@@ -1,3 +1,4 @@
+import { getMemberFrame, type MemberFrame } from './cardFrame';
 import type { CareMovementKind } from './careMovementPresentation';
 import type { PlayerViewState, ViewCardObject, ViewZoneKey } from '@game/online';
 import { OrientationState, ZoneType } from '@game/shared/types/enums';
@@ -11,6 +12,7 @@ export interface BattleAnimationRect {
   readonly width: number;
   readonly height: number;
   readonly rotation?: number;
+  readonly frame?: MemberFrame;
 }
 
 export const BATTLE_ANIMATION_DRAG_RELEASE = 'battle-animation-drag-release';
@@ -24,6 +26,7 @@ export function notifyBattleAnimationDragRelease(objectId: string, rect: DOMRect
 }
 
 export interface BattleAnimationCardAnchor extends BattleAnimationRect {
+  readonly livePlacementRect?: BattleAnimationRect;
   readonly presentingOrientation?: boolean;
   readonly imageSrc?: string;
 }
@@ -308,7 +311,7 @@ export function getDiscardPresentationBatchLayout({
 
 /** Use the same visible hand edge for ordinary movement and live recovery targets. */
 export function measureBattleAnimationCardRect(element: HTMLElement): BattleAnimationRect {
-  const rect = rectFromDomRect(element.getBoundingClientRect());
+  const rect = measureBattleRect(element);
   const handViewport = element.closest<HTMLElement>('[data-hand-viewport]');
   if (!handViewport) return rect;
   const viewport = handViewport.getBoundingClientRect();
@@ -332,6 +335,24 @@ export function measureBattleAnimationCardRect(element: HTMLElement): BattleAnim
   };
 }
 
+/** A new LIVE card mounts at scale .9. Its painted centre is already correct,
+ * but its resting size comes from the sideways print, not the wider column. */
+function measureLivePlacementRect(element: HTMLElement, rect: BattleAnimationRect) {
+  if (element.dataset.cardSurface === undefined || !element.closest('[data-battle-live-slot]')) {
+    return;
+  }
+  const print = getComputedStyle(element);
+  const width = parseFloat(print.height);
+  const height = parseFloat(print.width);
+  if (!(width > 0 && height > 0)) return;
+  return {
+    left: rect.left + (rect.width - width) / 2,
+    top: rect.top + (rect.height - height) / 2,
+    width,
+    height,
+  };
+}
+
 export function collectBattleAnimationAnchors(): BattleAnimationAnchorMaps {
   const cards = new Map<string, BattleAnimationCardAnchor>();
   const zones = new Map<string, BattleAnimationRect>();
@@ -344,8 +365,10 @@ export function collectBattleAnimationAnchors(): BattleAnimationAnchorMaps {
     if (!objectId || cards.has(objectId)) {
       return;
     }
+    const rect = measureBattleAnimationCardRect(element);
     cards.set(objectId, {
-      ...measureBattleAnimationCardRect(element),
+      ...rect,
+      livePlacementRect: measureLivePlacementRect(element, rect),
       imageSrc: findRenderedImageSrc(element),
       presentingOrientation: !!element.dataset.presentingOrientation,
     });
@@ -357,10 +380,10 @@ export function collectBattleAnimationAnchors(): BattleAnimationAnchorMaps {
     }
     const zoneId = element.dataset.zoneId;
     if (zoneId && !zones.has(zoneId)) {
-      zones.set(zoneId, rectFromDomRect(element.getBoundingClientRect()));
+      zones.set(zoneId, measureBattleRect(element));
     }
     if (element.id && !zones.has(element.id)) {
-      zones.set(element.id, rectFromDomRect(element.getBoundingClientRect()));
+      zones.set(element.id, measureBattleRect(element));
     }
   });
 
@@ -372,7 +395,7 @@ export function collectBattleAnimationAnchors(): BattleAnimationAnchorMaps {
     if (!zoneId) {
       return;
     }
-    zones.set(zoneId, rectFromDomRect(element.getBoundingClientRect()));
+    zones.set(zoneId, measureBattleRect(element));
   });
 
   return { cards, zones };
@@ -499,9 +522,15 @@ export function createBattleAnimationEventsFromViewDiff({
       }
 
       const fromRect = resolveAnimationRect(previousAnchors, objectId, previousLocation);
-      const toRect = resolveAnimationRect(nextAnchors, objectId, nextLocation, {
-        preferZoneAnchor: shouldPreferDestinationZoneAnchor(nextLocation),
-      });
+      const livePlacement =
+        previousLocation.zoneType === ZoneType.HAND && nextLocation.zoneType === ZoneType.LIVE_ZONE
+          ? nextAnchors.cards.get(objectId)?.livePlacementRect
+          : undefined;
+      const toRect =
+        livePlacement ??
+        resolveAnimationRect(nextAnchors, objectId, nextLocation, {
+          preferZoneAnchor: shouldPreferDestinationZoneAnchor(nextLocation),
+        });
       if (fromRect && toRect && !sameRect(fromRect, toRect)) {
         const render = createCardRender({
           objectId,
@@ -971,6 +1000,18 @@ function getSeatFromZoneKey(zoneKey: ViewZoneKey): 'FIRST' | 'SECOND' | null {
     return 'SECOND';
   }
   return null;
+}
+
+function measureBattleRect(element: HTMLElement): BattleAnimationRect {
+  const rect = rectFromDomRect(element.getBoundingClientRect());
+  if (
+    import.meta.env.DEV &&
+    (element.dataset.cardSurface !== undefined || element.dataset.zoneId?.startsWith('slot-'))
+  ) {
+    const frame = getMemberFrame(element, rect);
+    if (frame) return { ...rect, frame };
+  }
+  return rect;
 }
 
 function rectFromDomRect(rect: DOMRect): BattleAnimationRect {

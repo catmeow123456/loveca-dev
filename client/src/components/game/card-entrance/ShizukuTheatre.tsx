@@ -192,11 +192,20 @@ export function ShizukuRoleScene({
   );
   const columns = hearts.length > 6 ? Math.ceil(hearts.length / 2) : Math.max(1, hearts.length);
   const rows = Math.ceil(hearts.length / columns);
-  const size = Math.min(23, card.width * 0.19, (card.width * 0.85) / columns);
+  // The shared stage frame includes the member's turn. Lay out the scan and
+  // the hearts in its unrotated print coordinates, keeping the seal on its marker.
+  const print = member.frame?.style ?? {
+    left: card.x,
+    top: card.y,
+    width: card.width,
+    height: card.height,
+    transform: `translate(-50%,-50%) rotate(${card.rotation}deg)`,
+  };
+  const size = Math.min(23, print.width * 0.19, (print.width * 0.85) / columns);
   // On the smallest upright cards the stack counter reaches the lower third.
   const heartY = Math.min(
-    card.height * 0.67,
-    card.height - (card.rotation ? 0 : 32) - size * (0.57 + (rows - 1) * 1.1)
+    print.height * 0.67,
+    print.height - (card.rotation ? 0 : 32) - size * (0.57 + (rows - 1) * 1.1)
   );
   const slot = layout.bookmark;
   const markerW = slot
@@ -337,12 +346,9 @@ export function ShizukuRoleScene({
       <div
         className="shizuku-role-receive"
         style={{
-          left: card.x,
-          top: card.y,
-          width: card.width,
-          height: card.height,
+          ...print,
           opacity: receive,
-          transform: `translate(-50%,-50%) rotate(${card.rotation}deg) scaleX(${direction})`,
+          transform: `${print.transform} scaleX(${direction})`,
         }}
       >
         <div
@@ -350,16 +356,7 @@ export function ShizukuRoleScene({
           style={{ left: `${110 - sweep * 155}%`, opacity: Math.sin(sweep * Math.PI) }}
         />
       </div>
-      <div
-        className="shizuku-role-hearts"
-        style={{
-          left: card.x,
-          top: card.y,
-          width: card.width,
-          height: card.height,
-          transform: `translate(-50%,-50%) rotate(${card.rotation}deg)`,
-        }}
-      >
+      <div className="shizuku-role-hearts" style={print}>
         {hearts.map((color, i) => {
           const row = Math.floor(i / columns);
           const inRow = Math.min(columns, hearts.length - row * columns);
@@ -367,7 +364,7 @@ export function ShizukuRoleScene({
           const cueAt = 1030 + order * Math.min(60, 260 / Math.max(1, hearts.length - 1));
           const show = p(t, cueAt, 148);
           const catchLight = Math.sin(Math.PI * show);
-          const startX = card.width / 2 + ((i % columns) - (inRow - 1) / 2) * size * 1.1;
+          const startX = print.width / 2 + ((i % columns) - (inRow - 1) / 2) * size * 1.1;
           return (
             <img
               key={i}

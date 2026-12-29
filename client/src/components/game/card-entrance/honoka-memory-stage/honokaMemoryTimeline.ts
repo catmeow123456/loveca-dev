@@ -1,4 +1,5 @@
 import { cardCodeMatchesBase } from '@game/shared/utils/card-code';
+import type { MemberFrame } from '@/lib/cardFrame';
 
 export const HONOKA_MEMORY_BASE = 'PL!-pb2-001';
 export const supportsHonokaMemory = (code: string) => cardCodeMatchesBase(code, HONOKA_MEMORY_BASE);
@@ -28,7 +29,7 @@ export interface MemoryRect {
 export interface MemoryLayout {
   sourceSide?: 'self' | 'opponent';
   board: MemoryRect;
-  member: MemoryRect;
+  member: MemoryRect & { frame?: MemberFrame };
   success: MemoryRect;
   memoryPositions?: readonly (MemoryRect | undefined)[];
 }

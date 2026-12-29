@@ -5514,6 +5514,14 @@ function DragOverlayCard({
   readonly fromZone: ZoneType | null;
   readonly faceOverlay?: ReactNode;
 }) {
+  // dnd-kit can retain a return copy after release. Hand off only once the
+  // view confirms this card entered LIVE, so cancelled drops still return.
+  const placedInLive = useGameStore(
+    (state) =>
+      fromZone === ZoneType.HAND && state.findViewerCardZone(card.instanceId) === ZoneType.LIVE_ZONE
+  );
+  if (placedInLive) return null;
+
   const cardContent = (
     <Card
       cardData={card.cardData as AnyCardData}

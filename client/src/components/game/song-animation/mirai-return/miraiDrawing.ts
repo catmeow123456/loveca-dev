@@ -1,7 +1,8 @@
 import { ease, MIRAI_DURATION } from '@/lib/miraiReturn';
+import { appendCardFrame, type MemberFrame } from '@/lib/cardFrame';
 import { drawMiraiStage, gleam } from './miraiStage';
 
-export type Rect = { x: number; y: number; width: number; height: number };
+export type Rect = { x: number; y: number; width: number; height: number; frame?: MemberFrame };
 type Point = { x: number; y: number };
 type Context = CanvasRenderingContext2D;
 export interface MiraiLayout {
@@ -254,7 +255,7 @@ function reward(g: Context, t: number, layout: MiraiLayout, blade: HTMLImageElem
       power * 0.44
     );
     g.beginPath();
-    g.roundRect(r.x, r.y, r.width, r.height, 5);
+    appendCardFrame(g, r.x, r.y, r.width, r.height, 5, r.frame);
     g.save();
     g.clip();
     gleam(
@@ -310,7 +311,13 @@ export function drawMirai(
     for (const r of targets) {
       g.strokeStyle = '#ddc5ff';
       g.lineWidth = 2;
-      g.strokeRect(r.x - 2, r.y - 2, r.width + 4, r.height + 4);
+      if (r.frame) {
+        g.beginPath();
+        appendCardFrame(g, r.x - 2, r.y - 2, r.width + 4, r.height + 4, 5, r.frame);
+        g.stroke();
+      } else {
+        g.strokeRect(r.x - 2, r.y - 2, r.width + 4, r.height + 4);
+      }
     }
     g.fillStyle = '#201b3de8';
     g.beginPath();

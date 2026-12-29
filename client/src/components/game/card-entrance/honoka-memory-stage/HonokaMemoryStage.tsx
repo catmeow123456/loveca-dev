@@ -174,10 +174,12 @@ function Wings({ p, t }: { p: Plan; t: number }) {
           className="honoka-day-member"
           aria-hidden="true"
           style={{
-            left: m.x - 2,
-            top: m.y - 2,
-            width: m.width + 4,
-            height: m.height + 4,
+            ...(m.frame?.style ?? {
+              left: m.x - 2,
+              top: m.y - 2,
+              width: m.width + 4,
+              height: m.height + 4,
+            }),
             opacity: alpha * (0.65 + 0.35 * pulse),
           }}
         />

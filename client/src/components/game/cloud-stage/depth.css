@@ -116,13 +116,26 @@
     0 0 18px #ffc9f8;
 }
 @media (hover: hover) {
-  .cloud-stage
-    :is(.battle-card-slot, .battle-success-slot, [data-hand-card-slot]):hover
-    [data-card-surface]::after {
+  .cloud-stage :is(.battle-card-slot, .battle-success-slot):hover [data-card-surface]::after {
     opacity: 1;
   }
-  .cloud-stage [data-hand-card-slot]:hover {
-    z-index: 50 !important;
+  /* Reordering the fan under the pointer changes which card owns the overlap.
+     Leave the lift and stacking to selection. A quick pass skips the rim. */
+  .cloud-stage [data-hand-card-slot] [data-card-surface]::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+      0 -2px #fffef2,
+      0 -4px 8px #a2f5ff;
+    opacity: 0;
+    transition: opacity 40ms ease-out;
+  }
+  .cloud-stage [data-hand-card-slot] [data-card-surface]:hover:not(.ring-2)::before {
+    opacity: 1;
+    transition: opacity 85ms ease-out 55ms;
   }
 }
 
@@ -211,6 +224,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .cloud-stage [data-hand-card-slot] [data-card-surface]::before,
   .cloud-stage [data-card-surface]::after,
   .cloud-stage [data-battle-drag-card],
   .sky-spotlights {

@@ -136,7 +136,7 @@ export function gather(c: C, cue: Extract<Cue, { kind: 'gather' | 'give' }>, t: 
   c.fillStyle = '#000';
   for (const el of Object.values(l.slots)) {
     if (!el.w) continue;
-    rounded(c, el.x, el.y, el.w - 3, el.h - 3, w * 0.059);
+    rounded(c, el.x, el.y, el.w - 3, el.h - 3, w * 0.059, el.frame);
     c.fill();
   }
   c.restore();

@@ -1,3 +1,4 @@
+import { getMemberFrame } from '@/lib/cardFrame';
 import { collectBattleAnimationAnchors } from '@/lib/battleAnimationEvents';
 import { getLandingOrigin, type EntranceStageTarget } from '@/lib/cardEntranceLanding';
 
@@ -19,6 +20,32 @@ export function readLandingSite(target: EntranceStageTarget, stageOnly: boolean)
 }
 
 export type LandingSite = NonNullable<ReturnType<typeof readLandingSite>>;
+
+/** Project the flat landing (including its shadow) into the real slot.
+ * Portraits can lend us their own transforms. Undo only the final box's
+ * quarter-turn and sizing, leaving the choreography inside it untouched. */
+export function projectLandingPlane(plane: HTMLElement, { element, rect, end }: LandingSite) {
+  const frame = getMemberFrame(element, rect, end.rotation);
+  if (!frame) return;
+  const { left, top, width, height, transform } = frame.style;
+  const projection = new DOMMatrix()
+    .translate(left + width / 2 - end.x, top + height / 2 - end.y)
+    .multiply(new DOMMatrix(transform))
+    .scale(width / end.width, height / end.height)
+    .rotate(-end.rotation);
+  Object.assign(plane.style, {
+    position: 'absolute',
+    inset: '0',
+    transformOrigin: `${end.x}px ${end.y}px`,
+  });
+  // Scrub on the existing flight clock, including a delayed first paint.
+  const pose = plane.animate([{ transform: 'none' }, { transform: projection.toString() }], {
+    duration: 1,
+    fill: 'both',
+  });
+  pose.pause();
+  return pose;
+}
 
 /** Flight owns the clock and contact. A portrait can keep rendering its sleeve on that same card. */
 export interface LandingLeadIn {

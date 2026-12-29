@@ -1,3 +1,4 @@
+import { flightFrame } from '@/lib/memberFlight';
 import {
   type C,
   type StageLayout as Layout,
@@ -199,7 +200,10 @@ export function swap(c: C, cue: Extract<Cue, { kind: 'swap' }>, t: number, l: La
   }
   const b = cue.flights[1];
   if (b) {
-    const el = inter(l.slots[b.from], l.slots[b.to], smooth(t, 34, 494));
+    const progress = smooth(t, 34, 494);
+    const dest = l.slots[b.to];
+    const el = inter(l.slots[b.from], dest, progress);
+    el.frame = flightFrame(dest.frame, progress, b.resting, dest.h / dest.w);
     el.y += face * 0.195 * w * arc;
     const scale = 1 - 0.08 * arc;
     el.w *= scale;
@@ -218,20 +222,18 @@ export function swap(c: C, cue: Extract<Cue, { kind: 'swap' }>, t: number, l: La
   body.y += drift;
   const z = 1 + 0.165 * arc + 0.052 * sin(PI * u(t, 475, 558)) - 0.032 * sin(PI * u(t, 557, 642));
   const slab = box(body.x, body.y, body.w * z, body.h * z);
+  body.frame = slab.frame = flightFrame(target.frame, move, f.resting, target.h / target.w);
+  const angle = (f.resting ? PI / 2 : 0) - 0.097 * arc * sign * face;
   if (t <= 668)
-    card(
-      c,
-      slab,
-      l.images.get(f.print),
-      (f.resting ? PI / 2 : 0) - 0.097 * arc * sign * face,
-      arc,
-      u(t, 224, 600),
-      leak,
-      arc * 0.25 * sign
-    );
+    card(c, slab, l.images.get(f.print), angle, arc, u(t, 224, 600), leak, arc * 0.25 * sign);
   else card(c, body, l.images.get(f.print), f.resting ? PI / 2 : 0);
   const flick = time(t, 380, 534, 546, 710);
-  rim(c, f.resting ? box(slab.x, slab.y, slab.h, slab.w) : slab, '#d8bfff', 0.72 * flick, sign);
+  if (slab.frame) {
+    local(c, slab.x, slab.y, angle, 1, 1, () =>
+      rim(c, { ...slab, x: 0, y: 0 }, '#d8bfff', 0.72 * flick, sign)
+    );
+  } else
+    rim(c, f.resting ? box(slab.x, slab.y, slab.h, slab.w) : slab, '#d8bfff', 0.72 * flick, sign);
   halo(c, target.x, target.y + w * 0.64, w * 1.18, 16, '#b693ff', flick * 0.78);
   motes(c, target, w * 1.85, w * 1.35, 25, u(t, 267, 708), leak, flick, -14 * sign, 28);
   gloss(c, target.x + w * 0.39 * sign, target.y - w * 0.61, 17, leak, flick, 1.55, 0.23);

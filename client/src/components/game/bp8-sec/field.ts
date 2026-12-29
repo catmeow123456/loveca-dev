@@ -1,3 +1,4 @@
+import { getMemberFrame } from '@/lib/cardFrame';
 import { measureRecoveryHandPose } from '@/lib/recoveryCardMotion';
 import type { Bp8Cue as Cue } from '@/lib/bp8Sec';
 import { type Box, type Stage, box } from './light';
@@ -23,6 +24,7 @@ export function stageCards(board: Element, side: Stage['side'], cue: Cue) {
   )) {
     const b = rect(card);
     if (!b.w) continue;
+    b.frame = getMemberFrame(card);
     slots.push(b);
     if (card.dataset.objectId === cue.source) focus = b;
     if (cue.kind === 'duet' && card.dataset.objectId === cue.rinId) mate = b;

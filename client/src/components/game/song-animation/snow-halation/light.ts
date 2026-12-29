@@ -1,5 +1,6 @@
 import { makeField, plate, pool, smooth as S, type C } from './field';
 import type { SnowHalationAward } from '@/lib/snowHalation';
+import { appendCardFrame, getMemberFrame, type MemberFrame } from '@/lib/cardFrame';
 
 export const duration = 3430;
 export const afterglowDuration = 930;
@@ -28,15 +29,17 @@ function fullLight(t: number) {
   };
 }
 
-type R = { x: number; y: number; w: number; h: number };
+type R = { x: number; y: number; w: number; h: number; frame?: MemberFrame };
 function round(c: C, r: R, p = 0) {
   c.beginPath();
-  c.roundRect(
+  appendCardFrame(
+    c,
     r.x - p,
     r.y - p,
     r.w + p * 2,
     r.h + p * 2,
-    Math.max(1, Math.min(6, r.w * 0.065) + p)
+    Math.max(1, Math.min(6, r.w * 0.065) + p),
+    r.frame
   );
 }
 function fit(canvas: HTMLCanvasElement, b: DOMRect, dpr: number) {
@@ -85,6 +88,7 @@ export function createSnowHalationScene(
     .filter((e) => !cards.some((q) => e !== q && q.contains(e)))
     .map((el) => {
       const r = rect(el);
+      r.frame = getMemberFrame(el);
       const viewport = el.closest('[data-mobile-tabletop]');
       if (viewport) {
         const bounds = rect(viewport);

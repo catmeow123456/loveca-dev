@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import type { EntranceStageTarget } from '@/lib/cardEntranceLanding';
+import { getMemberFrame } from '@/lib/cardFrame';
 import { entranceTimeline } from '@/lib/cardEntranceTimeline';
 import { landingTransform, readLandingSite, type LandingLeadIn } from '../landingSite';
 import { box, smooth } from '../../bp9-sec/drawing';
@@ -55,7 +56,13 @@ export function NatsumiViewfinder({ image, name, startedAt, target, leadInRef, o
         el.querySelector(`[data-object-id="${CSS.escape(target.objectId)}"]`)
       )
         return [];
-      return [box(r.left + r.width / 2 - left, r.top + r.height / 2 - top, r.width, r.height)];
+      const receiver = box(
+        r.left + r.width / 2 - left,
+        r.top + r.height / 2 - top,
+        r.width,
+        r.height
+      );
+      return [{ ...receiver, frame: getMemberFrame(el, r) }];
     });
     const layout = { w, h, receivers, light: document.documentElement.dataset.theme === 'light' };
     let site: ReturnType<typeof readLandingSite> | undefined;

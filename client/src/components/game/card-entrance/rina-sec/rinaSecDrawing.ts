@@ -1,6 +1,8 @@
 import { drawRinaSignal, rinaScreen } from './rinaSignal';
 import { entranceTimeline } from '@/lib/cardEntranceTimeline';
 import { getLandingFlightFrame } from '@/lib/cardEntranceLanding';
+import { appendCardFrame, type MemberFrame } from '@/lib/cardFrame';
+import { drawFlightPrint, flightFrame } from '@/lib/memberFlight';
 import {
   clamp,
   easeOut,
@@ -16,6 +18,7 @@ export interface Rect {
   y: number;
   width: number;
   height: number;
+  frame?: MemberFrame;
 }
 export interface RinaSecLayout {
   board: Rect;
@@ -150,23 +153,23 @@ function card(
   height: number,
   lift = 0,
   rotation = 0,
-  alpha = 1
+  frame?: MemberFrame
 ) {
   ctx.save();
-  ctx.globalAlpha *= clamp(alpha);
   ctx.translate(p.x, p.y);
   ctx.rotate(rotation);
   ctx.shadowColor = '#020613b0';
   ctx.shadowBlur = 3 + lift * 18;
   ctx.shadowOffsetY = 2 + lift * 10;
   ctx.fillStyle = '#121728';
-  rounded(ctx, -width / 2, -height / 2, width, height, 4);
+  ctx.beginPath();
+  appendCardFrame(ctx, -width / 2, -height / 2, width, height, 4, frame);
   ctx.fill();
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
   ctx.save();
   ctx.clip();
-  ctx.drawImage(image, -width / 2, -height / 2, width, height);
+  drawFlightPrint(ctx, image, width, height, frame);
   const sheen = ctx.createLinearGradient(-width / 2, -height / 2, width / 2, height / 2);
   sheen.addColorStop(0, `rgba(250,244,255,${lift * 0.22})`);
   sheen.addColorStop(0.5, '#ffffff00');
@@ -263,16 +266,30 @@ function cornerMarks(ctx: CanvasRenderingContext2D, rect: Rect, color: string, o
   ctx.lineWidth = 1.4;
   const gap = 5,
     len = 10;
-  for (const sx of [-1, 1])
-    for (const sy of [-1, 1]) {
-      const x = rect.x + rect.width / 2 + sx * (rect.width / 2 + gap);
-      const y = rect.y + rect.height / 2 + sy * (rect.height / 2 + gap);
-      ctx.beginPath();
-      ctx.moveTo(x - sx * len, y);
-      ctx.lineTo(x, y);
-      ctx.lineTo(x, y - sy * len);
-      ctx.stroke();
-    }
+  // Follow both adjacent edges while keeping each LED bracket ten screen pixels long.
+  const corners = rect.frame?.corners ?? [
+    { x: 0, y: 0 },
+    { x: 1, y: 0 },
+    { x: 1, y: 1 },
+    { x: 0, y: 1 },
+  ];
+  const points = corners.map(({ x, y }) => ({
+    x: rect.x - gap + x * (rect.width + 2 * gap),
+    y: rect.y - gap + y * (rect.height + 2 * gap),
+  }));
+  points.forEach(({ x, y }, i) => {
+    const tip = (p: Point) => {
+      const scale = len / Math.max(1, Math.hypot(p.x - x, p.y - y));
+      return { x: x + (p.x - x) * scale, y: y + (p.y - y) * scale };
+    };
+    const start = tip(points[(i + 3) % 4]);
+    const end = tip(points[(i + 1) % 4]);
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(x, y);
+    ctx.lineTo(end.x, end.y);
+    ctx.stroke();
+  });
   ctx.restore();
 }
 
@@ -344,7 +361,8 @@ export function drawRinaSec(
         (layout.memberRotation ? member.height : member.width) * scale,
         (layout.memberRotation ? member.width : member.height) * scale,
         f.height,
-        (layout.memberRotation ?? 0) * f.path - 0.075 * f.height
+        (layout.memberRotation ?? 0) * f.path - 0.075 * f.height,
+        flightFrame(member.frame, f.path, !!layout.memberRotation)
       );
     }
     if (frame.memberVisible) {

@@ -1,4 +1,5 @@
 import { entranceTimeline as timing } from '@/lib/cardEntranceTimeline';
+import { appendCardFrame, getMemberFrame } from '@/lib/cardFrame';
 import { onEffectIdle } from '@/lib/effectIdle';
 import { smooth } from './kanataTimeline';
 
@@ -191,6 +192,8 @@ export function sunsetField(
     const x = r.left - b.left,
       y = r.top - b.top;
     if (!r.width || !r.height || y + r.height < 0 || y > h) continue;
+    const frame = getMemberFrame(el, r);
+    const radius = Math.min(7, r.width * 0.08);
     const near = x + r.width * 0.5 < sx ? x + r.width : x;
     if (
       el.closest('[data-battle-ui-anchor*="-stage-"]') &&
@@ -199,6 +202,11 @@ export function sunsetField(
       const img = el.querySelector('img');
       if (img?.naturalWidth) {
         rough.save();
+        if (frame) {
+          rough.beginPath();
+          appendCardFrame(rough, x, y, r.width, r.height, radius, frame);
+          rough.clip();
+        }
         rough.translate(x + r.width * 0.5, y + r.height * 0.5);
         const sideways = r.width > r.height;
         const rw = sideways ? r.height : r.width,
@@ -211,7 +219,7 @@ export function sunsetField(
     const gain = 0.13 + 0.43 * Math.max(0, 1 - Math.hypot((near - sx) / w, (y - sy) / h) * 1.48);
     gild.save();
     gild.beginPath();
-    gild.roundRect(x, y, r.width, r.height, Math.min(7, r.width * 0.08));
+    appendCardFrame(gild, x, y, r.width, r.height, radius, frame);
     gild.clip();
     const shade = gild.createLinearGradient(
       near,

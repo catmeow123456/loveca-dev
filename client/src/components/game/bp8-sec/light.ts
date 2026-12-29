@@ -1,3 +1,4 @@
+import { appendCardFrame } from '@/lib/cardFrame';
 import {
   type C,
   type Box,
@@ -58,7 +59,7 @@ export function exposure(c: C, b: Box, color: string, energy: number, source: P)
   c.save();
   c.globalAlpha *= clamp(energy);
   halo(c, x, y, b.w * 0.91, b.h * 0.87, color, 0.37);
-  rounded(c, b.x, b.y, b.w + 0.5, b.h + 0.5, b.w * 0.067);
+  rounded(c, b.x, b.y, b.w + 0.5, b.h + 0.5, b.w * 0.067, b.frame);
   const g = c.createLinearGradient(x, y, x - b.w * nx * 0.77, y - b.h * ny * 0.77);
   g.addColorStop(0, '#fff8dc');
   g.addColorStop(0.36, rgba(color, 0.86));
@@ -96,7 +97,7 @@ export function spot(
   c.rect(0, s.top, s.w, s.bottom - s.top);
   for (const v of cut)
     if (v.w > 1 && v.x - v.w / 2 >= 0 && v.y - v.h / 2 >= s.top && v.y + v.h / 2 <= s.bottom)
-      c.roundRect(v.x - v.w / 2, v.y - v.h / 2, v.w, v.h, v.w * 0.07);
+      appendCardFrame(c, v.x - v.w / 2, v.y - v.h / 2, v.w, v.h, v.w * 0.07, v.frame);
   c.clip('evenodd');
   const d = Math.max(radius * 1.2, Math.hypot(s.w, s.h) * 0.75);
   const v = c.createRadialGradient(b.x, b.y, 2, b.x, b.y, d);

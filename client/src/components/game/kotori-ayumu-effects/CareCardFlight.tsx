@@ -1,5 +1,6 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { BattleAnimationEvent, BattleAnimationRect } from '@/lib/battleAnimationEvents';
+import { applyMemberFrame, getMemberFrame, type MemberFrame } from '@/lib/cardFrame';
 import { measureAnonymousHandBack } from '@/lib/recoveryCardMotion';
 import { CARE_MOVE_MS } from '@/lib/careMovementPresentation';
 import { CareCardTrim } from './CareDecor';
@@ -58,14 +59,35 @@ function pose(rect: BattleAnimationRect, exactSize = false) {
   };
 }
 /** An even-odd hole keeps the real receiving member in front throughout the flight. */
-function receiverClip(rect: BattleAnimationRect): string {
+function receiverClip(rect: BattleAnimationRect, frame?: MemberFrame): string {
+  const outside = `M-200 -200H${window.innerWidth + 200}V${window.innerHeight + 200}H-200Z `;
+  if (frame) {
+    // The CSS rim and the SVG hole use the same four projected corners.
+    // Trim each side in print units so the corner rounding turns with the card.
+    const { width, height, borderRadius } = frame.style;
+    const points = frame.corners.map(({ x, y }) => ({
+      x: rect.left + x * rect.width,
+      y: rect.top + y * rect.height,
+    }));
+    const hole = points.map((corner, i) => {
+      const along = (edge: number, length: number) => {
+        const next = points[edge % 4];
+        const fraction = Math.min(0.5, borderRadius / length);
+        return `${mix(corner.x, next.x, fraction)} ${mix(corner.y, next.y, fraction)}`;
+      };
+      const start = along(i + 3, i % 2 ? width : height);
+      const end = along(i + 1, i % 2 ? height : width);
+      return `${i ? 'L' : 'M'}${start}Q${corner.x} ${corner.y} ${end}`;
+    });
+    return outside + hole.join('') + 'Z';
+  }
   const l = rect.left,
     t = rect.top,
     r = l + rect.width,
     b = t + rect.height;
   const radius = Math.min(8, rect.width * 0.05);
   return (
-    `M-200 -200H${window.innerWidth + 200}V${window.innerHeight + 200}H-200Z ` +
+    outside +
     `M${l + radius} ${t}H${r - radius}Q${r} ${t} ${r} ${t + radius}V${b - radius}` +
     `Q${r} ${b} ${r - radius} ${b}H${l + radius}Q${l} ${b} ${l} ${b - radius}V${t + radius}Q${l} ${t} ${l + radius} ${t}Z`
   );
@@ -113,13 +135,7 @@ export function CareCardFlight({
           `[data-battle-ui-anchor*="-stage-"] [data-object-id="${CSS.escape(receiver.objectId)}"]`
         )
       : null;
-    if (edge.current && receiver) {
-      const energy = kind === 'AYUMU_GIVE' ? from : destination;
-      const nearLeft = energy.x < receiver.rect.left + receiver.rect.width / 2;
-      const nearBottom = energy.y > receiver.rect.top + receiver.rect.height / 2;
-      edge.current.style.setProperty('--gift-light-x', nearLeft ? '6%' : '94%');
-      edge.current.style.setProperty('--gift-light-y', nearBottom ? '92%' : '8%');
-    }
+    const energy = kind === 'AYUMU_GIVE' ? from : destination;
     const duration = CARE_MOVE_MS[kind],
       start = performance.now();
     let frame = 0;
@@ -161,16 +177,29 @@ export function CareCardFlight({
           finish.current();
           return;
         }
-        const mask = receiverClip(rect);
+        const member = getMemberFrame(receiverElement, rect);
+        const mask = receiverClip(rect, member);
         if (clip.current.getAttribute('d') !== mask) clip.current.setAttribute('d', mask);
         if (gift && edge.current) {
-          Object.assign(edge.current.style, {
-            top: rect.top + 'px',
-            left: rect.left + 'px',
-            width: rect.width + 'px',
-            height: rect.height + 'px',
-            opacity: String(gift.contact),
-          });
+          if (member) {
+            applyMemberFrame(edge.current, member);
+          } else {
+            Object.assign(edge.current.style, {
+              top: rect.top + 'px',
+              left: rect.left + 'px',
+              width: rect.width + 'px',
+              height: rect.height + 'px',
+              transform: '',
+              borderRadius: '',
+            });
+          }
+          const nearLeft = energy.x < receiver.rect.left + receiver.rect.width / 2;
+          const nearBottom = energy.y > receiver.rect.top + receiver.rect.height / 2;
+          const turned = member && member.corners[0].x > 0.5;
+          const style = edge.current.style;
+          style.setProperty('--gift-light-x', (turned ? !nearBottom : nearLeft) ? '6%' : '94%');
+          style.setProperty('--gift-light-y', (turned ? nearLeft : nearBottom) ? '92%' : '8%');
+          style.opacity = String(gift.contact);
         }
       }
       el.style.width = `${width}px`;

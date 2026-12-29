@@ -1,7 +1,8 @@
 import { effectPixelRatio } from '@/lib/effectPixelRatio';
+import { appendCardFrame, getMemberFrame, type MemberFrame } from '@/lib/cardFrame';
 export type C = CanvasRenderingContext2D;
 export type Point = { x: number; y: number };
-export type Bounds = Point & { w: number; h: number };
+export type Bounds = Point & { w: number; h: number; frame?: MemberFrame };
 export const clamp = (v: number) => Math.max(0, Math.min(1, v));
 export const mix = (v: number, w: number, t: number) => v + (w - v) * t;
 export function fade(a: number, b: number, x: number) {
@@ -120,10 +121,16 @@ export function ribbon(
   c.fill();
   c.restore();
 }
-export function box(r: DOMRect): Bounds {
-  return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5, w: r.width, h: r.height };
+export function box(r: DOMRect, element?: Element): Bounds {
+  return {
+    x: r.left + r.width * 0.5,
+    y: r.top + r.height * 0.5,
+    w: r.width,
+    h: r.height,
+    frame: getMemberFrame(element, r),
+  };
 }
 export function fillet(c: C, b: Bounds, r = Math.min(7, b.w * 0.069)) {
   c.beginPath();
-  c.roundRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, r);
+  appendCardFrame(c, b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, r, b.frame);
 }

@@ -1,3 +1,4 @@
+import { appendCardFrame, getMemberFrame, type MemberFrame } from '@/lib/cardFrame';
 import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { useLayoutEffect, useRef } from 'react';
 import { entranceTimeline } from '@/lib/cardEntranceTimeline';
@@ -11,11 +12,26 @@ function eraseCard(
   ctx: CanvasRenderingContext2D,
   element: HTMLElement,
   ancestorRotation: number,
+  frame: MemberFrame | undefined,
   x: number,
   y: number
 ) {
   const rect = element.getBoundingClientRect();
   if (!rect.width || !rect.height || getComputedStyle(element).visibility !== 'visible') return;
+  if (frame) {
+    ctx.beginPath();
+    appendCardFrame(
+      ctx,
+      rect.left - x,
+      rect.top - y,
+      rect.width,
+      rect.height,
+      frame.style.borderRadius,
+      frame
+    );
+    ctx.fill();
+    return;
+  }
   const style = getComputedStyle(element);
   const transform = new DOMMatrixReadOnly(style.transform === 'none' ? undefined : style.transform);
   const rotation = ancestorRotation + (parseFloat(style.rotate) || 0);
@@ -74,7 +90,11 @@ export function LandingGroundLight({
         '[data-battle-ui-anchor*="-stage-"] [data-card-surface], [data-battle-ui-anchor$="-live-zone"] [data-card-surface]'
       )
     );
-    const surfaces = cards.map((card) => ({ card, rotation: getAncestorTableRotation(card) }));
+    const surfaces = cards.map((card) => ({
+      card,
+      rotation: getAncestorTableRotation(card),
+      plane: getMemberFrame(card),
+    }));
     let frame = 0;
     const draw = (now: number) => {
       const elapsed = now - startedAt;
@@ -164,9 +184,9 @@ export function LandingGroundLight({
       ctx.globalCompositeOperation = 'destination-out';
       ctx.fillStyle = '#000';
       const bounds = element.getBoundingClientRect();
-      for (const { card, rotation } of surfaces)
+      for (const { card, rotation, plane } of surfaces)
         if (card.isConnected)
-          eraseCard(ctx, card, rotation, bounds.left + extent, bounds.top + extent);
+          eraseCard(ctx, card, rotation, plane, bounds.left + extent, bounds.top + extent);
       ctx.globalCompositeOperation = 'source-over';
       if (elapsed < entranceTimeline.impactDuration) frame = requestAnimationFrame(draw);
     };

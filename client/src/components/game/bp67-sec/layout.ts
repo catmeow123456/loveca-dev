@@ -1,3 +1,4 @@
+import { getMemberFrame } from '@/lib/cardFrame';
 import type { Bp67Cue } from '@/lib/bp67Sec';
 import type { PlayerViewState } from '@game/online';
 import { OrientationState } from '@game/shared/types/enums';
@@ -128,9 +129,23 @@ export function measure(
       r.y - r.h / 2 > window.innerHeight
     )
       return null;
-    return view.objects[id]?.orientation === OrientationState.WAITING
-      ? box(r.x, r.y, r.h - 4, r.w - 4)
-      : box(r.x, r.y, r.w - 4, r.h - 4);
+    const waiting = view.objects[id]?.orientation === OrientationState.WAITING;
+    // The flat board has a 2px inset. The projected print fills the slot
+    // and may still be turning when this one-shot effect takes its snapshot.
+    const w = waiting ? r.h : r.w,
+      h = waiting ? r.w : r.h;
+    const frame = getMemberFrame(
+      host?.firstElementChild,
+      {
+        left: r.x - w / 2,
+        top: r.y - h / 2,
+        width: w,
+        height: h,
+      },
+      waiting ? 90 : 0
+    );
+    if (frame) return { ...box(r.x, r.y, w, h), frame };
+    return waiting ? box(r.x, r.y, r.h - 4, r.w - 4) : box(r.x, r.y, r.w - 4, r.h - 4);
   };
   const source = stage(cue.source);
   if (!source) return null;

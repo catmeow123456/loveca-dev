@@ -3,8 +3,15 @@ import {
   SOLITUDE_RAIN_HEART_AT,
   SOLITUDE_RAIN_SCORE_AT,
 } from '@/lib/solitudeRain';
+import type { MemberFrame } from '@/lib/cardFrame';
 
-export type Rect = { left: number; top: number; width: number; height: number };
+export type Rect = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  frame?: MemberFrame;
+};
 export const ease = (t: number) => {
   const v = Math.max(0, Math.min(1, t));
   return v * v * (3 - 2 * v);

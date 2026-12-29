@@ -32,7 +32,7 @@ export function reflectors(board: HTMLElement, bounds: DOMRect, target: string) 
     )
   ).flatMap((el) => {
     if (el.dataset.objectId === target || getComputedStyle(el).visibility !== 'visible') return [];
-    const r = box(el.getBoundingClientRect());
+    const r = box(el.getBoundingClientRect(), el);
     if (!r.w || !r.h) return [];
     return [{ ...r, x: r.x - bounds.left, y: r.y - bounds.top }];
   });

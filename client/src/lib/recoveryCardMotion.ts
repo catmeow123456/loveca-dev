@@ -12,7 +12,7 @@ import {
   WAITING_ROOM_REVEAL_MOVE_DURATION_MS,
 } from './battleAnimationSequencing';
 
-export interface RecoveryCardPose extends BattleAnimationRect {
+export interface RecoveryCardPose extends Omit<BattleAnimationRect, 'frame'> {
   readonly rotation: number;
 }
 

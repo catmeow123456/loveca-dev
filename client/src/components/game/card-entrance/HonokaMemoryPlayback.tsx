@@ -89,7 +89,8 @@ export function HonokaMemoryPlayback({
     let raf = requestAnimationFrame(() => {
       const cards = collectBattleAnimationAnchors().cards;
       const board = anchor(BATTLE_UI_ANCHORS.BOARD);
-      const member = rect(cards.get(target.objectId));
+      const host = cards.get(target.objectId);
+      const member = rect(host);
       const success = anchor(getBattleSuccessLiveZoneAnchor(side));
       if (!board || !member || !success) {
         done.current();
@@ -97,7 +98,7 @@ export function HonokaMemoryPlayback({
       }
       const layout: MemoryLayout = {
         board,
-        member,
+        member: { ...member, frame: host?.frame },
         success,
         sourceSide: side,
         // Use the public cards from this same layout pass. The zone is the fallback when a slot is not mounted.

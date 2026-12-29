@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { getEntranceStageTarget, sameEntranceTarget } from '@/lib/cardEntranceLanding';
 import { collectBattleAnimationAnchors } from '@/lib/battleAnimationEvents';
+import { applyMemberFrame } from '@/lib/cardFrame';
 import { getBattleWaitingRoomAnchor } from '@/lib/battleUiAnchors';
 import {
   DISCARD_PRESENTATION_REDUCED_MOTION_DURATION_MS,
@@ -125,12 +126,18 @@ export function AbilityTransferPlayback({
     }
     const from = ready.from ?? { x: wait.left + wait.width / 2, y: wait.top + wait.height / 2 };
     const to = { x: target.left + target.width / 2, y: target.top + target.height / 2 };
-    Object.assign(halo.style, {
-      left: `${target.left}px`,
-      top: `${target.top}px`,
-      width: `${target.width}px`,
-      height: `${target.height}px`,
-    });
+    if (target.frame) {
+      applyMemberFrame(halo, target.frame);
+    } else {
+      Object.assign(halo.style, {
+        left: `${target.left}px`,
+        top: `${target.top}px`,
+        width: `${target.width}px`,
+        height: `${target.height}px`,
+        transform: '',
+        borderRadius: '',
+      });
+    }
     const ratio = effectPixelRatio(window.innerWidth, window.innerHeight);
     canvas.width = Math.round(window.innerWidth * ratio);
     canvas.height = Math.round(window.innerHeight * ratio);

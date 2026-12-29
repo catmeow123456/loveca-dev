@@ -1,3 +1,4 @@
+import { appendCardFrame } from '@/lib/cardFrame';
 import {
   type C,
   type P,
@@ -203,7 +204,8 @@ export function prime(c: C, s: Stage, t: number) {
   c.save();
   c.beginPath();
   c.rect(0, s.top, s.w, s.bottom - s.top);
-  for (const m of s.slots) c.roundRect(m.x - m.w * 0.5, m.y - m.h * 0.5, m.w, m.h, 5);
+  for (const m of s.slots)
+    appendCardFrame(c, m.x - m.w * 0.5, m.y - m.h * 0.5, m.w, m.h, 5, m.frame);
   c.clip('evenodd');
   festoon(
     c,

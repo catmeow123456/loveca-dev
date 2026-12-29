@@ -1,5 +1,8 @@
+import { drawFlightPrint } from '@/lib/memberFlight';
+import { appendCardFrame, type MemberFrame } from '@/lib/cardFrame';
+
 export type C = CanvasRenderingContext2D;
-export type Box = { x: number; y: number; w: number; h: number };
+export type Box = { x: number; y: number; w: number; h: number; frame?: MemberFrame };
 export type P = { x: number; y: number };
 export type StageLayout = {
   w: number;
@@ -70,9 +73,17 @@ export function local(
   draw();
   c.restore();
 }
-export function rounded(c: C, x: number, y: number, w: number, h: number, r: number) {
+export function rounded(
+  c: C,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  frame?: MemberFrame
+) {
   c.beginPath();
-  c.roundRect(x - w / 2, y - h / 2, w, h, Math.max(0, r));
+  appendCardFrame(c, x - w / 2, y - h / 2, w, h, Math.max(0, r), frame);
 }
 export function halo(
   c: C,
@@ -185,7 +196,7 @@ export function rim(c: C, b: Box, col: string, a: number, dir = 1) {
   g.addColorStop(0.48, rgba(col, 0.25));
   g.addColorStop(0.8, col);
   g.addColorStop(1, '#fff9ec');
-  rounded(c, x, y, w + 1, h + 1, w * 0.074);
+  rounded(c, x, y, w + 1, h + 1, w * 0.074, b.frame);
   c.shadowBlur = 10;
   c.shadowColor = col;
   stroke(c, g, 2.4);
@@ -199,7 +210,7 @@ export function rim(c: C, b: Box, col: string, a: number, dir = 1) {
 export function glint(c: C, b: Box, t: number, col: string, a: number) {
   if (t <= 0 || t >= 1 || a <= 0) return;
   c.save();
-  rounded(c, b.x, b.y, b.w, b.h, b.w * 0.07);
+  rounded(c, b.x, b.y, b.w, b.h, b.w * 0.07, b.frame);
   c.clip();
   const start = b.x + (t * 2.1 - 1.4) * b.w;
   const g = c.createLinearGradient(start, b.y, start + b.w * 0.65, b.y + b.h * 0.24);
@@ -215,7 +226,8 @@ export function glint(c: C, b: Box, t: number, col: string, a: number) {
     g.addColorStop(f, rgba(f > 0.27 && f < 0.5 ? '#fffbed' : col, s * a));
   }
   c.fillStyle = g;
-  c.fillRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
+  if (b.frame) c.fill();
+  else c.fillRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
   c.restore();
 }
 export function card(
@@ -233,6 +245,7 @@ export function card(
     const w = b.w,
       h = b.h;
     const pos = box(0, 0, w, h);
+    pos.frame = b.frame;
     c.transform(cos(tilt), sin(tilt) * 0.085, -sin(tilt) * 0.036, 1, 0, 0);
     c.save();
     c.shadowColor = rgba('#030416', 0.52 + 0.18 * z);
@@ -240,15 +253,15 @@ export function card(
     c.shadowOffsetX = (4 + w * 0.035) * z;
     c.shadowOffsetY = 2 + (8 + w * 0.06) * z;
     c.fillStyle = '#211d32';
-    rounded(c, 0, 1, w + 1, h + 1, w * 0.067);
+    rounded(c, 0, 1, w + 1, h + 1, w * 0.067, b.frame);
     c.fill();
     c.restore();
     c.save();
-    rounded(c, 0, 0, w, h, w * 0.068);
+    rounded(c, 0, 0, w, h, w * 0.068, b.frame);
     c.clip();
     c.fillStyle = '#f6f5fb';
     c.fillRect(-w / 2, -h / 2, w, h);
-    c.drawImage(texture, -w / 2, -h / 2, w, h);
+    drawFlightPrint(c, texture, w, h, b.frame);
     const grad = c.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
     for (const [a, b] of [
       [0, 0.45],
@@ -262,7 +275,7 @@ export function card(
     c.fillRect(-w / 2, -h / 2, w, h);
     c.restore();
     glint(c, pos, sheen, color, 0.27 + 0.12 * z);
-    rounded(c, 0, 0, w, h, w * 0.067);
+    rounded(c, 0, 0, w, h, w * 0.067, b.frame);
     stroke(c, color, 0.6 + z * 0.7, 0.42 + z * 0.34);
   });
 }

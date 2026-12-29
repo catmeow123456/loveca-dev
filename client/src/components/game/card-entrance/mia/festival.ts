@@ -1,4 +1,5 @@
 import { entranceTimeline as timing } from '@/lib/cardEntranceTimeline';
+import { appendCardFrame, getMemberFrame } from '@/lib/cardFrame';
 import { cap, smooth, framing, type Pose, type Bounds } from './motion';
 type Ctx = CanvasRenderingContext2D;
 
@@ -105,7 +106,15 @@ export function createFestival(
     fade.addColorStop(1, color + '00');
     table.save();
     table.beginPath();
-    table.roundRect(x, y, r.width, r.height, Math.min(7, r.width * 0.09));
+    appendCardFrame(
+      table,
+      x,
+      y,
+      r.width,
+      r.height,
+      Math.min(7, r.width * 0.09),
+      getMemberFrame(el, r)
+    );
     table.clip();
     table.fillStyle = fade;
     table.globalAlpha = 0.43;

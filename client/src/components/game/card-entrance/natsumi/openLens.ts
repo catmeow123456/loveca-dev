@@ -133,7 +133,7 @@ export function spill(c: C, m: P, d: number, t: number, l: { receivers: Box[]; l
     g.addColorStop(0.68, rgba('#ff998a', 0.05));
     g.addColorStop(1, rgba('#ffc871', 0));
     c.save();
-    rounded(c, b.x, b.y, b.w, b.h, max(b.w * 0.054, 2));
+    rounded(c, b.x, b.y, b.w, b.h, max(b.w * 0.054, 2), b.frame);
     stroke(c, g, 1.22, amt * 0.75);
     c.clip();
     c.fillStyle = g;
