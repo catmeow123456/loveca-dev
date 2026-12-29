@@ -146,7 +146,7 @@ test('switching scenery keeps the same game, card and activation, independently 
   const rest = await card.boundingBox();
   await settings.click();
   await expect(cloud).toBeChecked();
-  await expect(board).toHaveCSS('background-image', /cloud-stage\.png/);
+  await expect(board).toHaveCSS('background-image', /cloud-stage\.webp/);
   await roof.check();
   await expect(board).toHaveCSS('background-image', /roof\.webp/);
   await page.keyboard.press('Escape');
@@ -176,7 +176,7 @@ test('switching scenery keeps the same game, card and activation, independently 
   await expect(roof).toBeChecked();
   await roof.press('ArrowLeft');
   await expect(cloud).toBeChecked();
-  await expect(board).toHaveCSS('background-image', /cloud-stage\.png/);
+  await expect(board).toHaveCSS('background-image', /cloud-stage\.webp/);
 });
 
 test('mobile falls back to cloud and loads artwork for each registered scene', async ({ page }) => {

@@ -2,6 +2,7 @@ import { useCallback, useContext, useLayoutEffect, useRef } from 'react';
 import type { EffectFeedbackPublicEvent, PlayerViewState } from '@game/online';
 import { bibiLight, currentBibiLight, type BibiLight } from '@/lib/bibiLights';
 import { canPresentCardEntrance } from '@/lib/cardEntrancePolicy';
+import { getMemberFrame } from '@/lib/cardFrame';
 import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import { useGameStore } from '@/store/gameStore';
 import { EffectLoadingContext } from '../EffectLoadingProvider';
@@ -20,14 +21,16 @@ function surface(id: string) {
   );
 }
 
-// Read the transformed centre, including the moving drawer. The unrotated short
-// edge stays constant through the native turn; an axis-aligned box would swell.
+// Track the print's pivot through a turn or moving drawer. Perspective can shift
+// the centre of the bounding box even when the card itself hasn't moved.
 function lamp(node: HTMLElement, origin: DOMRect): Lamp {
   const r = node.getBoundingClientRect();
+  const print = getMemberFrame(node, r)?.style;
+  const { left, top, width, height } = print ?? r;
   return {
-    x: r.left + r.width / 2 - origin.left,
-    y: r.top + r.height / 2 - origin.top,
-    size: Math.min(node.offsetWidth, node.offsetHeight),
+    x: left + width / 2 - origin.left,
+    y: top + height / 2 - origin.top,
+    size: print ? Math.min(width, height) : Math.min(node.offsetWidth, node.offsetHeight),
   };
 }
 

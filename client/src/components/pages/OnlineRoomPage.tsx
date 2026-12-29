@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog, DeckSelector, type DeckDisplayItem, PageHeader } from '@/components/common';
 import { BattleViewportShell, GameBoard, MatchChat } from '@/components/game';
+import type { BattleStageSetting } from '@/components/game/cloud-stage/useStagePreferences';
 import { PreMatchBriefingModal } from '@/components/game/PreMatchBriefingModal';
 import { readHideAutomaticBattleHelp } from '@/lib/battleHelpPreference';
 import { PublicBattleLogButton } from '@/components/game/PublicBattleLog';
@@ -119,6 +120,7 @@ type RpsToneClasses = {
 };
 
 interface OnlineRoomPageProps {
+  battleStage?: BattleStageSetting;
   onBack: () => void;
   onBackToThemeTable: () => void;
   onImmersiveModeChange?: (immersive: boolean) => void;
@@ -128,6 +130,7 @@ interface OnlineRoomPageProps {
 }
 
 export function OnlineRoomPage({
+  battleStage,
   onBack,
   onBackToThemeTable,
   onImmersiveModeChange,
@@ -1036,7 +1039,7 @@ export function OnlineRoomPage({
 
   if (activeBattleContext) {
     const roomHeaderActions = (
-      <div className="flex items-center gap-2">
+      <div data-battle-room-actions className="flex items-center gap-2">
         <button
           ref={roomTriggerRef}
           type="button"
@@ -1049,9 +1052,12 @@ export function OnlineRoomPage({
           <span className="hidden text-sm font-semibold sm:inline">
             房间 {activeBattleContext.room.roomCode}
             {activeBattleContext.room.casualTable?.ruleMode === 'UNLIMITED' && (
-              <span className="ml-1">
-                · {activeBattleContext.room.casualTable.format === 'HEXTECH' ? `${activeBattleContext.room.casualTable.hextechPool === 'DARK' ? '黑暗' : '普通'}海克斯` : '娱乐'} ·
-                PT 不限
+              <span data-room-format className="ml-1">
+                ·{' '}
+                {activeBattleContext.room.casualTable.format === 'HEXTECH'
+                  ? `${activeBattleContext.room.casualTable.hextechPool === 'DARK' ? '黑暗' : '普通'}海克斯`
+                  : '娱乐'}{' '}
+                · PT 不限
               </span>
             )}
           </span>
@@ -1061,7 +1067,9 @@ export function OnlineRoomPage({
           <span className="h-4 w-px bg-[var(--border-default)]" />
           <span className="inline-flex items-center gap-1.5" title="公开观战人数，不包含管理员观战">
             <Eye size={15} />
-            <span className="text-sm">{spectatorPresence.total}</span>
+            <span data-room-spectators className="text-sm">
+              {spectatorPresence.total}
+            </span>
           </span>
           <ChevronDown
             size={15}
@@ -1191,8 +1199,9 @@ export function OnlineRoomPage({
       </>
     );
     return (
-      <BattleViewportShell>
+      <BattleViewportShell className={battleStage?.className}>
         <GameBoard
+          battleStage={battleStage}
           onShowHelp={() => setBriefingAcknowledged(false)}
           judgmentPanelVisible={briefingAcknowledged || isMatchCompleted}
           desktopHeaderActions={roomHeaderActions}

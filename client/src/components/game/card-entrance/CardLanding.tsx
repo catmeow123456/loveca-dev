@@ -95,10 +95,9 @@ export function CardLanding({
         const site = readLandingSite(presentation.target, !!leadInRef);
         if (!site) return abort();
         const { board, bounds, element, rect, end, startX, startY, scale } = site;
-        const plane =
-          import.meta.env.DEV && flightPlane.current
-            ? projectLandingPlane(flightPlane.current, site)
-            : undefined;
+        const plane = flightPlane.current
+          ? projectLandingPlane(flightPlane.current, site)
+          : undefined;
         if (plane) secondaryAnimations.push(plane);
         const paintFlight = leadInRef?.current?.paintFlight;
         if (leadInRef) leadInRef.current = null;

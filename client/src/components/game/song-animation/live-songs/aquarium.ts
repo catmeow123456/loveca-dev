@@ -1,6 +1,7 @@
 import {
   arc,
   beam,
+  cardPoint,
   dot,
   ease,
   fade,
@@ -164,7 +165,7 @@ export function aquarium(s: Stage, t: number) {
   reflect(s, pool, '#4efaee', 1.58, '#6adcf7');
   for (const card of s.cards) {
     if (!card.primary) continue;
-    const p = point(card.x + card.w * 0.37 * Math.sin(t * 7 + card.y), card.y - card.h * 0.47);
+    const p = cardPoint(card, 0.37 * Math.sin(t * 7 + card.y), -0.47);
     light(c, p, card.w * 0.69, card.h * 0.081, aqua, 0.48 * k);
   }
   for (let i = 0; i < 54; i++) {

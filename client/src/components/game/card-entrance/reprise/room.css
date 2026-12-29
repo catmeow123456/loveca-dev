@@ -13,7 +13,7 @@
   position: absolute;
   width: calc(var(--rina-slot-width) + 10px);
   height: calc(var(--rina-slot-height) + 10px);
-  transform: translate(-50%, -50%);
+  transform: var(--rina-slot-transform, translate(-50%, -50%));
   border: 2px solid #ffabd9;
   mask:
     linear-gradient(black, black) top left/12px 12px no-repeat,

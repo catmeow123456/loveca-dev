@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import type { LocalStageSetting } from './cloud-stage/useLocalStage';
+import type { BattleStageSetting } from './cloud-stage/useStagePreferences';
 import { BookOpen, Layers, Settings2 } from 'lucide-react';
 import { StageScenePicker } from './cloud-stage/StageScenePicker';
 import { ThemeToggle } from '@/components/common';
@@ -66,11 +66,7 @@ export function BattleToolbarMenu({
             ? 'button-icon h-10 w-10'
             : 'battle-toolbar-control button-ghost inline-flex h-11 items-center justify-center gap-2 px-3 text-sm'
         }
-        title={
-          compact || (import.meta.env.DEV && import.meta.env.MODE === 'effect-local')
-            ? label
-            : undefined
-        }
+        title={label}
         aria-label={label}
         aria-expanded={open}
         aria-controls={id}
@@ -96,7 +92,7 @@ export function BattleToolbarMenu({
 }
 
 export function BattleSettingsMenu({
-  cloudStage,
+  battleStage,
   compact = false,
   showMemberOverwrite,
   askMemberOverwrite,
@@ -107,7 +103,7 @@ export function BattleSettingsMenu({
   onShowHelp,
 }: {
   compact?: boolean;
-  cloudStage?: LocalStageSetting;
+  battleStage?: BattleStageSetting;
   showMemberOverwrite: boolean;
   askMemberOverwrite: boolean;
   onAskMemberOverwriteChange: (enabled: boolean) => void;
@@ -116,16 +112,17 @@ export function BattleSettingsMenu({
   onBattleEffectsChange: (enabled: boolean) => void;
   onShowHelp?: () => void;
 }) {
-  const switchLabel = cloudStage?.enabled ? '普通桌面' : '立体舞台';
+  const switchLabel = battleStage?.enabled ? '普通桌面' : '立体舞台';
+  const stageNotice = '立体舞台加载失败，已保留普通桌面。下次打开页面时会重试。';
   return (
     <div
       className={
-        cloudStage
+        battleStage
           ? 'battle-toolbar-settings ml-auto flex shrink-0 items-center gap-1'
           : 'battle-toolbar-settings ml-auto shrink-0'
       }
     >
-      {import.meta.env.DEV && cloudStage && (
+      {battleStage && (
         <button
           type="button"
           className={
@@ -133,35 +130,49 @@ export function BattleSettingsMenu({
               ? 'battle-table-switch button-icon h-10 w-10'
               : 'battle-toolbar-control battle-table-switch button-ghost inline-flex h-11 items-center justify-center gap-2 px-3 text-sm'
           }
-          title={`切换到${switchLabel}`}
+          disabled={battleStage.unavailable}
+          title={battleStage.unavailable ? stageNotice : `切换到${switchLabel}`}
           aria-label={`切换到${switchLabel}`}
-          onClick={() => cloudStage.onChange(!cloudStage.enabled)}
+          onClick={() => battleStage.onChange(!battleStage.enabled)}
         >
           <Layers size={16} aria-hidden="true" />
-          {!compact && <span className="hidden lg:inline">{switchLabel}</span>}
+          {!compact && (
+            <span className="hidden lg:inline">
+              {battleStage.unavailable ? '舞台暂不可用' : switchLabel}
+            </span>
+          )}
         </button>
       )}
       <BattleToolbarMenu label="对战设置" icon={<Settings2 size={16} />} compact={compact}>
         {(close) => (
           <>
-            {import.meta.env.DEV && cloudStage && (
+            {battleStage && (
               <button
                 type="button"
                 role="switch"
                 aria-label="立体舞台"
-                aria-checked={cloudStage.enabled}
+                aria-checked={battleStage.enabled}
+                disabled={battleStage.unavailable}
                 className="button-ghost flex min-h-12 w-full items-center justify-between gap-4 px-2"
-                onClick={() => cloudStage.onChange(!cloudStage.enabled)}
+                onClick={() => battleStage.onChange(!battleStage.enabled)}
               >
                 <span>立体舞台</span>
                 <span className="flex items-center gap-1 text-xs">
                   <Layers size={16} aria-hidden="true" />
-                  {cloudStage.enabled ? '已开启' : '已关闭'}
+                  {battleStage.enabled ? '已开启' : '已关闭'}
                 </span>
               </button>
             )}
-            {import.meta.env.DEV && cloudStage?.enabled && (
-              <StageScenePicker scene={cloudStage.scene} onSceneChange={cloudStage.onSceneChange} />
+            {battleStage?.unavailable && (
+              <p role="status" className="px-2 pb-2 text-sm text-[var(--text-secondary)]">
+                {stageNotice}
+              </p>
+            )}
+            {battleStage?.enabled && (
+              <StageScenePicker
+                scene={battleStage.scene}
+                onSceneChange={battleStage.onSceneChange}
+              />
             )}
             <div className="flex min-h-12 items-center justify-between gap-4 px-2">
               <span>Excel 模式</span>

@@ -2,6 +2,7 @@ import { SlotPosition } from '@game/shared/types/enums';
 import { type Stage, type measure, foldedMembers, reflect, rim, wash } from './stage';
 import {
   arc,
+  cardPoint,
   clamp,
   ease,
   fade,
@@ -99,7 +100,7 @@ export function polarity(s: Stage, t: number) {
       const k = fade(t, 0.08, 0.25, 0.58, 0.74);
       heart(c, point(p.x + (i ? 1 : -1) * u * 0.107 * (1 - split), p.y), u * 0.115 * k, ink, k);
       sparks(c, to, (t - 0.61) / 0.38, u * 0.53, ink);
-      glint(c, point(to.x, to.y - to.h * 0.46), u * 0.22, ink, pulse(t, 0.62, 0.096));
+      glint(c, cardPoint(to, 0, -0.46), u * 0.22, ink, pulse(t, 0.62, 0.096));
     }
   }
   if (focusVisible) glint(c, source, u * 0.193, '#ffbbb6', pulse(t, 0.28, 0.068), -0.21);
@@ -120,8 +121,15 @@ export function exchange(layout: NonNullable<ReturnType<typeof measure>>) {
     const { translate, rotate, scale } = element.style;
     const z = slot.style.zIndex;
     slot.style.zIndex = i ? '14' : '15';
+    // This is the real stack. CSS rotates it about the slot centre, which
+    // perspective can offset from the middle of the print's bounding box.
+    const target = targets[i];
+    const plane = target.frame?.style;
+    const x = plane ? target.x - (plane.left + plane.width / 2 - layout.left) : 0;
+    const y = plane ? target.y - (plane.top + plane.height / 2 - layout.top) : 0;
     return {
       element,
+      card: { ...target, x, y },
       reset: () => {
         element.style.translate = translate;
         element.style.rotate = rotate;
@@ -145,7 +153,7 @@ export function exchange(layout: NonNullable<ReturnType<typeof measure>>) {
     light(c, mid, u * 1.4, u * 0.75, ruby, 0.52 * lift + 0.22);
     field(s, a, b, t, fade(t, 0.01, 0.17, 0.56, 0.78));
     reflect(s, mid, rose, 0.65);
-    stacks.forEach(({ element }, i) => {
+    stacks.forEach(({ element, card }, i) => {
       const target = targets[i];
       const dx = diff * (travel - 1) * (i ? -1 : 1);
       const dy =
@@ -159,10 +167,9 @@ export function exchange(layout: NonNullable<ReturnType<typeof measure>>) {
       const p = point(target.x + dx, target.y + dy);
       light(c, p, head.w * 1.11, head.h * 0.93, i ? ruby : rose, 0.19 + lift * 0.5);
       c.save();
-      c.translate(p.x, p.y);
+      c.translate(p.x - card.x, p.y - card.y);
       c.rotate(angle);
       c.scale(scale, scale);
-      const card = { ...target, x: 0, y: 0 };
       c.globalCompositeOperation = 'destination-out';
       c.fillStyle = '#000000';
       rounded(c, card);
@@ -171,7 +178,7 @@ export function exchange(layout: NonNullable<ReturnType<typeof measure>>) {
       rim(c, card, i ? ruby : rose, i ? 0.55 : 0.91);
       c.restore();
     });
-    const contact = point(head.x, head.y + head.h * 0.48);
+    const contact = cardPoint(head, 0, 0.48);
     const hit = pulse(t, 0.692, 0.066);
     light(c, contact, u * 0.99, u * 0.1, '#ffbbaf', hit);
     glint(c, contact, u * 0.26, '#fff2e6', hit);

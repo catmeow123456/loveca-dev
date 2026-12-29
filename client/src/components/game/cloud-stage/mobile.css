@@ -26,6 +26,7 @@
   }
   .cloud-stage .battle-mobile-seat-summary button[aria-pressed='true'] {
     background: var(--plum);
+    color: #fff7fc;
   }
   .cloud-stage .battle-mobile-seat-summary button[aria-pressed='false'] {
     color: var(--ink);
@@ -36,7 +37,7 @@
     color: inherit;
   }
   .cloud-stage .battle-mobile-seat-summary button[aria-pressed='true'] .battle-zone-label {
-    color: #fff7fc;
+    color: inherit;
     text-shadow: none;
   }
   .cloud-stage .battle-mobile-surface,

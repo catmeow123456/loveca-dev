@@ -1,8 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { GameBoard } from '@/components/game/GameBoard';
-import { StageField } from '@/components/game/cloud-stage/StageField';
-import { LocalStageField, useStagePreferences } from '@/components/game/cloud-stage/useLocalStage';
+import { useStagePreferences } from '@/components/game/cloud-stage/useStagePreferences';
 import {
   AbilityActivationStyleContext,
   type AbilityActivationStyle,
@@ -26,7 +25,7 @@ export function prepare() {
 }
 prepare();
 function App() {
-  const preferences = useStagePreferences();
+  const preferences = useStagePreferences({ enabledByDefault: reviewStage });
   const stage = reviewStage ? preferences : undefined;
   const view = useGameStore((s) => s.playerViewState);
   const [selected, setSelected] = React.useState<ActivationScenario>('stage');
@@ -85,9 +84,8 @@ function App() {
         </span>
       </header>
       <main className={`review-board ${stage?.className ?? ''}`}>
-        {stage?.enabled && !LocalStageField && <StageField />}
         <AbilityActivationStyleContext.Provider value={edgeStyle}>
-          <GameBoard cloudStage={stage} />
+          <GameBoard battleStage={stage} />
         </AbilityActivationStyleContext.Provider>
       </main>
     </>

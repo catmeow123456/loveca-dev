@@ -742,7 +742,7 @@ export function BattleAnimationLayer() {
     events.every((event) => event.kind === 'DISCARD_PRESENTATION_BATCH');
   return (
     <div
-      data-battle-animation-layer={import.meta.env.DEV || undefined}
+      data-battle-animation-layer
       className={`pointer-events-none fixed inset-0 ${behindReplay ? 'z-[58]' : 'z-[96]'}`}
     >
       <AnimatePresence key={timelineGeneration}>
@@ -1128,9 +1128,7 @@ function MovingCard({
       data-battle-card-move={event.render.objectId}
       data-battle-card-move-target={JSON.stringify(event.toRect)}
       data-battle-member-entry={
-        import.meta.env.DEV &&
-        event.fromZoneType === ZoneType.HAND &&
-        event.toZoneType === ZoneType.MEMBER_SLOT
+        event.fromZoneType === ZoneType.HAND && event.toZoneType === ZoneType.MEMBER_SLOT
           ? true
           : undefined
       }
@@ -1474,7 +1472,7 @@ function PulseFrame({
   // on the print so it follows that turn, even during a rapid second tap.
   const id = isOrientation ? event.objectId : isFlip ? event.render.objectId : null;
   const face =
-    import.meta.env.DEV && rect.frame && id
+    rect.frame && id
       ? document.querySelector<HTMLElement>(
           `.cloud-stage .battle-card-slot [data-card-surface][data-object-id="${CSS.escape(id)}"]`
         )

@@ -13,7 +13,7 @@ import {
   rand,
   ease,
   clamp,
-  rounded,
+  cardPoint,
 } from './arena';
 import { prepareWind, scatter, spot, flutter, garlands, garlandLink, curlingTail } from './wind';
 import { sweep, below, face, trim, radiant, flare } from './light';
@@ -74,7 +74,7 @@ function heart(s: Arena, t: number, amt: number, img: HTMLImageElement | undefin
   const rot = -0.18 + 0.132 * sin(11 * t) - 0.12 * lift;
   const knot = point(x - 0.82 * size * sin(rot), y + 0.82 * size * cos(rot));
   const border = (b: Card) =>
-    point(b.x + Math.sign(hub.x - b.x) * b.w * 0.258, b.y + (hub.y > b.y ? 1 : -1) * b.h * 0.495);
+    cardPoint(b, Math.sign(hub.x - b.x) * 0.258, (hub.y > b.y ? 1 : -1) * 0.495);
   const shared = amt * fade(t, 0.222, 0.371, 0.58, 0.728);
   // The lines are anchored at both ends and spread in unison. No transfer out of
   // the other player's cards, and no strokes over their faces.
@@ -95,17 +95,16 @@ function heart(s: Arena, t: number, amt: number, img: HTMLImageElement | undefin
       2.25 + i * 1.49 + t * 4
     );
   }
-  const start = border(s.lead);
   const barrier = s.cards.find(
     (b) =>
+      b.inLiveZone &&
       b.w > b.h &&
       Math.abs(b.x - s.lead.x) < b.w * 0.72 &&
       Math.abs(b.y - s.lead.y) < s.lead.h * 1.3
   );
   if (barrier) {
     const sign = s.lead.x > hub.x ? -1 : 1;
-    start.x = s.lead.x + sign * s.lead.w * 0.39;
-    start.y = s.lead.y - s.toward * s.lead.h * 0.472;
+    const start = cardPoint(s.lead, sign * 0.39, -s.toward * 0.472);
     const elbow = point(
       barrier.x + sign * (barrier.w * 0.61 + 3),
       barrier.y - s.toward * barrier.h * 0.12
@@ -135,7 +134,7 @@ function heart(s: Arena, t: number, amt: number, img: HTMLImageElement | undefin
   } else
     garlandLink(
       c,
-      start,
+      border(s.lead),
       knot,
       s.toward * r * 0.56,
       r * 0.19,
@@ -270,8 +269,8 @@ function draw(
   }
   spot(c, lead.x, lead.y, lead.w * 1.7, lead.w * 1.55, '#ffcb36', 0.84 * pulseLight);
   if (!mini) {
-    const contact = lead.y - s.toward * lead.h * 0.45;
-    spot(c, lead.x, contact, u * 0.43, lead.h * 0.09, '#fffddb', 0.88 * pulseLight, -0.04);
+    const contact = cardPoint(lead, 0, -s.toward * 0.45);
+    spot(c, contact.x, contact.y, u * 0.43, lead.h * 0.09, '#fffddb', 0.88 * pulseLight, -0.04);
   }
   for (const b of visibleCards) {
     const { heat, shade, shine } = strength(b);
@@ -281,13 +280,12 @@ function draw(
     scatter(s, t, true, air);
     flutter(s, t, 1, true);
     if (pulseLight > 0.03) {
-      const x = lead.x - lead.w * 0.465,
-        y = lead.y - s.toward * lead.h * 0.49;
+      const { x, y } = cardPoint(lead, -0.465, -s.toward * 0.49);
       glint(c, point(x, y), lead.w * 0.31, '#ffd750', pulseLight, 0.24);
       spot(c, x, y, u * 0.23, lead.h * 0.023, '#fff8aa', pulseLight * 0.96, -0.27);
       glint(
         c,
-        point(lead.x + lead.w * 0.45, lead.y + s.toward * lead.h * 0.34),
+        cardPoint(lead, 0.45, s.toward * 0.34),
         lead.w * 0.16,
         '#fff299',
         pulseLight * 0.95,

@@ -11,8 +11,8 @@
   --rim:
     inset 1px 1px 1px #fff9, inset -1px -1px 1px #b5b2f0be, inset 0 0 13px #e5def66b,
     0 0 0 1px #6752b675, 0 5px 13px #2619495c;
-  --stage-ground: #5659ae url('../../art/cloud-stage.png') center / 100% 100% no-repeat;
-  --stage-back: url('../../art/blossom-back.png');
+  --stage-ground: #5659ae url('../../art/cloud-stage.webp') center / 100% 100% no-repeat;
+  --stage-back: url('../../art/blossom-back.webp');
   --stage-staff: url('../../art/staff.svg');
   --stage-sunlight:
     radial-gradient(ellipse at 50% 47%, #fffff500 43%, #4d308e12 92%),

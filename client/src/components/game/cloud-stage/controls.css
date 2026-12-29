@@ -23,6 +23,47 @@
   .cloud-stage .battle-toolbar-control span {
     font-size: var(--tool-label, 12px);
   }
+  /* Online rooms add chat, a spectator count and sometimes a Hextech menu.
+     Keep their controls inside the space reserved beside the card backs. */
+  .cloud-stage [data-battle-room-actions] {
+    gap: 3px;
+  }
+  .cloud-stage [data-battle-room-actions] > div,
+  .cloud-stage .battle-desktop-toolbar:has([data-battle-room-actions]) .battle-toolbar-settings {
+    --tool-label: 0px;
+  }
+  .cloud-stage .battle-toolbar-control [data-room-format] {
+    font-size: 0;
+    margin-left: 0;
+  }
+  .cloud-stage .battle-toolbar-control > span.absolute,
+  .cloud-stage .battle-toolbar-control [data-room-spectators] {
+    font-size: 11px;
+  }
+  .cloud-stage:has(.battle-desktop-toolbar .hextech-summary) {
+    --hextech-space: 32px;
+  }
+  .cloud-stage .battle-desktop-toolbar .hextech-summary > summary {
+    position: relative;
+    min-height: 32px;
+    padding: 3px 5px;
+    gap: 0;
+    font-size: 0;
+  }
+  .cloud-stage .battle-desktop-toolbar .hextech-summary-ready {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    background: var(--bg-surface);
+    border-radius: 50%;
+  }
+  .cloud-stage .battle-desktop-toolbar .hextech-emblem {
+    width: 19px;
+    height: 22px;
+  }
+  .cloud-stage .battle-desktop-toolbar .hextech-summary-chevron {
+    display: none;
+  }
   .cloud-stage .battle-desktop-toolbar .battle-table-switch {
     color: var(--accent-primary);
     gap: min(4px, var(--mode-label, 12px));
@@ -95,7 +136,7 @@
     justify-items: center;
     margin-inline: auto;
     width: max-content;
-    max-width: calc(100% - 2 * var(--hand-guard, 572px));
+    max-width: calc(100% - 2 * (var(--hand-guard, 572px) + var(--hextech-space, 0px)));
   }
   .cloud-stage:not(.cloud-rehearsal) [data-battle-ui-anchor='opponent-hand'] > div {
     position: relative;

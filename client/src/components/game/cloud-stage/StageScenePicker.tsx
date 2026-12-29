@@ -1,12 +1,12 @@
 import { useId } from 'react';
 import { Check } from 'lucide-react';
 import { stageScenes } from './scenes/catalog';
-import type { LocalStageSetting } from './useLocalStage';
+import type { BattleStageSetting } from './useStagePreferences';
 
 export function StageScenePicker({
   scene,
   onSceneChange,
-}: Pick<LocalStageSetting, 'scene' | 'onSceneChange'>) {
+}: Pick<BattleStageSetting, 'scene' | 'onSceneChange'>) {
   const group = useId();
   return (
     <fieldset className="stage-scene-picker">

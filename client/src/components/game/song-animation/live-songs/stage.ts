@@ -1,10 +1,12 @@
 import type { LiveSongPresentation } from '@/lib/liveSong';
 import { effectPixelRatio } from '@/lib/effectPixelRatio';
 import {
+  cardPoint,
   ease,
   filament,
   glint,
   light,
+  measureBox,
   arc,
   point,
   pulse,
@@ -55,15 +57,7 @@ export function measure(
     w = outer.width,
     h = Math.min(outer.bottom, innerHeight) - top;
   if (w < 12 || h < 12) return;
-  const box = (el: Element): Box => {
-    const r = el.getBoundingClientRect();
-    return {
-      x: r.left - left + r.width / 2,
-      y: r.top - top + r.height / 2,
-      w: r.width,
-      h: r.height,
-    };
-  };
+  const box = (el: Element) => measureBox(el, left, top);
   const anchor = (name: string) =>
     root.querySelector<HTMLElement>('[data-battle-ui-anchor="' + name + '"]');
   const side = cue.opponent ? 'opponent' : 'self';
@@ -213,7 +207,7 @@ export function reflect(
     if (f < 0.03) continue;
     const ink = b.x < origin.x ? col : other;
     const r = Math.max(Math.abs(dx) / b.w, Math.abs(dy) / b.h, 0.01) * 2;
-    const hot = point(b.x + dx / r, b.y + dy / r);
+    const hot = cardPoint(b, dx / (r * b.w), dy / (r * b.h));
     const g = c.createLinearGradient(hot.x, hot.y, b.x, b.y);
     g.addColorStop(0, ink);
     g.addColorStop(0.08, ink + '90');
@@ -237,7 +231,7 @@ export function rim(c: Ink, b: Box, col: string, alpha: number, progress = 1) {
   stroke(c, col, 11, 0.16);
   stroke(c, col, 4, 0.66);
   stroke(c, '#fffdea', 1.3);
-  light(c, point(b.x, b.y + b.h * 0.45), b.w, b.h * 0.27, col, 0.56);
+  light(c, cardPoint(b, 0, 0.45), b.w, b.h * 0.27, col, 0.56);
   c.restore();
 }
 /** Hand the light back to the actual card; the number is the common game label. */

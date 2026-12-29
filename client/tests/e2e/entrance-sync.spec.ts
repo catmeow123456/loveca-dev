@@ -34,7 +34,13 @@ const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function openPair(
   first: Page,
   second: Page,
-  options: { disabled?: boolean; slowAck?: boolean; fullCast?: boolean }
+  options: {
+    disabled?: boolean;
+    slowAck?: boolean;
+    fullCast?: boolean;
+    pollOnly?: boolean;
+    secondHandSize?: number;
+  }
 ) {
   const session = createGameSession({ cardEntrance: 'REMOTE' });
   let state = session.createGame('entrance-sync', 'p1', '先攻', 'p2', '后攻');
@@ -43,6 +49,7 @@ async function openPair(
     ? ['絢瀬絵里', '南ことり', '園田海未', '星空凛', '西木野真姫', '東條希', '小泉花陽', '矢澤にこ']
     : [];
   const cheerIds = cheers.map((_, i) => 'cheer-' + i);
+  const hand = Array.from({ length: options.secondHandSize ?? 0 }, (_, i) => 'opponent-hand-' + i);
   state = registerCards(state, [
     createCardInstance(
       {
@@ -56,7 +63,7 @@ async function openPair(
       'p1',
       'song'
     ),
-    ...['member', 'deck', 'opponent-deck', ...cheerIds].map((id) => {
+    ...['member', 'deck', 'opponent-deck', ...hand, ...cheerIds].map((id) => {
       const index = cheerIds.indexOf(id);
       return createCardInstance(
         {
@@ -68,7 +75,7 @@ async function openPair(
           hearts: [],
           groupNames: ["μ's"],
         },
-        id === 'opponent-deck' ? 'p2' : 'p1',
+        id.startsWith('opponent-') ? 'p2' : 'p1',
         id
       );
     }),
@@ -83,6 +90,7 @@ async function openPair(
   }));
   state = updatePlayer(state, 'p2', (p) => ({
     ...p,
+    hand: { ...p.hand, cardIds: hand },
     mainDeck: { ...p.mainDeck, cardIds: ['opponent-deck'] },
   }));
   if (cheerIds.length)
@@ -111,6 +119,7 @@ async function openPair(
   };
   session.restoreRuntimeState({ authorityState: state, currentPublicSeq: 0 });
   let revision = 1;
+  const commands: string[] = [];
   const acks: { seat: Seat; at: number }[] = [];
   const polls: { seat: Seat; at: number; waiting: boolean }[] = [];
   const snapshot = (seat: Seat) => ({
@@ -195,6 +204,7 @@ async function openPair(
       }
       if (path.endsWith('/command')) {
         const command = route.request().postDataJSON().command;
+        commands.push(command.type);
         if (command.type === 'ACK_CARD_ENTRANCE') {
           acks.push({ seat, at: Date.now() });
           await delay(options.slowAck && seat === 'SECOND' ? 1400 : 35);
@@ -223,6 +233,8 @@ async function openPair(
     });
     await page.getByRole('button', { name: '跳过提示', exact: true }).click();
     await expect(page.getByTitle('打开房间操作')).toBeVisible();
+    // A built client can observe the same snapshots without importing the dev store.
+    if (options.pollOnly) continue;
     await page.evaluate(async () => {
       const url = performance
         .getEntriesByType('resource')
@@ -240,6 +252,7 @@ async function openPair(
     session,
     acks,
     polls,
+    commands,
     async start() {
       const next = resolvePendingCardEffects({
         ...session.state!,
@@ -259,6 +272,7 @@ async function openPair(
       (session as unknown as { setAuthorityState(state: GameState): void }).setAuthorityState(next);
       expect(session.state!.entranceRuntime?.pending?.deadlineAt).toBeGreaterThan(Date.now());
       revision++;
+      if (options.pollOnly) return;
       // The actor receives the command response immediately; the other client has to poll.
       const transport = toTransport(snapshot('FIRST'));
       await first.evaluate(
@@ -274,6 +288,117 @@ async function openPair(
     },
   };
 }
+
+test('联机双方独立切换舞台，仍各自确认同一次 LIVE 演出', async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  test.skip(info.project.name !== 'tablet-1024x768');
+  const second = await browser.newPage({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    serviceWorkers: 'block',
+  });
+  try {
+    const fetched: string[] = [];
+    page.on('request', (r) => {
+      if (r.resourceType() === 'image') fetched.push(new URL(r.url()).pathname);
+    });
+    const pair = await openPair(page, second, { pollOnly: true, secondHandSize: 6 });
+    const stage = (p: Page) => p.locator('.battle-viewport-shell .stage-field');
+    const toggle = (p: Page) => p.getByRole('button', { name: '切换到立体舞台' });
+    for (const seat of [page, second]) {
+      await expect(toggle(seat)).toBeVisible();
+      await expect(stage(seat)).toHaveCount(0);
+    }
+    expect(fetched.some((path) => /\/(cloud-stage|blossom-back|roof)[.-]/.test(path))).toBe(false);
+    await toggle(page).click();
+    await expect(stage(page)).toBeAttached();
+    await expect(stage(second)).toHaveCount(0);
+    const board = page.locator('.battle-viewport-shell');
+    await expect(board).toHaveCSS('background-image', /cloud-stage[^/]*\.webp/);
+    // A wide toolbar shows extra room controls. It must stay clear of the public card backs.
+    await page.setViewportSize({ width: 1440, height: 810 });
+    const backs = page.locator('[data-battle-ui-anchor="opponent-hand"] > div');
+    await expect(backs).toHaveCount(6);
+    await expect
+      .poll(async () => {
+        const toolbar = await page.getByLabel('对战工具栏').boundingBox();
+        const first = await backs.first().boundingBox();
+        return toolbar && first && toolbar.x + toolbar.width <= first.x;
+      })
+      .toBe(true);
+    const slot = page.locator('[data-battle-ui-anchor="self-stage-center"] .battle-card-slot');
+    await expect
+      .poll(() => slot.evaluate((node) => getComputedStyle(node, '::before').transform))
+      .not.toBe('none');
+    await page.getByRole('button', { name: '对战设置', exact: true }).click();
+    await expect(page.getByRole('radio', { name: '云上花舞台' })).toBeChecked();
+    expect(fetched.some((path) => /\/roof[.-]/.test(path))).toBe(false);
+    await page.getByRole('radio', { name: '放学后' }).check();
+    await page.keyboard.press('Escape');
+    await expect(board).toHaveCSS('background-image', /roof[^/]*\.webp/);
+    await toggle(second).click();
+    await expect(stage(second)).toBeAttached();
+    await expect(second.locator('.battle-viewport-shell')).toHaveCSS(
+      'background-image',
+      /cloud-stage[^/]*\.webp/
+    );
+    await expect(board).toHaveCSS('background-image', /roof[^/]*\.webp/);
+    await second.getByRole('button', { name: '切换到普通桌面' }).click();
+    await expect(stage(second)).toHaveCount(0);
+    expect(pair.commands).toEqual([]);
+    await pair.start();
+    await expect
+      .poll(() => pair.session.state!.entranceRuntime?.pending, { timeout: 10000 })
+      .toBeNull();
+    expect(pair.acks.map(({ seat }) => seat).sort()).toEqual(['FIRST', 'SECOND']);
+    await page.getByRole('button', { name: '继续处理', exact: true }).click();
+    await expect.poll(() => pair.session.state!.liveResolution.playerScores.get('p1')).toBe(10);
+    await expect(stage(page)).toBeAttached();
+    await expect(stage(second)).toHaveCount(0);
+  } finally {
+    await second.close();
+  }
+});
+
+test('联机舞台模块加载失败后能在普通桌面继续同一场对局', async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  test.skip(info.project.name !== 'tablet-1024x768');
+  const second = await browser.newPage({ baseURL, serviceWorkers: 'block' });
+  try {
+    const pair = await openPair(page, second, { pollOnly: true });
+    // Vite serves the source module in dev and hashed chunks in a production build.
+    await page.route(/\/StageField(?:-[\w-]+\.js|\.tsx)(?:\?|$)/, (r) => r.abort());
+    await second.route(/\/(?:StageField-[\w-]+|stage)\.css(?:\?|$)/, (r) => r.abort());
+    for (const seat of [page, second]) {
+      const toggle = seat.getByRole('button', { name: '切换到立体舞台' });
+      await toggle.click();
+      await expect(toggle).toBeDisabled();
+      await expect(seat.locator('.battle-viewport-shell')).not.toHaveClass(/cloud-stage/);
+      await expect(seat.getByTitle('打开房间操作')).toBeVisible();
+      await seat.getByRole('button', { name: '对战设置', exact: true }).click();
+      await expect(seat.getByRole('switch', { name: '立体舞台' })).toBeDisabled();
+      await seat.keyboard.press('Escape');
+      expect(await seat.evaluate(() => localStorage.getItem('loveca.cloud-stage.enabled'))).toBe(
+        'true'
+      );
+    }
+    expect(pair.commands).toEqual([]);
+    await pair.start();
+    await expect.poll(() => pair.acks.length, { timeout: 10000 }).toBe(2);
+    await page.getByRole('button', { name: '继续处理', exact: true }).click();
+    await expect.poll(() => pair.session.state!.liveResolution.playerScores.get('p1')).toBe(10);
+  } finally {
+    await second.close();
+  }
+});
 
 for (const scenario of ['normal', 'slow-opponent', 'both-disabled', 'skip', 'nine'] as const) {
   test(`联机演出收尾：${scenario}`, async ({ page, context }, info) => {

@@ -9,7 +9,7 @@ export function flightFrame(
   turned = false,
   slotRatio = 1
 ): MemberFrame | undefined {
-  if (!import.meta.env.DEV || !frame || t <= 0) return;
+  if (!frame || t <= 0) return;
   return {
     ...frame,
     corners: frame.corners.map(({ x, y }, i) => {
@@ -32,7 +32,7 @@ export function drawFlightPrint(
   h: number,
   frame?: MemberFrame
 ) {
-  if (!import.meta.env.DEV || !frame) {
+  if (!frame) {
     ctx.drawImage(image, -w / 2, -h / 2, w, h);
     return;
   }

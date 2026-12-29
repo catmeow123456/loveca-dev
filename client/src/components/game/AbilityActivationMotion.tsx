@@ -189,9 +189,7 @@ function ActivationInk({
     const originY = origin[1] / target.offsetHeight;
     // The projected print locks transform to suppress pointer hover. Lift it on
     // independent axes inside its tilted plane, leaving room for LIVE and the hand.
-    const projected =
-      import.meta.env.DEV &&
-      target.closest('.cloud-stage .battle-card-slot[data-zone-id^="slot-"]');
+    const projected = target.closest('.cloud-stage .battle-card-slot[data-zone-id^="slot-"]');
     const rest = projected ? { translate: '0 0', scale: '1' } : { transform: REST_TRANSFORM };
     const raised = projected
       ? { translate: '0 -3.5%', scale: '1.12' }

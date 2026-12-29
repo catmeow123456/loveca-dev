@@ -41,7 +41,8 @@ import {
   type DragOverEvent,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { LocalStageField, type LocalStageSetting } from './cloud-stage/useLocalStage';
+import type { BattleStageSetting } from './cloud-stage/useStagePreferences';
+import { StageLayer } from './cloud-stage/StageLayer';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { fieldChoicePanelKey, publicFieldReveal } from '@/lib/bp67Sec';
 import { EffectFeedbackLayer } from './EffectFeedbackLayer';
@@ -382,7 +383,7 @@ function didObjectMoveIntoMemberSlot(
 }
 
 export interface GameBoardProps {
-  cloudStage?: LocalStageSetting;
+  battleStage?: BattleStageSetting;
   onLeaveLocalGame?: () => void;
   onRestartGame?: () => void;
   showDesktopPublicBattleLogButton?: boolean;
@@ -4704,7 +4705,7 @@ function GameBoardContent(props: GameBoardProps) {
                   type="button"
                   className="battle-toolbar-control button-ghost inline-flex min-h-11 items-center gap-2 px-3 text-sm"
                   aria-label="调试日志"
-                  title={props.cloudStage?.enabled ? '调试日志' : undefined}
+                  title={props.battleStage?.enabled ? '调试日志' : undefined}
                   aria-expanded={desktopDebugLogOpen}
                   aria-controls="debug-battle-log-panel"
                   onClick={() => setDesktopDebugLogOpen((open) => !open)}
@@ -4716,7 +4717,7 @@ function GameBoardContent(props: GameBoardProps) {
             </div>
             {!isReadOnly && <DebugControl />}
             <BattleSettingsMenu
-              cloudStage={props.cloudStage}
+              battleStage={props.battleStage}
               onShowHelp={onShowHelp}
               showMemberOverwrite={!isReadOnly}
               askMemberOverwrite={askMemberOverwrite}
@@ -4825,7 +4826,7 @@ function GameBoardContent(props: GameBoardProps) {
                         />
                       )}
                       <BattleSettingsMenu
-                        cloudStage={props.cloudStage}
+                        battleStage={props.battleStage}
                         onShowHelp={onShowHelp}
                         compact
                         showMemberOverwrite={!isReadOnly}
@@ -5427,10 +5428,8 @@ function GameBoardContent(props: GameBoardProps) {
               </Suspense>,
               entranceContainer
             )}
-          {props.cloudStage?.enabled && LocalStageField && !textOnly && (
-            <Suspense fallback={null}>
-              <LocalStageField />
-            </Suspense>
+          {props.battleStage?.enabled && !textOnly && (
+            <StageLayer onUnavailable={props.battleStage.onUnavailable} />
           )}
           {textOnly ? (
             <ExcelBattleBoard

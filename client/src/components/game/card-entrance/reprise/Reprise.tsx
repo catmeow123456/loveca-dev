@@ -1,6 +1,7 @@
 import type { TakeScenePortrait } from '../scenePortrait';
 import { useRef, useLayoutEffect, type RefObject } from 'react';
 import { type CardEntranceProfile } from '@/lib/cardEntranceProfiles';
+import { getMemberFrame } from '@/lib/cardFrame';
 import { doubleRelayTimeline, type DoubleRelaySource } from '@/lib/doubleRelayEntrance';
 import type { LandingPresentation } from '@/components/game/card-entrance/CardLanding';
 import { readLandingSite, type LandingLeadIn } from '@/components/game/card-entrance/landingSite';
@@ -88,9 +89,20 @@ export function Reprise({
     }
     const host = f.closest<HTMLElement>('.card-entrance-presentation');
     host?.style.setProperty('--rp-skip-clearance', hero.clearance + 'px');
-    if (k === 'rina' && site) {
-      host?.style.setProperty('--rina-slot-width', site.rect.width + 'px');
-      host?.style.setProperty('--rina-slot-height', site.rect.height + 'px');
+    if (k === 'rina' && site && host) {
+      // The four brackets follow the print. The ground light keeps its own plane.
+      const { element, rect, end } = site;
+      const print = getMemberFrame(element, rect, end.rotation)?.style;
+      host.style.setProperty('--rina-slot-width', (print ?? rect).width + 'px');
+      host.style.setProperty('--rina-slot-height', (print ?? rect).height + 'px');
+      if (print) {
+        const dx = print.left + print.width / 2 - end.x;
+        const dy = print.top + print.height / 2 - end.y;
+        host.style.setProperty(
+          '--rina-slot-transform',
+          `translate(-50%, -50%) translate(${dx}px, ${dy}px) ${print.transform}`
+        );
+      } else host.style.removeProperty('--rina-slot-transform');
     }
     title.style.top = hero.labelY + 'px';
     const names = profile.name.split('&');

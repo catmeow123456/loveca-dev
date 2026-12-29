@@ -16,7 +16,7 @@ export function getMemberFrame(
   bounds?: Bounds,
   rotation?: number
 ): MemberFrame | undefined {
-  if (!import.meta.env.DEV || !element || typeof window === 'undefined') return;
+  if (!element || typeof window === 'undefined') return;
   const selector = '.cloud-stage .battle-card-slot[data-zone-id^="slot-"]';
   const slot =
     element.closest(selector) ??
@@ -64,7 +64,7 @@ export function getMemberFrame(
 
 /** Compose motion's temporary scale or shake with the tabletop transform. */
 export function frameTransform(frame: MemberFrame | undefined) {
-  if (!import.meta.env.DEV || !frame) return;
+  if (!frame) return;
   return (_: unknown, motion: string) =>
     motion && motion !== 'none' ? `${frame.style.transform} ${motion}` : frame.style.transform;
 }
@@ -92,7 +92,7 @@ export function appendCardFrame(
   radius: number,
   frame?: MemberFrame
 ) {
-  if (!import.meta.env.DEV || !frame) {
+  if (!frame) {
     ctx.roundRect(x, y, w, h, radius);
     return;
   }

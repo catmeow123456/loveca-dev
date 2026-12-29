@@ -1016,10 +1016,7 @@ function getSeatFromZoneKey(zoneKey: ViewZoneKey): 'FIRST' | 'SECOND' | null {
 
 function measureBattleRect(element: HTMLElement): BattleAnimationRect {
   const rect = rectFromDomRect(element.getBoundingClientRect());
-  if (
-    import.meta.env.DEV &&
-    (element.dataset.cardSurface !== undefined || element.dataset.zoneId?.startsWith('slot-'))
-  ) {
+  if (element.dataset.cardSurface !== undefined || element.dataset.zoneId?.startsWith('slot-')) {
     const frame = getMemberFrame(element, rect);
     if (frame) return { ...rect, frame };
   }
